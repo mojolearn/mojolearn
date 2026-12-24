@@ -365,7 +365,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 870282592211475709
+comptime MOJO_API_SCHEMA_HASH = 20979126325428978
 
 
 trait MojolearnModel:
@@ -34584,11 +34584,11 @@ struct StepLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def step_size(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("step_size"))
 
     def gamma(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("gamma"))
 
     @staticmethod
@@ -34717,7 +34717,7 @@ struct ExponentialLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def gamma(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("gamma"))
 
     @staticmethod
@@ -34869,31 +34869,31 @@ struct OneCycleLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("three_phase"))[0]
 
     def max_lr(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("max_lr"))
 
     def pct_start(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("pct_start"))
 
     def div_factor(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("div_factor"))
 
     def final_div_factor(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("final_div_factor"))
 
     def cycle_momentum(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("cycle_momentum"))
 
     def base_momentum(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("base_momentum"))
 
     def max_momentum(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("max_momentum"))
 
     @staticmethod
@@ -35021,7 +35021,7 @@ struct ConstantWithWarmupLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def warmup_steps(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("warmup_steps"))
 
     @staticmethod
@@ -35151,15 +35151,15 @@ struct WarmupLinearLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def warmup_steps(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("warmup_steps"))
 
     def total_steps(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("total_steps"))
 
     def min_lr(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("min_lr"))
 
     @staticmethod
@@ -35289,15 +35289,15 @@ struct WarmupCosineLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def warmup_steps(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("warmup_steps"))
 
     def total_steps(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("total_steps"))
 
     def min_lr(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("min_lr"))
 
     @staticmethod
@@ -64263,7 +64263,7 @@ struct MultiStepLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def gamma(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("gamma"))
 
     @staticmethod
@@ -64357,11 +64357,11 @@ struct CosineAnnealingLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def T_max(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("T_max"))
 
     def eta_min(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("eta_min"))
 
     @staticmethod
@@ -64456,15 +64456,15 @@ struct CosineAnnealingWarmRestarts(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def T_0(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("T_0"))
 
     def T_mult(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("T_mult"))
 
     def eta_min(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("eta_min"))
 
     @staticmethod
@@ -64561,31 +64561,31 @@ struct ReduceLROnPlateau(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def mode(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("mode"))
 
     def factor(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("factor"))
 
     def patience(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("patience"))
 
     def threshold(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("threshold"))
 
     def threshold_mode(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("threshold_mode"))
 
     def cooldown(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("cooldown"))
 
     def eps(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("eps"))
 
     @staticmethod
@@ -64679,15 +64679,15 @@ struct LinearLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def start_factor(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("start_factor"))
 
     def end_factor(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("end_factor"))
 
     def total_iters(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("total_iters"))
 
     @staticmethod
@@ -64780,11 +64780,11 @@ struct PolynomialLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def total_iters(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("total_iters"))
 
     def power(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("power"))
 
     @staticmethod
@@ -64888,19 +64888,19 @@ struct CyclicLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def max_lr(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("max_lr"))
 
     def mode(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("mode"))
 
     def gamma(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("gamma"))
 
     def cycle_momentum(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("cycle_momentum"))
 
     @staticmethod
@@ -64993,11 +64993,11 @@ struct ConstantLR(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("optimizer"))[0]
 
     def factor(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("factor"))
 
     def total_iters(self) raises -> SchemaValue:
-        """As constructed: the construction value (get_param)."""
+        """The setting the schedule uses: as constructed, assigned or loaded: the construction value (get_param)."""
         return self.member.get_param(String("total_iters"))
 
     @staticmethod

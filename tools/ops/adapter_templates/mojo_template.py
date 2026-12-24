@@ -2924,7 +2924,7 @@ def objects_text(plans):
         """(the formals, the statements that put them into `into`) of [(name, function's name, spec, is array, falls)]"""
         typed, lays = [], []
         for name, target, spec, array, falls, into in items:
-            arg, key = mojo_name(name, "argument"), json.dumps(target)
+            arg, key = mojo_name(name, "param"), json.dumps(target)
             if arg in ("held", "got", "own", "made", "self", "changed", "uses", "replaces", "drops", "takes", "keeps",
                        "numbers", "integers"):
                 raise ValueError("mojo_template: %s takes %r, a name of the generated body" % (what, name))

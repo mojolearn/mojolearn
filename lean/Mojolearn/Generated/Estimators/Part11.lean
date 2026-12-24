@@ -39,7 +39,7 @@ def step (m : MultiStepLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO
 def getLastLr (m : MultiStepLR) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2524 "get_last_lr" Option.none Option.none Option.none kwargs
 
-/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
+/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, milestones and gamma. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : MultiStepLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2525 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
@@ -56,7 +56,7 @@ def baseLrs (m : MultiStepLR) : IO Value := Runtime.attrDense m.model "base_lrs"
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : MultiStepLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `gamma`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `gamma`, shape scalar.) -/
 def gamma (m : MultiStepLR) : IO Value := Runtime.attr m.model "gamma"
 
 mojolearn_common MultiStepLR "MultiStepLR"
@@ -112,10 +112,10 @@ def baseLrs (m : CosineAnnealingLR) : IO Value := Runtime.attrDense m.model "bas
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : CosineAnnealingLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `T_max`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `T_max`, shape scalar.) -/
 def TMax (m : CosineAnnealingLR) : IO Value := Runtime.attr m.model "T_max"
 
-/-- As constructed. (Python's `eta_min`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `eta_min`, shape scalar.) -/
 def etaMin (m : CosineAnnealingLR) : IO Value := Runtime.attr m.model "eta_min"
 
 mojolearn_common CosineAnnealingLR "CosineAnnealingLR"
@@ -173,13 +173,13 @@ def baseLrs (m : CosineAnnealingWarmRestarts) : IO Value := Runtime.attrDense m.
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : CosineAnnealingWarmRestarts) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `T_0`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `T_0`, shape scalar.) -/
 def T0 (m : CosineAnnealingWarmRestarts) : IO Value := Runtime.attr m.model "T_0"
 
-/-- As constructed. (Python's `T_mult`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `T_mult`, shape scalar.) -/
 def TMult (m : CosineAnnealingWarmRestarts) : IO Value := Runtime.attr m.model "T_mult"
 
-/-- As constructed. (Python's `eta_min`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `eta_min`, shape scalar.) -/
 def etaMin (m : CosineAnnealingWarmRestarts) : IO Value := Runtime.attr m.model "eta_min"
 
 mojolearn_common CosineAnnealingWarmRestarts "CosineAnnealingWarmRestarts"
@@ -228,7 +228,7 @@ def step (m : ReduceLROnPlateau) (metrics : Arg := .unset) (epoch : Arg := .unse
 def getLastLr (m : ReduceLROnPlateau) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2536 "get_last_lr" Option.none Option.none Option.none kwargs
 
-/-- The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
+/-- The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the settings (the text choices as the numbers `mode_max` and `threshold_abs`). `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : ReduceLROnPlateau) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2537 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
@@ -242,25 +242,25 @@ def lastEpoch (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "last_e
 /-- The optimizer this schedule reduces. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `mode`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `mode`, shape scalar.) -/
 def mode (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "mode"
 
-/-- As constructed. (Python's `factor`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `factor`, shape scalar.) -/
 def factor (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "factor"
 
-/-- As constructed. (Python's `patience`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `patience`, shape scalar.) -/
 def patience (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "patience"
 
-/-- As constructed. (Python's `threshold`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `threshold`, shape scalar.) -/
 def threshold (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "threshold"
 
-/-- As constructed. (Python's `threshold_mode`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `threshold_mode`, shape scalar.) -/
 def thresholdMode (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "threshold_mode"
 
-/-- As constructed. (Python's `cooldown`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `cooldown`, shape scalar.) -/
 def cooldown (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "cooldown"
 
-/-- As constructed. (Python's `eps`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `eps`, shape scalar.) -/
 def eps (m : ReduceLROnPlateau) : IO Value := Runtime.attr m.model "eps"
 
 mojolearn_common ReduceLROnPlateau "ReduceLROnPlateau"
@@ -318,13 +318,13 @@ def baseLrs (m : LinearLR) : IO Value := Runtime.attrDense m.model "base_lrs" 1
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : LinearLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `start_factor`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `start_factor`, shape scalar.) -/
 def startFactor (m : LinearLR) : IO Value := Runtime.attr m.model "start_factor"
 
-/-- As constructed. (Python's `end_factor`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `end_factor`, shape scalar.) -/
 def endFactor (m : LinearLR) : IO Value := Runtime.attr m.model "end_factor"
 
-/-- As constructed. (Python's `total_iters`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `total_iters`, shape scalar.) -/
 def totalIters (m : LinearLR) : IO Value := Runtime.attr m.model "total_iters"
 
 mojolearn_common LinearLR "LinearLR"
@@ -380,10 +380,10 @@ def baseLrs (m : PolynomialLR) : IO Value := Runtime.attrDense m.model "base_lrs
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : PolynomialLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `total_iters`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `total_iters`, shape scalar.) -/
 def totalIters (m : PolynomialLR) : IO Value := Runtime.attr m.model "total_iters"
 
-/-- As constructed. (Python's `power`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `power`, shape scalar.) -/
 def power (m : PolynomialLR) : IO Value := Runtime.attr m.model "power"
 
 mojolearn_common PolynomialLR "PolynomialLR"
@@ -440,7 +440,7 @@ def step (m : CyclicLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO Va
 def getLastLr (m : CyclicLR) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2548 "get_last_lr" Option.none Option.none Option.none kwargs
 
-/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
+/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size, step_ratio and its other settings (the mode as its position, `mode_index`). `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : CyclicLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2549 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
@@ -457,16 +457,16 @@ def baseLrs (m : CyclicLR) : IO Value := Runtime.attrDense m.model "base_lrs" 1
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : CyclicLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `max_lr`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `max_lr`, shape scalar.) -/
 def maxLr (m : CyclicLR) : IO Value := Runtime.attr m.model "max_lr"
 
-/-- As constructed. (Python's `mode`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `mode`, shape scalar.) -/
 def mode (m : CyclicLR) : IO Value := Runtime.attr m.model "mode"
 
-/-- As constructed. (Python's `gamma`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `gamma`, shape scalar.) -/
 def gamma (m : CyclicLR) : IO Value := Runtime.attr m.model "gamma"
 
-/-- As constructed. (Python's `cycle_momentum`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `cycle_momentum`, shape scalar.) -/
 def cycleMomentum (m : CyclicLR) : IO Value := Runtime.attr m.model "cycle_momentum"
 
 mojolearn_common CyclicLR "CyclicLR"
@@ -522,10 +522,10 @@ def baseLrs (m : ConstantLR) : IO Value := Runtime.attrDense m.model "base_lrs" 
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : ConstantLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `factor`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `factor`, shape scalar.) -/
 def factor (m : ConstantLR) : IO Value := Runtime.attr m.model "factor"
 
-/-- As constructed. (Python's `total_iters`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `total_iters`, shape scalar.) -/
 def totalIters (m : ConstantLR) : IO Value := Runtime.attr m.model "total_iters"
 
 mojolearn_common ConstantLR "ConstantLR"

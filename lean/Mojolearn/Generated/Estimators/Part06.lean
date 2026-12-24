@@ -1812,10 +1812,10 @@ def baseLrs (m : StepLR) : IO Value := Runtime.attrDense m.model "base_lrs" 1
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : StepLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `step_size`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `step_size`, shape scalar.) -/
 def stepSize (m : StepLR) : IO Value := Runtime.attr m.model "step_size"
 
-/-- As constructed. (Python's `gamma`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `gamma`, shape scalar.) -/
 def gamma (m : StepLR) : IO Value := Runtime.attr m.model "gamma"
 
 mojolearn_common StepLR "StepLR"
@@ -1885,7 +1885,7 @@ def baseLrs (m : ExponentialLR) : IO Value := Runtime.attrDense m.model "base_lr
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : ExponentialLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `gamma`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `gamma`, shape scalar.) -/
 def gamma (m : ExponentialLR) : IO Value := Runtime.attr m.model "gamma"
 
 mojolearn_common ExponentialLR "ExponentialLR"
@@ -1944,7 +1944,7 @@ def step (m : OneCycleLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) : IO 
 def getLastLr (m : OneCycleLR) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1287 "get_last_lr" Option.none Option.none Option.none kwargs
 
-/-- The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and total_steps. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
+/-- The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its settings (a text choice as the number `anneal_linear`). `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : OneCycleLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1288 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
@@ -1986,25 +1986,25 @@ def annealStrategy (m : OneCycleLR) : IO Value := Runtime.attr m.model "anneal_s
 /-- As given. (Python's `three_phase`, shape scalar.) -/
 def threePhase (m : OneCycleLR) : IO Value := Runtime.attr m.model "three_phase"
 
-/-- As constructed. (Python's `max_lr`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `max_lr`, shape scalar.) -/
 def maxLr (m : OneCycleLR) : IO Value := Runtime.attr m.model "max_lr"
 
-/-- As constructed. (Python's `pct_start`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `pct_start`, shape scalar.) -/
 def pctStart (m : OneCycleLR) : IO Value := Runtime.attr m.model "pct_start"
 
-/-- As constructed. (Python's `div_factor`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `div_factor`, shape scalar.) -/
 def divFactor (m : OneCycleLR) : IO Value := Runtime.attr m.model "div_factor"
 
-/-- As constructed. (Python's `final_div_factor`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `final_div_factor`, shape scalar.) -/
 def finalDivFactor (m : OneCycleLR) : IO Value := Runtime.attr m.model "final_div_factor"
 
-/-- As constructed. (Python's `cycle_momentum`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `cycle_momentum`, shape scalar.) -/
 def cycleMomentum (m : OneCycleLR) : IO Value := Runtime.attr m.model "cycle_momentum"
 
-/-- As constructed. (Python's `base_momentum`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `base_momentum`, shape scalar.) -/
 def baseMomentum (m : OneCycleLR) : IO Value := Runtime.attr m.model "base_momentum"
 
-/-- As constructed. (Python's `max_momentum`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `max_momentum`, shape scalar.) -/
 def maxMomentum (m : OneCycleLR) : IO Value := Runtime.attr m.model "max_momentum"
 
 mojolearn_common OneCycleLR "OneCycleLR"
@@ -2041,11 +2041,11 @@ def step (m : ConstantWithWarmupLR) (epoch : Arg := .unset) (kwargs : Kwargs := 
 def getLastLr (m : ConstantWithWarmupLR) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1295 "get_last_lr" Option.none Option.none Option.none kwargs
 
-/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
+/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : ConstantWithWarmupLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1296 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ConstantWithWarmupLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1297 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -2074,7 +2074,7 @@ def baseLrs (m : ConstantWithWarmupLR) : IO Value := Runtime.attrDense m.model "
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : ConstantWithWarmupLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `warmup_steps`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `warmup_steps`, shape scalar.) -/
 def warmupSteps (m : ConstantWithWarmupLR) : IO Value := Runtime.attr m.model "warmup_steps"
 
 mojolearn_common ConstantWithWarmupLR "ConstantWithWarmupLR"
@@ -2115,11 +2115,11 @@ def step (m : WarmupLinearLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) :
 def getLastLr (m : WarmupLinearLR) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1303 "get_last_lr" Option.none Option.none Option.none kwargs
 
-/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
+/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : WarmupLinearLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1304 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : WarmupLinearLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1305 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -2148,13 +2148,13 @@ def baseLrs (m : WarmupLinearLR) : IO Value := Runtime.attrDense m.model "base_l
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `warmup_steps`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `warmup_steps`, shape scalar.) -/
 def warmupSteps (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "warmup_steps"
 
-/-- As constructed. (Python's `total_steps`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `total_steps`, shape scalar.) -/
 def totalSteps (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "total_steps"
 
-/-- As constructed. (Python's `min_lr`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `min_lr`, shape scalar.) -/
 def minLr (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "min_lr"
 
 mojolearn_common WarmupLinearLR "WarmupLinearLR"
@@ -2195,11 +2195,11 @@ def step (m : WarmupCosineLR) (epoch : Arg := .unset) (kwargs : Kwargs := #[]) :
 def getLastLr (m : WarmupCosineLR) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1311 "get_last_lr" Option.none Option.none Option.none kwargs
 
-/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
+/-- The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it. Outputs: `state`: The schedule's state dict. -/
 def stateDict (m : WarmupCosineLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1312 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : WarmupCosineLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1313 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -2228,13 +2228,13 @@ def baseLrs (m : WarmupCosineLR) : IO Value := Runtime.attrDense m.model "base_l
 /-- The optimizer this schedule steps. (Python's `optimizer`, shape scalar.) -/
 def optimizer (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "optimizer"
 
-/-- As constructed. (Python's `warmup_steps`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `warmup_steps`, shape scalar.) -/
 def warmupSteps (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "warmup_steps"
 
-/-- As constructed. (Python's `total_steps`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `total_steps`, shape scalar.) -/
 def totalSteps (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "total_steps"
 
-/-- As constructed. (Python's `min_lr`, shape scalar.) -/
+/-- The setting the schedule uses: as constructed, assigned or loaded. (Python's `min_lr`, shape scalar.) -/
 def minLr (m : WarmupCosineLR) : IO Value := Runtime.attr m.model "min_lr"
 
 mojolearn_common WarmupCosineLR "WarmupCosineLR"

@@ -31,13 +31,13 @@ classdef OneCycleLR < mojolearn.Model
         total_steps  % Steps of the cycle.
         anneal_strategy  % 'cos' or 'linear'.
         three_phase  % As given.
-        max_lr  % As constructed.
-        pct_start  % As constructed.
-        div_factor  % As constructed.
-        final_div_factor  % As constructed.
-        cycle_momentum  % As constructed.
-        base_momentum  % As constructed.
-        max_momentum  % As constructed.
+        max_lr  % The setting the schedule uses: as constructed, assigned or loaded.
+        pct_start  % The setting the schedule uses: as constructed, assigned or loaded.
+        div_factor  % The setting the schedule uses: as constructed, assigned or loaded.
+        final_div_factor  % The setting the schedule uses: as constructed, assigned or loaded.
+        cycle_momentum  % The setting the schedule uses: as constructed, assigned or loaded.
+        base_momentum  % The setting the schedule uses: as constructed, assigned or loaded.
+        max_momentum  % The setting the schedule uses: as constructed, assigned or loaded.
     end
 
     methods
@@ -111,7 +111,7 @@ classdef OneCycleLR < mojolearn.Model
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict. The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and total_steps. `load_state_dict` restores it.
+            %STATE_DICT  The Python method state_dict. The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its settings (a text choice as the number `anneal_linear`). `load_state_dict` restores it.
             %   Returns state: The schedule's state dict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end

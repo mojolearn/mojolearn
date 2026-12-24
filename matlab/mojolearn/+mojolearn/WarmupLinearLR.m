@@ -19,9 +19,9 @@ classdef WarmupLinearLR < mojolearn.Model
         last_epoch  % The steps taken (0 after construction).
         base_lrs  % Each parameter group's initial (peak) learning rate.
         optimizer  % The optimizer this schedule steps.
-        warmup_steps  % As constructed.
-        total_steps  % As constructed.
-        min_lr  % As constructed.
+        warmup_steps  % The setting the schedule uses: as constructed, assigned or loaded.
+        total_steps  % The setting the schedule uses: as constructed, assigned or loaded.
+        min_lr  % The setting the schedule uses: as constructed, assigned or loaded.
     end
 
     methods
@@ -66,13 +66,13 @@ classdef WarmupLinearLR < mojolearn.Model
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict. The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.
+            %STATE_DICT  The Python method state_dict. The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.
             %   Returns state: The schedule's state dict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state_dict). Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state_dict). Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
             %   state_dict: A state dict as state_dict returns it (dict, required).
             %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});

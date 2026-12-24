@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 86868831540245459
+const schemaHash int64 = 20979126325428978
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -12431,7 +12431,7 @@ type GradientBoostingParams struct {
 	CtrEstimationPermutationId Opt[int]     `ml:"ctr_estimation_permutation_id"` // Which permutation estimates the CTRs. Default: None.
 	GrowPolicy                 Opt[string]  `ml:"grow_policy"`                   // None chooses SymmetricTree, or Depthwise when a split constraint is set. One of 'SymmetricTree', 'Depthwise', 'Lossguide'. Default: None.
 	MaxLeaves                  Opt[int]     `ml:"max_leaves"`                    // The Lossguide leaf budget (CatBoost's default 31, cap 65536). Default: None.
-	MinDataInLeaf              Opt[int]     `ml:"min_data_in_leaf"`              // A leaf with at most this many rows is terminal. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Default: 1.
+	MinDataInLeaf              Opt[int]     `ml:"min_data_in_leaf"`              // A leaf with fewer than this many rows is not split, as CatBoost's parameter reference states it. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Default: 1.
 	MinSplitGain               Opt[float64] `ml:"min_split_gain"`                // Strict lower bound on a split's improvement in the selected score. Default: None.
 	MinChildHessian            Opt[float64] `ml:"min_child_hessian"`             // Minimum weighted Hessian sum in each candidate child under a Newton score (NewtonL2, NewtonCosine); under a first-order score (Cosine, L2) the minimum summed sample weight, the row count when the rows are unweighted. Depthwise and Lossguide only. Default: None.
 	FeatureFraction            Opt[float64] `ml:"feature_fraction"`              // Per-tree numeric feature subsampling in (0, 1]. Default: 1.0.
@@ -36961,10 +36961,10 @@ func (e *StepLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// StepSize returns the fitted attribute step_size: As constructed. The construction value (the record; no fitted read).
+// StepSize returns the fitted attribute step_size: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *StepLR) StepSize() (any, error) { return modelOf(e).Param("step_size") }
 
-// Gamma returns the fitted attribute gamma: As constructed. The construction value (the record; no fitted read).
+// Gamma returns the fitted attribute gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *StepLR) Gamma() (any, error) { return modelOf(e).Param("gamma") }
 
 var stepLRInfo = &estimatorInfo{name: "StepLR", params: paramsOf[StepLRParams], wrap: wrapAs[StepLR], fit: nil, methods: []*methodInfo{stepLRStepMethod, stepLRGetLastLrMethod, stepLRStateDictMethod, stepLRLoadStateDictMethod, stepLRLrAtMethod, stepLRLrValuesMethod, stepLRBitsAtMethod, stepLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "step_size", "gamma"}}
@@ -37156,7 +37156,7 @@ func (e *ExponentialLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// Gamma returns the fitted attribute gamma: As constructed. The construction value (the record; no fitted read).
+// Gamma returns the fitted attribute gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ExponentialLR) Gamma() (any, error) { return modelOf(e).Param("gamma") }
 
 var exponentialLRInfo = &estimatorInfo{name: "ExponentialLR", params: paramsOf[ExponentialLRParams], wrap: wrapAs[ExponentialLR], fit: nil, methods: []*methodInfo{exponentialLRStepMethod, exponentialLRGetLastLrMethod, exponentialLRStateDictMethod, exponentialLRLoadStateDictMethod, exponentialLRLrAtMethod, exponentialLRLrValuesMethod, exponentialLRBitsAtMethod, exponentialLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "gamma"}}
@@ -37242,7 +37242,8 @@ func (e *OneCycleLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 var oneCycleLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
 // StateDict: The schedule's state as a dict, as PyTorch's (every attribute but the optimizer):
-// last_epoch, _step_count, base_lrs, _last_lr and total_steps. `load_state_dict` restores it.
+// last_epoch, _step_count, base_lrs, _last_lr and its settings (a text choice as the number
+// `anneal_linear`). `load_state_dict` restores it.
 //
 // Outputs:
 //   - state: The schedule's state dict.
@@ -37370,25 +37371,25 @@ func (e *OneCycleLR) AnnealStrategy() (string, error) {
 // ThreePhase returns the fitted attribute three_phase: As given.
 func (e *OneCycleLR) ThreePhase() (bool, error) { return attributeBool(modelOf(e), "three_phase") }
 
-// MaxLr returns the fitted attribute max_lr: As constructed. The construction value (the record; no fitted read).
+// MaxLr returns the fitted attribute max_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *OneCycleLR) MaxLr() (any, error) { return modelOf(e).Param("max_lr") }
 
-// PctStart returns the fitted attribute pct_start: As constructed. The construction value (the record; no fitted read).
+// PctStart returns the fitted attribute pct_start: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *OneCycleLR) PctStart() (any, error) { return modelOf(e).Param("pct_start") }
 
-// DivFactor returns the fitted attribute div_factor: As constructed. The construction value (the record; no fitted read).
+// DivFactor returns the fitted attribute div_factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *OneCycleLR) DivFactor() (any, error) { return modelOf(e).Param("div_factor") }
 
-// FinalDivFactor returns the fitted attribute final_div_factor: As constructed. The construction value (the record; no fitted read).
+// FinalDivFactor returns the fitted attribute final_div_factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *OneCycleLR) FinalDivFactor() (any, error) { return modelOf(e).Param("final_div_factor") }
 
-// CycleMomentum returns the fitted attribute cycle_momentum: As constructed. The construction value (the record; no fitted read).
+// CycleMomentum returns the fitted attribute cycle_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *OneCycleLR) CycleMomentum() (any, error) { return modelOf(e).Param("cycle_momentum") }
 
-// BaseMomentum returns the fitted attribute base_momentum: As constructed. The construction value (the record; no fitted read).
+// BaseMomentum returns the fitted attribute base_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *OneCycleLR) BaseMomentum() (any, error) { return modelOf(e).Param("base_momentum") }
 
-// MaxMomentum returns the fitted attribute max_momentum: As constructed. The construction value (the record; no fitted read).
+// MaxMomentum returns the fitted attribute max_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *OneCycleLR) MaxMomentum() (any, error) { return modelOf(e).Param("max_momentum") }
 
 var oneCycleLRInfo = &estimatorInfo{name: "OneCycleLR", params: paramsOf[OneCycleLRParams], wrap: wrapAs[OneCycleLR], fit: nil, methods: []*methodInfo{oneCycleLRStepMethod, oneCycleLRGetLastLrMethod, oneCycleLRStateDictMethod, oneCycleLRLoadStateDictMethod, oneCycleLRLrAtMethod, oneCycleLRLrValuesMethod, oneCycleLRBitsAtMethod, oneCycleLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "total_steps", "anneal_strategy", "three_phase", "max_lr", "pct_start", "div_factor", "final_div_factor", "cycle_momentum", "base_momentum", "max_momentum"}}
@@ -37461,8 +37462,8 @@ func (e *ConstantWithWarmupLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 
 var constantWithWarmupLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
-// StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr.
-// `load_state_dict` restores it.
+// StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its
+// settings. `load_state_dict` restores it.
 //
 // Outputs:
 //   - state: The schedule's state dict.
@@ -37482,8 +37483,8 @@ func (e *ConstantWithWarmupLR) StateDict(opts ...CallOption) (Array, error) {
 
 var constantWithWarmupLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken.
-// Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -37578,7 +37579,7 @@ func (e *ConstantWithWarmupLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// WarmupSteps returns the fitted attribute warmup_steps: As constructed. The construction value (the record; no fitted read).
+// WarmupSteps returns the fitted attribute warmup_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ConstantWithWarmupLR) WarmupSteps() (any, error) {
 	return modelOf(e).Param("warmup_steps")
 }
@@ -37655,8 +37656,8 @@ func (e *WarmupLinearLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 
 var warmupLinearLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
-// StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr.
-// `load_state_dict` restores it.
+// StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its
+// settings. `load_state_dict` restores it.
 //
 // Outputs:
 //   - state: The schedule's state dict.
@@ -37676,8 +37677,8 @@ func (e *WarmupLinearLR) StateDict(opts ...CallOption) (Array, error) {
 
 var warmupLinearLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken.
-// Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -37772,13 +37773,13 @@ func (e *WarmupLinearLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// WarmupSteps returns the fitted attribute warmup_steps: As constructed. The construction value (the record; no fitted read).
+// WarmupSteps returns the fitted attribute warmup_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *WarmupLinearLR) WarmupSteps() (any, error) { return modelOf(e).Param("warmup_steps") }
 
-// TotalSteps returns the fitted attribute total_steps: As constructed. The construction value (the record; no fitted read).
+// TotalSteps returns the fitted attribute total_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *WarmupLinearLR) TotalSteps() (any, error) { return modelOf(e).Param("total_steps") }
 
-// MinLr returns the fitted attribute min_lr: As constructed. The construction value (the record; no fitted read).
+// MinLr returns the fitted attribute min_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *WarmupLinearLR) MinLr() (any, error) { return modelOf(e).Param("min_lr") }
 
 var warmupLinearLRInfo = &estimatorInfo{name: "WarmupLinearLR", params: paramsOf[WarmupLinearLRParams], wrap: wrapAs[WarmupLinearLR], fit: nil, methods: []*methodInfo{warmupLinearLRStepMethod, warmupLinearLRGetLastLrMethod, warmupLinearLRStateDictMethod, warmupLinearLRLoadStateDictMethod, warmupLinearLRLrAtMethod, warmupLinearLRLrValuesMethod, warmupLinearLRBitsAtMethod, warmupLinearLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "warmup_steps", "total_steps", "min_lr"}}
@@ -37853,8 +37854,8 @@ func (e *WarmupCosineLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 
 var warmupCosineLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
-// StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr.
-// `load_state_dict` restores it.
+// StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its
+// settings. `load_state_dict` restores it.
 //
 // Outputs:
 //   - state: The schedule's state dict.
@@ -37874,8 +37875,8 @@ func (e *WarmupCosineLR) StateDict(opts ...CallOption) (Array, error) {
 
 var warmupCosineLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken.
-// Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -37970,13 +37971,13 @@ func (e *WarmupCosineLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// WarmupSteps returns the fitted attribute warmup_steps: As constructed. The construction value (the record; no fitted read).
+// WarmupSteps returns the fitted attribute warmup_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *WarmupCosineLR) WarmupSteps() (any, error) { return modelOf(e).Param("warmup_steps") }
 
-// TotalSteps returns the fitted attribute total_steps: As constructed. The construction value (the record; no fitted read).
+// TotalSteps returns the fitted attribute total_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *WarmupCosineLR) TotalSteps() (any, error) { return modelOf(e).Param("total_steps") }
 
-// MinLr returns the fitted attribute min_lr: As constructed. The construction value (the record; no fitted read).
+// MinLr returns the fitted attribute min_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *WarmupCosineLR) MinLr() (any, error) { return modelOf(e).Param("min_lr") }
 
 var warmupCosineLRInfo = &estimatorInfo{name: "WarmupCosineLR", params: paramsOf[WarmupCosineLRParams], wrap: wrapAs[WarmupCosineLR], fit: nil, methods: []*methodInfo{warmupCosineLRStepMethod, warmupCosineLRGetLastLrMethod, warmupCosineLRStateDictMethod, warmupCosineLRLoadStateDictMethod, warmupCosineLRLrAtMethod, warmupCosineLRLrValuesMethod, warmupCosineLRBitsAtMethod, warmupCosineLRLrsMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "warmup_steps", "total_steps", "min_lr"}}
@@ -68510,8 +68511,8 @@ func (e *MultiStepLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 
 var multiStepLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
-// StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma.
-// `load_state_dict` restores it.
+// StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr,
+// milestones and gamma. `load_state_dict` restores it.
 //
 // Outputs:
 //   - state: The schedule's state dict.
@@ -68562,7 +68563,7 @@ func (e *MultiStepLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// Gamma returns the fitted attribute gamma: As constructed. The construction value (the record; no fitted read).
+// Gamma returns the fitted attribute gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *MultiStepLR) Gamma() (any, error) { return modelOf(e).Param("gamma") }
 
 var multiStepLRInfo = &estimatorInfo{name: "MultiStepLR", params: paramsOf[MultiStepLRParams], wrap: wrapAs[MultiStepLR], fit: nil, methods: []*methodInfo{multiStepLRStepMethod, multiStepLRGetLastLrMethod, multiStepLRStateDictMethod, multiStepLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "gamma"}}
@@ -68676,10 +68677,10 @@ func (e *CosineAnnealingLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// TMax returns the fitted attribute T_max: As constructed. The construction value (the record; no fitted read).
+// TMax returns the fitted attribute T_max: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CosineAnnealingLR) TMax() (any, error) { return modelOf(e).Param("T_max") }
 
-// EtaMin returns the fitted attribute eta_min: As constructed. The construction value (the record; no fitted read).
+// EtaMin returns the fitted attribute eta_min: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CosineAnnealingLR) EtaMin() (any, error) { return modelOf(e).Param("eta_min") }
 
 var cosineAnnealingLRInfo = &estimatorInfo{name: "CosineAnnealingLR", params: paramsOf[CosineAnnealingLRParams], wrap: wrapAs[CosineAnnealingLR], fit: nil, methods: []*methodInfo{cosineAnnealingLRStepMethod, cosineAnnealingLRGetLastLrMethod, cosineAnnealingLRStateDictMethod, cosineAnnealingLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "T_max", "eta_min"}}
@@ -68793,13 +68794,13 @@ func (e *CosineAnnealingWarmRestarts) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// T0 returns the fitted attribute T_0: As constructed. The construction value (the record; no fitted read).
+// T0 returns the fitted attribute T_0: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CosineAnnealingWarmRestarts) T0() (any, error) { return modelOf(e).Param("T_0") }
 
-// TMult returns the fitted attribute T_mult: As constructed. The construction value (the record; no fitted read).
+// TMult returns the fitted attribute T_mult: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CosineAnnealingWarmRestarts) TMult() (any, error) { return modelOf(e).Param("T_mult") }
 
-// EtaMin returns the fitted attribute eta_min: As constructed. The construction value (the record; no fitted read).
+// EtaMin returns the fitted attribute eta_min: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CosineAnnealingWarmRestarts) EtaMin() (any, error) { return modelOf(e).Param("eta_min") }
 
 var cosineAnnealingWarmRestartsInfo = &estimatorInfo{name: "CosineAnnealingWarmRestarts", params: paramsOf[CosineAnnealingWarmRestartsParams], wrap: wrapAs[CosineAnnealingWarmRestarts], fit: nil, methods: []*methodInfo{cosineAnnealingWarmRestartsStepMethod, cosineAnnealingWarmRestartsGetLastLrMethod, cosineAnnealingWarmRestartsStateDictMethod, cosineAnnealingWarmRestartsLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "T_0", "T_mult", "eta_min"}}
@@ -68868,7 +68869,8 @@ func (e *ReduceLROnPlateau) GetLastLr(opts ...CallOption) (Outputs, error) {
 var reduceLROnPlateauStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
 // StateDict: The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs,
-// cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it.
+// cooldown_counter, min_lrs, _last_lr and the settings (the text choices as the numbers `mode_max`
+// and `threshold_abs`). `load_state_dict` restores it.
 //
 // Outputs:
 //   - state: The schedule's state dict.
@@ -68914,27 +68916,27 @@ func (e *ReduceLROnPlateau) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// Mode returns the fitted attribute mode: As constructed. The construction value (the record; no fitted read).
+// Mode returns the fitted attribute mode: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ReduceLROnPlateau) Mode() (any, error) { return modelOf(e).Param("mode") }
 
-// Factor returns the fitted attribute factor: As constructed. The construction value (the record; no fitted read).
+// Factor returns the fitted attribute factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ReduceLROnPlateau) Factor() (any, error) { return modelOf(e).Param("factor") }
 
-// Patience returns the fitted attribute patience: As constructed. The construction value (the record; no fitted read).
+// Patience returns the fitted attribute patience: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ReduceLROnPlateau) Patience() (any, error) { return modelOf(e).Param("patience") }
 
-// Threshold returns the fitted attribute threshold: As constructed. The construction value (the record; no fitted read).
+// Threshold returns the fitted attribute threshold: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ReduceLROnPlateau) Threshold() (any, error) { return modelOf(e).Param("threshold") }
 
-// ThresholdMode returns the fitted attribute threshold_mode: As constructed. The construction value (the record; no fitted read).
+// ThresholdMode returns the fitted attribute threshold_mode: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ReduceLROnPlateau) ThresholdMode() (any, error) {
 	return modelOf(e).Param("threshold_mode")
 }
 
-// Cooldown returns the fitted attribute cooldown: As constructed. The construction value (the record; no fitted read).
+// Cooldown returns the fitted attribute cooldown: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ReduceLROnPlateau) Cooldown() (any, error) { return modelOf(e).Param("cooldown") }
 
-// Eps returns the fitted attribute eps: As constructed. The construction value (the record; no fitted read).
+// Eps returns the fitted attribute eps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ReduceLROnPlateau) Eps() (any, error) { return modelOf(e).Param("eps") }
 
 var reduceLROnPlateauInfo = &estimatorInfo{name: "ReduceLROnPlateau", params: paramsOf[ReduceLROnPlateauParams], wrap: wrapAs[ReduceLROnPlateau], fit: nil, methods: []*methodInfo{reduceLROnPlateauStepMethod, reduceLROnPlateauGetLastLrMethod, reduceLROnPlateauStateDictMethod, reduceLROnPlateauLoadStateDictMethod}, attributes: []string{"last_epoch", "optimizer", "mode", "factor", "patience", "threshold", "threshold_mode", "cooldown", "eps"}}
@@ -69050,13 +69052,13 @@ func (e *LinearLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// StartFactor returns the fitted attribute start_factor: As constructed. The construction value (the record; no fitted read).
+// StartFactor returns the fitted attribute start_factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *LinearLR) StartFactor() (any, error) { return modelOf(e).Param("start_factor") }
 
-// EndFactor returns the fitted attribute end_factor: As constructed. The construction value (the record; no fitted read).
+// EndFactor returns the fitted attribute end_factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *LinearLR) EndFactor() (any, error) { return modelOf(e).Param("end_factor") }
 
-// TotalIters returns the fitted attribute total_iters: As constructed. The construction value (the record; no fitted read).
+// TotalIters returns the fitted attribute total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *LinearLR) TotalIters() (any, error) { return modelOf(e).Param("total_iters") }
 
 var linearLRInfo = &estimatorInfo{name: "LinearLR", params: paramsOf[LinearLRParams], wrap: wrapAs[LinearLR], fit: nil, methods: []*methodInfo{linearLRStepMethod, linearLRGetLastLrMethod, linearLRStateDictMethod, linearLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "start_factor", "end_factor", "total_iters"}}
@@ -69171,10 +69173,10 @@ func (e *PolynomialLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// TotalIters returns the fitted attribute total_iters: As constructed. The construction value (the record; no fitted read).
+// TotalIters returns the fitted attribute total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *PolynomialLR) TotalIters() (any, error) { return modelOf(e).Param("total_iters") }
 
-// Power returns the fitted attribute power: As constructed. The construction value (the record; no fitted read).
+// Power returns the fitted attribute power: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *PolynomialLR) Power() (any, error) { return modelOf(e).Param("power") }
 
 var polynomialLRInfo = &estimatorInfo{name: "PolynomialLR", params: paramsOf[PolynomialLRParams], wrap: wrapAs[PolynomialLR], fit: nil, methods: []*methodInfo{polynomialLRStepMethod, polynomialLRGetLastLrMethod, polynomialLRStateDictMethod, polynomialLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "total_iters", "power"}}
@@ -69246,7 +69248,8 @@ func (e *CyclicLR) GetLastLr(opts ...CallOption) (Outputs, error) {
 var cyclicLRStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: true, result: false}
 
 // StateDict: The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr,
-// total_size and gamma. `load_state_dict` restores it.
+// total_size, step_ratio and its other settings (the mode as its position, `mode_index`).
+// `load_state_dict` restores it.
 //
 // Outputs:
 //   - state: The schedule's state dict.
@@ -69297,16 +69300,16 @@ func (e *CyclicLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// MaxLr returns the fitted attribute max_lr: As constructed. The construction value (the record; no fitted read).
+// MaxLr returns the fitted attribute max_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CyclicLR) MaxLr() (any, error) { return modelOf(e).Param("max_lr") }
 
-// Mode returns the fitted attribute mode: As constructed. The construction value (the record; no fitted read).
+// Mode returns the fitted attribute mode: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CyclicLR) Mode() (any, error) { return modelOf(e).Param("mode") }
 
-// Gamma returns the fitted attribute gamma: As constructed. The construction value (the record; no fitted read).
+// Gamma returns the fitted attribute gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CyclicLR) Gamma() (any, error) { return modelOf(e).Param("gamma") }
 
-// CycleMomentum returns the fitted attribute cycle_momentum: As constructed. The construction value (the record; no fitted read).
+// CycleMomentum returns the fitted attribute cycle_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *CyclicLR) CycleMomentum() (any, error) { return modelOf(e).Param("cycle_momentum") }
 
 var cyclicLRInfo = &estimatorInfo{name: "CyclicLR", params: paramsOf[CyclicLRParams], wrap: wrapAs[CyclicLR], fit: nil, methods: []*methodInfo{cyclicLRStepMethod, cyclicLRGetLastLrMethod, cyclicLRStateDictMethod, cyclicLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "max_lr", "mode", "gamma", "cycle_momentum"}}
@@ -69421,10 +69424,10 @@ func (e *ConstantLR) Optimizer() (Estimator, error) {
 	return attributeEstimator(modelOf(e), "optimizer")
 }
 
-// Factor returns the fitted attribute factor: As constructed. The construction value (the record; no fitted read).
+// Factor returns the fitted attribute factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ConstantLR) Factor() (any, error) { return modelOf(e).Param("factor") }
 
-// TotalIters returns the fitted attribute total_iters: As constructed. The construction value (the record; no fitted read).
+// TotalIters returns the fitted attribute total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (the record; no fitted read).
 func (e *ConstantLR) TotalIters() (any, error) { return modelOf(e).Param("total_iters") }
 
 var constantLRInfo = &estimatorInfo{name: "ConstantLR", params: paramsOf[ConstantLRParams], wrap: wrapAs[ConstantLR], fit: nil, methods: []*methodInfo{constantLRStepMethod, constantLRGetLastLrMethod, constantLRStateDictMethod, constantLRLoadStateDictMethod}, attributes: []string{"last_epoch", "base_lrs", "optimizer", "factor", "total_iters"}}

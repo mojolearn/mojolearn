@@ -19,9 +19,9 @@ classdef CosineAnnealingWarmRestarts < mojolearn.Model
         last_epoch  % The epochs stepped (0 after construction).
         base_lrs  % Each parameter group's initial learning rate.
         optimizer  % The optimizer this schedule steps.
-        T_0  % As constructed.
-        T_mult  % As constructed.
-        eta_min  % As constructed.
+        T_0  % The setting the schedule uses: as constructed, assigned or loaded.
+        T_mult  % The setting the schedule uses: as constructed, assigned or loaded.
+        eta_min  % The setting the schedule uses: as constructed, assigned or loaded.
     end
 
     methods

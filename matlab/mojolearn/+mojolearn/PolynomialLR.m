@@ -18,8 +18,8 @@ classdef PolynomialLR < mojolearn.Model
         last_epoch  % The epochs stepped (0 after construction).
         base_lrs  % Each parameter group's initial learning rate.
         optimizer  % The optimizer this schedule steps.
-        total_iters  % As constructed.
-        power_  % As constructed. Its core name is `power`.
+        total_iters  % The setting the schedule uses: as constructed, assigned or loaded.
+        power_  % The setting the schedule uses: as constructed, assigned or loaded. Its core name is `power`.
     end
 
     methods

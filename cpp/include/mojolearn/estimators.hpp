@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 86868831540245459LL;
+inline constexpr std::int64_t schema_hash = 20979126325428978LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -4423,7 +4423,7 @@ public:
         std::optional<Value> ctr_estimation_permutation_id;  ///< int or None, default None: Which permutation estimates the CTRs.
         std::optional<Value> grow_policy;  ///< str or None, default None: None chooses SymmetricTree, or Depthwise when a split constraint is set.
         std::optional<Value> max_leaves;  ///< int or None, default None: The Lossguide leaf budget (CatBoost's default 31, cap 65536).
-        std::optional<Value> min_data_in_leaf;  ///< int, default 1: A leaf with at most this many rows is terminal. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training.
+        std::optional<Value> min_data_in_leaf;  ///< int, default 1: A leaf with fewer than this many rows is not split, as CatBoost's parameter reference states it. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training.
         std::optional<Value> min_split_gain;  ///< float or None, default None: Strict lower bound on a split's improvement in the selected score.
         std::optional<Value> min_child_hessian;  ///< float or None, default None: Minimum weighted Hessian sum in each candidate child under a Newton score (NewtonL2, NewtonCosine); under a first-order score (Cosine, L2) the minimum summed sample weight, the row count when the rows are unweighted. Depthwise and Lossguide only.
         std::optional<Value> feature_fraction;  ///< float, default 1.0: Per-tree numeric feature subsampling in (0, 1].
@@ -13059,8 +13059,8 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The epochs stepped (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value step_size() { return param_attribute("step_size"); }  ///< step_size: As constructed. The construction value (get_params()["step_size"]: the record, no fitted read).
-    Value gamma() { return param_attribute("gamma"); }  ///< gamma: As constructed. The construction value (get_params()["gamma"]: the record, no fitted read).
+    Value step_size() { return param_attribute("step_size"); }  ///< step_size: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["step_size"]: the record, no fitted read).
+    Value gamma() { return param_attribute("gamma"); }  ///< gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["gamma"]: the record, no fitted read).
 };
 
 /// Decays the learning rate of each parameter group by gamma every epoch, as torch.optim.lr_scheduler.ExponentialLR: after `last_epoch` steps each group's lr is its initial lr times gamma ** last_epoch, computed in float32.
@@ -13106,7 +13106,7 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The epochs stepped (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value gamma() { return param_attribute("gamma"); }  ///< gamma: As constructed. The construction value (get_params()["gamma"]: the record, no fitted read).
+    Value gamma() { return param_attribute("gamma"); }  ///< gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["gamma"]: the record, no fitted read).
 };
 
 /// The one-cycle learning rate, as torch.optim.lr_scheduler.OneCycleLR: from max_lr / div_factor up to max_lr over pct_start of total_steps, then down to the initial rate / final_div_factor (three_phase: back to the initial rate first), each value the float32 nearest the exact one; with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycles inversely between max_momentum and base_momentum. Stepping past total_steps is refused.
@@ -13145,7 +13145,7 @@ public:
         return *this;
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and total_steps. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its settings (a text choice as the number `anneal_linear`). `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
@@ -13166,13 +13166,13 @@ public:
     std::int64_t total_steps() { return integer_attribute("total_steps"); }  ///< total_steps: Steps of the cycle.
     std::string anneal_strategy() { return text_attribute("anneal_strategy"); }  ///< anneal_strategy: 'cos' or 'linear'.
     bool three_phase() { return flag_attribute("three_phase"); }  ///< three_phase: As given.
-    Value max_lr() { return param_attribute("max_lr"); }  ///< max_lr: As constructed. The construction value (get_params()["max_lr"]: the record, no fitted read).
-    Value pct_start() { return param_attribute("pct_start"); }  ///< pct_start: As constructed. The construction value (get_params()["pct_start"]: the record, no fitted read).
-    Value div_factor() { return param_attribute("div_factor"); }  ///< div_factor: As constructed. The construction value (get_params()["div_factor"]: the record, no fitted read).
-    Value final_div_factor() { return param_attribute("final_div_factor"); }  ///< final_div_factor: As constructed. The construction value (get_params()["final_div_factor"]: the record, no fitted read).
-    Value cycle_momentum() { return param_attribute("cycle_momentum"); }  ///< cycle_momentum: As constructed. The construction value (get_params()["cycle_momentum"]: the record, no fitted read).
-    Value base_momentum() { return param_attribute("base_momentum"); }  ///< base_momentum: As constructed. The construction value (get_params()["base_momentum"]: the record, no fitted read).
-    Value max_momentum() { return param_attribute("max_momentum"); }  ///< max_momentum: As constructed. The construction value (get_params()["max_momentum"]: the record, no fitted read).
+    Value max_lr() { return param_attribute("max_lr"); }  ///< max_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["max_lr"]: the record, no fitted read).
+    Value pct_start() { return param_attribute("pct_start"); }  ///< pct_start: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["pct_start"]: the record, no fitted read).
+    Value div_factor() { return param_attribute("div_factor"); }  ///< div_factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["div_factor"]: the record, no fitted read).
+    Value final_div_factor() { return param_attribute("final_div_factor"); }  ///< final_div_factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["final_div_factor"]: the record, no fitted read).
+    Value cycle_momentum() { return param_attribute("cycle_momentum"); }  ///< cycle_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["cycle_momentum"]: the record, no fitted read).
+    Value base_momentum() { return param_attribute("base_momentum"); }  ///< base_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["base_momentum"]: the record, no fitted read).
+    Value max_momentum() { return param_attribute("max_momentum"); }  ///< max_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["max_momentum"]: the record, no fitted read).
 };
 
 /// Each parameter group's learning rate after a linear warmup from 0 over warmup_steps one-based steps, as the float32 nearest the exact value: Hugging Face's constant_with_warmup schedule (get_constant_schedule_with_warmup(optimizer, num_warmup_steps)), the rate the optimizer's.
@@ -13200,8 +13200,8 @@ public:
         return *this;
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -13218,7 +13218,7 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The steps taken (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value warmup_steps() { return param_attribute("warmup_steps"); }  ///< warmup_steps: As constructed. The construction value (get_params()["warmup_steps"]: the record, no fitted read).
+    Value warmup_steps() { return param_attribute("warmup_steps"); }  ///< warmup_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["warmup_steps"]: the record, no fitted read).
 };
 
 /// A linear warmup of each parameter group's learning rate over warmup_steps, then a linear decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_linear_schedule_with_warmup(optimizer, num_warmup_steps, num_training_steps), the peak rate the optimizer's.
@@ -13248,8 +13248,8 @@ public:
         return *this;
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -13266,9 +13266,9 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The steps taken (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial (peak) learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value warmup_steps() { return param_attribute("warmup_steps"); }  ///< warmup_steps: As constructed. The construction value (get_params()["warmup_steps"]: the record, no fitted read).
-    Value total_steps() { return param_attribute("total_steps"); }  ///< total_steps: As constructed. The construction value (get_params()["total_steps"]: the record, no fitted read).
-    Value min_lr() { return param_attribute("min_lr"); }  ///< min_lr: As constructed. The construction value (get_params()["min_lr"]: the record, no fitted read).
+    Value warmup_steps() { return param_attribute("warmup_steps"); }  ///< warmup_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["warmup_steps"]: the record, no fitted read).
+    Value total_steps() { return param_attribute("total_steps"); }  ///< total_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["total_steps"]: the record, no fitted read).
+    Value min_lr() { return param_attribute("min_lr"); }  ///< min_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["min_lr"]: the record, no fitted read).
 };
 
 /// A linear warmup of each parameter group's learning rate over warmup_steps, then a cosine decay to min_lr at total_steps (None: no decay), as the float32 nearest the exact value of one-based step t: Hugging Face's get_cosine_schedule_with_warmup, the peak rate the optimizer's.
@@ -13298,8 +13298,8 @@ public:
         return *this;
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -13316,9 +13316,9 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The steps taken (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial (peak) learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value warmup_steps() { return param_attribute("warmup_steps"); }  ///< warmup_steps: As constructed. The construction value (get_params()["warmup_steps"]: the record, no fitted read).
-    Value total_steps() { return param_attribute("total_steps"); }  ///< total_steps: As constructed. The construction value (get_params()["total_steps"]: the record, no fitted read).
-    Value min_lr() { return param_attribute("min_lr"); }  ///< min_lr: As constructed. The construction value (get_params()["min_lr"]: the record, no fitted read).
+    Value warmup_steps() { return param_attribute("warmup_steps"); }  ///< warmup_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["warmup_steps"]: the record, no fitted read).
+    Value total_steps() { return param_attribute("total_steps"); }  ///< total_steps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["total_steps"]: the record, no fitted read).
+    Value min_lr() { return param_attribute("min_lr"); }  ///< min_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["min_lr"]: the record, no fitted read).
 };
 
 /// scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.
@@ -21876,7 +21876,7 @@ public:
         return *this;
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, milestones and gamma. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
@@ -21890,7 +21890,7 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The epochs stepped (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value gamma() { return param_attribute("gamma"); }  ///< gamma: As constructed. The construction value (get_params()["gamma"]: the record, no fitted read).
+    Value gamma() { return param_attribute("gamma"); }  ///< gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["gamma"]: the record, no fitted read).
 };
 
 /// The cosine annealing eta_min + (lr - eta_min) (1 + cos(pi epoch / T_max)) / 2 of each parameter group's initial lr, as torch.optim.lr_scheduler.CosineAnnealingLR's closed form (float32).
@@ -21933,8 +21933,8 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The epochs stepped (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value T_max() { return param_attribute("T_max"); }  ///< T_max: As constructed. The construction value (get_params()["T_max"]: the record, no fitted read).
-    Value eta_min() { return param_attribute("eta_min"); }  ///< eta_min: As constructed. The construction value (get_params()["eta_min"]: the record, no fitted read).
+    Value T_max() { return param_attribute("T_max"); }  ///< T_max: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["T_max"]: the record, no fitted read).
+    Value eta_min() { return param_attribute("eta_min"); }  ///< eta_min: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["eta_min"]: the record, no fitted read).
 };
 
 /// Cosine annealing of each parameter group's initial lr restarted every T_0 epochs (each cycle T_mult times longer), as torch.optim.lr_scheduler.CosineAnnealingWarmRestarts at whole epochs (float32).
@@ -21978,9 +21978,9 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The epochs stepped (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value T_0() { return param_attribute("T_0"); }  ///< T_0: As constructed. The construction value (get_params()["T_0"]: the record, no fitted read).
-    Value T_mult() { return param_attribute("T_mult"); }  ///< T_mult: As constructed. The construction value (get_params()["T_mult"]: the record, no fitted read).
-    Value eta_min() { return param_attribute("eta_min"); }  ///< eta_min: As constructed. The construction value (get_params()["eta_min"]: the record, no fitted read).
+    Value T_0() { return param_attribute("T_0"); }  ///< T_0: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["T_0"]: the record, no fitted read).
+    Value T_mult() { return param_attribute("T_mult"); }  ///< T_mult: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["T_mult"]: the record, no fitted read).
+    Value eta_min() { return param_attribute("eta_min"); }  ///< eta_min: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["eta_min"]: the record, no fitted read).
 };
 
 /// Reduces each parameter group's learning rate by factor when the metric given to `step(metrics)` has not improved for patience epochs, as torch.optim.lr_scheduler.ReduceLROnPlateau, with its mode ('min', 'max'), threshold_mode ('rel', 'abs'), cooldown, min_lr and eps. Sequential.configure trains with mode 'min', threshold_mode 'rel' and eps 1e-8 (PyTorch's defaults) on the epoch's loss.
@@ -22014,7 +22014,7 @@ public:
         return *this;
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates after the last step (or at construction), one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the settings (the text choices as the numbers `mode_max` and `threshold_abs`). `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     /// Restore a state that `state_dict` returned: the counters, best metric and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
@@ -22027,13 +22027,13 @@ public:
     }
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The epochs stepped (0 after construction).
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule reduces. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value mode() { return param_attribute("mode"); }  ///< mode: As constructed. The construction value (get_params()["mode"]: the record, no fitted read).
-    Value factor() { return param_attribute("factor"); }  ///< factor: As constructed. The construction value (get_params()["factor"]: the record, no fitted read).
-    Value patience() { return param_attribute("patience"); }  ///< patience: As constructed. The construction value (get_params()["patience"]: the record, no fitted read).
-    Value threshold() { return param_attribute("threshold"); }  ///< threshold: As constructed. The construction value (get_params()["threshold"]: the record, no fitted read).
-    Value threshold_mode() { return param_attribute("threshold_mode"); }  ///< threshold_mode: As constructed. The construction value (get_params()["threshold_mode"]: the record, no fitted read).
-    Value cooldown() { return param_attribute("cooldown"); }  ///< cooldown: As constructed. The construction value (get_params()["cooldown"]: the record, no fitted read).
-    Value eps() { return param_attribute("eps"); }  ///< eps: As constructed. The construction value (get_params()["eps"]: the record, no fitted read).
+    Value mode() { return param_attribute("mode"); }  ///< mode: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["mode"]: the record, no fitted read).
+    Value factor() { return param_attribute("factor"); }  ///< factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["factor"]: the record, no fitted read).
+    Value patience() { return param_attribute("patience"); }  ///< patience: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["patience"]: the record, no fitted read).
+    Value threshold() { return param_attribute("threshold"); }  ///< threshold: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["threshold"]: the record, no fitted read).
+    Value threshold_mode() { return param_attribute("threshold_mode"); }  ///< threshold_mode: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["threshold_mode"]: the record, no fitted read).
+    Value cooldown() { return param_attribute("cooldown"); }  ///< cooldown: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["cooldown"]: the record, no fitted read).
+    Value eps() { return param_attribute("eps"); }  ///< eps: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["eps"]: the record, no fitted read).
 };
 
 /// Each parameter group's initial lr multiplied by a factor going linearly from start_factor to end_factor over total_iters epochs, as torch.optim.lr_scheduler.LinearLR's closed form (float32).
@@ -22077,9 +22077,9 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The epochs stepped (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value start_factor() { return param_attribute("start_factor"); }  ///< start_factor: As constructed. The construction value (get_params()["start_factor"]: the record, no fitted read).
-    Value end_factor() { return param_attribute("end_factor"); }  ///< end_factor: As constructed. The construction value (get_params()["end_factor"]: the record, no fitted read).
-    Value total_iters() { return param_attribute("total_iters"); }  ///< total_iters: As constructed. The construction value (get_params()["total_iters"]: the record, no fitted read).
+    Value start_factor() { return param_attribute("start_factor"); }  ///< start_factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["start_factor"]: the record, no fitted read).
+    Value end_factor() { return param_attribute("end_factor"); }  ///< end_factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["end_factor"]: the record, no fitted read).
+    Value total_iters() { return param_attribute("total_iters"); }  ///< total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["total_iters"]: the record, no fitted read).
 };
 
 /// Each parameter group's initial lr decayed by (1 - min(epoch, total_iters) / total_iters) ** power, as torch.optim.lr_scheduler.PolynomialLR's closed form (float32).
@@ -22122,8 +22122,8 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The epochs stepped (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value total_iters() { return param_attribute("total_iters"); }  ///< total_iters: As constructed. The construction value (get_params()["total_iters"]: the record, no fitted read).
-    Value power() { return param_attribute("power"); }  ///< power: As constructed. The construction value (get_params()["power"]: the record, no fitted read).
+    Value total_iters() { return param_attribute("total_iters"); }  ///< total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["total_iters"]: the record, no fitted read).
+    Value power() { return param_attribute("power"); }  ///< power: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["power"]: the record, no fitted read).
 };
 
 /// Each parameter group's learning rate cycling between base_lr and max_lr every step_size_up + step_size_down optimizer steps, as torch.optim.lr_scheduler.CyclicLR (float32), with cycle_momentum (the default) the optimizer's momentum (SGD, RMSprop) or betas[0] (Adam, AdamW) cycling inversely between max_momentum and base_momentum. base_lr None: the optimizer's lr.
@@ -22161,7 +22161,7 @@ public:
         return *this;
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
-    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
+    Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size, step_ratio and its other settings (the mode as its position, `mode_index`). `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
     /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
@@ -22175,10 +22175,10 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The steps taken (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's lower rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value max_lr() { return param_attribute("max_lr"); }  ///< max_lr: As constructed. The construction value (get_params()["max_lr"]: the record, no fitted read).
-    Value mode() { return param_attribute("mode"); }  ///< mode: As constructed. The construction value (get_params()["mode"]: the record, no fitted read).
-    Value gamma() { return param_attribute("gamma"); }  ///< gamma: As constructed. The construction value (get_params()["gamma"]: the record, no fitted read).
-    Value cycle_momentum() { return param_attribute("cycle_momentum"); }  ///< cycle_momentum: As constructed. The construction value (get_params()["cycle_momentum"]: the record, no fitted read).
+    Value max_lr() { return param_attribute("max_lr"); }  ///< max_lr: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["max_lr"]: the record, no fitted read).
+    Value mode() { return param_attribute("mode"); }  ///< mode: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["mode"]: the record, no fitted read).
+    Value gamma() { return param_attribute("gamma"); }  ///< gamma: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["gamma"]: the record, no fitted read).
+    Value cycle_momentum() { return param_attribute("cycle_momentum"); }  ///< cycle_momentum: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["cycle_momentum"]: the record, no fitted read).
 };
 
 /// Each parameter group's initial lr multiplied by factor for the first total_iters epochs, then the initial lr, as torch.optim.lr_scheduler.ConstantLR's closed form (float32).
@@ -22221,8 +22221,8 @@ public:
     std::int64_t last_epoch() { return integer_attribute("last_epoch"); }  ///< last_epoch: The epochs stepped (0 after construction).
     template <class T = double> Matrix<T> base_lrs() { return attribute<T>("base_lrs"); }  ///< base_lrs: Each parameter group's initial learning rate.
     std::optional<Estimator> optimizer() { return estimator_attribute("optimizer"); }  ///< optimizer: The optimizer this schedule steps. A new model of its own class that the caller owns; std::nullopt when Python holds None.
-    Value factor() { return param_attribute("factor"); }  ///< factor: As constructed. The construction value (get_params()["factor"]: the record, no fitted read).
-    Value total_iters() { return param_attribute("total_iters"); }  ///< total_iters: As constructed. The construction value (get_params()["total_iters"]: the record, no fitted read).
+    Value factor() { return param_attribute("factor"); }  ///< factor: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["factor"]: the record, no fitted read).
+    Value total_iters() { return param_attribute("total_iters"); }  ///< total_iters: The setting the schedule uses: as constructed, assigned or loaded. The construction value (get_params()["total_iters"]: the record, no fitted read).
 };
 
 /// Runs its schedules one after another, switching at the milestone epochs, as torch.optim.lr_scheduler.SequentialLR: before milestones[0] the first schedule, from milestones[i - 1] the i-th, each restarted at its epoch 0 at its milestone.

@@ -2566,7 +2566,7 @@ structure Params where
   growPolicy : Arg := .unset
   /-- The Lossguide leaf budget (CatBoost's default 31, cap 65536). Default: `none`. -/
   maxLeaves : Arg := .unset
-  /-- A leaf with at most this many rows is terminal. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Default: `1`. -/
+  /-- A leaf with fewer than this many rows is not split, as CatBoost's parameter reference states it. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Default: `1`. -/
   minDataInLeaf : Arg := .unset
   /-- Strict lower bound on a split's improvement in the selected score. Default: `none`. -/
   minSplitGain : Arg := .unset

@@ -18,8 +18,8 @@ classdef ConstantLR < mojolearn.Model
         last_epoch  % The epochs stepped (0 after construction).
         base_lrs  % Each parameter group's initial learning rate.
         optimizer  % The optimizer this schedule steps.
-        factor  % As constructed.
-        total_iters  % As constructed.
+        factor  % The setting the schedule uses: as constructed, assigned or loaded.
+        total_iters  % The setting the schedule uses: as constructed, assigned or loaded.
     end
 
     methods

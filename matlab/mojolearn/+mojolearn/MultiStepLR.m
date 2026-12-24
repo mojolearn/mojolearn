@@ -18,7 +18,7 @@ classdef MultiStepLR < mojolearn.Model
         last_epoch  % The epochs stepped (0 after construction).
         base_lrs  % Each parameter group's initial learning rate.
         optimizer  % The optimizer this schedule steps.
-        gamma  % As constructed.
+        gamma  % The setting the schedule uses: as constructed, assigned or loaded.
     end
 
     methods
@@ -56,7 +56,7 @@ classdef MultiStepLR < mojolearn.Model
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict. The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma. `load_state_dict` restores it.
+            %STATE_DICT  The Python method state_dict. The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, milestones and gamma. `load_state_dict` restores it.
             %   Returns state: The schedule's state dict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end

@@ -22,13 +22,13 @@ classdef ReduceLROnPlateau < mojolearn.Model
     properties (Dependent)
         last_epoch  % The epochs stepped (0 after construction).
         optimizer  % The optimizer this schedule reduces.
-        mode  % As constructed.
-        factor  % As constructed.
-        patience  % As constructed.
-        threshold  % As constructed.
-        threshold_mode  % As constructed.
-        cooldown  % As constructed.
-        eps  % As constructed.
+        mode  % The setting the schedule uses: as constructed, assigned or loaded.
+        factor  % The setting the schedule uses: as constructed, assigned or loaded.
+        patience  % The setting the schedule uses: as constructed, assigned or loaded.
+        threshold  % The setting the schedule uses: as constructed, assigned or loaded.
+        threshold_mode  % The setting the schedule uses: as constructed, assigned or loaded.
+        cooldown  % The setting the schedule uses: as constructed, assigned or loaded.
+        eps  % The setting the schedule uses: as constructed, assigned or loaded.
     end
 
     methods
@@ -86,7 +86,7 @@ classdef ReduceLROnPlateau < mojolearn.Model
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict. The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it.
+            %STATE_DICT  The Python method state_dict. The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the settings (the text choices as the numbers `mode_max` and `threshold_abs`). `load_state_dict` restores it.
             %   Returns state: The schedule's state dict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end

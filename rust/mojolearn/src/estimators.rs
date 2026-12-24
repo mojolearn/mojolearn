@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 870282592211475709;
+pub const SCHEMA_HASH: i64 = 20979126325428978;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -6401,7 +6401,7 @@ impl GradientBoostingBuilder {
         #[doc = " Which permutation estimates the CTRs. Python default: `None`."] ctr_estimation_permutation_id(Option<i64>) c"ctr_estimation_permutation_id" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " None chooses SymmetricTree, or Depthwise when a split constraint is set. Python default: `None`."] grow_policy(Option<&str>) c"grow_policy" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " The Lossguide leaf budget (CatBoost's default 31, cap 65536). Python default: `None`."] max_leaves(Option<i64>) c"max_leaves" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " A leaf with at most this many rows is terminal. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Python default: `1`."] min_data_in_leaf(i64) c"min_data_in_leaf" => |value| Value::Int(value);
+        #[doc = " A leaf with fewer than this many rows is not split, as CatBoost's parameter reference states it. With bootstrap_type 'Bernoulli' or 'Poisson' the rows are those its tree drew, as in CatBoost's GPU training. Python default: `1`."] min_data_in_leaf(i64) c"min_data_in_leaf" => |value| Value::Int(value);
         #[doc = " Strict lower bound on a split's improvement in the selected score. Python default: `None`."] min_split_gain(Option<f64>) c"min_split_gain" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Minimum weighted Hessian sum in each candidate child under a Newton score (NewtonL2, NewtonCosine); under a first-order score (Cosine, L2) the minimum summed sample weight, the row count when the rows are unweighted. Depthwise and Lossguide only. Python default: `None`."] min_child_hessian(Option<f64>) c"min_child_hessian" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Per-tree numeric feature subsampling in (0, 1]. Python default: `1.0`."] feature_fraction(f64) c"feature_fraction" => |value| Value::Float(value);
@@ -20565,8 +20565,8 @@ impl StepLR {
         #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro step_size() -> ParamValue = get_param("step_size");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro step_size() -> ParamValue = get_param("step_size");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
     }
 
     crate::runtime::estimator_members!("StepLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -20653,7 +20653,7 @@ impl ExponentialLR {
         #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
     }
 
     crate::runtime::estimator_members!("ExponentialLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -20712,7 +20712,7 @@ impl OneCycleLR {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_ONECYCLELR__GET_LAST_LR.get()?, View::none(), None, None);
     }
 
-    /// The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and total_steps. `load_state_dict` restores it.
+    /// The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its settings (a text choice as the number `anneal_linear`). `load_state_dict` restores it.
     ///
     /// Its outputs:
     /// - `state`: The schedule's state dict.
@@ -20754,13 +20754,13 @@ impl OneCycleLR {
         #[doc = " Steps of the cycle (`scalar`, I64)."] ro total_steps() -> i64 = attribute_i64(c"total_steps");
         #[doc = " 'cos' or 'linear' (`scalar`, text)."] ro anneal_strategy() -> Vec<String> = attribute_text(c"anneal_strategy");
         #[doc = " As given (`scalar`, BOOL)."] ro three_phase() -> bool = attribute_bool(c"three_phase");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro max_lr() -> ParamValue = get_param("max_lr");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro pct_start() -> ParamValue = get_param("pct_start");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro div_factor() -> ParamValue = get_param("div_factor");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro final_div_factor() -> ParamValue = get_param("final_div_factor");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro cycle_momentum() -> ParamValue = get_param("cycle_momentum");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro base_momentum() -> ParamValue = get_param("base_momentum");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro max_momentum() -> ParamValue = get_param("max_momentum");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro max_lr() -> ParamValue = get_param("max_lr");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro pct_start() -> ParamValue = get_param("pct_start");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro div_factor() -> ParamValue = get_param("div_factor");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro final_div_factor() -> ParamValue = get_param("final_div_factor");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro cycle_momentum() -> ParamValue = get_param("cycle_momentum");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro base_momentum() -> ParamValue = get_param("base_momentum");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro max_momentum() -> ParamValue = get_param("max_momentum");
     }
 
     crate::runtime::estimator_members!("OneCycleLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -20808,7 +20808,7 @@ impl ConstantWithWarmupLR {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_CONSTANTWITHWARMUPLR__GET_LAST_LR.get()?, View::none(), None, None);
     }
 
-    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.
     ///
     /// Its outputs:
     /// - `state`: The schedule's state dict.
@@ -20821,7 +20821,7 @@ impl ConstantWithWarmupLR {
         Ok(self.inner.call_admit(M_CONSTANTWITHWARMUPLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -20847,7 +20847,7 @@ impl ConstantWithWarmupLR {
         #[doc = " The steps taken (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro warmup_steps() -> ParamValue = get_param("warmup_steps");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro warmup_steps() -> ParamValue = get_param("warmup_steps");
     }
 
     crate::runtime::estimator_members!("ConstantWithWarmupLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -20897,7 +20897,7 @@ impl WarmupLinearLR {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_WARMUPLINEARLR__GET_LAST_LR.get()?, View::none(), None, None);
     }
 
-    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.
     ///
     /// Its outputs:
     /// - `state`: The schedule's state dict.
@@ -20910,7 +20910,7 @@ impl WarmupLinearLR {
         Ok(self.inner.call_admit(M_WARMUPLINEARLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -20936,9 +20936,9 @@ impl WarmupLinearLR {
         #[doc = " The steps taken (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial (peak) learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro warmup_steps() -> ParamValue = get_param("warmup_steps");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_steps() -> ParamValue = get_param("total_steps");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro min_lr() -> ParamValue = get_param("min_lr");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro warmup_steps() -> ParamValue = get_param("warmup_steps");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_steps() -> ParamValue = get_param("total_steps");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro min_lr() -> ParamValue = get_param("min_lr");
     }
 
     crate::runtime::estimator_members!("WarmupLinearLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -20988,7 +20988,7 @@ impl WarmupCosineLR {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_WARMUPCOSINELR__GET_LAST_LR.get()?, View::none(), None, None);
     }
 
-    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.
     ///
     /// Its outputs:
     /// - `state`: The schedule's state dict.
@@ -21001,7 +21001,7 @@ impl WarmupCosineLR {
         Ok(self.inner.call_admit(M_WARMUPCOSINELR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -21027,9 +21027,9 @@ impl WarmupCosineLR {
         #[doc = " The steps taken (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial (peak) learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro warmup_steps() -> ParamValue = get_param("warmup_steps");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_steps() -> ParamValue = get_param("total_steps");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro min_lr() -> ParamValue = get_param("min_lr");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro warmup_steps() -> ParamValue = get_param("warmup_steps");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_steps() -> ParamValue = get_param("total_steps");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro min_lr() -> ParamValue = get_param("min_lr");
     }
 
     crate::runtime::estimator_members!("WarmupCosineLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -29091,7 +29091,7 @@ impl GaussianHMMBuilder {
         #[doc = " Inverse-gamma prior on the variances (hmmlearn's MAP update). Python default: `0.01`."] covars_prior(f64) c"covars_prior" => |value| Value::Float(value);
         #[doc = " Weight of the inverse-gamma prior on the variances. Python default: `1`."] covars_weight(f64) c"covars_weight" => |value| Value::Float(value);
         #[doc = " Decoder used by predict and decode: 'viterbi' or 'map'. Python default: `'viterbi'`."] algorithm(&str) c"algorithm" => |value| Value::Text(value.to_owned());
-        #[doc = " Accepted for hmmlearn compatibility; the Gaussian initialization draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Seed of the drawn start and transition probabilities and of the k-means centres a fit begins from; None is the fixed seed 0, the same fit on every call. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " Largest number of Baum-Welch iterations. Python default: `10`."] n_iter(i64) c"n_iter" => |value| Value::Int(value);
         #[doc = " The fit stops when the log-likelihood gains less than this. Python default: `0.01`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for hmmlearn compatibility; nothing is printed and it does not change the result (the convergence history is in the monitor attributes after the fit). Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
@@ -36693,7 +36693,7 @@ impl MultiStepLR {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_MULTISTEPLR__GET_LAST_LR.get()?, View::none(), None, None);
     }
 
-    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma. `load_state_dict` restores it.
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, milestones and gamma. `load_state_dict` restores it.
     ///
     /// Its outputs:
     /// - `state`: The schedule's state dict.
@@ -36724,7 +36724,7 @@ impl MultiStepLR {
         #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
     }
 
     crate::runtime::estimator_members!("MultiStepLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -36800,8 +36800,8 @@ impl CosineAnnealingLR {
         #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro t_max() -> ParamValue = get_param("T_max");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eta_min() -> ParamValue = get_param("eta_min");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro t_max() -> ParamValue = get_param("T_max");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eta_min() -> ParamValue = get_param("eta_min");
     }
 
     crate::runtime::estimator_members!("CosineAnnealingLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -36878,9 +36878,9 @@ impl CosineAnnealingWarmRestarts {
         #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro t_0() -> ParamValue = get_param("T_0");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro t_mult() -> ParamValue = get_param("T_mult");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eta_min() -> ParamValue = get_param("eta_min");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro t_0() -> ParamValue = get_param("T_0");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro t_mult() -> ParamValue = get_param("T_mult");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eta_min() -> ParamValue = get_param("eta_min");
     }
 
     crate::runtime::estimator_members!("CosineAnnealingWarmRestarts", ["cpu", "gpu"], ["identical", "fast"]);
@@ -36930,7 +36930,7 @@ impl ReduceLROnPlateau {
         #[doc = " The learning rates after the last step (or at construction), one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_REDUCELRONPLATEAU__GET_LAST_LR.get()?, View::none(), None, None);
     }
 
-    /// The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it.
+    /// The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the settings (the text choices as the numbers `mode_max` and `threshold_abs`). `load_state_dict` restores it.
     ///
     /// Its outputs:
     /// - `state`: The schedule's state dict.
@@ -36960,13 +36960,13 @@ impl ReduceLROnPlateau {
     crate::runtime::members! {
         #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " The optimizer this schedule reduces (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro mode() -> ParamValue = get_param("mode");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro factor() -> ParamValue = get_param("factor");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro patience() -> ParamValue = get_param("patience");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro threshold() -> ParamValue = get_param("threshold");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro threshold_mode() -> ParamValue = get_param("threshold_mode");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro cooldown() -> ParamValue = get_param("cooldown");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eps() -> ParamValue = get_param("eps");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro mode() -> ParamValue = get_param("mode");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro factor() -> ParamValue = get_param("factor");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro patience() -> ParamValue = get_param("patience");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro threshold() -> ParamValue = get_param("threshold");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro threshold_mode() -> ParamValue = get_param("threshold_mode");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro cooldown() -> ParamValue = get_param("cooldown");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro eps() -> ParamValue = get_param("eps");
     }
 
     crate::runtime::estimator_members!("ReduceLROnPlateau", ["cpu", "gpu"], ["identical", "fast"]);
@@ -37043,9 +37043,9 @@ impl LinearLR {
         #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro start_factor() -> ParamValue = get_param("start_factor");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro end_factor() -> ParamValue = get_param("end_factor");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_iters() -> ParamValue = get_param("total_iters");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro start_factor() -> ParamValue = get_param("start_factor");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro end_factor() -> ParamValue = get_param("end_factor");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_iters() -> ParamValue = get_param("total_iters");
     }
 
     crate::runtime::estimator_members!("LinearLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -37121,8 +37121,8 @@ impl PolynomialLR {
         #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_iters() -> ParamValue = get_param("total_iters");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro power() -> ParamValue = get_param("power");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_iters() -> ParamValue = get_param("total_iters");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro power() -> ParamValue = get_param("power");
     }
 
     crate::runtime::estimator_members!("PolynomialLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -37176,7 +37176,7 @@ impl CyclicLR {
         #[doc = " The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.\n\n Its outputs:\n - `lrs`: Each group's learning rate.\n\n `get_last_lr` of the Python class: no input -> its named outputs ([`Outputs`]: `lrs`)."] ro get_last_lr() -> Outputs = call_result(M_CYCLICLR__GET_LAST_LR.get()?, View::none(), None, None);
     }
 
-    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it.
+    /// The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size, step_ratio and its other settings (the mode as its position, `mode_index`). `load_state_dict` restores it.
     ///
     /// Its outputs:
     /// - `state`: The schedule's state dict.
@@ -37207,10 +37207,10 @@ impl CyclicLR {
         #[doc = " The steps taken (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's lower rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro max_lr() -> ParamValue = get_param("max_lr");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro mode() -> ParamValue = get_param("mode");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro cycle_momentum() -> ParamValue = get_param("cycle_momentum");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro max_lr() -> ParamValue = get_param("max_lr");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro mode() -> ParamValue = get_param("mode");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro gamma() -> ParamValue = get_param("gamma");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro cycle_momentum() -> ParamValue = get_param("cycle_momentum");
     }
 
     crate::runtime::estimator_members!("CyclicLR", ["cpu", "gpu"], ["identical", "fast"]);
@@ -37286,8 +37286,8 @@ impl ConstantLR {
         #[doc = " The epochs stepped (0 after construction) (`scalar`, I64)."] ro last_epoch() -> i64 = attribute_i64(c"last_epoch");
         #[doc = " Each parameter group's initial learning rate (`[n]`, F64)."] ro base_lrs() -> Matrix<f64> = attribute_matrix(c"base_lrs");
         #[doc = " The optimizer this schedule steps (`scalar`, ESTIMATOR)."] ro optimizer() -> f64 = attribute_f64(c"optimizer");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro factor() -> ParamValue = get_param("factor");
-        #[doc = " As constructed (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_iters() -> ParamValue = get_param("total_iters");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro factor() -> ParamValue = get_param("factor");
+        #[doc = " The setting the schedule uses: as constructed, assigned or loaded (`scalar`, None).\n\n The construction value (the record: `get_param`), no fitted read."] ro total_iters() -> ParamValue = get_param("total_iters");
     }
 
     crate::runtime::estimator_members!("ConstantLR", ["cpu", "gpu"], ["identical", "fast"]);

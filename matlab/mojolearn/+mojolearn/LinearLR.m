@@ -19,9 +19,9 @@ classdef LinearLR < mojolearn.Model
         last_epoch  % The epochs stepped (0 after construction).
         base_lrs  % Each parameter group's initial learning rate.
         optimizer  % The optimizer this schedule steps.
-        start_factor  % As constructed.
-        end_factor  % As constructed.
-        total_iters  % As constructed.
+        start_factor  % The setting the schedule uses: as constructed, assigned or loaded.
+        end_factor  % The setting the schedule uses: as constructed, assigned or loaded.
+        total_iters  % The setting the schedule uses: as constructed, assigned or loaded.
     end
 
     methods

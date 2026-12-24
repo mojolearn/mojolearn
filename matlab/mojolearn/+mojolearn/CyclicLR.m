@@ -27,10 +27,10 @@ classdef CyclicLR < mojolearn.Model
         last_epoch  % The steps taken (0 after construction).
         base_lrs  % Each parameter group's lower rate.
         optimizer  % The optimizer this schedule steps.
-        max_lr  % As constructed.
-        mode  % As constructed.
-        gamma  % As constructed.
-        cycle_momentum  % As constructed.
+        max_lr  % The setting the schedule uses: as constructed, assigned or loaded.
+        mode  % The setting the schedule uses: as constructed, assigned or loaded.
+        gamma  % The setting the schedule uses: as constructed, assigned or loaded.
+        cycle_momentum  % The setting the schedule uses: as constructed, assigned or loaded.
     end
 
     methods
@@ -79,7 +79,7 @@ classdef CyclicLR < mojolearn.Model
         end
 
         function varargout = state_dict(obj, varargin)
-            %STATE_DICT  The Python method state_dict. The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it.
+            %STATE_DICT  The Python method state_dict. The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size, step_ratio and its other settings (the mode as its position, `mode_index`). `load_state_dict` restores it.
             %   Returns state: The schedule's state dict.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('state_dict', varargin{:});
         end

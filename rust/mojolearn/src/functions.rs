@@ -278,6 +278,9 @@ pub type ScorecardKSResult = crate::Outputs;
 /// Python's `LogitInferenceResults`: the outputs of `logistic_inference` by name.
 pub type LogitInferenceResults = crate::Outputs;
 
+/// Python's `SuperLU`: the outputs of `sparse.linalg.splu` by name.
+pub type SuperLU = crate::Outputs;
+
 /// Python's `ConvexHullResult`: the outputs of `spatial.ConvexHull` by name.
 pub type ConvexHullResult = crate::Outputs;
 
@@ -13055,7 +13058,7 @@ pub mod sparse {
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
-        /// Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u, through one exponential of the augmented matrix). A is a dense (n, n) matrix with n at most 16, or a stack (b, n, n) with B (b, n). Differences from SciPy: A is dense (SciPy also takes a sparse matrix); the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
+        /// Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply), without forming the exponential, at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u). A is a CSR, CSC or COO matrix or a dense (n, n) array, with B (n,) or (n, k), or a dense stack (b, n, n) with B (b, n). A small dense matrix with a vector goes through one Pade exponential; a sparse one, an order above 16 or a matrix B through a truncated Taylor series in float64 arithmetic. Differences from SciPy: the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
         ///
         /// Its outputs: `values` (data). Optional arguments through [`ExpmMultiply`].
         pub fn expm_multiply<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> ExpmMultiply<'a> {
@@ -13148,6 +13151,662 @@ pub mod sparse {
         }
 
         static F_EXPM_MULTIPLY: FunctionCell = FunctionCell::new(c"sparse.linalg.expm_multiply");
+
+        /// Solve A x = b for a sparse square A by a sparse LU factorization with partial pivoting (scipy.sparse.linalg.spsolve). A is a CSR, CSC or COO matrix or a dense array. A vector b, (N,) or (N, 1), gives x of shape (N,); a dense (N, K) b gives a dense (N, K) x; a sparse (N, K) b with K other than 1 gives x as a CSR matrix of its nonzeros. The columns are ordered to keep the factors sparse (permc_spec), a step that reads A's structure on the host; the factorization and the solves run on the device, block by block up the elimination tree, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. A singular A gives an x of NaN with the warning 'Matrix is exactly singular'; with a sparse (N, K) b it raises RuntimeError, 'Factor is exactly singular'. An infinity or NaN is refused with ValueError. Raises ValueError when A is not square or b has another number of rows. Example: spsolve([[3, 2, 0], [1, -1, 0], [0, 5, 1]], [2, -1, 2]) is [0, 1, -3].
+        ///
+        /// Its outputs: `x` (data). Optional arguments through [`Spsolve`].
+        pub fn spsolve<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> Spsolve<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            Spsolve { call }
+        }
+
+        /// The call of [`spsolve`]: its optional arguments, then [`Spsolve::call`].
+        #[must_use]
+        pub struct Spsolve<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Spsolve<'a> {
+            /// The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree (default `None`).
+            pub fn permc_spec(mut self, permc_spec: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"permc_spec", match permc_spec { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// SciPy's switch for another library, scikit-umfpack, which it uses only where that is installed; the factorization here is Mojolearn's own, so the value has nothing to switch (default `True`).
+            pub fn use_umfpack(mut self, use_umfpack: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"use_umfpack", Value::Bool(use_umfpack));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SPSOLVE)
+            }
+        }
+
+        static F_SPSOLVE: FunctionCell = FunctionCell::new(c"sparse.linalg.spsolve");
+
+        /// Sparse LU factorization with partial pivoting of a square A (scipy.sparse.linalg.splu): Pr A Pc = L U. Returns a SuperLU result with L (lower triangular, its unit diagonal stored) and U (upper triangular) as CSR matrices, perm_r and perm_c (row i of A is row perm_r[i] of L U, column j its column perm_c[j]), shape and nnz (the entries of L and U together), and execution, which says where the work was done. splu_solve solves with it: its L and U go to splu_solve and spsolve_triangular as they are. The pivot of a column is its largest entry, or the diagonal one when that is at least diag_pivot_thresh times as large; of equal ones the lowest row of A. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the column ordering reads A's structure on the host. L and U are float32 when A is, else float64. Differences from SciPy: L and U are CSR, options is refused, an infinity or NaN is refused with ValueError. Raises RuntimeError for a singular A, 'Factor is exactly singular', and ValueError for one that is not square. Example: splu([[4, 1], [2, 3]], permc_spec='NATURAL') has L = [[1, 0], [0.5, 1]] and U = [[4, 1], [0, 2.5]].
+        ///
+        /// Its outputs: `L` (data), `U` (data), `perm_r` (data), `perm_c` (data), `shape` (data), `nnz` (data), `execution` (data). Optional arguments through [`Splu`].
+        pub fn splu<'a>(a: impl Into<ArrayRef<'a>>) -> Splu<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Splu { call }
+        }
+
+        /// The call of [`splu`]: its optional arguments, then [`Splu::call`].
+        #[must_use]
+        pub struct Splu<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Splu<'a> {
+            /// The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree (default `None`).
+            pub fn permc_spec(mut self, permc_spec: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"permc_spec", match permc_spec { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero (default `None`).
+            pub fn diag_pivot_thresh(mut self, diag_pivot_thresh: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"diag_pivot_thresh", match diag_pivot_thresh { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// A subtree of the elimination tree of at most this many columns is eliminated as one dense block (None: 8). It changes the speed, and no pivot (default `None`).
+            pub fn relax(mut self, relax: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"relax", match relax { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// How many columns of a large block are eliminated together (None: 32). It changes the speed and no bit of the answer (default `None`).
+            pub fn panel_size(mut self, panel_size: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"panel_size", match panel_size { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SPLU)
+            }
+        }
+
+        static F_SPLU: FunctionCell = FunctionCell::new(c"sparse.linalg.splu");
+
+        /// Incomplete sparse LU factorization of a square A (scipy.sparse.linalg.spilu): splu with small entries left out, an approximate inverse for preconditioning. Returns the SuperLU result splu returns; splu_solve applies it. drop_rule says what is dropped once a column is finished: 'basic' a multiplier below drop_tol and an entry of U below drop_tol times the largest entry of its column of A; 'area' (or 'prows' or 'column') then all but the largest entries, so that L and U hold, beside their diagonals, at most fill_factor times A's entries, which bounds the working storage too: a column's fill is never stored. A drop_rule with none of these words bounds nothing, and a warning says so when the factors hold more. The columns are taken level by level of the elimination tree, those of a level at once on the device, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the words of drop_rule are SciPy's and what each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped by groups, so the entries kept can differ from SciPy's; L and U are CSR; options is refused. Raises RuntimeError when a pivot is zero, 'Factor is exactly singular', and ValueError for an A that is not square or a drop_rule with another word. Example: spilu([[4, 1], [0.0004, 2]], drop_tol=0.01, permc_spec='NATURAL') has L = [[1, 0], [0, 1]] and U = [[4, 1], [0, 2]].
+        ///
+        /// Its outputs: `L` (data), `U` (data), `perm_r` (data), `perm_c` (data), `shape` (data), `nnz` (data), `execution` (data). Optional arguments through [`Spilu`].
+        pub fn spilu<'a>(a: impl Into<ArrayRef<'a>>) -> Spilu<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Spilu { call }
+        }
+
+        /// The call of [`spilu`]: its optional arguments, then [`Spilu::call`].
+        #[must_use]
+        pub struct Spilu<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Spilu<'a> {
+            /// The relative size below which an entry is dropped, 0 to 1 (None: 1e-4) (default `None`).
+            pub fn drop_tol(mut self, drop_tol: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"drop_tol", match drop_tol { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// The most entries L and U hold beside their diagonals, as a multiple of A's, at least 1 (None: 10). The drop rules 'prows', 'column', 'area' and 'secondary' apply it, and then it is never passed; without one of them a warning says when the factors hold more (default `None`).
+            pub fn fill_factor(mut self, fill_factor: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"fill_factor", match fill_factor { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// The rules' words between commas, in any order and case (None: 'basic,area'). 'basic': drop by drop_tol. What bounds a column's entries by fill_factor, the first given of 'prows' (every column alike), 'column' (by the column's own entries of A) and 'area' (by all of A's entries so far, less what L and U already hold); 'secondary' is all three. 'dynamic': the tolerance doubles while the factors hold more than 'area' allows. 'interp': the cut among a column's entries is interpolated between the largest and the least, not ranked; where that would keep more than the column's share, the rank cuts (default `None`).
+            pub fn drop_rule(mut self, drop_rule: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"drop_rule", match drop_rule { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// The order the columns are eliminated in, which decides the fill: 'NATURAL' as they are, 'MMD_ATA' and 'MMD_AT_PLUS_A' minimum degree on the graph of A^T A or of A^T + A, 'COLAMD' (None) column approximate minimum degree (default `None`).
+            pub fn permc_spec(mut self, permc_spec: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"permc_spec", match permc_spec { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// The diagonal entry is the pivot when its magnitude is at least this times the column's largest, 0 to 1. None is 1 for splu (partial pivoting) and 0.1 for spilu; 0 takes the diagonal unless it is zero (default `None`).
+            pub fn diag_pivot_thresh(mut self, diag_pivot_thresh: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"diag_pivot_thresh", match diag_pivot_thresh { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// SuperLU's grouping of columns for speed. An incomplete factorization here takes every column by itself, so the value changes nothing (default `None`).
+            pub fn relax(mut self, relax: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"relax", match relax { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// SuperLU's count of columns taken together for speed; as relax, the value changes nothing here (default `None`).
+            pub fn panel_size(mut self, panel_size: Option<i64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"panel_size", match panel_size { Some(v) => Value::Int(v), None => Value::None });
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SPILU)
+            }
+        }
+
+        static F_SPILU: FunctionCell = FunctionCell::new(c"sparse.linalg.spilu");
+
+        /// Factor a sparse square A once, for solving with it many times (scipy.sparse.linalg.factorized): splu(A) with its defaults. SciPy returns the solve method of that factorization, a function; the factorization itself is returned here, and splu_solve is its solve. The name is SciPy's second one for the operation. Raises as splu does. Example: lu = factorized([[4, 1], [2, 3]]) has lu.shape (2, 2).
+        ///
+        /// Its outputs: `L` (data), `U` (data), `perm_r` (data), `perm_c` (data), `shape` (data), `nnz` (data), `execution` (data). Optional arguments through [`Factorized`].
+        pub fn factorized<'a>(a: impl Into<ArrayRef<'a>>) -> Factorized<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Factorized { call }
+        }
+
+        /// The call of [`factorized`]: its optional arguments, then [`Factorized::call`].
+        #[must_use]
+        pub struct Factorized<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Factorized<'a> {
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_FACTORIZED)
+            }
+        }
+
+        static F_FACTORIZED: FunctionCell = FunctionCell::new(c"sparse.linalg.factorized");
+
+        /// Solve A x = rhs with the factors splu, spilu or factorized made (the solve method of scipy.sparse.linalg.SuperLU as a function, as linalg.lu_solve is for lu_factor). L, U, perm_r and perm_c are that result's fields. rhs is (N,) or (N, K); x has its shape. trans 'N' solves A x = rhs, 'T' and 'H' A^T x = rhs. The triangles are solved by levels of independent rows, in float64 arithmetic on every device, so the same bits come out on the CPU and on every GPU; x is float32 when L, U and rhs all are, float64 otherwise. Raises ValueError when a shape does not match, a permutation is not one or trans is another word, LinAlgError when L or U is not triangular or U has a zero on its diagonal. Example: with L = [[1, 0], [0.5, 1]], U = [[4, 1], [0, 2.5]] and both permutations [0, 1], splu_solve(L, U, [0, 1], [0, 1], [5, 5]) is [1, 1].
+        ///
+        /// Its outputs: `x` (data). Optional arguments through [`SpluSolve`].
+        pub fn splu_solve<'a>(l: impl Into<ArrayRef<'a>>, u: impl Into<ArrayRef<'a>>, perm_r: impl Into<ArrayRef<'a>>, perm_c: impl Into<ArrayRef<'a>>, rhs: impl Into<ArrayRef<'a>>) -> SpluSolve<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"L", l.into());
+            call.array(c"U", u.into());
+            call.array(c"perm_r", perm_r.into());
+            call.array(c"perm_c", perm_c.into());
+            call.array(c"rhs", rhs.into());
+            SpluSolve { call }
+        }
+
+        /// The call of [`splu_solve`]: its optional arguments, then [`SpluSolve::call`].
+        #[must_use]
+        pub struct SpluSolve<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> SpluSolve<'a> {
+            /// 'N': A x = rhs; 'T' and 'H' (the same for real matrices): A^T x = rhs (default `'N'`).
+            pub fn trans(mut self, trans: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"trans", Value::Text(trans.to_owned()));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SPLU_SOLVE)
+            }
+        }
+
+        static F_SPLU_SOLVE: FunctionCell = FunctionCell::new(c"sparse.linalg.splu_solve");
+
+        /// Solve A x = b for a sparse triangular A (scipy.sparse.linalg.spsolve_triangular). A is a CSR, CSC or COO matrix or a dense array; b is (M,) or (M, N), and x has its shape. lower says which triangle A is, unit_diagonal that its diagonal is all ones and is not read. The rows are solved by levels: every row whose unknowns are known, at once; the arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU. x is float32 when A and b both are, float64 otherwise. Raises LinAlgError for a zero on the diagonal, 'A is singular: zero entry on diagonal.', and for a nonzero in the other triangle (SciPy documents this one), ValueError when a shape does not match or for an infinity or NaN. Example: spsolve_triangular([[3, 0, 0], [1, -1, 0], [2, 0, 1]], [3, 0, 4]) is [1, 1, 2].
+        ///
+        /// Its outputs: `x` (data). Optional arguments through [`SpsolveTriangular`].
+        pub fn spsolve_triangular<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> SpsolveTriangular<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.array(c"b", b.into());
+            SpsolveTriangular { call }
+        }
+
+        /// The call of [`spsolve_triangular`]: its optional arguments, then [`SpsolveTriangular::call`].
+        #[must_use]
+        pub struct SpsolveTriangular<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> SpsolveTriangular<'a> {
+            /// A is lower triangular; False: upper (default `True`).
+            pub fn lower(mut self, lower: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"lower", Value::Bool(lower));
+                self
+            }
+
+            /// A hint for speed in SciPy: the value does not change the result, and A is never written (default `False`).
+            pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"overwrite_A", Value::Bool(overwrite_a));
+                self
+            }
+
+            /// A hint for speed in SciPy: the value does not change the result, and b is never written (default `False`).
+            pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"overwrite_b", Value::Bool(overwrite_b));
+                self
+            }
+
+            /// Take the diagonal of A as ones, whatever it holds (default `False`).
+            pub fn unit_diagonal(mut self, unit_diagonal: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"unit_diagonal", Value::Bool(unit_diagonal));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SPSOLVE_TRIANGULAR)
+            }
+        }
+
+        static F_SPSOLVE_TRIANGULAR: FunctionCell = FunctionCell::new(c"sparse.linalg.spsolve_triangular");
+
+        /// The inverse of a sparse square matrix, as a sparse matrix (scipy.sparse.linalg.inv): the solution of A X = I by spsolve's factorization. A is a CSR, CSC or COO matrix; the answer is the CSR matrix of the inverse's nonzeros, float32 when A is, else float64. The inverse of a sparse matrix is usually full: to solve a system, spsolve is faster and more exact. The same bits come out on the CPU and on every GPU. Raises TypeError for a dense A (linalg.inv takes it), RuntimeError for a singular one, 'Factor is exactly singular', ValueError for one that is not square. Example: the inverse of the CSR matrix [[1, 0], [1, 2]] is [[1, 0], [-0.5, 0.5]].
+        ///
+        /// Its outputs: `Ainv` (data). Optional arguments through [`Inv`].
+        pub fn inv<'a>(a: impl Into<ArrayRef<'a>>) -> Inv<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Inv { call }
+        }
+
+        /// The call of [`inv`]: its optional arguments, then [`Inv::call`].
+        #[must_use]
+        pub struct Inv<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Inv<'a> {
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_INV)
+            }
+        }
+
+        static F_INV: FunctionCell = FunctionCell::new(c"sparse.linalg.inv");
+
+        /// The matrix exponential of a sparse square matrix (scipy.sparse.linalg.expm), by scaling and squaring with a Pade approximant (Al-Mohy and Higham 2009). A sparse A gives a CSR matrix of the exponential's nonzeros by sparse products and a sparse LU throughout, in float64 arithmetic on every device; it is float32 when A is, else float64. The 1-norms that choose the degree and the scaling are exact below order 200 and estimated from there on, as in SciPy. The exponential of a connected matrix is full: for its product with a vector or a matrix, expm_multiply never forms it. A dense A gives a dense float32 array, by linalg.expm. The same bits come out on the CPU and on every GPU. Raises ValueError for an A that is not square, holds an infinity or NaN, or whose powers overflow. Example: expm([[0, 1], [0, 0]]) is [[1, 1], [0, 1]].
+        ///
+        /// Its outputs: `expm` (data). Optional arguments through [`Expm`].
+        pub fn expm<'a>(a: impl Into<ArrayRef<'a>>) -> Expm<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Expm { call }
+        }
+
+        /// The call of [`expm`]: its optional arguments, then [`Expm::call`].
+        #[must_use]
+        pub struct Expm<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Expm<'a> {
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_EXPM)
+            }
+        }
+
+        static F_EXPM: FunctionCell = FunctionCell::new(c"sparse.linalg.expm");
+
+        /// Norm of a sparse matrix (scipy.sparse.linalg.norm), over its stored entries. With axis None or a pair of axes a matrix norm: ord None or 'fro' the Frobenius norm, 1 and -1 the largest and smallest column sum of |x|, inf and -inf the largest and smallest row sum, 2 the largest singular value and -2 the smallest (SciPy does not serve -2), to float64's accuracy. With an int axis the vector norms along it: ord None or 2 sqrt(sum |x|^2), inf max |x|, -inf min |x|, 0 the count of nonzeros, 1 sum |x|, any other p (sum |x|^p)^(1/p). The entries a sparse matrix leaves out are zeros and count as such, so the least magnitude of a row with one is 0, and so is its norm of a negative order. The answer is float64, every sum taken in one fixed order in float64 arithmetic, so the same bits come out on the CPU and on every GPU. Raises TypeError for a dense x (linalg.norm takes it) and ValueError for an order or an axis that is not one of these. Example: the norm of the CSR matrix [[3, 0], [0, 4]] is 5.
+        ///
+        /// Its outputs: `n` (data). Optional arguments through [`Norm`].
+        pub fn norm<'a>(x: impl Into<ArrayRef<'a>>) -> Norm<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"x", x.into());
+            Norm { call }
+        }
+
+        /// The call of [`norm`]: its optional arguments, then [`Norm::call`].
+        #[must_use]
+        pub struct Norm<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Norm<'a> {
+            /// The order of the norm (default `None`).
+            pub fn ord(mut self, ord: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"ord", ord.into());
+                self
+            }
+
+            /// An axis (vector norms) or a pair of axes (a matrix norm); None is the pair (0, 1) (default `None`).
+            pub fn axis(mut self, axis: impl Into<Value>) -> Self {
+                let call = &mut self.call;
+                call.value(c"axis", axis.into());
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_NORM)
+            }
+        }
+
+        static F_NORM: FunctionCell = FunctionCell::new(c"sparse.linalg.norm");
+
+        /// A lower bound of the 1-norm (the largest column sum of magnitudes) of a square matrix (scipy.sparse.linalg.onenormest), by the block algorithm 2.4 of Higham and Tisseur (2000): a few products of A and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w), for which norm(w, 1) = est * norm(v, 1). An A of order at most t is answered exactly, as in SciPy. The first block's signs are a fixed function of their place, so a call gives the same bits every time and on every device (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix or a dense array: a LinearOperator is not taken. norm(A, 1) is the exact value. Raises ValueError when A is not square, t is below 1 or itmax below 2. Example: onenormest([[1, 0, 0], [5, 8, 2], [0, -1, 0]]) is 9.
+        ///
+        /// Its outputs: `est` (data), `v` (data), `w` (data). Optional arguments through [`Onenormest`].
+        pub fn onenormest<'a>(a: impl Into<ArrayRef<'a>>) -> Onenormest<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Onenormest { call }
+        }
+
+        /// The call of [`onenormest`]: its optional arguments, then [`Onenormest::call`].
+        #[must_use]
+        pub struct Onenormest<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Onenormest<'a> {
+            /// The vectors of a block: more give a better estimate and take longer (default `2`).
+            pub fn t(mut self, t: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"t", Value::Int(t));
+                self
+            }
+
+            /// The most iterations, at least 2 (default `5`).
+            pub fn itmax(mut self, itmax: i64) -> Self {
+                let call = &mut self.call;
+                call.value(c"itmax", Value::Int(itmax));
+                self
+            }
+
+            /// Return the vector v too (default `False`).
+            pub fn compute_v(mut self, compute_v: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"compute_v", Value::Bool(compute_v));
+                self
+            }
+
+            /// Return the vector w = A v too (default `False`).
+            pub fn compute_w(mut self, compute_w: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"compute_w", Value::Bool(compute_w));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_ONENORMEST)
+            }
+        }
+
+        static F_ONENORMEST: FunctionCell = FunctionCell::new(c"sparse.linalg.onenormest");
+
+        /// Whether a sparse matrix is lower and whether it is upper triangular (scipy.sparse.linalg.is_sptriangular), as two bools (lower, upper); a diagonal matrix is both. The structure alone is read: a stored zero counts as an entry. A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (True, False).
+        ///
+        /// Its outputs: `lower` (data), `upper` (data). Optional arguments through [`IsSptriangular`].
+        pub fn is_sptriangular<'a>(a: impl Into<ArrayRef<'a>>) -> IsSptriangular<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            IsSptriangular { call }
+        }
+
+        /// The call of [`is_sptriangular`]: its optional arguments, then [`IsSptriangular::call`].
+        #[must_use]
+        pub struct IsSptriangular<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> IsSptriangular<'a> {
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_IS_SPTRIANGULAR)
+            }
+        }
+
+        static F_IS_SPTRIANGULAR: FunctionCell = FunctionCell::new(c"sparse.linalg.is_sptriangular");
+
+        /// The lower and upper bandwidth of a sparse matrix (scipy.sparse.linalg.spbandwidth), as two integers (below, above): how far its entries lie from the diagonal on each side, 0 when there is none. The structure alone is read: a stored zero counts as an entry (linalg.bandwidth reads the values of a dense array). A is a CSR, CSC or COO matrix, or a dense array (its nonzeros), of any shape. Example: for the CSR matrix [[3, 0, 0], [1, -1, 0], [2, 0, 1]] it is (2, 0).
+        ///
+        /// Its outputs: `below` (data), `above` (data). Optional arguments through [`Spbandwidth`].
+        pub fn spbandwidth<'a>(a: impl Into<ArrayRef<'a>>) -> Spbandwidth<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            Spbandwidth { call }
+        }
+
+        /// The call of [`spbandwidth`]: its optional arguments, then [`Spbandwidth::call`].
+        #[must_use]
+        pub struct Spbandwidth<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Spbandwidth<'a> {
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_SPBANDWIDTH)
+            }
+        }
+
+        static F_SPBANDWIDTH: FunctionCell = FunctionCell::new(c"sparse.linalg.spbandwidth");
+
+        /// A square sparse matrix to a whole power of 0 or more (scipy.sparse.linalg.matrix_power), by repeated squaring with sparse products. The answer is a CSR matrix without the entries that come to zero; power 0 is the identity, power 1 is A. A is a CSR, CSC or COO matrix or a dense array. The arithmetic is float64 on every device, so the same bits come out on the CPU and on every GPU; the answer is float32 when A is, float64 otherwise (integers become float64). Raises TypeError when A is not square, ValueError for a negative power. Example: matrix_power of the CSR matrix [[0, 1, 0], [1, 0, 1], [0, 1, 0]] with power 2 is [[1, 0, 1], [0, 2, 0], [1, 0, 1]].
+        ///
+        /// Its outputs: `Ap` (data). Optional arguments through [`MatrixPower`].
+        pub fn matrix_power<'a>(a: impl Into<ArrayRef<'a>>, power: i64) -> MatrixPower<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"A", a.into());
+            call.value(c"power", Value::Int(power));
+            MatrixPower { call }
+        }
+
+        /// The call of [`matrix_power`]: its optional arguments, then [`MatrixPower::call`].
+        #[must_use]
+        pub struct MatrixPower<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> MatrixPower<'a> {
+            /// Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_MATRIX_POWER)
+            }
+        }
+
+        static F_MATRIX_POWER: FunctionCell = FunctionCell::new(c"sparse.linalg.matrix_power");
 
         /// Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
         ///
@@ -21933,7 +22592,7 @@ pub mod integrate {
 
     static F_SIMPSON: FunctionCell = FunctionCell::new(c"integrate.simpson");
 
-    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5). Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian; 'LSODA' is refused; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+    /// Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5); 'LSODA' (Petzold and Hindmarsh, ODEPACK) begins with the Adams methods of order 1 to 12 and goes over to BDF of order 1 to 5, and back, by itself: once 20 steps have passed since the last change it compares the step that each family could take, Adams's held to its stability limit over the Lipschitz constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to Adams for one at least as long. Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian, nor with 'LSODA'; 'LSODA' takes the Jacobian from the program of fun where SciPy's differences it, and a banded jac program answers the whole matrix; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
     ///
     /// Its outputs: `t` (data), `y` (data), `t_events` (data), `y_events` (data), `nfev` (data), `njev` (data), `nlu` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`SolveIvp`].
     pub fn solve_ivp<'a>(t_span: impl Into<ArrayRef<'a>>, y0: impl Into<ArrayRef<'a>>) -> SolveIvp<'a> {
@@ -21957,7 +22616,7 @@ pub mod integrate {
             self
         }
 
-        /// 'RK45', 'RK23', 'DOP853', 'Radau' or 'BDF' (default `'RK45'`).
+        /// 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA' (default `'RK45'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
@@ -22034,6 +22693,27 @@ pub mod integrate {
             self
         }
 
+        /// 'LSODA' only: the Jacobian's band. Its entry [i, j] is taken as 0 unless j - uband <= i <= j + lband; None for both is a dense Jacobian, and None for one is 0. With a band jac's program answers SciPy's packed form, (lband + uband + 1) * n values, a row a diagonal: d f_i / d y_j at [i - j + uband, j]; an array jac stays (n, n) (default `None`).
+        pub fn lband(mut self, lband: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"lband", match lband { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// 'LSODA' only: see lband (default `None`).
+        pub fn uband(mut self, uband: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"uband", match uband { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// 'LSODA' only: the shortest step it takes; None is 0, no limit. Where the error asks for a shorter one the integration ends (status -1) (default `None`).
+        pub fn min_step(mut self, min_step: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"min_step", match min_step { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
         /// the array `terminal` (F64).
         pub fn terminal(mut self, terminal: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
@@ -22076,7 +22756,7 @@ pub mod integrate {
 
     static F_SOLVE_IVP: FunctionCell = FunctionCell::formed(c"integrate.solve_ivp", &[OutputForm { name: "t", nested: true, ..OutputForm::BASE }, OutputForm { name: "y", nested: true, ..OutputForm::BASE }, OutputForm { name: "t_events", nested: true, ..OutputForm::BASE }, OutputForm { name: "y_events", nested: true, ..OutputForm::BASE }]);
 
-    /// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict with nfe and nje, the evaluations of func and of its Jacobian in all, and message. The times ascend or descend and may repeat. The integrator is solve_ivp's 'BDF', the variable order method of order 1 to 5 that serves stiff problems and others: odeint names this interface, and the LSODA that runs under it in SciPy is not used. The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; tcrit, ml, mu, hmin, mxstep and the options of LSODA's two methods take only their defaults.
+    /// Solve an initial value problem dy/dt = func(y, t), y(t[0]) = y0, at the times t (SciPy's older odeint), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is y (n values), whose second is t (one value) and whose others are args' numbers, and which answers dy/dt; with tfirst=True t is the first input. Returns y, a row a time, (len(t), n), the first one y0; with full_output=True also a dict that says, for each time after the first, how the integration came there: hu the last step's size, tcur the time the integrator had reached, tsw the time of the last change of method, nst, nfe and nje the steps and the evaluations of func and of its Jacobian so far, nqu the order and mused the method (1 Adams, 2 BDF) of the last step; and message. The times ascend or descend and may repeat. The integrator is LSODA, as in SciPy (Petzold and Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward differentiation formulas of order 1 to 5 where the problem is stiff, and back, by itself (solve_ivp states the test). The Jacobian is the program of func differentiated exactly, or Dfun. Example: dy/dt = -0.5 y from 2 at t = [0, 2] gives y near [[2], [0.7357589]]. Differences from SciPy: rtol None is 1.2e-5, the finest that float32 values can show; where the integration cannot reach a time its row is NaN; mxstep=0 is no limit, where SciPy stops after 500 steps; the last step ends on the last time; the dict has no tolsf, imxer, lenrw and leniw.
     ///
     /// Its outputs: `y` (data), `infodict` (data). Optional arguments through [`Odeint`].
     pub fn odeint<'a>(y0: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> Odeint<'a> {
@@ -22107,17 +22787,17 @@ pub mod integrate {
             self
         }
 
-        /// The Jacobian of func in y: a UserObjective whose program takes what func's takes and answers the n * n values, a row a component of func. None differentiates func (default `None`).
+        /// The Jacobian of func in y: a UserObjective whose program takes what func's takes and answers the n * n values, a row a component of func (with ml or mu: the band alone, see ml). None differentiates func (default `None`).
         pub fn dfun(mut self, dfun: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"Dfun", dfun.into());
             self
         }
 
-        /// Must be 0: Dfun answers a row a component of func (default `0`).
-        pub fn col_deriv(mut self, col_deriv: i64) -> Self {
+        /// Dfun answers a row a component of y (the derivatives down the columns), not a row a component of func (default `0`).
+        pub fn col_deriv(mut self, col_deriv: bool) -> Self {
             let call = &mut self.call;
-            call.value(c"col_deriv", Value::Int(col_deriv));
+            call.value(c"col_deriv", Value::Bool(col_deriv));
             self
         }
 
@@ -22125,6 +22805,20 @@ pub mod integrate {
         pub fn full_output(mut self, full_output: bool) -> Self {
             let call = &mut self.call;
             call.value(c"full_output", Value::Bool(full_output));
+            self
+        }
+
+        /// The Jacobian's lower band: its entry [i, j] is taken as 0 unless j - mu <= i <= j + ml. None for both is a dense Jacobian, None for one is 0. With a band Dfun's program answers SciPy's packed form, (ml + mu + 1) * n values, a row a diagonal: d func_i / d y_j at [i - j + mu, j], or its transpose with col_deriv (default `None`).
+        pub fn ml(mut self, ml: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"ml", match ml { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The Jacobian's upper band: see ml (default `None`).
+        pub fn mu(mut self, mu: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"mu", match mu { Some(v) => Value::Int(v), None => Value::None });
             self
         }
 
@@ -22142,6 +22836,13 @@ pub mod integrate {
             self
         }
 
+        /// the array `tcrit` (F64).
+        pub fn tcrit(mut self, tcrit: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"tcrit", tcrit.into());
+            self
+        }
+
         /// The first step's size; 0 lets the solver choose (default `0.0`).
         pub fn h0(mut self, h0: f64) -> Self {
             let call = &mut self.call;
@@ -22156,21 +22857,21 @@ pub mod integrate {
             self
         }
 
-        /// Must be 0 (default `0.0`).
+        /// The shortest step taken; 0 for no limit. Where the error asks for a shorter one the integration ends (default `0.0`).
         pub fn hmin(mut self, hmin: f64) -> Self {
             let call = &mut self.call;
             call.value(c"hmin", Value::Float(hmin));
             self
         }
 
-        /// Must be 0: nothing is printed (default `0`).
+        /// Must be 0: nothing is printed; full_output's tsw and mused say when the method changed (default `0`).
         pub fn ixpr(mut self, ixpr: i64) -> Self {
             let call = &mut self.call;
             call.value(c"ixpr", Value::Int(ixpr));
             self
         }
 
-        /// Must be 0: the steps are not limited (default `0`).
+        /// The most steps between two of the times; 0 for no limit (default `0`).
         pub fn mxstep(mut self, mxstep: i64) -> Self {
             let call = &mut self.call;
             call.value(c"mxstep", Value::Int(mxstep));
@@ -22184,14 +22885,14 @@ pub mod integrate {
             self
         }
 
-        /// An option of LSODA's Adams method: only the default is taken (default `12`).
+        /// The highest order of the Adams methods, at most 12 (0, or more, is 12) (default `12`).
         pub fn mxordn(mut self, mxordn: i64) -> Self {
             let call = &mut self.call;
             call.value(c"mxordn", Value::Int(mxordn));
             self
         }
 
-        /// The highest order of the BDF method: only 5 is taken (default `5`).
+        /// The highest order of the BDF method, at most 5 (0, or more, is 5) (default `5`).
         pub fn mxords(mut self, mxords: i64) -> Self {
             let call = &mut self.call;
             call.value(c"mxords", Value::Int(mxords));
@@ -22317,6 +23018,20 @@ pub mod integrate {
         pub fn wvar(mut self, wvar: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
             call.array(c"wvar", wvar.into());
+            self
+        }
+
+        /// The first of wopts, SciPy's saved moments of an earlier call with 'cos' or 'sin', the same omega and a range as long: infodict's momcom, the halvings whose moments are saved (default `0`).
+        pub fn wopts_momcom(mut self, wopts_momcom: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"wopts_momcom", Value::Int(wopts_momcom));
+            self
+        }
+
+        /// the array `wopts_chebmo` (F64).
+        pub fn wopts_chebmo(mut self, wopts_chebmo: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"wopts_chebmo", wopts_chebmo.into());
             self
         }
 
@@ -22500,7 +23215,7 @@ pub mod integrate {
 
     static F_TPLQUAD: FunctionCell = FunctionCell::new(c"integrate.tplquad");
 
-    /// Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable (break points and weights are quad's). The integral is computed in 64-bit arithmetic.
+    /// Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit and points, each a value a variable (weights are quad's). The integral is computed in 64-bit arithmetic.
     ///
     /// Its outputs: `result` (data), `abserr` (data), `out_dict` (data). Optional arguments through [`Nquad`].
     pub fn nquad<'a>(ranges: impl Into<Value>) -> Nquad<'a> {
@@ -22541,6 +23256,34 @@ pub mod integrate {
         pub fn full_output(mut self, full_output: bool) -> Self {
             let call = &mut self.call;
             call.value(c"full_output", Value::Bool(full_output));
+            self
+        }
+
+        /// the array `epsabs` (F64).
+        pub fn epsabs(mut self, epsabs: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"epsabs", epsabs.into());
+            self
+        }
+
+        /// the array `epsrel` (F64).
+        pub fn epsrel(mut self, epsrel: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"epsrel", epsrel.into());
+            self
+        }
+
+        /// the array `limit` (F64).
+        pub fn limit(mut self, limit: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"limit", limit.into());
+            self
+        }
+
+        /// the array `points` (F64).
+        pub fn points(mut self, points: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"points", points.into());
             self
         }
 
@@ -23007,7 +23750,7 @@ pub mod integrate {
 
     static F_NSUM: FunctionCell = FunctionCell::new(c"integrate.nsum");
 
-    /// Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral; log takes only False.
+    /// Integrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, one value a variable, and answers one value (SciPy's function takes all the points at once). a and b hold the finite limits; a number is every variable's. The integral is the mean of n_estimates estimates, each by n_points points of its own scrambled sequence, and the standard error is that of the mean. qrng is a mojolearn.stats.qmc Sobol, Halton, LatinHypercube or PoissonDisk object: its next n_points points make the first estimate, and the others come from new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its own. Returns integral and standard_error, float64. Example: the program of x0 x1 over [0, 0] to [1, 1] gives close to 0.25. The values and their mean are computed in 64-bit arithmetic. Differences from SciPy: with qrng=None the engine is a scrambled Halton with a fixed seed, so a call gives the same answer every time (give a qrng of another seed for a fresh draw); the points are those of Mojolearn's engines, in float64 (an optimization's are float32 numbers); a PoissonDisk whose radius leaves no room for n_points points raises ValueError, where SciPy, which documents samples of n_points points each, adds up the fewer it got and divides by n_points, a part of the integral.
     ///
     /// Its outputs: `integral` (data), `standard_error` (data). Optional arguments through [`QmcQuad`].
     pub fn qmc_quad<'a>(a: impl Into<ArrayRef<'a>>, b: impl Into<ArrayRef<'a>>) -> QmcQuad<'a> {
@@ -23052,7 +23795,7 @@ pub mod integrate {
             self
         }
 
-        /// Must be False: the program answers the integrand, not its logarithm (default `False`).
+        /// The program answers the logarithm of the integrand, and the integral and its standard error are logarithms too: for values too small or too large for float64. An odd number of limits given the other way (b below a) makes the integral negative and its logarithm complex, as SciPy's (default `False`).
         pub fn log(mut self, log: bool) -> Self {
             let call = &mut self.call;
             call.value(c"log", Value::Bool(log));
@@ -23312,6 +24055,13 @@ pub mod interpolate {
             self
         }
 
+        /// How many of c's axes after the second stand before xnew's in the answer: the axis of the data that a fit ran along (a negative one from the end) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
         /// Where the computation runs: None uses this library's column (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -23358,10 +24108,17 @@ pub mod interpolate {
             self
         }
 
-        /// The order of the derivative, 0 for the value, at most 15 (one a call) (default `0`).
+        /// The order of the derivative, 0 for the value (one a call); from as many as there are nodes on it is zero (default `0`).
         pub fn der(mut self, der: i64) -> Self {
             let call = &mut self.call;
             call.value(c"der", Value::Int(der));
+            self
+        }
+
+        /// the array `wi` (F64).
+        pub fn wi(mut self, wi: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"wi", wi.into());
             self
         }
 
@@ -23411,7 +24168,7 @@ pub mod interpolate {
     }
 
     impl<'a> KroghInterpolate<'a> {
-        /// The order of the derivative, 0 for the value, at most 15 (one a call) (default `0`).
+        /// The order of the derivative, 0 for the value (one a call); from as many as there are nodes on it is zero (default `0`).
         pub fn der(mut self, der: i64) -> Self {
             let call = &mut self.call;
             call.value(c"der", Value::Int(der));
@@ -23445,6 +24202,191 @@ pub mod interpolate {
     }
 
     static F_KROGH_INTERPOLATE: FunctionCell = FunctionCell::new(c"interpolate.krogh_interpolate");
+
+    /// The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them once: barycentric_interpolate and barycentric_derivatives take them as wi. They are determined up to one factor for all, which the formula cancels. Weights given as wi are checked and answered as they are. yi, the values the weights are for, takes no part in them: where it is given, it must have one value a node along axis. Example: barycentric_weights([0, 1, 2]) is in the proportion 1 : -2 : 1.
+    ///
+    /// Its outputs: `wi` (data). Optional arguments through [`BarycentricWeights`].
+    pub fn barycentric_weights<'a>(xi: impl Into<ArrayRef<'a>>) -> BarycentricWeights<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"xi", xi.into());
+        BarycentricWeights { call }
+    }
+
+    /// The call of [`barycentric_weights`]: its optional arguments, then [`BarycentricWeights::call`].
+    #[must_use]
+    pub struct BarycentricWeights<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BarycentricWeights<'a> {
+        /// The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rng", rng.into());
+            self
+        }
+
+        /// the array `wi` (F64).
+        pub fn wi(mut self, wi: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"wi", wi.into());
+            self
+        }
+
+        /// the array `yi` (F64).
+        pub fn yi(mut self, yi: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"yi", yi.into());
+            self
+        }
+
+        /// The axis of the values that runs along the places (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BARYCENTRIC_WEIGHTS)
+        }
+    }
+
+    static F_BARYCENTRIC_WEIGHTS: FunctionCell = FunctionCell::new(c"interpolate.barycentric_weights");
+
+    /// The polynomial of least degree through data and its first derivatives, all orders in one call, SciPy's BarycentricInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. Example: barycentric_derivatives([0, 1, 2], [0, 1, 4], [3]) is [[9], [6], [2]], those of x^2.
+    ///
+    /// Its outputs: `y` (data). Optional arguments through [`BarycentricDerivatives`].
+    pub fn barycentric_derivatives<'a>(xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> BarycentricDerivatives<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"xi", xi.into());
+        call.array(c"yi", yi.into());
+        call.array(c"x", x.into());
+        BarycentricDerivatives { call }
+    }
+
+    /// The call of [`barycentric_derivatives`]: its optional arguments, then [`BarycentricDerivatives::call`].
+    #[must_use]
+    pub struct BarycentricDerivatives<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BarycentricDerivatives<'a> {
+        /// How many, the value among them; None is one for each node. Those from as many as there are nodes on are zeros (default `None`).
+        pub fn der(mut self, der: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"der", match der { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The axis of the values that runs along the places (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// the array `wi` (F64).
+        pub fn wi(mut self, wi: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"wi", wi.into());
+            self
+        }
+
+        /// The seed of the order in which the weights' products are taken; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `None`).
+        pub fn rng(mut self, rng: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rng", rng.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BARYCENTRIC_DERIVATIVES)
+        }
+    }
+
+    static F_BARYCENTRIC_DERIVATIVES: FunctionCell = FunctionCell::new(c"interpolate.barycentric_derivatives");
+
+    /// The polynomial of least degree through values and derivatives, and its own first derivatives, all orders in one call, SciPy's KroghInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. Nodes as krogh_interpolate takes them. Example: krogh_derivatives([0, 0, 1], [1, 0, 3], [2]) is [[9], [8], [4]], those of 1 + 2 x^2.
+    ///
+    /// Its outputs: `y` (data). Optional arguments through [`KroghDerivatives`].
+    pub fn krogh_derivatives<'a>(xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> KroghDerivatives<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"xi", xi.into());
+        call.array(c"yi", yi.into());
+        call.array(c"x", x.into());
+        KroghDerivatives { call }
+    }
+
+    /// The call of [`krogh_derivatives`]: its optional arguments, then [`KroghDerivatives::call`].
+    #[must_use]
+    pub struct KroghDerivatives<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> KroghDerivatives<'a> {
+        /// How many, the value among them; None is one for each node. Those from as many as there are nodes on are zeros (default `None`).
+        pub fn der(mut self, der: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"der", match der { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// The axis of the values that runs along the places (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_KROGH_DERIVATIVES)
+        }
+    }
+
+    static F_KROGH_DERIVATIVES: FunctionCell = FunctionCell::new(c"interpolate.krogh_derivatives");
 
     /// The coefficients of the polynomial through the points (x, w), the highest power first, SciPy's lagrange(x, w) (the coef of its poly1d). Powers of x lose digits fast: beyond some 20 points use barycentric_interpolate. Example: lagrange([0, 1, 2], [0, 1, 8]) is [3, -2, 0], the parabola 3 x^2 - 2 x.
     ///
@@ -23532,11 +24474,11 @@ pub mod interpolate {
     /// Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].
     ///
     /// Its outputs: `y` (data). Optional arguments through [`Interpn`].
-    pub fn interpn<'a>(points: impl IntoIterator<Item = ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>, xi: impl Into<ArrayRef<'a>>) -> Interpn<'a> {
+    pub fn interpn<'a>(points: impl IntoIterator<Item = ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>, xi: impl crate::objects::Points<'a>) -> Interpn<'a> {
         let mut call = FunctionCall::new();
         for array in points { call.array(c"points", array); }
         call.array(c"values", values.into());
-        call.array(c"xi", xi.into());
+        for array in xi.points() { call.array(c"xi", array); }
         Interpn { call }
     }
 
@@ -23589,14 +24531,14 @@ pub mod interpolate {
 
     static F_INTERPN: FunctionCell = FunctionCell::new(c"interpolate.interpn");
 
-    /// Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' and 'cubic' need a triangulation and raise NotImplementedError. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
+    /// Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' is linear_nd_interpolator's surface over the points' Delaunay triangulation, and in the plane 'cubic' is clough_tocher_2d_interpolator's smooth one (with its tol and maxiter as they are when not given); outside the points' hull they answer fill_value. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].
     ///
     /// Its outputs: `y` (data). Optional arguments through [`Griddata`].
-    pub fn griddata<'a>(points: impl Into<ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>, xi: impl Into<ArrayRef<'a>>) -> Griddata<'a> {
+    pub fn griddata<'a>(points: impl Into<ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>, xi: impl crate::objects::Points<'a>) -> Griddata<'a> {
         let mut call = FunctionCall::new();
         call.array(c"points", points.into());
         call.array(c"values", values.into());
-        call.array(c"xi", xi.into());
+        for array in xi.points() { call.array(c"xi", array); }
         Griddata { call }
     }
 
@@ -23628,6 +24570,13 @@ pub mod interpolate {
             self
         }
 
+        /// For 'linear' and 'cubic': how far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only (default `1.0`).
+        pub fn simplex_tolerance(mut self, simplex_tolerance: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"simplex_tolerance", Value::Float(simplex_tolerance));
+            self
+        }
+
         /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -23649,14 +24598,14 @@ pub mod interpolate {
 
     static F_GRIDDATA: FunctionCell = FunctionCell::new(c"interpolate.griddata");
 
-    /// The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].
+    /// The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. eps, p, distance_upper_bound and workers are the options of SciPy's KDTree.query, which its class takes at a call; the constructor's tree_options are not taken (the answer does not depend on how the tree is built, and a periodic boxsize is not served). The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].
     ///
     /// Its outputs: `y` (data). Optional arguments through [`NearestNdInterpolator`].
-    pub fn nearest_nd_interpolator<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, xi: impl Into<ArrayRef<'a>>) -> NearestNdInterpolator<'a> {
+    pub fn nearest_nd_interpolator<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, xi: impl crate::objects::Points<'a>) -> NearestNdInterpolator<'a> {
         let mut call = FunctionCall::new();
         call.array(c"x", x.into());
         call.array(c"y", y.into());
-        call.array(c"xi", xi.into());
+        for array in xi.points() { call.array(c"xi", array); }
         NearestNdInterpolator { call }
     }
 
@@ -23671,6 +24620,34 @@ pub mod interpolate {
         pub fn rescale(mut self, rescale: bool) -> Self {
             let call = &mut self.call;
             call.value(c"rescale", Value::Bool(rescale));
+            self
+        }
+
+        /// A point up to 1 + eps times as far as the nearest would do; the nearest one is always answered (default `0.0`).
+        pub fn eps(mut self, eps: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"eps", Value::Float(eps));
+            self
+        }
+
+        /// The norm of the distance, from 1 (the sum of the coordinates' differences) to infinity (their largest) (default `2.0`).
+        pub fn p(mut self, p: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"p", Value::Float(p));
+            self
+        }
+
+        /// A point whose nearest one does not lie nearer than this has no value, NaN (default `inf`).
+        pub fn distance_upper_bound(mut self, distance_upper_bound: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"distance_upper_bound", Value::Float(distance_upper_bound));
+            self
+        }
+
+        /// The search uses all of the device's cores: the value does not change the result (default `1`).
+        pub fn workers(mut self, workers: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"workers", Value::Int(workers));
             self
         }
 
@@ -23776,24 +24753,24 @@ pub mod interpolate {
 
     static F_RBF_INTERPOLATOR: FunctionCell = FunctionCell::new(c"interpolate.rbf_interpolator");
 
-    /// Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64. kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
+    /// Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64 (interp1d is the object that holds the data). kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d_values([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].
     ///
-    /// Its outputs: `y` (data). Optional arguments through [`Interp1d`].
-    pub fn interp1d<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, xnew: impl Into<ArrayRef<'a>>) -> Interp1d<'a> {
+    /// Its outputs: `y` (data). Optional arguments through [`Interp1dValues`].
+    pub fn interp1d_values<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, xnew: impl Into<ArrayRef<'a>>) -> Interp1dValues<'a> {
         let mut call = FunctionCall::new();
         call.array(c"x", x.into());
         call.array(c"y", y.into());
         call.array(c"xnew", xnew.into());
-        Interp1d { call }
+        Interp1dValues { call }
     }
 
-    /// The call of [`interp1d`]: its optional arguments, then [`Interp1d::call`].
+    /// The call of [`interp1d_values`]: its optional arguments, then [`Interp1dValues::call`].
     #[must_use]
-    pub struct Interp1d<'a> {
+    pub struct Interp1dValues<'a> {
         call: FunctionCall<'a>,
     }
 
-    impl<'a> Interp1d<'a> {
+    impl<'a> Interp1dValues<'a> {
         /// The kind of interpolation, or the degree of a spline (default `'linear'`).
         pub fn kind(mut self, kind: impl Into<Value>) -> Self {
             let call = &mut self.call;
@@ -23805,6 +24782,13 @@ pub mod interpolate {
         pub fn axis(mut self, axis: i64) -> Self {
             let call = &mut self.call;
             call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Whether SciPy's object copies x and y: a call here reads them as they are then and writes neither, so the value does not change the result (default `True`).
+        pub fn copy(mut self, copy: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"copy", Value::Bool(copy));
             self
         }
 
@@ -23851,11 +24835,11 @@ pub mod interpolate {
 
         /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
         pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_INTERP1D)
+            self.call.run(&F_INTERP1D_VALUES)
         }
     }
 
-    static F_INTERP1D: FunctionCell = FunctionCell::new(c"interpolate.interp1d");
+    static F_INTERP1D_VALUES: FunctionCell = FunctionCell::new(c"interpolate.interp1d_values");
 
     /// Linear interpolation between sample points, numpy's interp(x, xp, fp, left, right, period), float64. xp must be ascending (ValueError otherwise; numpy does not check). Below the first point the answer is left (None: fp[0]), above the last right (None: fp[-1]). With period the points and x are taken modulo its size, xp in any order, and left and right are not used. A point at a sample takes its value exactly. Example: interp([0.5, 5], [0, 1, 2], [3, 5, 4]) gives [4, 4].
     ///
@@ -24218,6 +25202,13 @@ pub mod interpolate {
             self
         }
 
+        /// How many of c's axes after the second stand before xnew's in the answer: the axis of the data that a fit ran along (a negative one from the end) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
         /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -24256,7 +25247,7 @@ pub mod interpolate {
     }
 
     impl<'a> PpolyDerivative<'a> {
-        /// The order of the derivative (default `1`).
+        /// The order of the derivative; a negative one is the antiderivative's (default `1`).
         pub fn nu(mut self, nu: i64) -> Self {
             let call = &mut self.call;
             call.value(c"nu", Value::Int(nu));
@@ -24301,7 +25292,7 @@ pub mod interpolate {
     }
 
     impl<'a> PpolyAntiderivative<'a> {
-        /// How many times, at most 64 (default `1`).
+        /// How many times, at most 64; a negative number is the derivative's order (default `1`).
         pub fn nu(mut self, nu: i64) -> Self {
             let call = &mut self.call;
             call.value(c"nu", Value::Int(nu));
@@ -24407,10 +25398,10 @@ pub mod interpolate {
             self
         }
 
-        /// Whether the end pieces go on beyond the breakpoints ('periodic' is False: the roots of one period) (default `None`).
-        pub fn extrapolate(mut self, extrapolate: Option<bool>) -> Self {
+        /// Whether the end pieces go on beyond the breakpoints; 'periodic' is True here, as in SciPy (False: the roots of one period) (default `None`).
+        pub fn extrapolate(mut self, extrapolate: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"extrapolate", match extrapolate { Some(v) => Value::Bool(v), None => Value::None });
+            call.value(c"extrapolate", extrapolate.into());
             self
         }
 
@@ -24465,9 +25456,10 @@ pub mod interpolate {
             self
         }
 
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_PPOLY_FROM_BERNSTEIN_BASIS)
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::PPoly`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::PPoly<'static>> {
+            let outputs = self.call.run(&F_PPOLY_FROM_BERNSTEIN_BASIS)?;
+            crate::objects::answered(&objects::ROW_PPOLY_FROM_BERNSTEIN_BASIS, &self.call, outputs)
         }
     }
 
@@ -24503,13 +25495,897 @@ pub mod interpolate {
             self
         }
 
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_BPOLY_FROM_POWER_BASIS)
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::BPoly`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::BPoly<'static>> {
+            let outputs = self.call.run(&F_BPOLY_FROM_POWER_BASIS)?;
+            crate::objects::answered(&objects::ROW_BPOLY_FROM_POWER_BASIS, &self.call, outputs)
         }
     }
 
     static F_BPOLY_FROM_POWER_BASIS: FunctionCell = FunctionCell::new(c"interpolate.bpoly_from_power_basis");
+
+    /// The derivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).derivative(nu): each step the degree times the differences of the coefficients over the piece's length, one constant piece of zeros where nothing is left. Example: bpoly_derivative([[1], [2], [3]], [0, 1]) has c [[2], [2]], the slope of 1 + 2 x.
+    ///
+    /// Its outputs: `c` (data), `x` (data). Optional arguments through [`BpolyDerivative`].
+    pub fn bpoly_derivative<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> BpolyDerivative<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"c", c.into());
+        call.array(c"x", x.into());
+        BpolyDerivative { call }
+    }
+
+    /// The call of [`bpoly_derivative`]: its optional arguments, then [`BpolyDerivative::call`].
+    #[must_use]
+    pub struct BpolyDerivative<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BpolyDerivative<'a> {
+        /// The order of the derivative; a negative one is the antiderivative's (default `1`).
+        pub fn nu(mut self, nu: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"nu", Value::Int(nu));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BPOLY_DERIVATIVE)
+        }
+    }
+
+    static F_BPOLY_DERIVATIVE: FunctionCell = FunctionCell::new(c"interpolate.bpoly_derivative");
+
+    /// The antiderivative of a piecewise polynomial in the Bernstein basis as another one, SciPy's BPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times; the answer has at most 32 coefficients a piece. Example: bpoly_antiderivative([[2, 4]], [0, 1, 2]) has c [[0, 2], [2, 6]].
+    ///
+    /// Its outputs: `c` (data), `x` (data). Optional arguments through [`BpolyAntiderivative`].
+    pub fn bpoly_antiderivative<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> BpolyAntiderivative<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"c", c.into());
+        call.array(c"x", x.into());
+        BpolyAntiderivative { call }
+    }
+
+    /// The call of [`bpoly_antiderivative`]: its optional arguments, then [`BpolyAntiderivative::call`].
+    #[must_use]
+    pub struct BpolyAntiderivative<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BpolyAntiderivative<'a> {
+        /// How many times; a negative number is the derivative's order (default `1`).
+        pub fn nu(mut self, nu: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"nu", Value::Int(nu));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BPOLY_ANTIDERIVATIVE)
+        }
+    }
+
+    static F_BPOLY_ANTIDERIVATIVE: FunctionCell = FunctionCell::new(c"interpolate.bpoly_antiderivative");
+
+    /// The integral of a piecewise polynomial in the Bernstein basis between a and b, SciPy's BPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: bpoly_integrate([[1], [2], [3]], [0, 1], 0, 1) is 2, the mean of the three.
+    ///
+    /// Its outputs: `integral` (data). Optional arguments through [`BpolyIntegrate`].
+    pub fn bpoly_integrate<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, a: f64, b: f64) -> BpolyIntegrate<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"c", c.into());
+        call.array(c"x", x.into());
+        call.value(c"a", Value::Float(a));
+        call.value(c"b", Value::Float(b));
+        BpolyIntegrate { call }
+    }
+
+    /// The call of [`bpoly_integrate`]: its optional arguments, then [`BpolyIntegrate::call`].
+    #[must_use]
+    pub struct BpolyIntegrate<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BpolyIntegrate<'a> {
+        /// What lies beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the whole again (default `None`).
+        pub fn extrapolate(mut self, extrapolate: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"extrapolate", extrapolate.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BPOLY_INTEGRATE)
+        }
+    }
+
+    static F_BPOLY_INTEGRATE: FunctionCell = FunctionCell::new(c"interpolate.bpoly_integrate");
+
+    /// The coefficients and breakpoints of a piecewise polynomial, checked and laid out as ppoly and bpoly take them: what SciPy's PPoly(c, x, axis=axis) and BPoly do when they are made. c holds the k powers along `axis` and the m pieces along the axis after it; the answer has the two in front. Example: piece_coefficients([[[1], [0]], [[2], [5]]], [0, 1], axis=1) has c of shape (2, 1, 2): [[[1, 2]], [[0, 5]]].
+    ///
+    /// Its outputs: `c` (data), `x` (data). Optional arguments through [`PieceCoefficients`].
+    pub fn piece_coefficients<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> PieceCoefficients<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"c", c.into());
+        call.array(c"x", x.into());
+        PieceCoefficients { call }
+    }
+
+    /// The call of [`piece_coefficients`]: its optional arguments, then [`PieceCoefficients::call`].
+    #[must_use]
+    pub struct PieceCoefficients<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PieceCoefficients<'a> {
+        /// Where the coefficients' own axis stands in c (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PIECE_COEFFICIENTS)
+        }
+    }
+
+    static F_PIECE_COEFFICIENTS: FunctionCell = FunctionCell::new(c"interpolate.piece_coefficients");
+
+    /// The knots, coefficients and degree of a spline, checked and laid out as bspline takes them: what SciPy's BSpline(t, c, k, axis=axis) does when it is made. The answer has the coefficients' own axis in front. Example: spline_coefficients([0, 1, 2], [[1, 2], [3, 4]], 0, axis=1) has c [[1, 3], [2, 4]].
+    ///
+    /// Its outputs: `t` (data), `c` (data), `k` (data). Optional arguments through [`SplineCoefficients`].
+    pub fn spline_coefficients<'a>(t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64) -> SplineCoefficients<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"t", t.into());
+        call.array(c"c", c.into());
+        call.value(c"k", Value::Int(k));
+        SplineCoefficients { call }
+    }
+
+    /// The call of [`spline_coefficients`]: its optional arguments, then [`SplineCoefficients::call`].
+    #[must_use]
+    pub struct SplineCoefficients<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> SplineCoefficients<'a> {
+        /// Where the coefficients' own axis stands in c (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SPLINE_COEFFICIENTS)
+        }
+    }
+
+    static F_SPLINE_COEFFICIENTS: FunctionCell = FunctionCell::new(c"interpolate.spline_coefficients");
+
+    /// The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^24 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
+    ///
+    /// Its outputs: `y` (data). Optional arguments through [`LinearNdInterpolator`].
+    pub fn linear_nd_interpolator<'a>(points: impl Into<ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>, xi: impl crate::objects::Points<'a>) -> LinearNdInterpolator<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"points", points.into());
+        call.array(c"values", values.into());
+        for array in xi.points() { call.array(c"xi", array); }
+        LinearNdInterpolator { call }
+    }
+
+    /// The call of [`linear_nd_interpolator`]: its optional arguments, then [`LinearNdInterpolator::call`].
+    #[must_use]
+    pub struct LinearNdInterpolator<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LinearNdInterpolator<'a> {
+        /// The value outside the convex hull of the points (default `nan`).
+        pub fn fill_value(mut self, fill_value: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"fill_value", Value::Float(fill_value));
+            self
+        }
+
+        /// Divide each coordinate by its range before the triangulation (default `False`).
+        pub fn rescale(mut self, rescale: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"rescale", Value::Bool(rescale));
+            self
+        }
+
+        /// How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept (default `1.0`).
+        pub fn simplex_tolerance(mut self, simplex_tolerance: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"simplex_tolerance", Value::Float(simplex_tolerance));
+            self
+        }
+
+        /// the array `simplices` (I64).
+        pub fn simplices(mut self, simplices: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"simplices", simplices.into());
+            self
+        }
+
+        /// the array `neighbors` (I64).
+        pub fn neighbors(mut self, neighbors: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"neighbors", neighbors.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LINEAR_ND_INTERPOLATOR)
+        }
+    }
+
+    static F_LINEAR_ND_INTERPOLATOR: FunctionCell = FunctionCell::new(c"interpolate.linear_nd_interpolator");
+
+    /// The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale)(xi) in one call, float64: continuous with its first derivatives, a cubic on each third of each triangle of the points' Delaunay triangulation (linear_nd_interpolator says which). The slopes at the points are those that make the curvature along the triangulation's edges least; they solve one linear system, here by conjugate gradients to `tol` (SciPy sweeps over the points), the sides that only cut a polygon of points on one circle not counting. A warning says when maxiter steps were not enough. simplices, neighbors and gradients are what clough_tocher_2d_fit answers for these data: with them nothing is fitted again. The same bits on every device. Example: clough_tocher_2d_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25]: a plane is met exactly.
+    ///
+    /// Its outputs: `y` (data). Optional arguments through [`CloughTocher2dInterpolator`].
+    pub fn clough_tocher_2d_interpolator<'a>(points: impl Into<ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>, xi: impl crate::objects::Points<'a>) -> CloughTocher2dInterpolator<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"points", points.into());
+        call.array(c"values", values.into());
+        for array in xi.points() { call.array(c"xi", array); }
+        CloughTocher2dInterpolator { call }
+    }
+
+    /// The call of [`clough_tocher_2d_interpolator`]: its optional arguments, then [`CloughTocher2dInterpolator::call`].
+    #[must_use]
+    pub struct CloughTocher2dInterpolator<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CloughTocher2dInterpolator<'a> {
+        /// The value outside the convex hull of the points (default `nan`).
+        pub fn fill_value(mut self, fill_value: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"fill_value", Value::Float(fill_value));
+            self
+        }
+
+        /// When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small) (default `1e-06`).
+        pub fn tol(mut self, tol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", Value::Float(tol));
+            self
+        }
+
+        /// The most steps of that solve; a notice says when they did not reach tol (default `400`).
+        pub fn maxiter(mut self, maxiter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxiter", Value::Int(maxiter));
+            self
+        }
+
+        /// Divide each coordinate by its range before the triangulation (default `False`).
+        pub fn rescale(mut self, rescale: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"rescale", Value::Bool(rescale));
+            self
+        }
+
+        /// How far outside the points a point may lie and still take the value that the nearest triangle goes on to, as the part 2.2e-14 times this of a barycentric weight. Above 1 in the plane only: beyond it no triangulation is kept (default `1.0`).
+        pub fn simplex_tolerance(mut self, simplex_tolerance: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"simplex_tolerance", Value::Float(simplex_tolerance));
+            self
+        }
+
+        /// the array `simplices` (I64).
+        pub fn simplices(mut self, simplices: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"simplices", simplices.into());
+            self
+        }
+
+        /// the array `neighbors` (I64).
+        pub fn neighbors(mut self, neighbors: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"neighbors", neighbors.into());
+            self
+        }
+
+        /// the array `gradients` (F64).
+        pub fn gradients(mut self, gradients: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"gradients", gradients.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CLOUGH_TOCHER_2D_INTERPOLATOR)
+        }
+    }
+
+    static F_CLOUGH_TOCHER_2D_INTERPOLATOR: FunctionCell = FunctionCell::new(c"interpolate.clough_tocher_2d_interpolator");
+
+    /// What SciPy's LinearNDInterpolator makes of its points once, for linear_nd_interpolator to take at each call: the triangles of the points' Delaunay triangulation in the plane, counterclockwise, and the triangle across the side opposite each corner, -1 at the outline. In more than two dimensions nothing is kept (each point asked for finds its own simplex) and both are empty; the points are checked. Example: linear_nd_fit([[0, 0], [1, 0], [0, 1]]) has simplices [[0, 1, 2]] and neighbors [[-1, -1, -1]].
+    ///
+    /// Its outputs: `simplices` (data), `neighbors` (data). Optional arguments through [`LinearNdFit`].
+    pub fn linear_nd_fit<'a>(points: impl Into<ArrayRef<'a>>) -> LinearNdFit<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"points", points.into());
+        LinearNdFit { call }
+    }
+
+    /// The call of [`linear_nd_fit`]: its optional arguments, then [`LinearNdFit::call`].
+    #[must_use]
+    pub struct LinearNdFit<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> LinearNdFit<'a> {
+        /// Divide each coordinate by its range before the triangulation (default `False`).
+        pub fn rescale(mut self, rescale: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"rescale", Value::Bool(rescale));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LINEAR_ND_FIT)
+        }
+    }
+
+    static F_LINEAR_ND_FIT: FunctionCell = FunctionCell::new(c"interpolate.linear_nd_fit");
+
+    /// What SciPy's CloughTocher2DInterpolator makes of its data once, for clough_tocher_2d_interpolator to take at each call: linear_nd_fit's triangulation and the surface's slopes at the points. Example: for values of the plane x + 2 y every row of gradients is [1, 2].
+    ///
+    /// Its outputs: `simplices` (data), `neighbors` (data), `gradients` (data). Optional arguments through [`CloughTocher2dFit`].
+    pub fn clough_tocher_2d_fit<'a>(points: impl Into<ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>) -> CloughTocher2dFit<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"points", points.into());
+        call.array(c"values", values.into());
+        CloughTocher2dFit { call }
+    }
+
+    /// The call of [`clough_tocher_2d_fit`]: its optional arguments, then [`CloughTocher2dFit::call`].
+    #[must_use]
+    pub struct CloughTocher2dFit<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> CloughTocher2dFit<'a> {
+        /// When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small) (default `1e-06`).
+        pub fn tol(mut self, tol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", Value::Float(tol));
+            self
+        }
+
+        /// The most steps of that solve; a notice says when they did not reach tol (default `400`).
+        pub fn maxiter(mut self, maxiter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxiter", Value::Int(maxiter));
+            self
+        }
+
+        /// Divide each coordinate by its range before the triangulation (default `False`).
+        pub fn rescale(mut self, rescale: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"rescale", Value::Bool(rescale));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_CLOUGH_TOCHER_2D_FIT)
+        }
+    }
+
+    static F_CLOUGH_TOCHER_2D_FIT: FunctionCell = FunctionCell::new(c"interpolate.clough_tocher_2d_fit");
+
+    /// Further nodes for one polynomial, SciPy's BarycentricInterpolator.add_xi(xi, yi): the nodes, the values and the weights with the new ones behind the old, for barycentric_interpolate. The old nodes' weights are brought up to date, not made again, and may have any factor in common. The weights are those of the barycentric formula for all the nodes together, so the answer is the polynomial through all the data; SciPy 1.18's add_xi gives the new weights the wrong sign where an even number of nodes is there already, and then another function. At most 4096 nodes, all different. Example: 0 and 1 with the weights -1 and 1, and the node 2 added: the weights are in the proportion 1 : -2 : 1.
+    ///
+    /// Its outputs: `xi` (data), `yi` (data), `wi` (data). Optional arguments through [`BarycentricAddXi`].
+    pub fn barycentric_add_xi<'a>(xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>, xi_new: impl Into<ArrayRef<'a>>, yi_new: impl Into<ArrayRef<'a>>, wi: impl Into<ArrayRef<'a>>) -> BarycentricAddXi<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"xi", xi.into());
+        call.array(c"yi", yi.into());
+        call.array(c"xi_new", xi_new.into());
+        call.array(c"yi_new", yi_new.into());
+        call.array(c"wi", wi.into());
+        BarycentricAddXi { call }
+    }
+
+    /// The call of [`barycentric_add_xi`]: its optional arguments, then [`BarycentricAddXi::call`].
+    #[must_use]
+    pub struct BarycentricAddXi<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BarycentricAddXi<'a> {
+        /// The axis of the values that runs along the nodes (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BARYCENTRIC_ADD_XI)
+        }
+    }
+
+    static F_BARYCENTRIC_ADD_XI: FunctionCell = FunctionCell::new(c"interpolate.barycentric_add_xi");
+
+    /// A piecewise polynomial with further pieces on its right or on its left, SciPy's PPoly(c, x).extend(c, x) as another one: x_new holds the m breakpoints that c_new's m pieces add, so the first new piece on the right begins at the last breakpoint there is. A piece of fewer powers gets zeros for those it lacks. Example: the line x on [0, 1] and the constant 1 added up to 3 have c [[1, 0], [0, 1]] and x [0, 1, 3].
+    ///
+    /// Its outputs: `c` (data), `x` (data). Optional arguments through [`PpolyExtend`].
+    pub fn ppoly_extend<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, c_new: impl Into<ArrayRef<'a>>, x_new: impl Into<ArrayRef<'a>>) -> PpolyExtend<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"c", c.into());
+        call.array(c"x", x.into());
+        call.array(c"c_new", c_new.into());
+        call.array(c"x_new", x_new.into());
+        PpolyExtend { call }
+    }
+
+    /// The call of [`ppoly_extend`]: its optional arguments, then [`PpolyExtend::call`].
+    #[must_use]
+    pub struct PpolyExtend<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> PpolyExtend<'a> {
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_PPOLY_EXTEND)
+        }
+    }
+
+    static F_PPOLY_EXTEND: FunctionCell = FunctionCell::new(c"interpolate.ppoly_extend");
+
+    /// ppoly_extend for a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x).extend(c, x) as another one: where the two have different degrees the lower one is raised, which changes no value. At most 32 coefficients a piece. Example: the line from 0 to 2 on [0, 1] and the parabola of coefficients 2, 2, 4 added up to 2 have c [[0, 2], [1, 2], [2, 4]].
+    ///
+    /// Its outputs: `c` (data), `x` (data). Optional arguments through [`BpolyExtend`].
+    pub fn bpoly_extend<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>, c_new: impl Into<ArrayRef<'a>>, x_new: impl Into<ArrayRef<'a>>) -> BpolyExtend<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"c", c.into());
+        call.array(c"x", x.into());
+        call.array(c"c_new", c_new.into());
+        call.array(c"x_new", x_new.into());
+        BpolyExtend { call }
+    }
+
+    /// The call of [`bpoly_extend`]: its optional arguments, then [`BpolyExtend::call`].
+    #[must_use]
+    pub struct BpolyExtend<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BpolyExtend<'a> {
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BPOLY_EXTEND)
+        }
+    }
+
+    static F_BPOLY_EXTEND: FunctionCell = FunctionCell::new(c"interpolate.bpoly_extend");
+
+    /// The piecewise polynomial in the Bernstein basis that has given values and derivatives at its breakpoints, SciPy's BPoly.from_derivatives(xi, yi, orders): yi has one array a breakpoint, its value, first derivative and so on along the first axis, as many as are known there; each piece has the least degree that meets both its ends. orders asks for a lower degree, one for all pieces or one each: the derivatives it needs are taken from both ends alike, the left one's first. At most 32 coefficients a piece. Example: the value 0 and slope 0 at 0 and the value 1 at 1 are x^2: bpoly_from_derivatives([0, 1], [[0, 0], [1]]) has c [[0], [0], [1]].
+    ///
+    /// Its outputs: `c` (data), `x` (data). Optional arguments through [`BpolyFromDerivatives`].
+    pub fn bpoly_from_derivatives<'a>(xi: impl Into<ArrayRef<'a>>, yi: impl IntoIterator<Item = ArrayRef<'a>>) -> BpolyFromDerivatives<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"xi", xi.into());
+        for array in yi { call.array(c"yi", array); }
+        BpolyFromDerivatives { call }
+    }
+
+    /// The call of [`bpoly_from_derivatives`]: its optional arguments, then [`BpolyFromDerivatives::call`].
+    #[must_use]
+    pub struct BpolyFromDerivatives<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BpolyFromDerivatives<'a> {
+        /// the array `orders` (I64).
+        pub fn orders(mut self, orders: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"orders", orders.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::BPoly`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::BPoly<'static>> {
+            let outputs = self.call.run(&F_BPOLY_FROM_DERIVATIVES)?;
+            crate::objects::answered(&objects::ROW_BPOLY_FROM_DERIVATIVES, &self.call, outputs)
+        }
+    }
+
+    static F_BPOLY_FROM_DERIVATIVES: FunctionCell = FunctionCell::new(c"interpolate.bpoly_from_derivatives");
+
+    /// The one B-spline over the knots t, SciPy's BSpline.basis_element(t), as a spline (t, c, k): its degree k is len(t) - 2, at most 15, and t has k knots more on each side, one unit away. Example: bspline_basis_element([0, 1, 2]) is the hat of height 1 at 1: t [-1, 0, 1, 2, 3], c [0, 1, 0, 0, 0], k 1.
+    ///
+    /// Its outputs: `t` (data), `c` (data), `k` (data). Optional arguments through [`BsplineBasisElement`].
+    pub fn bspline_basis_element<'a>(t: impl Into<ArrayRef<'a>>) -> BsplineBasisElement<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"t", t.into());
+        BsplineBasisElement { call }
+    }
+
+    /// The call of [`bspline_basis_element`]: its optional arguments, then [`BsplineBasisElement::call`].
+    #[must_use]
+    pub struct BsplineBasisElement<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BsplineBasisElement<'a> {
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::BSpline`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::BSpline<'static>> {
+            let outputs = self.call.run(&F_BSPLINE_BASIS_ELEMENT)?;
+            crate::objects::answered(&objects::ROW_BSPLINE_BASIS_ELEMENT, &self.call, outputs)
+        }
+    }
+
+    static F_BSPLINE_BASIS_ELEMENT: FunctionCell = FunctionCell::new(c"interpolate.bspline_basis_element");
+
+    /// A cubic spline given by its pieces (cubic_spline's c and x) as a B-spline (t, c, k), SciPy's BSpline.from_power_basis(pp, bc_type): the same function. bc_type is the condition the spline was made with, which says which breakpoints are knots: 'not-a-knot' leaves out the second and the last but one. NotImplementedError for pieces that are no cubic spline (they must meet with their first two derivatives); ValueError where 'not-a-knot' does not hold. Example: x^2 on [0, 1] and [1, 2], c [[0, 0], [1, 1], [0, 2], [0, 1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4].
+    ///
+    /// Its outputs: `t` (data), `c` (data), `k` (data). Optional arguments through [`BsplineFromPowerBasis`].
+    pub fn bspline_from_power_basis<'a>(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> BsplineFromPowerBasis<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"c", c.into());
+        call.array(c"x", x.into());
+        BsplineFromPowerBasis { call }
+    }
+
+    /// The call of [`bspline_from_power_basis`]: its optional arguments, then [`BsplineFromPowerBasis::call`].
+    #[must_use]
+    pub struct BsplineFromPowerBasis<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BsplineFromPowerBasis<'a> {
+        /// 'not-a-knot', 'natural', 'clamped' or 'periodic' (default `'not-a-knot'`).
+        pub fn bc_type(mut self, bc_type: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"bc_type", Value::Text(bc_type.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::BSpline`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::BSpline<'static>> {
+            let outputs = self.call.run(&F_BSPLINE_FROM_POWER_BASIS)?;
+            crate::objects::answered(&objects::ROW_BSPLINE_FROM_POWER_BASIS, &self.call, outputs)
+        }
+    }
+
+    static F_BSPLINE_FROM_POWER_BASIS: FunctionCell = FunctionCell::new(c"interpolate.bspline_from_power_basis");
+
+    /// The knots of a spline within its interval, the two ends once each, SciPy's UnivariateSpline.get_knots(): t without the k knots at each end that only repeat it. Example: spline_knots([0, 0, 1, 2, 2], 1) is [0, 1, 2].
+    ///
+    /// Its outputs: `knots` (data). Optional arguments through [`SplineKnots`].
+    pub fn spline_knots<'a>(t: impl Into<ArrayRef<'a>>, k: i64) -> SplineKnots<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"t", t.into());
+        call.value(c"k", Value::Int(k));
+        SplineKnots { call }
+    }
+
+    /// The call of [`spline_knots`]: its optional arguments, then [`SplineKnots::call`].
+    #[must_use]
+    pub struct SplineKnots<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> SplineKnots<'a> {
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SPLINE_KNOTS)
+        }
+    }
+
+    static F_SPLINE_KNOTS: FunctionCell = FunctionCell::new(c"interpolate.spline_knots");
+
+    /// The coefficients that a spline's knots call for, SciPy's UnivariateSpline.get_coeffs(): c without the zeros that FITPACK's functions put behind them. Example: spline_coeffs([0, 0, 1, 1], [0, 1, 0, 0], 1) is [0, 1].
+    ///
+    /// Its outputs: `coeffs` (data). Optional arguments through [`SplineCoeffs`].
+    pub fn spline_coeffs<'a>(t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64) -> SplineCoeffs<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"t", t.into());
+        call.array(c"c", c.into());
+        call.value(c"k", Value::Int(k));
+        SplineCoeffs { call }
+    }
+
+    /// The call of [`spline_coeffs`]: its optional arguments, then [`SplineCoeffs::call`].
+    #[must_use]
+    pub struct SplineCoeffs<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> SplineCoeffs<'a> {
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SPLINE_COEFFS)
+        }
+    }
+
+    static F_SPLINE_COEFFS: FunctionCell = FunctionCell::new(c"interpolate.spline_coeffs");
+
+    /// How far a spline passes from one curve's data, the sum of (w (y - s(x)))^2, SciPy's UnivariateSpline.get_residual(). The sum is taken in blocks of 512, the same on every device. Example: for the line x and the data 0, 3 at 0 and 1, spline_residual([0, 1], [0, 3], [0, 0, 1, 1], [0, 1], 1) is 4.
+    ///
+    /// Its outputs: `residual` (data). Optional arguments through [`SplineResidual`].
+    pub fn spline_residual<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>, k: i64) -> SplineResidual<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x", x.into());
+        call.array(c"y", y.into());
+        call.array(c"t", t.into());
+        call.array(c"c", c.into());
+        call.value(c"k", Value::Int(k));
+        SplineResidual { call }
+    }
+
+    /// The call of [`spline_residual`]: its optional arguments, then [`SplineResidual::call`].
+    #[must_use]
+    pub struct SplineResidual<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> SplineResidual<'a> {
+        /// the array `w` (F64).
+        pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"w", w.into());
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SPLINE_RESIDUAL)
+        }
+    }
+
+    static F_SPLINE_RESIDUAL: FunctionCell = FunctionCell::new(c"interpolate.spline_residual");
 
     /// A spline (t, c, k) as a piecewise polynomial (c, x) that ppoly evaluates, SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].
     ///
@@ -24542,9 +26418,10 @@ pub mod interpolate {
             self
         }
 
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_PPOLY_FROM_SPLINE)
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::PPoly`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::PPoly<'static>> {
+            let outputs = self.call.run(&F_PPOLY_FROM_SPLINE)?;
+            crate::objects::answered(&objects::ROW_PPOLY_FROM_SPLINE, &self.call, outputs)
         }
     }
 
@@ -24580,6 +26457,13 @@ pub mod interpolate {
         pub fn extrapolate(mut self, extrapolate: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"extrapolate", extrapolate.into());
+            self
+        }
+
+        /// How many of c's axes after the first stand before x's in the answer: the axis of the data that a fit ran along (a negative one from the end) (default `0`).
+        pub fn axis(mut self, axis: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"axis", Value::Int(axis));
             self
         }
 
@@ -24630,10 +26514,10 @@ pub mod interpolate {
             self
         }
 
-        /// What lies outside the knots: 0, 1, 2 or 3 (default `0`).
-        pub fn ext(mut self, ext: i64) -> Self {
+        /// What lies outside the knots: 0 or 'extrapolate', 1 or 'zeros', 2 or 'raise', 3 or 'const' (default `0`).
+        pub fn ext(mut self, ext: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"ext", Value::Int(ext));
+            call.value(c"ext", ext.into());
             self
         }
 
@@ -24777,6 +26661,13 @@ pub mod interpolate {
             self
         }
 
+        /// What counts outside [t[k], t[n]]: False nothing, True the end pieces, 'periodic' the interval again (SciPy's BSpline.integrate) (default `False`).
+        pub fn extrapolate(mut self, extrapolate: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"extrapolate", extrapolate.into());
+            self
+        }
+
         /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -24917,6 +26808,13 @@ pub mod interpolate {
             self
         }
 
+        /// A BSpline's own word for the same: 'periodic' is per=1 (SciPy's BSpline.insert_knot), the others change nothing (default `None`).
+        pub fn extrapolate(mut self, extrapolate: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"extrapolate", extrapolate.into());
+            self
+        }
+
         /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -24938,7 +26836,7 @@ pub mod interpolate {
 
     static F_INSERT: FunctionCell = FunctionCell::new(c"interpolate.insert");
 
-    /// The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].
+    /// The matrix of the B-splines at points, SciPy's BSpline.design_matrix(x, t, k, extrapolate): entry (i, j) is the j-th B-spline of degree k over the knots t at x[i], as the data, indices and indptr of a CSR matrix with k + 1 stored entries a row, and its shape. A point outside [t[k], t[n]] raises ValueError unless extrapolate is True (the end pieces) or 'periodic'. Example: bspline_design_matrix([0.25], [0, 0, 1, 1], 1) has data [0.75, 0.25] and indices [0, 1].
     ///
     /// Its outputs: `data` (data), `indices` (data), `indptr` (data), `shape` (data). Optional arguments through [`BsplineDesignMatrix`].
     pub fn bspline_design_matrix<'a>(x: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, k: i64) -> BsplineDesignMatrix<'a> {
@@ -24956,10 +26854,10 @@ pub mod interpolate {
     }
 
     impl<'a> BsplineDesignMatrix<'a> {
-        /// Whether the end pieces serve points outside (default `False`).
-        pub fn extrapolate(mut self, extrapolate: bool) -> Self {
+        /// Whether the end pieces serve points outside; 'periodic' takes the place each has in [t[k], t[n]] repeated (default `False`).
+        pub fn extrapolate(mut self, extrapolate: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"extrapolate", Value::Bool(extrapolate));
+            call.value(c"extrapolate", extrapolate.into());
             self
         }
 
@@ -25084,9 +26982,10 @@ pub mod interpolate {
             self
         }
 
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_MAKE_INTERP_SPLINE)
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::BSpline`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::BSpline<'static>> {
+            let outputs = self.call.run(&F_MAKE_INTERP_SPLINE)?;
+            crate::objects::answered(&objects::ROW_MAKE_INTERP_SPLINE, &self.call, outputs)
         }
     }
 
@@ -25158,9 +27057,10 @@ pub mod interpolate {
             self
         }
 
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_MAKE_LSQ_SPLINE)
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::BSpline`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::BSpline<'static>> {
+            let outputs = self.call.run(&F_MAKE_LSQ_SPLINE)?;
+            crate::objects::answered(&objects::ROW_MAKE_LSQ_SPLINE, &self.call, outputs)
         }
     }
 
@@ -25217,9 +27117,10 @@ pub mod interpolate {
             self
         }
 
-        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
-        pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_MAKE_SMOOTHING_SPLINE)
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its outputs are what the [`objects::BSpline`] holds (`held().array("c")`).
+        pub fn call(self) -> Result<objects::BSpline<'static>> {
+            let outputs = self.call.run(&F_MAKE_SMOOTHING_SPLINE)?;
+            crate::objects::answered(&objects::ROW_MAKE_SMOOTHING_SPLINE, &self.call, outputs)
         }
     }
 
@@ -25333,23 +27234,23 @@ pub mod interpolate {
 
     static F_SPLREP: FunctionCell = FunctionCell::new(c"interpolate.splrep");
 
-    /// The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s), as t, c and k for splev and the weighted sum of squared residuals (get_residual()). s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
+    /// The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.
     ///
-    /// Its outputs: `t` (data), `c` (data), `k` (data), `residual` (data). Optional arguments through [`UnivariateSpline`].
-    pub fn univariate_spline<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> UnivariateSpline<'a> {
+    /// Its outputs: `t` (data), `c` (data), `k` (data), `residual` (data). Optional arguments through [`UnivariateSplineFit`].
+    pub fn univariate_spline_fit<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> UnivariateSplineFit<'a> {
         let mut call = FunctionCall::new();
         call.array(c"x", x.into());
         call.array(c"y", y.into());
-        UnivariateSpline { call }
+        UnivariateSplineFit { call }
     }
 
-    /// The call of [`univariate_spline`]: its optional arguments, then [`UnivariateSpline::call`].
+    /// The call of [`univariate_spline_fit`]: its optional arguments, then [`UnivariateSplineFit::call`].
     #[must_use]
-    pub struct UnivariateSpline<'a> {
+    pub struct UnivariateSplineFit<'a> {
         call: FunctionCall<'a>,
     }
 
-    impl<'a> UnivariateSpline<'a> {
+    impl<'a> UnivariateSplineFit<'a> {
         /// the array `w` (F64).
         pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
@@ -25385,6 +27286,27 @@ pub mod interpolate {
             self
         }
 
+        /// FITPACK's word, what set_smoothing_factor sends: 0 finds the knots from none; 1 goes on from the knots t of an earlier fit of the same data; -1, a spline on given knots, answers t and c as they are, with SciPy's warning that no other s changes it (default `0`).
+        pub fn task(mut self, task: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"task", Value::Int(task));
+            self
+        }
+
+        /// the array `t` (F64).
+        pub fn t(mut self, t: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"t", t.into());
+            self
+        }
+
+        /// the array `c` (F64).
+        pub fn c(mut self, c: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"c", c.into());
+            self
+        }
+
         /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -25400,29 +27322,29 @@ pub mod interpolate {
 
         /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
         pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_UNIVARIATE_SPLINE)
+            self.call.run(&F_UNIVARIATE_SPLINE_FIT)
         }
     }
 
-    static F_UNIVARIATE_SPLINE: FunctionCell = FunctionCell::new(c"interpolate.univariate_spline");
+    static F_UNIVARIATE_SPLINE_FIT: FunctionCell = FunctionCell::new(c"interpolate.univariate_spline_fit");
 
-    /// The spline of degree k (1 to 5) through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, bbox, k), as t, c and k for splev: splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
+    /// The spline of degree k (1 to 5) through one curve's data, what SciPy's InterpolatedUnivariateSpline(x, y, bbox, k) makes of them: t, c and k for splev, splrep's fit with s=0. The weights play no part in a spline that meets every datum. Example: interpolated_univariate_spline_fit([0, 1, 2], [0, 1, 4], k=2) is x^2: c begins 0, 0, 4.
     ///
-    /// Its outputs: `t` (data), `c` (data), `k` (data), `residual` (data). Optional arguments through [`InterpolatedUnivariateSpline`].
-    pub fn interpolated_univariate_spline<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> InterpolatedUnivariateSpline<'a> {
+    /// Its outputs: `t` (data), `c` (data), `k` (data), `residual` (data). Optional arguments through [`InterpolatedUnivariateSplineFit`].
+    pub fn interpolated_univariate_spline_fit<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> InterpolatedUnivariateSplineFit<'a> {
         let mut call = FunctionCall::new();
         call.array(c"x", x.into());
         call.array(c"y", y.into());
-        InterpolatedUnivariateSpline { call }
+        InterpolatedUnivariateSplineFit { call }
     }
 
-    /// The call of [`interpolated_univariate_spline`]: its optional arguments, then [`InterpolatedUnivariateSpline::call`].
+    /// The call of [`interpolated_univariate_spline_fit`]: its optional arguments, then [`InterpolatedUnivariateSplineFit::call`].
     #[must_use]
-    pub struct InterpolatedUnivariateSpline<'a> {
+    pub struct InterpolatedUnivariateSplineFit<'a> {
         call: FunctionCall<'a>,
     }
 
-    impl<'a> InterpolatedUnivariateSpline<'a> {
+    impl<'a> InterpolatedUnivariateSplineFit<'a> {
         /// the array `w` (F64).
         pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
@@ -25466,30 +27388,30 @@ pub mod interpolate {
 
         /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
         pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_INTERPOLATED_UNIVARIATE_SPLINE)
+            self.call.run(&F_INTERPOLATED_UNIVARIATE_SPLINE_FIT)
         }
     }
 
-    static F_INTERPOLATED_UNIVARIATE_SPLINE: FunctionCell = FunctionCell::new(c"interpolate.interpolated_univariate_spline");
+    static F_INTERPOLATED_UNIVARIATE_SPLINE_FIT: FunctionCell = FunctionCell::new(c"interpolate.interpolated_univariate_spline_fit");
 
-    /// The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k), as t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
+    /// The least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k) makes of them: t (with its ends), c and k for splev and the weighted sum of squared residuals: splrep's fit with t, by the QR of the observation matrix. ValueError for knots that are not ascending inside the interval or that leave a B-spline without a data site of its own. Example: lsq_univariate_spline_fit([0, 1, 2, 3, 4], [0, 1, 2, 1, 0], [2], k=1) meets the data: c begins 0, 2, 0.
     ///
-    /// Its outputs: `t` (data), `c` (data), `k` (data), `residual` (data). Optional arguments through [`LsqUnivariateSpline`].
-    pub fn lsq_univariate_spline<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> LsqUnivariateSpline<'a> {
+    /// Its outputs: `t` (data), `c` (data), `k` (data), `residual` (data). Optional arguments through [`LsqUnivariateSplineFit`].
+    pub fn lsq_univariate_spline_fit<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>) -> LsqUnivariateSplineFit<'a> {
         let mut call = FunctionCall::new();
         call.array(c"x", x.into());
         call.array(c"y", y.into());
         call.array(c"t", t.into());
-        LsqUnivariateSpline { call }
+        LsqUnivariateSplineFit { call }
     }
 
-    /// The call of [`lsq_univariate_spline`]: its optional arguments, then [`LsqUnivariateSpline::call`].
+    /// The call of [`lsq_univariate_spline_fit`]: its optional arguments, then [`LsqUnivariateSplineFit::call`].
     #[must_use]
-    pub struct LsqUnivariateSpline<'a> {
+    pub struct LsqUnivariateSplineFit<'a> {
         call: FunctionCall<'a>,
     }
 
-    impl<'a> LsqUnivariateSpline<'a> {
+    impl<'a> LsqUnivariateSplineFit<'a> {
         /// the array `w` (F64).
         pub fn w(mut self, w: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
@@ -25533,11 +27455,1624 @@ pub mod interpolate {
 
         /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
         pub fn call(self) -> Result<Outputs> {
-            self.call.run(&F_LSQ_UNIVARIATE_SPLINE)
+            self.call.run(&F_LSQ_UNIVARIATE_SPLINE_FIT)
         }
     }
 
-    static F_LSQ_UNIVARIATE_SPLINE: FunctionCell = FunctionCell::new(c"interpolate.lsq_univariate_spline");
+    static F_LSQ_UNIVARIATE_SPLINE_FIT: FunctionCell = FunctionCell::new(c"interpolate.lsq_univariate_spline_fit");
+
+    /// The objects of this module that hold a fit, by the reference's names.
+    pub mod objects {
+        #[allow(unused_imports)]
+        use crate::objects::{HeldFit, MethodAnswer, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, OwnValue, RuleValue};
+        use crate::runtime::{ArrayRef, Outputs};
+        pub use crate::objects::Coordinates;
+
+        pub(super) static ROW_PPOLY: ObjectRow = ObjectRow {
+            name: "interpolate.PPoly",
+            fit: Some(&super::F_PIECE_COEFFICIENTS),
+            fit_arrays: &[c"c", c"x"],
+            fit_values: &[c"axis", c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"extrapolate", c"axis", c"device"],
+            holds: &[c"extrapolate", c"axis", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }],
+        };
+
+        pub(super) static ROW_PPOLY_FROM_SPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.ppoly_from_spline",
+            fit: Some(&super::F_PPOLY_FROM_SPLINE),
+            fit_arrays: &[c"t", c"c"],
+            fit_values: &[c"k", c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"k", c"device"],
+            holds: &[c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }, ObjectRule { param: c"axis", value: RuleValue::Count(0), when: None }],
+        };
+
+        pub(super) static ROW_PPOLY_FROM_BERNSTEIN_BASIS: ObjectRow = ObjectRow {
+            name: "interpolate.ppoly_from_bernstein_basis",
+            fit: Some(&super::F_PPOLY_FROM_BERNSTEIN_BASIS),
+            fit_arrays: &[c"c", c"x"],
+            fit_values: &[c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"device"],
+            holds: &[c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }, ObjectRule { param: c"axis", value: RuleValue::Count(0), when: None }],
+        };
+
+        pub(super) static ROW_CUBICSPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.CubicSpline",
+            fit: Some(&super::F_CUBIC_SPLINE),
+            fit_arrays: &[c"x", c"y", c"bc_start", c"bc_end"],
+            fit_values: &[c"axis", c"bc_type", c"bc_type_end", c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"axis", c"bc_type", c"extrapolate", c"bc_type_end", c"device"],
+            holds: &[c"axis", c"extrapolate", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Word("periodic"), when: Some((c"bc_type", "periodic")) }, ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }],
+        };
+
+        pub(super) static ROW_CUBICHERMITESPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.CubicHermiteSpline",
+            fit: Some(&super::F_CUBIC_HERMITE_SPLINE),
+            fit_arrays: &[c"x", c"y", c"dydx"],
+            fit_values: &[c"axis", c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"axis", c"extrapolate", c"device"],
+            holds: &[c"axis", c"extrapolate", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }],
+        };
+
+        pub(super) static ROW_PCHIPINTERPOLATOR: ObjectRow = ObjectRow {
+            name: "interpolate.PchipInterpolator",
+            fit: Some(&super::F_PCHIP_INTERPOLATOR),
+            fit_arrays: &[c"x", c"y"],
+            fit_values: &[c"axis", c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"axis", c"extrapolate", c"device"],
+            holds: &[c"axis", c"extrapolate", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }],
+        };
+
+        pub(super) static ROW_AKIMA1DINTERPOLATOR: ObjectRow = ObjectRow {
+            name: "interpolate.Akima1DInterpolator",
+            fit: Some(&super::F_AKIMA1D_INTERPOLATOR),
+            fit_arrays: &[c"x", c"y"],
+            fit_values: &[c"axis", c"method", c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"axis", c"method", c"extrapolate", c"device"],
+            holds: &[c"axis", c"extrapolate", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(false), when: None }],
+        };
+
+        pub(super) static ROW_BPOLY: ObjectRow = ObjectRow {
+            name: "interpolate.BPoly",
+            fit: Some(&super::F_PIECE_COEFFICIENTS),
+            fit_arrays: &[c"c", c"x"],
+            fit_values: &[c"axis", c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"extrapolate", c"axis", c"device"],
+            holds: &[c"extrapolate", c"axis", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }],
+        };
+
+        pub(super) static ROW_BPOLY_FROM_POWER_BASIS: ObjectRow = ObjectRow {
+            name: "interpolate.bpoly_from_power_basis",
+            fit: Some(&super::F_BPOLY_FROM_POWER_BASIS),
+            fit_arrays: &[c"c", c"x"],
+            fit_values: &[c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"device"],
+            holds: &[c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }, ObjectRule { param: c"axis", value: RuleValue::Count(0), when: None }],
+        };
+
+        pub(super) static ROW_BPOLY_FROM_DERIVATIVES: ObjectRow = ObjectRow {
+            name: "interpolate.bpoly_from_derivatives",
+            fit: Some(&super::F_BPOLY_FROM_DERIVATIVES),
+            fit_arrays: &[c"xi", c"yi", c"orders"],
+            fit_values: &[c"device"],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            takes: &[c"device"],
+            holds: &[c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }, ObjectRule { param: c"axis", value: RuleValue::Count(0), when: None }],
+        };
+
+        pub(super) static ROW_BSPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.BSpline",
+            fit: Some(&super::F_SPLINE_COEFFICIENTS),
+            fit_arrays: &[c"t", c"c"],
+            fit_values: &[c"k", c"axis", c"device"],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            takes: &[c"k", c"extrapolate", c"axis", c"device"],
+            holds: &[c"extrapolate", c"axis", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }],
+        };
+
+        pub(super) static ROW_BSPLINE_BASIS_ELEMENT: ObjectRow = ObjectRow {
+            name: "interpolate.bspline_basis_element",
+            fit: Some(&super::F_BSPLINE_BASIS_ELEMENT),
+            fit_arrays: &[c"t"],
+            fit_values: &[c"device"],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            takes: &[c"device"],
+            holds: &[c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }, ObjectRule { param: c"axis", value: RuleValue::Count(0), when: None }],
+        };
+
+        pub(super) static ROW_BSPLINE_FROM_POWER_BASIS: ObjectRow = ObjectRow {
+            name: "interpolate.bspline_from_power_basis",
+            fit: Some(&super::F_BSPLINE_FROM_POWER_BASIS),
+            fit_arrays: &[c"c", c"x"],
+            fit_values: &[c"bc_type", c"device"],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            takes: &[c"bc_type", c"device"],
+            holds: &[c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Word("periodic"), when: Some((c"bc_type", "periodic")) }, ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }, ObjectRule { param: c"axis", value: RuleValue::Count(0), when: None }],
+        };
+
+        pub(super) static ROW_MAKE_INTERP_SPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.make_interp_spline",
+            fit: Some(&super::F_MAKE_INTERP_SPLINE),
+            fit_arrays: &[c"x", c"y", c"t", c"deriv_l_ords", c"deriv_l_vals", c"deriv_r_ords", c"deriv_r_vals"],
+            fit_values: &[c"k", c"bc_type", c"axis", c"check_finite", c"bc_type_end", c"device"],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            takes: &[c"k", c"bc_type", c"axis", c"check_finite", c"bc_type_end", c"device"],
+            holds: &[c"axis", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Word("periodic"), when: Some((c"bc_type", "periodic")) }, ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }],
+        };
+
+        pub(super) static ROW_MAKE_LSQ_SPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.make_lsq_spline",
+            fit: Some(&super::F_MAKE_LSQ_SPLINE),
+            fit_arrays: &[c"x", c"y", c"t", c"w"],
+            fit_values: &[c"k", c"axis", c"check_finite", c"method", c"device"],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            takes: &[c"k", c"axis", c"check_finite", c"method", c"device"],
+            holds: &[c"axis", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }],
+        };
+
+        pub(super) static ROW_MAKE_SMOOTHING_SPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.make_smoothing_spline",
+            fit: Some(&super::F_MAKE_SMOOTHING_SPLINE),
+            fit_arrays: &[c"x", c"y", c"w"],
+            fit_values: &[c"lam", c"axis", c"device"],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            takes: &[c"lam", c"axis", c"device"],
+            holds: &[c"axis", c"device"],
+            defaults: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(true), when: None }],
+        };
+
+        pub(super) static ROW_INTERP1D: ObjectRow = ObjectRow {
+            name: "interpolate.interp1d",
+            fit: None,
+            fit_arrays: &[],
+            fit_values: &[],
+            keeps: &[],
+            numbers: &[],
+            takes: &[c"kind", c"axis", c"copy", c"bounds_error", c"fill_value", c"assume_sorted", c"fill_value_above", c"device"],
+            holds: &[c"x", c"y", c"kind", c"axis", c"copy", c"bounds_error", c"fill_value", c"assume_sorted", c"fill_value_above", c"device"],
+            defaults: &[],
+        };
+
+        pub(super) static ROW_REGULARGRIDINTERPOLATOR: ObjectRow = ObjectRow {
+            name: "interpolate.RegularGridInterpolator",
+            fit: None,
+            fit_arrays: &[],
+            fit_values: &[],
+            keeps: &[],
+            numbers: &[],
+            takes: &[c"method", c"bounds_error", c"fill_value", c"device"],
+            holds: &[c"points", c"values", c"method", c"bounds_error", c"fill_value", c"device"],
+            defaults: &[],
+        };
+
+        pub(super) static ROW_RBFINTERPOLATOR: ObjectRow = ObjectRow {
+            name: "interpolate.RBFInterpolator",
+            fit: None,
+            fit_arrays: &[],
+            fit_values: &[],
+            keeps: &[],
+            numbers: &[],
+            takes: &[c"neighbors", c"smoothing", c"kernel", c"epsilon", c"degree", c"device"],
+            holds: &[c"y", c"d", c"neighbors", c"smoothing", c"kernel", c"epsilon", c"degree", c"smoothing_points", c"device"],
+            defaults: &[],
+        };
+
+        pub(super) static ROW_NEARESTNDINTERPOLATOR: ObjectRow = ObjectRow {
+            name: "interpolate.NearestNDInterpolator",
+            fit: None,
+            fit_arrays: &[],
+            fit_values: &[],
+            keeps: &[],
+            numbers: &[],
+            takes: &[c"rescale", c"device"],
+            holds: &[c"x", c"y", c"rescale", c"device"],
+            defaults: &[],
+        };
+
+        pub(super) static ROW_LINEARNDINTERPOLATOR: ObjectRow = ObjectRow {
+            name: "interpolate.LinearNDInterpolator",
+            fit: Some(&super::F_LINEAR_ND_FIT),
+            fit_arrays: &[c"points"],
+            fit_values: &[c"rescale", c"device"],
+            keeps: &[c"simplices", c"neighbors"],
+            numbers: &[],
+            takes: &[c"fill_value", c"rescale", c"device"],
+            holds: &[c"points", c"values", c"fill_value", c"rescale", c"device"],
+            defaults: &[],
+        };
+
+        pub(super) static ROW_CLOUGHTOCHER2DINTERPOLATOR: ObjectRow = ObjectRow {
+            name: "interpolate.CloughTocher2DInterpolator",
+            fit: Some(&super::F_CLOUGH_TOCHER_2D_FIT),
+            fit_arrays: &[c"points", c"values"],
+            fit_values: &[c"tol", c"maxiter", c"rescale", c"device"],
+            keeps: &[c"simplices", c"neighbors", c"gradients"],
+            numbers: &[],
+            takes: &[c"fill_value", c"tol", c"maxiter", c"rescale", c"device"],
+            holds: &[c"points", c"values", c"fill_value", c"tol", c"maxiter", c"rescale", c"device"],
+            defaults: &[],
+        };
+
+        pub(super) static ROW_BARYCENTRICINTERPOLATOR: ObjectRow = ObjectRow {
+            name: "interpolate.BarycentricInterpolator",
+            fit: Some(&super::F_BARYCENTRIC_WEIGHTS),
+            fit_arrays: &[c"xi", c"wi", c"yi"],
+            fit_values: &[c"rng", c"axis", c"device"],
+            keeps: &[c"wi"],
+            numbers: &[],
+            takes: &[c"axis", c"rng", c"device"],
+            holds: &[c"xi", c"yi", c"axis", c"rng", c"device"],
+            defaults: &[],
+        };
+
+        pub(super) static ROW_KROGHINTERPOLATOR: ObjectRow = ObjectRow {
+            name: "interpolate.KroghInterpolator",
+            fit: None,
+            fit_arrays: &[],
+            fit_values: &[],
+            keeps: &[],
+            numbers: &[],
+            takes: &[c"axis", c"device"],
+            holds: &[c"xi", c"yi", c"axis", c"device"],
+            defaults: &[],
+        };
+
+        pub(super) static ROW_UNIVARIATESPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.UnivariateSpline",
+            fit: Some(&super::F_UNIVARIATE_SPLINE_FIT),
+            fit_arrays: &[c"x", c"y", c"w"],
+            fit_values: &[c"xb", c"xe", c"k", c"s", c"device"],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            takes: &[c"xb", c"xe", c"k", c"s", c"ext", c"device"],
+            holds: &[c"x", c"y", c"w", c"xb", c"xe", c"ext", c"device"],
+            defaults: &[ObjectRule { param: c"task", value: RuleValue::Count(1), when: None }],
+        };
+
+        pub(super) static ROW_INTERPOLATEDUNIVARIATESPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.InterpolatedUnivariateSpline",
+            fit: Some(&super::F_INTERPOLATED_UNIVARIATE_SPLINE_FIT),
+            fit_arrays: &[c"x", c"y", c"w"],
+            fit_values: &[c"xb", c"xe", c"k", c"device"],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            takes: &[c"xb", c"xe", c"k", c"ext", c"device"],
+            holds: &[c"x", c"y", c"w", c"xb", c"xe", c"ext", c"device"],
+            defaults: &[ObjectRule { param: c"task", value: RuleValue::Count(1), when: None }],
+        };
+
+        pub(super) static ROW_LSQUNIVARIATESPLINE: ObjectRow = ObjectRow {
+            name: "interpolate.LSQUnivariateSpline",
+            fit: Some(&super::F_LSQ_UNIVARIATE_SPLINE_FIT),
+            fit_arrays: &[c"x", c"y", c"t", c"w"],
+            fit_values: &[c"xb", c"xe", c"k", c"device"],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            takes: &[c"xb", c"xe", c"k", c"ext", c"device"],
+            holds: &[c"x", c"y", c"w", c"xb", c"xe", c"ext", c"device"],
+            defaults: &[ObjectRule { param: c"task", value: RuleValue::Count(-1), when: None }],
+        };
+
+        /// A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial, for its answer is then no longer periodic.
+        ///
+        /// Its core name is `interpolate.PPoly`.
+        #[derive(Clone, Debug)]
+        pub struct PPoly<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for PPoly<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                PPoly(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for PPoly<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                PPoly(held)
+            }
+        }
+
+        impl<'a> PPoly<'a> {
+            /// Its construction: the arrays here, `extrapolate`, `axis`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, PPoly<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_PPOLY);
+                builder = builder.lend(c"c", c.into());
+                builder = builder.lend(c"x", x.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::ppoly`] with what the object holds, its own `nu`, `extrapolate` by name: run it with `.call()`.
+            pub fn at(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_PPOLY_AT, &self.0).lend(c"xnew", x.into())
+            }
+
+            /// [`super::ppoly_derivative`] with what the object holds, its own `nu` by name; it answers another [`PPoly`]: run it with `.call()`.
+            pub fn derivative(&self) -> MethodCall<'a, PPoly<'a>> {
+                MethodCall::new(&M_PPOLY_DERIVATIVE, &self.0)
+            }
+
+            /// [`super::ppoly_antiderivative`] with what the object holds, its own `nu` by name; it answers another [`PPoly`]: run it with `.call()`.
+            pub fn antiderivative(&self) -> MethodCall<'a, PPoly<'a>> {
+                MethodCall::new(&M_PPOLY_ANTIDERIVATIVE, &self.0)
+            }
+
+            /// [`super::ppoly_integrate`] with what the object holds, its own `a`, `b`, `extrapolate` by name: run it with `.call()`.
+            pub fn integrate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_PPOLY_INTEGRATE, &self.0)
+            }
+
+            /// [`super::ppoly_roots`] with what the object holds, its own `y`, `discontinuity`, `extrapolate` by name: run it with `.call()`.
+            pub fn solve(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_PPOLY_SOLVE, &self.0)
+            }
+
+            /// [`super::ppoly_roots`] with what the object holds, its own `discontinuity`, `extrapolate` by name: run it with `.call()`.
+            pub fn roots(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_PPOLY_ROOTS, &self.0)
+            }
+
+            /// [`super::ppoly_extend`] with what the object holds; it answers another [`PPoly`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn extend(&self, c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, PPoly<'a>> {
+                MethodCall::new(&M_PPOLY_EXTEND, &self.0).lend(c"c_new", c.into()).lend(c"x_new", x.into())
+            }
+        }
+
+        static M_PPOLY_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_PPOLY,
+            arrays: &[c"c", c"x", c"xnew"],
+            values: &[c"nu", c"extrapolate", c"axis", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"nu", falls: false }, OwnValue { name: c"extrapolate", target: c"extrapolate", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_PPOLY_DERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "derivative",
+            cell: &super::F_PPOLY_DERIVATIVE,
+            arrays: &[c"c", c"x"],
+            values: &[c"nu", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"nu", falls: false }],
+            answers: true,
+            sets: &[],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_PPOLY_ANTIDERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "antiderivative",
+            cell: &super::F_PPOLY_ANTIDERIVATIVE,
+            arrays: &[c"c", c"x"],
+            values: &[c"nu", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"nu", falls: false }],
+            answers: true,
+            sets: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(false), when: Some((c"extrapolate", "periodic")) }],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_PPOLY_INTEGRATE: ObjectMethod = ObjectMethod {
+            name: "integrate",
+            cell: &super::F_PPOLY_INTEGRATE,
+            arrays: &[c"c", c"x"],
+            values: &[c"a", c"b", c"extrapolate", c"device"],
+            own: &[OwnValue { name: c"a", target: c"a", falls: false }, OwnValue { name: c"b", target: c"b", falls: false }, OwnValue { name: c"extrapolate", target: c"extrapolate", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_PPOLY_SOLVE: ObjectMethod = ObjectMethod {
+            name: "solve",
+            cell: &super::F_PPOLY_ROOTS,
+            arrays: &[c"c", c"x"],
+            values: &[c"y", c"discontinuity", c"extrapolate", c"device"],
+            own: &[OwnValue { name: c"y", target: c"y", falls: false }, OwnValue { name: c"discontinuity", target: c"discontinuity", falls: false }, OwnValue { name: c"extrapolate", target: c"extrapolate", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_PPOLY_ROOTS: ObjectMethod = ObjectMethod {
+            name: "roots",
+            cell: &super::F_PPOLY_ROOTS,
+            arrays: &[c"c", c"x"],
+            values: &[c"discontinuity", c"extrapolate", c"device"],
+            own: &[OwnValue { name: c"discontinuity", target: c"discontinuity", falls: false }, OwnValue { name: c"extrapolate", target: c"extrapolate", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_PPOLY_EXTEND: ObjectMethod = ObjectMethod {
+            name: "extend",
+            cell: &super::F_PPOLY_EXTEND,
+            arrays: &[c"c", c"x", c"c_new", c"x_new"],
+            values: &[c"device"],
+            own: &[],
+            answers: true,
+            sets: &[],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// The cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type, extrapolate): fitted once, then called with points as any PPoly. A periodic spline goes on periodically.
+        ///
+        /// Its core name is `interpolate.CubicSpline`.
+        #[derive(Clone, Copy, Debug)]
+        pub struct CubicSpline;
+
+        impl CubicSpline {
+            /// Its construction: the arrays here, `axis`, `bc_type`, `extrapolate`, `bc_type_end`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, bc_start: Option<ArrayRef<'a>>, bc_end: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, PPoly<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_CUBICSPLINE);
+                builder = builder.lend(c"x", x.into());
+                builder = builder.lend(c"y", y.into());
+                if let Some(array) = bc_start { builder = builder.lend(c"bc_start", array); }
+                if let Some(array) = bc_end { builder = builder.lend(c"bc_end", array); }
+                builder
+            }
+        }
+
+        /// The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis, extrapolate), called with points as any PPoly.
+        ///
+        /// Its core name is `interpolate.CubicHermiteSpline`.
+        #[derive(Clone, Copy, Debug)]
+        pub struct CubicHermiteSpline;
+
+        impl CubicHermiteSpline {
+            /// Its construction: the arrays here, `axis`, `extrapolate`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, dydx: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, PPoly<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_CUBICHERMITESPLINE);
+                builder = builder.lend(c"x", x.into());
+                builder = builder.lend(c"y", y.into());
+                builder = builder.lend(c"dydx", dydx.into());
+                builder
+            }
+        }
+
+        /// The monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis, extrapolate), called with points as any PPoly.
+        ///
+        /// Its core name is `interpolate.PchipInterpolator`.
+        #[derive(Clone, Copy, Debug)]
+        pub struct PchipInterpolator;
+
+        impl PchipInterpolator {
+            /// Its construction: the arrays here, `axis`, `extrapolate`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, PPoly<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_PCHIPINTERPOLATOR);
+                builder = builder.lend(c"x", x.into());
+                builder = builder.lend(c"y", y.into());
+                builder
+            }
+        }
+
+        /// Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=, extrapolate=), called with points as any PPoly. Beyond the data it gives NaN unless extrapolate says otherwise.
+        ///
+        /// Its core name is `interpolate.Akima1DInterpolator`.
+        #[derive(Clone, Copy, Debug)]
+        pub struct Akima1DInterpolator;
+
+        impl Akima1DInterpolator {
+            /// Its construction: the arrays here, `axis`, `method`, `extrapolate`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, PPoly<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_AKIMA1DINTERPOLATOR);
+                builder = builder.lend(c"x", x.into());
+                builder = builder.lend(c"y", y.into());
+                builder
+            }
+        }
+
+        /// A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial.
+        ///
+        /// Its core name is `interpolate.BPoly`.
+        #[derive(Clone, Debug)]
+        pub struct BPoly<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for BPoly<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                BPoly(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for BPoly<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                BPoly(held)
+            }
+        }
+
+        impl<'a> BPoly<'a> {
+            /// Its construction: the arrays here, `extrapolate`, `axis`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, BPoly<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_BPOLY);
+                builder = builder.lend(c"c", c.into());
+                builder = builder.lend(c"x", x.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::bpoly`] with what the object holds, its own `nu`, `extrapolate` by name: run it with `.call()`.
+            pub fn at(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BPOLY_AT, &self.0).lend(c"xnew", x.into())
+            }
+
+            /// [`super::bpoly_derivative`] with what the object holds, its own `nu` by name; it answers another [`BPoly`]: run it with `.call()`.
+            pub fn derivative(&self) -> MethodCall<'a, BPoly<'a>> {
+                MethodCall::new(&M_BPOLY_DERIVATIVE, &self.0)
+            }
+
+            /// [`super::bpoly_antiderivative`] with what the object holds, its own `nu` by name; it answers another [`BPoly`]: run it with `.call()`.
+            pub fn antiderivative(&self) -> MethodCall<'a, BPoly<'a>> {
+                MethodCall::new(&M_BPOLY_ANTIDERIVATIVE, &self.0)
+            }
+
+            /// [`super::bpoly_integrate`] with what the object holds, its own `a`, `b`, `extrapolate` by name: run it with `.call()`.
+            pub fn integrate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BPOLY_INTEGRATE, &self.0)
+            }
+
+            /// [`super::bpoly_extend`] with what the object holds; it answers another [`BPoly`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn extend(&self, c: impl Into<ArrayRef<'a>>, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, BPoly<'a>> {
+                MethodCall::new(&M_BPOLY_EXTEND, &self.0).lend(c"c_new", c.into()).lend(c"x_new", x.into())
+            }
+        }
+
+        static M_BPOLY_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_BPOLY,
+            arrays: &[c"c", c"x", c"xnew"],
+            values: &[c"nu", c"extrapolate", c"axis", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"nu", falls: false }, OwnValue { name: c"extrapolate", target: c"extrapolate", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BPOLY_DERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "derivative",
+            cell: &super::F_BPOLY_DERIVATIVE,
+            arrays: &[c"c", c"x"],
+            values: &[c"nu", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"nu", falls: false }],
+            answers: true,
+            sets: &[],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BPOLY_ANTIDERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "antiderivative",
+            cell: &super::F_BPOLY_ANTIDERIVATIVE,
+            arrays: &[c"c", c"x"],
+            values: &[c"nu", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"nu", falls: false }],
+            answers: true,
+            sets: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(false), when: Some((c"extrapolate", "periodic")) }],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BPOLY_INTEGRATE: ObjectMethod = ObjectMethod {
+            name: "integrate",
+            cell: &super::F_BPOLY_INTEGRATE,
+            arrays: &[c"c", c"x"],
+            values: &[c"a", c"b", c"extrapolate", c"device"],
+            own: &[OwnValue { name: c"a", target: c"a", falls: false }, OwnValue { name: c"b", target: c"b", falls: false }, OwnValue { name: c"extrapolate", target: c"extrapolate", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BPOLY_EXTEND: ObjectMethod = ObjectMethod {
+            name: "extend",
+            cell: &super::F_BPOLY_EXTEND,
+            arrays: &[c"c", c"x", c"c_new", c"x_new"],
+            values: &[c"device"],
+            own: &[],
+            answers: true,
+            sets: &[],
+            keeps: &[c"c", c"x"],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them.
+        ///
+        /// Its core name is `interpolate.BSpline`.
+        #[derive(Clone, Debug)]
+        pub struct BSpline<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for BSpline<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                BSpline(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for BSpline<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                BSpline(held)
+            }
+        }
+
+        impl<'a> BSpline<'a> {
+            /// Its construction: the arrays here, `k`, `extrapolate`, `axis`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(t: impl Into<ArrayRef<'a>>, c: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, BSpline<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_BSPLINE);
+                builder = builder.lend(c"t", t.into());
+                builder = builder.lend(c"c", c.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::bspline`] with what the object holds, its own `nu`, `extrapolate` by name: run it with `.call()`.
+            pub fn at(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BSPLINE_AT, &self.0).lend(c"x", x.into())
+            }
+
+            /// [`super::splder`] with what the object holds, its own `nu` by name; it answers another [`BSpline`]: run it with `.call()`.
+            pub fn derivative(&self) -> MethodCall<'a, BSpline<'a>> {
+                MethodCall::new(&M_BSPLINE_DERIVATIVE, &self.0)
+            }
+
+            /// [`super::splantider`] with what the object holds, its own `nu` by name; it answers another [`BSpline`]: run it with `.call()`.
+            pub fn antiderivative(&self) -> MethodCall<'a, BSpline<'a>> {
+                MethodCall::new(&M_BSPLINE_ANTIDERIVATIVE, &self.0)
+            }
+
+            /// [`super::splint`] with what the object holds, its own `a`, `b`, `extrapolate` by name: run it with `.call()`.
+            pub fn integrate(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BSPLINE_INTEGRATE, &self.0)
+            }
+
+            /// [`super::insert`] with what the object holds, its own `x`, `m` by name; it answers another [`BSpline`]: run it with `.call()`.
+            pub fn insert_knot(&self) -> MethodCall<'a, BSpline<'a>> {
+                MethodCall::new(&M_BSPLINE_INSERT_KNOT, &self.0)
+            }
+        }
+
+        static M_BSPLINE_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_BSPLINE,
+            arrays: &[c"t", c"c", c"x"],
+            values: &[c"k", c"nu", c"extrapolate", c"axis", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"nu", falls: false }, OwnValue { name: c"extrapolate", target: c"extrapolate", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BSPLINE_DERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "derivative",
+            cell: &super::F_SPLDER,
+            arrays: &[c"t", c"c"],
+            values: &[c"k", c"n", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"n", falls: false }],
+            answers: true,
+            sets: &[],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BSPLINE_ANTIDERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "antiderivative",
+            cell: &super::F_SPLANTIDER,
+            arrays: &[c"t", c"c"],
+            values: &[c"k", c"n", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"n", falls: false }],
+            answers: true,
+            sets: &[ObjectRule { param: c"extrapolate", value: RuleValue::Flag(false), when: Some((c"extrapolate", "periodic")) }],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BSPLINE_INTEGRATE: ObjectMethod = ObjectMethod {
+            name: "integrate",
+            cell: &super::F_SPLINT,
+            arrays: &[c"t", c"c"],
+            values: &[c"a", c"b", c"k", c"extrapolate", c"device"],
+            own: &[OwnValue { name: c"a", target: c"a", falls: false }, OwnValue { name: c"b", target: c"b", falls: false }, OwnValue { name: c"extrapolate", target: c"extrapolate", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BSPLINE_INSERT_KNOT: ObjectMethod = ObjectMethod {
+            name: "insert_knot",
+            cell: &super::F_INSERT,
+            arrays: &[c"t", c"c"],
+            values: &[c"x", c"k", c"m", c"extrapolate", c"device"],
+            own: &[OwnValue { name: c"x", target: c"x", falls: false }, OwnValue { name: c"m", target: c"m", falls: false }],
+            answers: true,
+            sets: &[],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included.
+        ///
+        /// Its core name is `interpolate.interp1d`.
+        #[derive(Clone, Debug)]
+        pub struct Interp1d<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for Interp1d<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                Interp1d(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for Interp1d<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                Interp1d(held)
+            }
+        }
+
+        impl<'a> Interp1d<'a> {
+            /// Its construction: the arrays here, `kind`, `axis`, `copy`, `bounds_error`, `fill_value`, `assume_sorted`, `fill_value_above`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, Interp1d<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_INTERP1D);
+                builder = builder.lend(c"x", x.into());
+                builder = builder.lend(c"y", y.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::interp1d_values`] with what the object holds: run it with `.call()`.
+            pub fn at(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_INTERP1D_AT, &self.0).lend(c"xnew", x.into())
+            }
+        }
+
+        static M_INTERP1D_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_INTERP1D_VALUES,
+            arrays: &[c"x", c"y", c"xnew"],
+            values: &[c"kind", c"axis", c"copy", c"bounds_error", c"fill_value", c"assume_sorted", c"fill_value_above", c"device"],
+            own: &[],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included.
+        ///
+        /// Its core name is `interpolate.RegularGridInterpolator`.
+        #[derive(Clone, Debug)]
+        pub struct RegularGridInterpolator<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for RegularGridInterpolator<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                RegularGridInterpolator(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for RegularGridInterpolator<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                RegularGridInterpolator(held)
+            }
+        }
+
+        impl<'a> RegularGridInterpolator<'a> {
+            /// Its construction: the arrays here, `method`, `bounds_error`, `fill_value`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(points: impl IntoIterator<Item = ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, RegularGridInterpolator<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_REGULARGRIDINTERPOLATOR);
+                for array in points { builder = builder.lend(c"points", array); }
+                builder = builder.lend(c"values", values.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::interpn`] with what the object holds, its own `method` by name: run it with `.call()`.
+            pub fn at(&self, xi: impl crate::objects::Points<'a>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_REGULARGRIDINTERPOLATOR_AT, &self.0).lend_all(c"xi", xi.points())
+            }
+        }
+
+        static M_REGULARGRIDINTERPOLATOR_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_INTERPN,
+            arrays: &[c"points", c"values", c"xi"],
+            values: &[c"method", c"bounds_error", c"fill_value", c"device"],
+            own: &[OwnValue { name: c"method", target: c"method", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call.
+        ///
+        /// Its core name is `interpolate.RBFInterpolator`.
+        #[derive(Clone, Debug)]
+        pub struct RBFInterpolator<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for RBFInterpolator<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                RBFInterpolator(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for RBFInterpolator<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                RBFInterpolator(held)
+            }
+        }
+
+        impl<'a> RBFInterpolator<'a> {
+            /// Its construction: the arrays here, `neighbors`, `smoothing`, `kernel`, `epsilon`, `degree`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(y: impl Into<ArrayRef<'a>>, d: impl Into<ArrayRef<'a>>, smoothing_points: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, RBFInterpolator<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_RBFINTERPOLATOR);
+                builder = builder.lend(c"y", y.into());
+                builder = builder.lend(c"d", d.into());
+                if let Some(array) = smoothing_points { builder = builder.lend(c"smoothing_points", array); }
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::rbf_interpolator`] with what the object holds: run it with `.call()`.
+            pub fn at(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_RBFINTERPOLATOR_AT, &self.0).lend(c"x", x.into())
+            }
+        }
+
+        static M_RBFINTERPOLATOR_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_RBF_INTERPOLATOR,
+            arrays: &[c"y", c"d", c"x", c"smoothing_points"],
+            values: &[c"neighbors", c"smoothing", c"kernel", c"epsilon", c"degree", c"device"],
+            own: &[],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator).
+        ///
+        /// Its core name is `interpolate.NearestNDInterpolator`.
+        #[derive(Clone, Debug)]
+        pub struct NearestNDInterpolator<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for NearestNDInterpolator<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                NearestNDInterpolator(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for NearestNDInterpolator<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                NearestNDInterpolator(held)
+            }
+        }
+
+        impl<'a> NearestNDInterpolator<'a> {
+            /// Its construction: the arrays here, `rescale`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, NearestNDInterpolator<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_NEARESTNDINTERPOLATOR);
+                builder = builder.lend(c"x", x.into());
+                builder = builder.lend(c"y", y.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::nearest_nd_interpolator`] with what the object holds, its own `eps`, `p`, `distance_upper_bound`, `workers` by name: run it with `.call()`.
+            pub fn at(&self, xi: impl crate::objects::Points<'a>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_NEARESTNDINTERPOLATOR_AT, &self.0).lend_all(c"xi", xi.points())
+            }
+        }
+
+        static M_NEARESTNDINTERPOLATOR_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_NEAREST_ND_INTERPOLATOR,
+            arrays: &[c"x", c"y", c"xi"],
+            values: &[c"rescale", c"eps", c"p", c"distance_upper_bound", c"workers", c"device"],
+            own: &[OwnValue { name: c"eps", target: c"eps", falls: false }, OwnValue { name: c"p", target: c"p", falls: false }, OwnValue { name: c"distance_upper_bound", target: c"distance_upper_bound", falls: false }, OwnValue { name: c"workers", target: c"workers", falls: false }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here.
+        ///
+        /// Its core name is `interpolate.LinearNDInterpolator`.
+        #[derive(Clone, Debug)]
+        pub struct LinearNDInterpolator<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for LinearNDInterpolator<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                LinearNDInterpolator(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for LinearNDInterpolator<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                LinearNDInterpolator(held)
+            }
+        }
+
+        impl<'a> LinearNDInterpolator<'a> {
+            /// Its construction: the arrays here, `fill_value`, `rescale`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(points: impl Into<ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, LinearNDInterpolator<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_LINEARNDINTERPOLATOR);
+                builder = builder.lend(c"points", points.into());
+                builder = builder.lend(c"values", values.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::linear_nd_interpolator`] with what the object holds, its own `simplex_tolerance` by name: run it with `.call()`.
+            pub fn at(&self, xi: impl crate::objects::Points<'a>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_LINEARNDINTERPOLATOR_AT, &self.0).lend_all(c"xi", xi.points())
+            }
+        }
+
+        static M_LINEARNDINTERPOLATOR_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_LINEAR_ND_INTERPOLATOR,
+            arrays: &[c"points", c"values", c"xi", c"simplices", c"neighbors"],
+            values: &[c"fill_value", c"rescale", c"simplex_tolerance", c"device"],
+            own: &[OwnValue { name: c"simplex_tolerance", target: c"simplex_tolerance", falls: false }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here.
+        ///
+        /// Its core name is `interpolate.CloughTocher2DInterpolator`.
+        #[derive(Clone, Debug)]
+        pub struct CloughTocher2DInterpolator<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for CloughTocher2DInterpolator<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                CloughTocher2DInterpolator(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for CloughTocher2DInterpolator<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                CloughTocher2DInterpolator(held)
+            }
+        }
+
+        impl<'a> CloughTocher2DInterpolator<'a> {
+            /// Its construction: the arrays here, `fill_value`, `tol`, `maxiter`, `rescale`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(points: impl Into<ArrayRef<'a>>, values: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, CloughTocher2DInterpolator<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_CLOUGHTOCHER2DINTERPOLATOR);
+                builder = builder.lend(c"points", points.into());
+                builder = builder.lend(c"values", values.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::clough_tocher_2d_interpolator`] with what the object holds, its own `simplex_tolerance` by name: run it with `.call()`.
+            pub fn at(&self, xi: impl crate::objects::Points<'a>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_CLOUGHTOCHER2DINTERPOLATOR_AT, &self.0).lend_all(c"xi", xi.points())
+            }
+        }
+
+        static M_CLOUGHTOCHER2DINTERPOLATOR_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_CLOUGH_TOCHER_2D_INTERPOLATOR,
+            arrays: &[c"points", c"values", c"xi", c"simplices", c"neighbors", c"gradients"],
+            values: &[c"fill_value", c"tol", c"maxiter", c"rescale", c"simplex_tolerance", c"device"],
+            own: &[OwnValue { name: c"simplex_tolerance", target: c"simplex_tolerance", falls: false }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call.
+        ///
+        /// Its core name is `interpolate.BarycentricInterpolator`.
+        #[derive(Clone, Debug)]
+        pub struct BarycentricInterpolator<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for BarycentricInterpolator<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                BarycentricInterpolator(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for BarycentricInterpolator<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                BarycentricInterpolator(held)
+            }
+        }
+
+        impl<'a> BarycentricInterpolator<'a> {
+            /// Its construction: the arrays here, `axis`, `rng`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>, wi: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, BarycentricInterpolator<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_BARYCENTRICINTERPOLATOR);
+                builder = builder.lend(c"xi", xi.into());
+                builder = builder.lend(c"yi", yi.into());
+                builder = builder.lend(c"wi", wi.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::barycentric_interpolate`] with what the object holds: run it with `.call()`.
+            pub fn at(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BARYCENTRICINTERPOLATOR_AT, &self.0).lend(c"x", x.into())
+            }
+
+            /// [`super::barycentric_interpolate`] with what the object holds, its own `der` by name: run it with `.call()`.
+            pub fn derivative(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BARYCENTRICINTERPOLATOR_DERIVATIVE, &self.0).lend(c"x", x.into())
+            }
+
+            /// [`super::barycentric_derivatives`] with what the object holds, its own `der` by name: run it with `.call()`.
+            pub fn derivatives(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_BARYCENTRICINTERPOLATOR_DERIVATIVES, &self.0).lend(c"x", x.into())
+            }
+
+            /// [`super::barycentric_weights`] with what the object holds, its own `axis` by name; it answers another [`BarycentricInterpolator`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn set_yi(&self, yi: impl Into<ArrayRef<'a>>) -> MethodCall<'a, BarycentricInterpolator<'a>> {
+                MethodCall::new(&M_BARYCENTRICINTERPOLATOR_SET_YI, &self.0).lend(c"yi", yi.into())
+            }
+
+            /// [`super::barycentric_add_xi`] with what the object holds; it answers another [`BarycentricInterpolator`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn add_xi(&self, xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>) -> MethodCall<'a, BarycentricInterpolator<'a>> {
+                MethodCall::new(&M_BARYCENTRICINTERPOLATOR_ADD_XI, &self.0).lend(c"xi_new", xi.into()).lend(c"yi_new", yi.into())
+            }
+        }
+
+        static M_BARYCENTRICINTERPOLATOR_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_BARYCENTRIC_INTERPOLATE,
+            arrays: &[c"xi", c"yi", c"x", c"wi"],
+            values: &[c"axis", c"rng", c"device"],
+            own: &[],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BARYCENTRICINTERPOLATOR_DERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "derivative",
+            cell: &super::F_BARYCENTRIC_INTERPOLATE,
+            arrays: &[c"xi", c"yi", c"x", c"wi"],
+            values: &[c"axis", c"der", c"rng", c"device"],
+            own: &[OwnValue { name: c"der", target: c"der", falls: false }],
+            answers: false,
+            sets: &[ObjectRule { param: c"der", value: RuleValue::Count(1), when: None }],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BARYCENTRICINTERPOLATOR_DERIVATIVES: ObjectMethod = ObjectMethod {
+            name: "derivatives",
+            cell: &super::F_BARYCENTRIC_DERIVATIVES,
+            arrays: &[c"xi", c"yi", c"x", c"wi"],
+            values: &[c"der", c"axis", c"rng", c"device"],
+            own: &[OwnValue { name: c"der", target: c"der", falls: false }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_BARYCENTRICINTERPOLATOR_SET_YI: ObjectMethod = ObjectMethod {
+            name: "set_yi",
+            cell: &super::F_BARYCENTRIC_WEIGHTS,
+            arrays: &[c"xi", c"wi", c"yi"],
+            values: &[c"rng", c"axis", c"device"],
+            own: &[OwnValue { name: c"axis", target: c"axis", falls: true }],
+            answers: true,
+            sets: &[],
+            keeps: &[c"wi"],
+            numbers: &[],
+            replaces: &[c"yi", c"axis"],
+            drops: &[],
+        };
+
+        static M_BARYCENTRICINTERPOLATOR_ADD_XI: ObjectMethod = ObjectMethod {
+            name: "add_xi",
+            cell: &super::F_BARYCENTRIC_ADD_XI,
+            arrays: &[c"xi", c"yi", c"xi_new", c"yi_new", c"wi"],
+            values: &[c"axis", c"device"],
+            own: &[],
+            answers: true,
+            sets: &[],
+            keeps: &[c"xi", c"yi", c"wi"],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// The polynomial of least degree through values and derivatives, SciPy's KroghInterpolator(xi, yi, axis): a node given m times stands for the value and the first m - 1 derivatives there. It holds the data and makes its divided differences at each call: ask for many points in one call.
+        ///
+        /// Its core name is `interpolate.KroghInterpolator`.
+        #[derive(Clone, Debug)]
+        pub struct KroghInterpolator<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for KroghInterpolator<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                KroghInterpolator(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for KroghInterpolator<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                KroghInterpolator(held)
+            }
+        }
+
+        impl<'a> KroghInterpolator<'a> {
+            /// Its construction: the arrays here, `axis`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(xi: impl Into<ArrayRef<'a>>, yi: impl Into<ArrayRef<'a>>) -> ObjectBuilder<'a, KroghInterpolator<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_KROGHINTERPOLATOR);
+                builder = builder.lend(c"xi", xi.into());
+                builder = builder.lend(c"yi", yi.into());
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::krogh_interpolate`] with what the object holds: run it with `.call()`.
+            pub fn at(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_KROGHINTERPOLATOR_AT, &self.0).lend(c"x", x.into())
+            }
+
+            /// [`super::krogh_interpolate`] with what the object holds, its own `der` by name: run it with `.call()`.
+            pub fn derivative(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_KROGHINTERPOLATOR_DERIVATIVE, &self.0).lend(c"x", x.into())
+            }
+
+            /// [`super::krogh_derivatives`] with what the object holds, its own `der` by name: run it with `.call()`.
+            pub fn derivatives(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_KROGHINTERPOLATOR_DERIVATIVES, &self.0).lend(c"x", x.into())
+            }
+        }
+
+        static M_KROGHINTERPOLATOR_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_KROGH_INTERPOLATE,
+            arrays: &[c"xi", c"yi", c"x"],
+            values: &[c"axis", c"device"],
+            own: &[],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_KROGHINTERPOLATOR_DERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "derivative",
+            cell: &super::F_KROGH_INTERPOLATE,
+            arrays: &[c"xi", c"yi", c"x"],
+            values: &[c"der", c"axis", c"device"],
+            own: &[OwnValue { name: c"der", target: c"der", falls: false }],
+            answers: false,
+            sets: &[ObjectRule { param: c"der", value: RuleValue::Count(1), when: None }],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_KROGHINTERPOLATOR_DERIVATIVES: ObjectMethod = ObjectMethod {
+            name: "derivatives",
+            cell: &super::F_KROGH_DERIVATIVES,
+            arrays: &[c"xi", c"yi", c"x"],
+            values: &[c"der", c"axis", c"device"],
+            own: &[OwnValue { name: c"der", target: c"der", falls: false }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.
+        ///
+        /// Its core name is `interpolate.UnivariateSpline`.
+        #[derive(Clone, Debug)]
+        pub struct UnivariateSpline<'a>(HeldFit<'a>);
+
+        impl<'a> From<HeldFit<'a>> for UnivariateSpline<'a> {
+            fn from(held: HeldFit<'a>) -> Self {
+                UnivariateSpline(held)
+            }
+        }
+
+        impl<'a> MethodAnswer<'a> for UnivariateSpline<'a> {
+            fn answer(held: HeldFit<'a>, _outputs: Outputs) -> Self {
+                UnivariateSpline(held)
+            }
+        }
+
+        impl<'a> UnivariateSpline<'a> {
+            /// Its construction: the arrays here, `xb`, `xe`, `k`, `s`, `ext`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, UnivariateSpline<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_UNIVARIATESPLINE);
+                builder = builder.lend(c"x", x.into());
+                builder = builder.lend(c"y", y.into());
+                if let Some(array) = w { builder = builder.lend(c"w", array); }
+                builder
+            }
+
+            /// What it holds: its fit's outputs and the arguments its methods take.
+            pub fn held(&self) -> &HeldFit<'a> {
+                &self.0
+            }
+
+            /// [`super::splev`] with what the object holds, its own `nu`, `ext` by name: run it with `.call()`.
+            pub fn at(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATESPLINE_AT, &self.0).lend(c"x", x.into())
+            }
+
+            /// [`super::splder`] with what the object holds, its own `n` by name; it answers another [`UnivariateSpline`]: run it with `.call()`.
+            pub fn derivative(&self) -> MethodCall<'a, UnivariateSpline<'a>> {
+                MethodCall::new(&M_UNIVARIATESPLINE_DERIVATIVE, &self.0)
+            }
+
+            /// [`super::splantider`] with what the object holds, its own `n` by name; it answers another [`UnivariateSpline`]: run it with `.call()`.
+            pub fn antiderivative(&self) -> MethodCall<'a, UnivariateSpline<'a>> {
+                MethodCall::new(&M_UNIVARIATESPLINE_ANTIDERIVATIVE, &self.0)
+            }
+
+            /// [`super::spline_knots`] with what the object holds: run it with `.call()`.
+            pub fn get_knots(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATESPLINE_GET_KNOTS, &self.0)
+            }
+
+            /// [`super::spline_coeffs`] with what the object holds: run it with `.call()`.
+            pub fn get_coeffs(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATESPLINE_GET_COEFFS, &self.0)
+            }
+
+            /// [`super::spline_residual`] with what the object holds: run it with `.call()`.
+            pub fn get_residual(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATESPLINE_GET_RESIDUAL, &self.0)
+            }
+
+            /// [`super::univariate_spline_fit`] with what the object holds, its own `s` by name; it answers another [`UnivariateSpline`], the changed one: this one stays as it is: run it with `.call()`.
+            pub fn set_smoothing_factor(&self) -> MethodCall<'a, UnivariateSpline<'a>> {
+                MethodCall::new(&M_UNIVARIATESPLINE_SET_SMOOTHING_FACTOR, &self.0)
+            }
+
+            /// [`super::splint`] with what the object holds, its own `a`, `b` by name: run it with `.call()`.
+            pub fn integral(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATESPLINE_INTEGRAL, &self.0)
+            }
+
+            /// [`super::spalde`] with what the object holds: run it with `.call()`.
+            pub fn derivatives(&self, x: impl Into<ArrayRef<'a>>) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATESPLINE_DERIVATIVES, &self.0).lend(c"x", x.into())
+            }
+
+            /// [`super::sproot`] with what the object holds: run it with `.call()`.
+            pub fn roots(&self) -> MethodCall<'a, Outputs> {
+                MethodCall::new(&M_UNIVARIATESPLINE_ROOTS, &self.0)
+            }
+        }
+
+        static M_UNIVARIATESPLINE_AT: ObjectMethod = ObjectMethod {
+            name: "at",
+            cell: &super::F_SPLEV,
+            arrays: &[c"x", c"t", c"c"],
+            values: &[c"k", c"der", c"ext", c"device"],
+            own: &[OwnValue { name: c"nu", target: c"der", falls: false }, OwnValue { name: c"ext", target: c"ext", falls: true }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_UNIVARIATESPLINE_DERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "derivative",
+            cell: &super::F_SPLDER,
+            arrays: &[c"t", c"c"],
+            values: &[c"k", c"n", c"device"],
+            own: &[OwnValue { name: c"n", target: c"n", falls: false }],
+            answers: true,
+            sets: &[],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            replaces: &[],
+            drops: &[c"x", c"y", c"w", c"xb", c"xe"],
+        };
+
+        static M_UNIVARIATESPLINE_ANTIDERIVATIVE: ObjectMethod = ObjectMethod {
+            name: "antiderivative",
+            cell: &super::F_SPLANTIDER,
+            arrays: &[c"t", c"c"],
+            values: &[c"k", c"n", c"device"],
+            own: &[OwnValue { name: c"n", target: c"n", falls: false }],
+            answers: true,
+            sets: &[],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            replaces: &[],
+            drops: &[c"x", c"y", c"w", c"xb", c"xe"],
+        };
+
+        static M_UNIVARIATESPLINE_GET_KNOTS: ObjectMethod = ObjectMethod {
+            name: "get_knots",
+            cell: &super::F_SPLINE_KNOTS,
+            arrays: &[c"t"],
+            values: &[c"k", c"device"],
+            own: &[],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_UNIVARIATESPLINE_GET_COEFFS: ObjectMethod = ObjectMethod {
+            name: "get_coeffs",
+            cell: &super::F_SPLINE_COEFFS,
+            arrays: &[c"t", c"c"],
+            values: &[c"k", c"device"],
+            own: &[],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_UNIVARIATESPLINE_GET_RESIDUAL: ObjectMethod = ObjectMethod {
+            name: "get_residual",
+            cell: &super::F_SPLINE_RESIDUAL,
+            arrays: &[c"x", c"y", c"t", c"c", c"w"],
+            values: &[c"k", c"device"],
+            own: &[],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_UNIVARIATESPLINE_SET_SMOOTHING_FACTOR: ObjectMethod = ObjectMethod {
+            name: "set_smoothing_factor",
+            cell: &super::F_UNIVARIATE_SPLINE_FIT,
+            arrays: &[c"x", c"y", c"w", c"t", c"c"],
+            values: &[c"xb", c"xe", c"k", c"s", c"task", c"device"],
+            own: &[OwnValue { name: c"s", target: c"s", falls: false }],
+            answers: true,
+            sets: &[],
+            keeps: &[c"t", c"c", c"k"],
+            numbers: &[c"k"],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_UNIVARIATESPLINE_INTEGRAL: ObjectMethod = ObjectMethod {
+            name: "integral",
+            cell: &super::F_SPLINT,
+            arrays: &[c"t", c"c"],
+            values: &[c"a", c"b", c"k", c"device"],
+            own: &[OwnValue { name: c"a", target: c"a", falls: false }, OwnValue { name: c"b", target: c"b", falls: false }],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_UNIVARIATESPLINE_DERIVATIVES: ObjectMethod = ObjectMethod {
+            name: "derivatives",
+            cell: &super::F_SPALDE,
+            arrays: &[c"x", c"t", c"c"],
+            values: &[c"k", c"device"],
+            own: &[],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        static M_UNIVARIATESPLINE_ROOTS: ObjectMethod = ObjectMethod {
+            name: "roots",
+            cell: &super::F_SPROOT,
+            arrays: &[c"t", c"c"],
+            values: &[c"k", c"device"],
+            own: &[],
+            answers: false,
+            sets: &[],
+            keeps: &[],
+            numbers: &[],
+            replaces: &[],
+            drops: &[],
+        };
+
+        /// The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline.
+        ///
+        /// Its core name is `interpolate.InterpolatedUnivariateSpline`.
+        #[derive(Clone, Copy, Debug)]
+        pub struct InterpolatedUnivariateSpline;
+
+        impl InterpolatedUnivariateSpline {
+            /// Its construction: the arrays here, `xb`, `xe`, `k`, `ext`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, UnivariateSpline<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_INTERPOLATEDUNIVARIATESPLINE);
+                builder = builder.lend(c"x", x.into());
+                builder = builder.lend(c"y", y.into());
+                if let Some(array) = w { builder = builder.lend(c"w", array); }
+                builder
+            }
+        }
+
+        /// The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline.
+        ///
+        /// Its core name is `interpolate.LSQUnivariateSpline`.
+        #[derive(Clone, Copy, Debug)]
+        pub struct LSQUnivariateSpline;
+
+        impl LSQUnivariateSpline {
+            /// Its construction: the arrays here, `xb`, `xe`, `k`, `ext`, `device` by name with [`ObjectBuilder::with`], then [`ObjectBuilder::build`].
+            pub fn builder<'a>(x: impl Into<ArrayRef<'a>>, y: impl Into<ArrayRef<'a>>, t: impl Into<ArrayRef<'a>>, w: Option<ArrayRef<'a>>) -> ObjectBuilder<'a, UnivariateSpline<'a>> {
+                let mut builder = ObjectBuilder::new(&ROW_LSQUNIVARIATESPLINE);
+                builder = builder.lend(c"x", x.into());
+                builder = builder.lend(c"y", y.into());
+                builder = builder.lend(c"t", t.into());
+                if let Some(array) = w { builder = builder.lend(c"w", array); }
+                builder
+            }
+        }
+
+    }
 
 }
 
@@ -51020,9 +54555,9 @@ pub mod optimize {
 
     static F_MILP: FunctionCell = FunctionCell::new(c"optimize.milp");
 
-    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP and trust-constr; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP.The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). scipy's 'COBYLA' and 'COBYQA' are refused: they do without a gradient, which every objective here has ('SLSQP' and 'trust-constr' take the same constraints). options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner.
+    /// Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs (eq_constraint, ineq_constraint) for SLSQP, COBYLA and COBYQA. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
     ///
-    /// Its outputs: `x` (data), `jac` (data), `grad` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `hess_inv` (data), `direc` (data), `nhev` (data), `hess` (data), `cg_niter` (data), `optimality` (data), `constr_violation` (data), `tr_radius` (data), `constr_penalty` (data), `barrier_parameter` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
+    /// Its outputs: `x` (data), `jac` (data), `grad` (data), `fun` (data), `status` (data), `success` (data), `message` (data), `nit` (data), `nfev` (data), `njev` (data), `hess_inv` (data), `direc` (data), `nhev` (data), `hess` (data), `cg_niter` (data), `optimality` (data), `constr_violation` (data), `maxcv` (data), `tr_radius` (data), `constr_penalty` (data), `barrier_parameter` (data), `digest_` (data), `training_digest_` (data). Optional arguments through [`Minimize`].
     pub fn minimize<'a>(x0: impl Into<ArrayRef<'a>>) -> Minimize<'a> {
         let mut call = FunctionCall::new();
         call.array(c"x0", x0.into());
@@ -51064,7 +54599,7 @@ pub mod optimize {
             self
         }
 
-        /// 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS' (default `None`).
+        /// 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'COBYLA', 'COBYQA' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS' (default `None`).
         pub fn method(mut self, method: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"method", match method { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -51092,7 +54627,7 @@ pub mod optimize {
             self
         }
 
-        /// Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead). An option of the same name wins (default `None`).
+        /// Sets the method's tolerances as scipy does, nonnegative: gtol (BFGS, CG, dogleg, trust-ncg, trust-krylov, trust-exact), xtol, gtol and barrier_tol (trust-constr), ftol and gtol (L-BFGS-B), xtol (Newton-CG), xtol and ftol (Powell), xtol, ftol and gtol (TNC), ftol (SLSQP), xatol and fatol (Nelder-Mead), the last radius (COBYLA's tol, COBYQA's final_tr_radius). An option of the same name wins (default `None`).
         pub fn tol(mut self, tol: Option<f64>) -> Self {
             let call = &mut self.call;
             call.value(c"tol", match tol { Some(v) => Value::Float(v), None => Value::None });
@@ -51134,7 +54669,14 @@ pub mod optimize {
             self
         }
 
-        /// Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too; its exact derivatives are used (default `None`).
+        /// the array `initial_simplex` (F32).
+        pub fn initial_simplex(mut self, initial_simplex: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"initial_simplex", initial_simplex.into());
+            self
+        }
+
+        /// Constraints that are not linear (SciPy's {'type': 'eq', 'fun': ...}): a UserObjective of the variables, whose program's every value must be 0. For 'SLSQP' (the method None then takes), with the objective a UserObjective too, which uses its exact derivatives, and for 'COBYLA' and 'COBYQA', which evaluate it (default `None`).
         pub fn eq_constraint(mut self, eq_constraint: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"eq_constraint", eq_constraint.into());
@@ -51497,7 +55039,7 @@ pub mod optimize {
 
     static F_DIFFERENTIAL_EVOLUTION: FunctionCell = FunctionCell::new(c"optimize.differential_evolution");
 
-    /// Global minimum of a function inside bounds by dual annealing (SciPy's dual_annealing), float32: generalized simulated annealing, with an L-BFGS-B search from the best point each time it improves. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is a start, or (B, n) for a batch of walks run at once, each with its own draws; None draws one. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success and message. Example: the program (x0 - 1)^2 + (x1 + 2)^2 with bounds ((-5, 5), (-5, 5)) and maxiter=20 gives (1, -2). Differences from SciPy: rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own; visit is below 3. Raises ValueError, in SciPy's words, for bounds that are not finite or not in order, an x0 of another length and a restart_temp_ratio outside (0, 1).
+    /// Global minimum of a function inside bounds by dual annealing (SciPy's dual_annealing), float32: generalized simulated annealing, with a local search from the best point each time it improves, by L-BFGS-B or by any of minimize's methods (method, tol and local_maxiter are what SciPy's minimizer_kwargs holds). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is a start, or (B, n) for a batch of walks run at once, each with its own draws; None draws one. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success and message. Example: the program (x0 - 1)^2 + (x1 + 2)^2 with bounds ((-5, 5), (-5, 5)) and maxiter=20 gives (1, -2). Differences from SciPy: rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own; visit is below 3; a local method that takes bounds is given the function's own, and one that takes none has its answer refused where it leaves them, as SciPy's. Raises ValueError, in SciPy's words, for bounds that are not finite or not in order, an x0 of another length and a restart_temp_ratio outside (0, 1).
     ///
     /// Its outputs: `x` (data), `fun` (data), `nit` (data), `nfev` (data), `njev` (data), `success` (data), `message` (data). Optional arguments through [`DualAnnealing`].
     pub fn dual_annealing<'a>(bounds: impl Into<ArrayRef<'a>>) -> DualAnnealing<'a> {
@@ -51583,6 +55125,27 @@ pub mod optimize {
             self
         }
 
+        /// The local minimizer (SciPy: minimizer_kwargs={'method': ...}): any of minimize's methods, with minimize's own settings (default `'L-BFGS-B'`).
+        pub fn method(mut self, method: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"method", Value::Text(method.to_owned()));
+            self
+        }
+
+        /// The local searches' tolerance, as minimize's tol; None the method's own (default `None`).
+        pub fn tol(mut self, tol: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"tol", match tol { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// A local search's most iterations (SciPy: minimizer_kwargs={'options': {'maxiter': ...}}); 0 is 6 n, between 100 and 1000, for 'L-BFGS-B', and minimize's own for the others. 'TNC' and 'COBYLA' count evaluations (default `0`).
+        pub fn local_maxiter(mut self, local_maxiter: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"local_maxiter", Value::Int(local_maxiter));
+            self
+        }
+
         /// Numeric mode of this call: None or this library's own (default `None`).
         pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
             let call = &mut self.call;
@@ -51611,7 +55174,7 @@ pub mod optimize {
 
     static F_DUAL_ANNEALING: FunctionCell = FunctionCell::new(c"optimize.dual_annealing");
 
-    /// Global minimum of a function by basin hopping (SciPy's basinhopping), float32: random steps of adapted size, a local minimization after each, and the Metropolis test between the minima. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is (n,), or (B, n) for a batch of walks run at once, each with its own draws. method is the local minimizer, 'BFGS' (the default) or 'L-BFGS-B' (which takes bounds), with tol and maxiter as minimize's. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success, message, minimization_failures, and jac, the gradient at x. Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (3, 3) with niter=5 gives (1, -2). Differences from SciPy: the local search's method, bounds, tol and maxiter are arguments of this function, not of minimizer_kwargs; rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own. Raises ValueError, in SciPy's words, for a target_accept_rate or stepwise_factor outside (0, 1).
+    /// Global minimum of a function by basin hopping (SciPy's basinhopping), float32: random steps of adapted size, a local minimization after each, and the Metropolis test between the minima. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. x0 is (n,), or (B, n) for a batch of walks run at once, each with its own draws. method is the local minimizer, 'BFGS' (the default) or another of minimize's ('L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead', 'trust-constr', 'COBYLA' and 'COBYQA' take bounds), with tol and maxiter as minimize's. Returns SciPy's OptimizeResult: x, fun, nit, nfev, njev, success, message, minimization_failures, and jac, the gradient at x (absent for 'Nelder-Mead', 'Powell', 'COBYLA' and 'COBYQA', which form none). Example: the program (x0 - 1)^2 + (x1 + 2)^2 from (3, 3) with niter=5 gives (1, -2). Differences from SciPy: the local search's method, bounds, tol and maxiter are arguments of this function, not of minimizer_kwargs; rng None is a fixed seed, so the same call gives the same answer; the draws are this library's own. Raises ValueError, in SciPy's words, for a target_accept_rate or stepwise_factor outside (0, 1).
     ///
     /// Its outputs: `x` (data), `fun` (data), `nit` (data), `nfev` (data), `njev` (data), `success` (data), `message` (data), `jac` (data), `minimization_failures` (data). Optional arguments through [`Basinhopping`].
     pub fn basinhopping<'a>(x0: impl Into<ArrayRef<'a>>) -> Basinhopping<'a> {
@@ -51697,7 +55260,7 @@ pub mod optimize {
             self
         }
 
-        /// The local minimizer (SciPy: minimizer_kwargs={'method': ...}): 'BFGS' or 'L-BFGS-B' (default `'BFGS'`).
+        /// The local minimizer (SciPy: minimizer_kwargs={'method': ...}): any of minimize's methods, with minimize's own settings (default `'BFGS'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
@@ -51718,7 +55281,7 @@ pub mod optimize {
             self
         }
 
-        /// A local search's most iterations; 0 is the method's own (200 n, or 15000 for 'L-BFGS-B') (default `0`).
+        /// A local search's most iterations; 0 is the method's own (200 n for 'BFGS', 15000 for 'L-BFGS-B', minimize's for the others). 'TNC' and 'COBYLA' count evaluations (default `0`).
         pub fn maxiter(mut self, maxiter: i64) -> Self {
             let call = &mut self.call;
             call.value(c"maxiter", Value::Int(maxiter));
@@ -51753,7 +55316,7 @@ pub mod optimize {
 
     static F_BASINHOPPING: FunctionCell = FunctionCell::new(c"optimize.basinhopping");
 
-    /// Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default ('simplicial', SciPy's refined hypercube, is refused), the local method is L-BFGS-B where SciPy's is SLSQP, and constraints are not taken (minimize's SLSQP takes them). Raises ValueError for bounds that are not finite and in order.
+    /// Global minimum of a function inside bounds, and the local minima found on the way, by simplicial homology global optimization (SciPy's shgo), float32. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value. The box is sampled at n points (a Sobol sequence, n rounded up to a power of 2, or 'halton'); a point whose value is below that of every point it shares an edge of the Delaunay complex with starts a local search by L-BFGS-B inside the bounds, all of them at once; iters repeats this with n more points. With 'simplicial' the points are instead the vertices of SciPy's triangulation of the box: its corners and its centre at first (5 vertices in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a vertex is compared with those it shares an edge with, and its search stays in the box they span. constraints is SciPy's NonlinearConstraint as the triple (fun, lb, ub): fun a UserObjective of the variables, lb and ub one number or one for each of its values; a sampled point that breaks an inequality starts no search, and the searches are then SLSQP's. options holds SciPy's stopping rules. Returns SciPy's OptimizeResult: x, xl (the local minima, a row each, lowest first), fun, funl, success, message, nfev, nlfev, nljev, nlhev and nit. Example: the program (x0^2 - 1)^2 with bounds ((-2, 2),) finds both -1 and 1. Differences from SciPy: sampling_method is 'sobol' by default, where SciPy's is 'simplicial'; a round of 'simplicial' that ends inside a cell takes the cell's corners in a fixed order, where SciPy's follows a Python set; the local method without constraints is L-BFGS-B where SciPy's is SLSQP; options['minhgrd'] compares whole rounds. Raises ValueError for bounds that are not finite and in order, and where no sampled point meets the constraints.
     ///
     /// Its outputs: `x` (data), `xl` (data), `fun` (data), `funl` (data), `success` (data), `message` (data), `nfev` (data), `nlfev` (data), `nljev` (data), `nlhev` (data), `nit` (data). Optional arguments through [`Shgo`].
     pub fn shgo<'a>(bounds: impl Into<ArrayRef<'a>>) -> Shgo<'a> {
@@ -51776,10 +55339,31 @@ pub mod optimize {
             self
         }
 
-        /// The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128) (default `100`).
-        pub fn n(mut self, n: i64) -> Self {
+        /// The first of constraints (SciPy's NonlinearConstraint as (fun, lb, ub)): a UserObjective of the variables that answers the constrained values; None: no constraint (default `None`).
+        pub fn constraints_fun(mut self, constraints_fun: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"n", Value::Int(n));
+            call.value(c"constraints_fun", constraints_fun.into());
+            self
+        }
+
+        /// the array `constraints_lb` (F32).
+        pub fn constraints_lb(mut self, constraints_lb: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"constraints_lb", constraints_lb.into());
+            self
+        }
+
+        /// the array `constraints_ub` (F32).
+        pub fn constraints_ub(mut self, constraints_ub: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"constraints_ub", constraints_ub.into());
+            self
+        }
+
+        /// The points sampled each round, at least 1; with 'sobol' the next power of 2 (100 gives 128). With 'simplicial' the vertices each round adds, 100 standing for the 2^d + 1 of the first triangulation in d variables, as in SciPy; None refines the whole box each round. None is 100 for the others (default `100`).
+        pub fn n(mut self, n: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"n", match n { Some(v) => Value::Int(v), None => Value::None });
             self
         }
 
@@ -51790,7 +55374,14 @@ pub mod optimize {
             self
         }
 
-        /// 'sobol' (at most 21,201 variables) or 'halton', both unscrambled (default `'sobol'`).
+        /// SciPy's options. What ends the rounds in place of iters: maxiter (rounds), maxfev (evaluations at points the constraints allow), maxev (sampled points), minhgrd (the least number of new local minima a round must bring), f_min with f_tol (the known minimum, and how close, relative to it, is close enough: 1e-4). Then minimize_every_iter (True; False searches after the last round alone), local_iter (the most local searches a round starts: the lowest point first, then the one farthest from the last local minimum; False or 0 for all) and ftol (the local searches' tolerance). infty_constraints must be True, symmetry False, and maxtime is not taken: an answer never depends on the clock (default `None`).
+        pub fn options(mut self, options: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"options", options.into());
+            self
+        }
+
+        /// 'sobol' (at most 37 variables) or 'halton', both unscrambled; or 'simplicial' (at most 16 variables, 14 past the first triangulation), the box cut into cells that are triangulated with a centre each (default `'sobol'`).
         pub fn sampling_method(mut self, sampling_method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"sampling_method", Value::Text(sampling_method.to_owned()));
@@ -52032,7 +55623,7 @@ pub mod optimize {
 
     static F_BRUTE: FunctionCell = FunctionCell::new(c"optimize.brute");
 
-    /// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; tr_solver 'lsmr', jac_sparsity and callables are refused. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+    /// Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; jac_sparsity and callables are refused, since the Jacobian is the program's own, exact. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
     ///
     /// Its outputs: `x` (data), `cost` (data), `fun` (data), `jac` (data), `grad` (data), `optimality` (data), `active_mask` (data), `nfev` (data), `njev` (data), `status` (data), `message` (data), `success` (data). Optional arguments through [`LeastSquares`].
     pub fn least_squares<'a>(x0: impl Into<ArrayRef<'a>>) -> LeastSquares<'a> {
@@ -52118,10 +55709,17 @@ pub mod optimize {
             self
         }
 
-        /// The trust-region subproblem's solver: 'exact', or None for it (default `None`).
+        /// The trust-region subproblem's solver for 'trf' and 'dogbox': 'exact' (a QR factorization of the Jacobian), or None for it; 'lsmr' (the LSMR iteration on products with the Jacobian: for 'trf' the best step in the plane of its answer and the gradient) (default `None`).
         pub fn tr_solver(mut self, tr_solver: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"tr_solver", match tr_solver { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The options of tr_solver 'lsmr', SciPy's: damp (0), atol and btol (1e-6), conlim (1e8), maxiter (the number of variables) and, for method 'trf', regularize (True: a term that helps where the Jacobian has no full rank). Not read by 'exact' (default `None`).
+        pub fn tr_options(mut self, tr_options: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"tr_options", tr_options.into());
             self
         }
 
@@ -52452,6 +56050,13 @@ pub mod optimize {
         pub fn retall(mut self, retall: i64) -> Self {
             let call = &mut self.call;
             call.value(c"retall", Value::Int(retall));
+            self
+        }
+
+        /// the array `initial_simplex` (F32).
+        pub fn initial_simplex(mut self, initial_simplex: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"initial_simplex", initial_simplex.into());
             self
         }
 
@@ -53364,6 +56969,92 @@ pub mod optimize {
     }
 
     static F_FMIN_SLSQP: FunctionCell = FunctionCell::new(c"optimize.fmin_slsqp");
+
+    /// Minimize a function under inequality constraints without derivatives, by linear approximation (SciPy's fmin_cobyla), float32: minimize(method='COBYLA') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables and answers one value; cons is one too, whose program answers the values that must be at least 0. Returns the minimizer x. Example: the program x0 x1 with cons (1 - x0^2 - x1^2, x1) from (0, 0.1) gives x near (-0.7071, 0.7071). Difference from SciPy: cons, a list of functions there, is one program that answers all their values, so consargs is None.
+    ///
+    /// Its outputs: `x` (data). Optional arguments through [`FminCobyla`].
+    pub fn fmin_cobyla<'a>(x0: impl Into<ArrayRef<'a>>) -> FminCobyla<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"x0", x0.into());
+        FminCobyla { call }
+    }
+
+    /// The call of [`fmin_cobyla`]: its optional arguments, then [`FminCobyla::call`].
+    #[must_use]
+    pub struct FminCobyla<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> FminCobyla<'a> {
+        /// The function: a UserObjective whose program takes the variables and answers one value (leastsq: the residuals) (default `None`).
+        pub fn func(mut self, func: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"func", func.into());
+            self
+        }
+
+        /// The constraints: a program whose every value must be at least 0 (default `None`).
+        pub fn cons(mut self, cons: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"cons", cons.into());
+            self
+        }
+
+        /// The first change of each variable, positive (default `1.0`).
+        pub fn rhobeg(mut self, rhobeg: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"rhobeg", Value::Float(rhobeg));
+            self
+        }
+
+        /// The last radius of the trust region: about the accuracy of x (default `0.0001`).
+        pub fn rhoend(mut self, rhoend: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"rhoend", Value::Float(rhoend));
+            self
+        }
+
+        /// The most evaluations (default `1000`).
+        pub fn maxfun(mut self, maxfun: i64) -> Self {
+            let call = &mut self.call;
+            call.value(c"maxfun", Value::Int(maxfun));
+            self
+        }
+
+        /// The violation of a constraint that is none (default `0.0002`).
+        pub fn catol(mut self, catol: f64) -> Self {
+            let call = &mut self.call;
+            call.value(c"catol", Value::Float(catol));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_FMIN_COBYLA)
+        }
+    }
+
+    static F_FMIN_COBYLA: FunctionCell = FunctionCell::new(c"optimize.fmin_cobyla");
 
     /// Minimize a function of one variable on an interval by Brent's bounded method (SciPy's fminbound), float32: minimize_scalar(method='bounded') under its older name. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Returns the minimizer xopt; full_output=True returns fval, ierr (0 converged, 1 maxfun reached) and numfunc after it. Example: the program (x - 2)^2 on [0, 5] gives 2. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends that are not finite or not in order.
     ///
@@ -62594,7 +66285,7 @@ pub mod signal {
 
     static F_FIRWIN2: FunctionCell = FunctionCell::new(c"signal.firwin2");
 
-    /// Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Bands that do not determine the taps are refused. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].
+    /// Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Where the bands do not determine the taps, the smallest ones of all that do as well are the answer. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].
     ///
     /// Its outputs: `taps` (data). Optional arguments through [`Firls`].
     pub fn firls<'a>(numtaps: i64, bands: impl Into<Value>, desired: impl Into<Value>) -> Firls<'a> {
@@ -62647,7 +66338,7 @@ pub mod signal {
 
     static F_FIRLS: FunctionCell = FunctionCell::new(c"signal.firls");
 
-    /// Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). Raises ValueError when the exchange has not settled after maxiter steps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].
+    /// Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). After maxiter exchanges the last one's filter is the answer, whether or not it is the best one. Raises ValueError when rounding keeps the exchanges from converging; a narrower transition band helps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].
     ///
     /// Its outputs: `taps` (data). Optional arguments through [`Remez`].
     pub fn remez<'a>(numtaps: i64, bands: impl Into<Value>, desired: impl Into<Value>) -> Remez<'a> {
@@ -86663,7 +90354,7 @@ pub mod stats {
 
     static F_BOOTSTRAP: FunctionCell = FunctionCell::new(c"stats.bootstrap");
 
-    /// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' need two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
+    /// Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation), 'pairings' forms the pairs of the two samples anew (the null of a correlation). More than two samples are permuted the same way, for a statistic of the first one: 'independent' reassigns the pooled observations to all of them, 'samples' permutes the observations of each place over them. When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means'; 'mean', 'std', 'quantile' and 'trimmed_mean' of the first sample; 'pearson'), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; an infinite observed statistic is compared as it is and so counts itself, as the p-value's definition (the share of the null at least, or at most, the observed value) says; SciPy's comparison leaves it out, a defect by its own documentation. A NaN or an infinity in `data` goes through the statistic, as in SciPy: the observed value or a null value whose sample holds a NaN is NaN, a NaN null value counts on neither side, and the p-value of a NaN statistic is NaN. Every named statistic takes every permutation_type. Under 'independent' and 'samples' each of them varies and its null is computed; 'pearson' under 'independent' pairs the two reassigned samples as they stand, so they have one length. Under 'pairings' 'pearson' varies, and 'mean', 'std', 'quantile', 'trimmed_mean' and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is the observed statistic repeated and the p-value 1.0, with nothing resampled. 'diff_means' and 'pearson' take exactly two samples. An undefined correlation (a constant sample) has the p-value NaN. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
     ///
     /// Its outputs: `statistic` (scalar), `pvalue` (scalar), `null_distribution` (data), `count_less` (scalar), `count_greater` (scalar). Optional arguments through [`PermutationTest`].
     pub fn permutation_test<'a>(data: impl IntoIterator<Item = ArrayRef<'a>>, statistic: impl Into<Value>) -> PermutationTest<'a> {
@@ -86680,7 +90371,7 @@ pub mod stats {
     }
 
     impl<'a> PermutationTest<'a> {
-        /// 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**2 orders), case-insensitive (default `'independent'`).
+        /// 'independent' (the observations are reassigned to the samples: C(n_x + n_y, n_x) distinct partitions of two), 'samples' (the observations of each pair are swapped, or one sample's signs flipped: 2**n arrangements; factorial(k)**n of k samples) or 'pairings' (each sample keeps its observations and the pairs are formed anew: factorial(n)**k orders of k samples), case-insensitive (default `'independent'`).
         pub fn permutation_type(mut self, permutation_type: &str) -> Self {
             let call = &mut self.call;
             call.value(c"permutation_type", Value::Text(permutation_type.to_owned()));
