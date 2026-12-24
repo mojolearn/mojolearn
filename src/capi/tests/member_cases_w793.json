@@ -1,6 +1,20 @@
 {
-  "source": "lane w793 (2026-12-23): an engine of stats.qmc holds its table once on a device, sent there by its first draw. Point i of a sequence is a function of i alone (scipy/stats/_qmc.py), so three calls are one call of as many points, bit for bit: the second and the third read the copy that the first left.",
+  "source": "lane w793 (2026-12-23): an engine of stats.qmc holds its table once on a device, sent there by its first draw. Point i of a sequence is a function of i alone (scipy/stats/_qmc.py), so three calls are one call of as many points, bit for bit: the second and the third read the copy that the first left. And two function calls that only this form states: a sparse array (the case that round r29 set aside), and some of a call's values.",
   "cases": [
+    {"name": "w793_matching_empty_row",
+     "fixture": "min_weight_full_bipartite_matching of a CSR matrix of three rows and two columns whose third row is empty, by hand: rows 0 and 1 at 1 + 1",
+     "calls": [
+       {"function": "sparse.csgraph.min_weight_full_bipartite_matching",
+        "arrays": [{"key": "biadjacency", "sparse": {"layout": "csr", "rows": 3, "cols": 2, "nnz": 2,
+          "indptr": {"dtype": "I32", "data": [0, 1, 2, 2]}, "indices": {"dtype": "I32", "data": [1, 0]}, "data": {"dtype": "F32", "data": [1.0, 1.0]}}}],
+        "expect": [{"of": "row_ind", "values": [0, 1], "tolerance": 0}, {"of": "col_ind", "values": [1, 0], "tolerance": 0}]}
+     ]},
+    {"name": "w793_remez_half_band",
+     "fixture": "remez(31, [0, 3/16, 5/16, 1/2], [1, 0]): the grid of 194 points and the wanted gains less 1/2 are odd about 1/4, so the one best response is too: the middle tap is 1/2 and every other tap at an even distance from it is 0",
+     "calls": [
+       {"function": "signal.remez", "values": [{"key": "numtaps", "kind": "int", "integer": 31}, {"key": "bands", "kind": "numbers", "tuple": [0.0, 0.1875, 0.3125, 0.5]}, {"key": "desired", "kind": "numbers", "tuple": [1.0, 0.0]}],
+        "expect": [{"of": "taps", "at": [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29], "values": [0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, 0], "tolerance": 1e-9}]}
+     ]},
     {"name": "w793_sobol_three_calls",
      "fixture": "Sobol(40, rng=3), whose device table is expanded from the packaged numbers: random(1) three times is random(3) of another of the same seed, row by row",
      "estimator": "Sobol",
