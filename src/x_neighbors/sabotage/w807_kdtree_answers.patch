@@ -38,7 +38,7 @@ diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
                      host_items(chosen, nq, nq * k)
 @@ -2217,7 +2217,7 @@
                  _nn_graph_query(plan, state, 3, a[1], no, d, options^)  # CX_QUERY_TWO_POINT
-                 var found = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 11).data)
+                 var found = _kd_block[DType.int64](plan, state, 11)
                  for j in range(radii):  # small-loop(the caller's radii)
 -                    totals[j] = found[j]
 +                    totals[j] = found[j] + 1  # SABOTAGE (w807-kdtree-answers): one pair too many

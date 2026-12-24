@@ -2008,6 +2008,14 @@ def _kd_one_radius(r: Float64, want_distance: Bool) -> List[Float64]:
     return options^
 
 
+def _kd_block[dt: DType](plan: MemberPlan, state: Int, which: Int) raises -> MutPointer[Scalar[dt], MutUntrackedOrigin]:
+    """The words of block `which` of the tree query's answer (cluster/clext_trees.mojo: 8 distances, 9 rows, 10 the
+    lists' starts, 11 counts), valid until the state's next query or its free: the one place here where a block's address
+    becomes a pointer."""
+    return MutPointer[Scalar[dt], MutUntrackedOrigin](
+        unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + which).data)
+
+
 def _kd_ranks(address: Int, count: Int) raises -> List[Int]:
     """The `count` ranks of query's list k, one or more whole numbers."""
     if count < 1:
@@ -2052,9 +2060,9 @@ def _kd_weighted_count(plan: MemberPlan, a: _IP, n: Int, no: Int, d: Int, radii:
         # a radius a little beyond the greatest: which pairs a radius holds is then decided by the pair's distance
         # alone, the same way for every radius
         _nn_graph_query(plan, state, 2, a[0], n, d, _kd_one_radius(Float64(widest) * 1.000001, True))  # CX_QUERY_RADIUS
-        var starts = _I32P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 10).data)
-        var rows = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 9).data)
-        var near = _F32P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8).data)
+        var starts = _kd_block[DType.int32](plan, state, 10)
+        var rows = _kd_block[DType.int64](plan, state, 9)
+        var near = _kd_block[DType.float32](plan, state, 8)
         sums = _kd_weighted(starts, rows, near, mine, theirs, radii, cumulative)
     finally:
         member_free(plan, call)
@@ -2152,8 +2160,8 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             try:
                 var options: List[Float64] = [Float64(kk)]
                 _nn_graph_query(plan, state, 1, a[1], nq, d, options^)  # CX_QUERY_KNN
-                var near = _F32P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8).data)
-                var rows = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 9).data)
+                var near = _kd_block[DType.float32](plan, state, 8)
+                var rows = _kd_block[DType.int64](plan, state, 9)
                 var pd = dist.unsafe_ptr()
                 var pi = ids.unsafe_ptr()
 
@@ -2215,7 +2223,7 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             var call = member_call_of(plan, state)
             try:
                 _nn_graph_query(plan, state, 3, a[1], no, d, options^)  # CX_QUERY_TWO_POINT
-                var found = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 11).data)
+                var found = _kd_block[DType.int64](plan, state, 11)
                 for j in range(radii):  # small-loop(the caller's radii)
                     totals[j] = found[j]
             finally:
@@ -2265,13 +2273,13 @@ def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
         try:
             _nn_graph_query(plan, state, 2, asked, nq, d, options^)  # CX_QUERY_RADIUS
             if lengths:
-                var found = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 11).data)
+                var found = _kd_block[DType.int64](plan, state, 11)
                 unsafe_memcpy(dest=counts.unsafe_ptr(), src=found, count=nq)
             else:
-                var begin = _I32P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 10).data)
+                var begin = _kd_block[DType.int32](plan, state, 10)
                 unsafe_memcpy(dest=starts.unsafe_ptr(), src=begin, count=nq + 1)
                 var total = Int(starts[nq])
-                var rows = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 9).data)
+                var rows = _kd_block[DType.int64](plan, state, 9)
                 if operation == GRAPH_FN_KD_PAIRS:
                     pairs = _kd_pairs(starts, rows, nq)
                 elif operation == GRAPH_FN_KD_SPARSE:
