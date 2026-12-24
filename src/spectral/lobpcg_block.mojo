@@ -425,12 +425,12 @@ def _ritz(st: _Block, pack: List[Float32], use_p: Bool, forced: Bool, mut restar
             values[t] = w[column]
             coef[2 * k * q + t * k + t] = w[column]
             for r in range(q):  # small-loop(the rows of S)
-                var s = Float32(0.0)
+                var entry = Float32(0.0)
                 for u in range(d):  # small-loop(the basis' columns)
-                    s = tf_fma(basis[r * d + u], v[u * d + column], s)
-                coef[t * q + r] = s
+                    entry = tf_fma(basis[r * d + u], v[u * d + column], entry)
+                coef[t * q + r] = entry
                 if r >= k:
-                    coef[(k + t) * q + r] = s
+                    coef[(k + t) * q + r] = entry
         return _RITZ_OK
     return _RITZ_EIGH
 
