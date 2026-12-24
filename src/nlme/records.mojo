@@ -58,7 +58,8 @@ B sum_i a_i e^(-l_i t) to the concentration a time t later.
                 gone on for ever, mode i's amount  a_i r / l_i  with r = F RATE (or F R1). In a one-compartment
                 model the concentration is F RATE / CL. The infusion ends at the record's time, so the concentration
                 falls from there as sum_i (a_i r / l_i) e^(-l_i t); an infusion that goes on is a further dose
-                record at the same time.
+                record at the same time. Its AMT is 0, so it is given with EVID 1: without an EVID column a record
+                with no amount is an observation (the normalisation above), and its RATE and SS are not read.
 
 What follows NONMEM by its users' guides and what is this engine's reading: the forms above are NONMEM's
 (PREDPP's RATE, ADDL, II and SS data items; R_n, D_n and F_n of $PK). Three points of the steady-state infusion record

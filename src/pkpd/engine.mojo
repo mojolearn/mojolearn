@@ -43,7 +43,9 @@ RATE, II; int32 words per row EVID, CMT, SS, ADDL.
   RATE -2 (a duration with no amount) on such a record is refused (`PK_ERR_RECORD`, `PK_ERR_RATE`); a lag time does
   not move it. Two points are this engine's reading and not checked against NONMEM itself: that F multiplies the
   rate of this record (an infinite infusion has no duration for F to scale), and that the infusion ends at the
-  record's time rather than at TIME + ALAG.
+  record's time rather than at TIME + ALAG. The record is a dose record (EVID 1): where the callers supply EVID for
+  a data set without one (pkpd/door_run.mojo `pk_pack_records`, nlme/records.mojo), a record with no amount is an
+  observation, so this one, whose AMT is 0, is given with its EVID.
 - EVID 3 reset (every amount zero, every infusion and pending dose cancelled); EVID 4 reset, then the dose.
 Per subject and per compartment: bioavailability F, lag time ALAG (a dose arrives at TIME + ALAG), modelled rate R,
 modelled duration D. Every row's output is the state at its TIME BEFORE its own action; an observation sees the
