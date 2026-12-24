@@ -4,9 +4,9 @@
 THAT MODULE'S SMALL FUNCTIONS over binary64 words (lane w792, 2026-12-23), one body each for the host loop and every kernel. The
 tails are core/tails_d64.mojo's and core/contin_d64.mojo's; nothing here is a second one.
 
-  sx_beta_parameter    bdtrik, bdtrin, btdtria, btdtrib, fdtridfd, nbdtrik, nbdtrin, stdtridf: each asks for the parameter at which
-                       an incomplete beta function has a given value
-  sx_gamma_parameter   gdtrib, pdtrik, chdtriv, the same of the incomplete gamma function
+  sx_parameter         bdtrik, bdtrin, btdtria, btdtrib, fdtridfd, nbdtrik, nbdtrin, stdtridf: each asks for the parameter at which
+                       an incomplete beta function has a given value; gdtrib, pdtrik, chdtriv, the same of the incomplete gamma
+                       function
   sx_noncentral        chndtr, ncfdtr, nctdtr and each one's inverses in its argument and its parameters
   sx_normal_parameter  nrdtrimn, nrdtrisd and ndtri_exp
   sx_gamma_scale       gdtria and gdtrix, by the quantile
@@ -39,7 +39,7 @@ comptime _HUNDREDTH = bitcast[DType.uint64](Float64(0.01))
 comptime _HALF_LOG_TWO_PI = bitcast[DType.uint64](Float64(0.9189385332046728))
 comptime _1EM7 = bitcast[DType.uint64](Float64(1.0e-7))
 
-#: the unknowns of `sx_beta_parameter`
+#: the unknowns of `sx_parameter`: of the incomplete beta function
 comptime IB_BDTRIK = 0
 comptime IB_BDTRIN = 1
 comptime IB_BTDTRIA = 2
@@ -48,24 +48,10 @@ comptime IB_FDTRIDFD = 4
 comptime IB_NBDTRIK = 5
 comptime IB_NBDTRIN = 6
 comptime IB_STDTRIDF = 7
-#: of `sx_gamma_parameter`, after them
+#: of the incomplete gamma function
 comptime IB_GDTRIB = 8
 comptime IB_PDTRIK = 9
 comptime IB_CHDTRIV = 10
-#: of the three noncentral distributions: the function itself, its argument, its parameters in order
-comptime IB_CHNDTR = 11
-comptime IB_CHNDTRIX = 12
-comptime IB_CHNDTRIDF = 13
-comptime IB_CHNDTRINC = 14
-comptime IB_NCTDTR = 15
-comptime IB_NCTDTRIT = 16
-comptime IB_NCTDTRIDF = 17
-comptime IB_NCTDTRINC = 18
-comptime IB_NCFDTR = 19
-comptime IB_NCFDTRI = 20
-comptime IB_NCFDTRIDFN = 21
-comptime IB_NCFDTRIDFD = 22
-comptime IB_NCFDTRINC = 23
 
 
 @always_inline

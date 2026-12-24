@@ -28,8 +28,11 @@ THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
              comb, perm and the factorials; the flag of a roots_* function is its mu, of jvp .. h2vp n, of spherical_* its
              derivative, of the associated Legendre functions diff_n (and 41 assoc_legendre_p's norm)
              a fourth operand (elliprj's p, eval_jacobi's x, hyp2f1's z): address 4, its rank at 42, extents at 43 .. 50,
-             dtype at 51
+             dtype at 51; a fifth (the x of pro_ang1_cv and its like): address 5, its rank at 52, extents at 53 .. 60, dtype at 61
   floats     none
+A COMPLEX ARGUMENT (complex64 or complex128, as given) of a function SciPy serves one for has a kernel of its own, chosen once at
+admission (core/special_elem_eval.mojo `sx_complex_kernel`), and complex results. Those of core/special_fn_entry.mojo's table
+come here by `special_elem_complex_call`, their real arguments staying where they are.
 A GAUSS RULE (roots_*; core/special_elem_eval.mojo `sx_is_indexed`): its operands are numbers, read once and checked in
 SciPy's words (`_admit_rule`); the result is of n elements, node i and its weight element i, each found by itself. The
 zeros of the Bessel and Airy functions and the Bernoulli and Euler numbers are the same form (`_admit_sequence`).
@@ -95,9 +98,9 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 comptime SPECIAL_ELEM_ABI = "mojolearn.special.elementwise.v1"
 comptime SPECIAL_ELEM_OPERATION_COUNT = SX_END
 #: the operations as text (tools/ops/gen_function_schema.py `entry_facts` reads the codes; `_name` the names)
-comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -;101 jvp -;102 yvp -;103 ivp -;104 kvp -;105 hankel1 -;106 hankel1e -;107 hankel2 -;108 hankel2e -;109 h1vp -;110 h2vp -;111 spherical_jn -;112 spherical_yn -;113 spherical_in -;114 spherical_kn -;115 airy -;116 airye -;117 struve -;118 modstruve -;119 jn_zeros -;120 jnp_zeros -;121 yn_zeros -;122 ynp_zeros -;123 jnyn_zeros -;124 y0_zeros -;125 y1_zeros -;126 y1p_zeros -;127 ai_zeros -;128 bi_zeros -;129 bdtr -;130 bdtrc -;131 bdtri -;132 nbdtr -;133 nbdtrc -;134 nbdtri -;135 pdtr -;136 pdtrc -;137 pdtri -;138 kolmogorov -;139 kolmogi -;140 smirnov -;141 smirnovi -;142 owens_t -;143 boxcox -;144 boxcox1p -;145 inv_boxcox -;146 inv_boxcox1p -;147 zetac -;148 wrightomega -;149 lambertw -;150 bernoulli -;151 euler -;152 lpmv -;153 legendre_p -;154 legendre_p_all -;155 assoc_legendre_p -;156 assoc_legendre_p_all -;157 sph_legendre_p -;158 sph_legendre_p_all -;159 sph_harm_y -;160 sph_harm_y_all -;161 lqn -;162 ber -;163 bei -;164 ker -;165 kei -;166 berp -;167 beip -;168 kerp -;169 keip -;170 kelvin -;171 itj0y0 -;172 it2j0y0 -;173 iti0k0 -;174 it2i0k0 -;175 itstruve0 -;176 it2struve0 -;177 itmodstruve0 -;178 besselpoly -;179 jnjnp_zeros -;180 stirling2 -;181 mathieu_a -;182 mathieu_b -;183 mathieu_cem -;184 mathieu_sem -;185 pro_cv -;186 obl_cv -;187 pro_ang1 -;188 obl_ang1 -;189 pro_rad1 -;190 obl_rad1 -;191 pbdv -;192 pbvv -;193 pbwa -"
-comptime SPECIAL_ELEM_ADDRESSES = 5
-comptime SPECIAL_ELEM_INTS = 52
+comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -;101 jvp -;102 yvp -;103 ivp -;104 kvp -;105 hankel1 -;106 hankel1e -;107 hankel2 -;108 hankel2e -;109 h1vp -;110 h2vp -;111 spherical_jn -;112 spherical_yn -;113 spherical_in -;114 spherical_kn -;115 airy -;116 airye -;117 struve -;118 modstruve -;119 jn_zeros -;120 jnp_zeros -;121 yn_zeros -;122 ynp_zeros -;123 jnyn_zeros -;124 y0_zeros -;125 y1_zeros -;126 y1p_zeros -;127 ai_zeros -;128 bi_zeros -;129 bdtr -;130 bdtrc -;131 bdtri -;132 nbdtr -;133 nbdtrc -;134 nbdtri -;135 pdtr -;136 pdtrc -;137 pdtri -;138 kolmogorov -;139 kolmogi -;140 smirnov -;141 smirnovi -;142 owens_t -;143 boxcox -;144 boxcox1p -;145 inv_boxcox -;146 inv_boxcox1p -;147 zetac -;148 wrightomega -;149 lambertw -;150 bernoulli -;151 euler -;152 lpmv -;153 legendre_p -;154 legendre_p_all -;155 assoc_legendre_p -;156 assoc_legendre_p_all -;157 sph_legendre_p -;158 sph_legendre_p_all -;159 sph_harm_y -;160 sph_harm_y_all -;161 lqn -;162 ber -;163 bei -;164 ker -;165 kei -;166 berp -;167 beip -;168 kerp -;169 keip -;170 kelvin -;171 itj0y0 -;172 it2j0y0 -;173 iti0k0 -;174 it2i0k0 -;175 itstruve0 -;176 it2struve0 -;177 itmodstruve0 -;178 besselpoly -;179 jnjnp_zeros -;180 stirling2 -;181 mathieu_a -;182 mathieu_b -;183 mathieu_cem -;184 mathieu_sem -;185 pro_cv -;186 obl_cv -;187 pro_ang1 -;188 obl_ang1 -;189 pro_rad1 -;190 obl_rad1 -;191 pbdv -;192 pbvv -;193 pbwa -;194 jve -;195 yve -;196 log_ndtr -;197 mathieu_modcem1 -;198 mathieu_modsem1 -;199 mathieu_modcem2 -;200 mathieu_modsem2 -;201 pro_rad2 -;202 obl_rad2 -;203 pro_ang1_cv -;204 obl_ang1_cv -;205 pro_rad1_cv -;206 obl_rad1_cv -;207 pro_rad2_cv -;208 obl_rad2_cv -;209 pro_cv_seq -;210 obl_cv_seq -;211 mathieu_even_coef -;212 mathieu_odd_coef -;213 modfresnelp -;214 modfresnelm -;215 itairy -;216 ber_zeros -;217 bei_zeros -;218 ker_zeros -;219 kei_zeros -;220 berp_zeros -;221 beip_zeros -;222 kerp_zeros -;223 keip_zeros -;224 kelvin_zeros -;225 erf_zeros -;226 fresnelc_zeros -;227 fresnels_zeros -;228 fresnel_zeros -;229 roots_chebyc -;230 roots_chebys -;231 roots_sh_legendre -;232 roots_sh_chebyt -;233 roots_sh_chebyu -;234 roots_sh_jacobi -;235 assoc_laguerre -;236 diric -;237 tklmbda -;238 lmbda -;239 riccati_jn -;240 riccati_yn -;241 pbdv_seq -;242 pbvv_seq -;243 bdtrik -;244 bdtrin -;245 btdtria -;246 btdtrib -;247 fdtridfd -;248 nbdtrik -;249 nbdtrin -;250 stdtridf -;251 gdtrib -;252 pdtrik -;253 chdtriv -;254 chndtr -;255 chndtrix -;256 chndtridf -;257 chndtrinc -;258 nctdtr -;259 nctdtrit -;260 nctdtridf -;261 nctdtrinc -;262 ncfdtr -;263 ncfdtri -;264 ncfdtridfn -;265 ncfdtridfd -;266 ncfdtrinc -;267 nrdtrimn -;268 nrdtrisd -;269 ndtri_exp -;270 gdtria -;271 gdtrix -;272 wright_bessel -;273 log_wright_bessel -"
+comptime SPECIAL_ELEM_ADDRESSES = 6
+comptime SPECIAL_ELEM_INTS = 62
 comptime SPECIAL_ELEM_FLOATS = 0
 
 comptime _A_OUT = 3
@@ -108,6 +111,8 @@ comptime _I_EXACT = 41
 #: the fourth operand, past the words the three-operand functions had
 comptime _A_FOURTH = 4
 comptime _I_FOURTH = 42
+comptime _A_FIFTH = 5
+comptime _I_FIFTH = 52
 #: a grouped kernel's places for a result: one after the other in one device buffer, an address each on the host
 comptime _PLACES = 4
 
@@ -192,6 +197,8 @@ def _lent(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
     """Operand k as the request lends it (module note, THE REQUEST)."""
     if k == 3:
         return fn_array(a, q, _A_FOURTH, _I_FOURTH, _I_FOURTH + 9)
+    if k == 4:
+        return fn_array(a, q, _A_FIFTH, _I_FIFTH, _I_FIFTH + 9)
     return fn_array(a, q, k, _I_STRIDE * k, _I_STRIDE * k + 9)
 
 
@@ -255,6 +262,27 @@ def _admit_rule(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         one = D64_HALF if op == SX_ROOTS_HERMITE else D64_ONE
         call.mass = dsqrt(D64_PI if op == SX_ROOTS_HERMITE else dmul(D64_TWO, D64_PI))
         two = call.mass
+    elif op == SX_ROOTS_SH_LEGENDRE or op == SX_ROOTS_SH_JACOBI:
+        # Jacobi's rule of alpha = p - q, beta = q - 1 moved to [0, 1]: (1 - x)^(p - q) x^(q - 1), whose integral is B(p - q + 1, q)
+        call.mass = D64_ONE
+        if op == SX_ROOTS_SH_JACOBI:
+            var p = _parameter(op, a, q, 1, "p1")
+            var q1 = _parameter(op, a, q, 2, "q1")
+            one = dsub(p, q1)
+            two = dsub(q1, D64_ONE)
+            if not (dv(one) > -1.0) or not (dv(q1) > 0.0) or not (dv(p) < 1.0e300):
+                raise Error("ValueError: (p - q) must be greater than -1, and q must be greater than 0.")
+            call.mass = sx_beta(dadd(one, D64_ONE), q1, False)
+        three = call.mass
+    elif op >= SX_ROOTS_CHEBYC:  # Chebyshev's two rules on [-2, 2], or on [0, 1]
+        var second = op == SX_ROOTS_CHEBYS or op == SX_ROOTS_SH_CHEBYU
+        var moved = op == SX_ROOTS_SH_CHEBYT or op == SX_ROOTS_SH_CHEBYU
+        one = D64_ONE if second else D64_ZERO
+        two = D64_ONE if moved else D64_ZERO
+        three = D64_TWO
+        if moved:  # dx = dt / 2, and sqrt(x - x^2) = sqrt(1 - t^2) / 2
+            three = dmul(D64_HALF, D64_HALF) if second else D64_ONE
+        call.mass = dmul(three, dmul(D64_HALF, D64_PI) if second else D64_PI)
     else:
         one = D64_ONE if op == SX_ROOTS_CHEBYU else D64_ZERO
         call.mass = dmul(D64_HALF, D64_PI) if op == SX_ROOTS_CHEBYU else D64_PI
@@ -286,7 +314,57 @@ def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _C
     var call = _Call(op, kernel)
     var one = D64_ZERO
     var two = D64_ZERO
-    if op == SX_BERNOULLI or op == SX_EULER:
+    var three = D64_ZERO
+    if op == SX_PRO_CV_SEQ or op == SX_OBL_CV_SEQ:
+        one = _parameter(op, a, q, 0, "m")
+        var n = dv(_parameter(op, a, q, 1, "n"))
+        two = _parameter(op, a, q, 2, "c")
+        var m = dv(one)
+        if not (abs(m) <= 1.0e6) or not (abs(n) <= 1.0e6) or m != Float64(Int(m)) or n != Float64(Int(n)):
+            raise Error("ValueError: Modes must be integers.")
+        call.count = max(Int(n) - Int(m) + 1, 0)
+        three = D64_ONE if op == SX_OBL_CV_SEQ else D64_ZERO
+    elif op == SX_MATHIEU_EVEN_COEF or op == SX_MATHIEU_ODD_COEF:
+        var odd = op == SX_MATHIEU_ODD_COEF
+        one = _parameter(op, a, q, 0, "m")
+        two = _parameter(op, a, q, 1, "q")
+        var m = dv(one)
+        var size = dv(two)
+        if not (size >= 0.0) or not (size < 1.0e300):
+            raise Error("ValueError: q >=0")
+        if not (m >= (1.0 if odd else 0.0)) or not (m <= 1.0e6) or m != Float64(Int(m)):
+            raise Error("ValueError: m must be an integer > 0" if odd else "ValueError: m must be an integer >=0.")
+        # as many as SciPy answers, a formula of q and m; from 251 on, its cap, 251
+        var root = dv(dsqrt(two))
+        var many = 17.0 + 3.1 * root - 0.126 * size + 0.0037 * root * size
+        if size <= 1.0:
+            many = 7.5 + 56.1 * root - 134.7 * size + 90.7 * root * size
+        call.count = Int(max(min(many + 0.5 * m, 251.0), 0.0))
+        three = D64_ONE if odd else D64_ZERO
+    elif op >= SX_BER_ZEROS and op <= SX_KEIP_ZEROS:
+        call.count = _whole(op, a, q, 0, "nt", 1, "ValueError: nt must be positive integer scalar.")
+        one = dw(Float64(op - SX_BER_ZEROS))
+    elif op >= SX_ERF_ZEROS and op <= SX_FRESNEL_ZEROS:
+        call.count = _whole(op, a, q, 0, "nt", 1, "ValueError: Argument must be positive scalar integer.")
+        one = dw(Float64(op - SX_ERF_ZEROS))
+        call.dtype = FN_C128
+    elif op == SX_RICCATI_JN or op == SX_RICCATI_YN:
+        call.count = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+        one = _parameter(op, a, q, 1, "x")
+        two = D64_ONE if op == SX_RICCATI_YN else D64_ZERO
+    elif op == SX_LMBDA or op == SX_PBDV_SEQ or op == SX_PBVV_SEQ:
+        # the orders v - int(v), .., v (of the cylinder functions at least two, as SciPy's)
+        var v = dv(_parameter(op, a, q, 0, "v"))
+        two = _parameter(op, a, q, 1, "x")
+        if not (abs(v) <= 1.0e6):
+            raise Error("ValueError: " + _name(op) + ": an order above 1000000 is not served")
+        if op == SX_LMBDA and v < 0.0:
+            raise Error("ValueError: argument must be > 0.")
+        var n = Int(v)
+        one = dsub(dw(v), dw(Float64(n)))
+        call.count = 1 + (n if op == SX_LMBDA else max(n, 1))
+        three = D64_ONE if op == SX_PBVV_SEQ else D64_ZERO
+    elif op == SX_BERNOULLI or op == SX_EULER:
         call.count = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
         one = D64_ONE if op == SX_EULER else D64_ZERO
     elif op == SX_AI_ZEROS or op == SX_BI_ZEROS:
@@ -309,7 +387,7 @@ def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _C
         two = dw(Float64(op - SX_JN_ZEROS))
     _constant(call.plan, 0, one)
     _constant(call.plan, 1, two)
-    _constant(call.plan, 2, D64_ZERO)
+    _constant(call.plan, 2, three)
     _constant(call.plan, 3, D64_ZERO)
     call.shape.append(call.count)
     call.plan[TP_EXT] = UInt64(call.count)
@@ -487,6 +565,7 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         call.kernel = sx_exact_kernel(row.kernel)
     if op >= SX_JVP:
         _flag_word(op, q, call.plan)
+    _constant(call.plan, 4, sx_word4(op))
     for slot in range(SX_OPERANDS, TAILS_OPERANDS):  # small-loop(the plan's slots this table leaves empty)
         _constant(call.plan, slot, UInt64(0))
     var shapes = List[List[Int]]()
@@ -502,11 +581,17 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
                 shapes.append(List[Int]())
                 dtypes.append(-1)
                 continue
+            if op == SX_ASSOC_LAGUERRE and k == 1:  # its order at SciPy's 0
+                shapes.append(List[Int]())
+                dtypes.append(-1)
+                continue
             raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
         var dtype = x.dtype
         var single = dtype == FN_F32 or dtype == FN_C64
         if dtype == FN_C64 or dtype == FN_C128:
-            call.kernel = sx_complex_kernel(row.kernel)
+            call.kernel = sx_complex_kernel(op, row.kernel)
+            call.plan[TP_SEED] = UInt64(sx_word_z(op, row.kernel))
+            call.plan[TP_C0] = UInt64(row.first + k)
         elif dtype != FN_F32 and dtype != FN_F64:
             call.kernel = 0
         if call.kernel == 0:
@@ -612,6 +697,7 @@ def _host_run_grouped[OP: Int](call: _Call, dst0: Int, rest: List[Int]) raises:
     var o1 = TailsP(unsafe_from_address=call.addresses[1])
     var o2 = TailsP(unsafe_from_address=call.addresses[2])
     var o3 = TailsP(unsafe_from_address=call.addresses[3])
+    var o4 = TailsP(unsafe_from_address=call.addresses[4])
     var d0 = TailsP(unsafe_from_address=dst0)
     var d1 = TailsP(unsafe_from_address=rest[0])
     var d2 = TailsP(unsafe_from_address=rest[1])
@@ -624,9 +710,9 @@ def _host_run_grouped[OP: Int](call: _Call, dst0: Int, rest: List[Int]) raises:
     var chunk = 1 if alone else max(1, _HOST_CHUNK // per_unit)
     var chunks = (n + chunk - 1) // chunk
 
-    def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm d0, imm d1, imm d2, imm d3, imm n, imm chunk}:
+    def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm o4, imm d0, imm d1, imm d2, imm d3, imm n, imm chunk}:
         for i in range(c * chunk, min((c + 1) * chunk, n)):  # one chunk's units, each independent
-            sx_element_any[OP](plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
+            sx_element_any[OP](plan, i, o0, o1, o2, o3, o4, d0, d1, d2, d3)
 
     host_parallelize(one, chunks, n * (64 * n if alone else _WORK_PER_ELEMENT * per_unit))
     _ = len(call.plan)  # read through its address by the tasks: named again past the split
@@ -737,8 +823,8 @@ def _device_run[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, dst1: Int, 
     _ = len(raised)
 
 
-def k_special_group[G: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, dst: TailsP, second: Int64,
-                            n: Int64, which: Int32):
+def k_special_group[G: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, dst: TailsP,
+                            second: Int64, n: Int64, which: Int32):
     """Function `which` of group G (`sx_group`), one unit per thread, grid-stride. The function is compared once a thread,
     outside the loop: a unit runs one `sx_element_any`, fixed at compile time. Place r of the results starts r `second` words
     into `dst`."""
@@ -749,18 +835,20 @@ def k_special_group[G: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3
         comptime if sx_is_kernel(k) and sx_group(k) == G:
             if Int(which) == k:
                 while i < Int(n):
-                    sx_element_any[k](plan, i, o0, o1, o2, o3, dst, dst + step, dst + 2 * step, dst + 3 * step)
+                    sx_element_any[k](plan, i, o0, o1, o2, o3, o4, dst, dst + step, dst + 2 * step, dst + 3 * step)
                     i += stride
 
 
 def _device_run_group[G: Int](ctx: DeviceContext, call: _Call, dst0: Int, rest: List[Int], out_word: Int) raises:
-    """`_device_run` of a grouped kernel: a fourth operand, and up to four results one after the other in one buffer."""
+    """`_device_run` of a grouped kernel: a fourth and a fifth operand, and up to four results one after the other in one
+    buffer."""
     var n = call.units
     var plan = _bytes_up(ctx, Int(call.plan.unsafe_ptr()), TAILS_PLAN_WORDS * 8)
     var b0 = _bytes_up(ctx, call.addresses[0], _operand_bytes(call, 0))
     var b1 = _bytes_up(ctx, call.addresses[1], _operand_bytes(call, 1))
     var b2 = _bytes_up(ctx, call.addresses[2], _operand_bytes(call, 2))
     var b3 = _bytes_up(ctx, call.addresses[3], _operand_bytes(call, 3))
+    var b4 = _bytes_up(ctx, call.addresses[4], _operand_bytes(call, 4))
     var out_bytes = call.count * fn_item_bytes(call.dtype)
     var words = (out_bytes + 7) // 8
     var places = 1
@@ -771,8 +859,8 @@ def _device_run_group[G: Int](ctx: DeviceContext, call: _Call, dst0: Int, rest: 
     var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
     ctx.enqueue_function[k_special_group[G]](
         plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-        b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](),
-        Int64(words), Int64(n), Int32(call.kernel), grid_dim=blocks, block_dim=_TPB,
+        b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
+        dst.unsafe_ptr().bitcast[UInt64](), Int64(words), Int64(n), Int32(call.kernel), grid_dim=blocks, block_dim=_TPB,
     )
     var views = List[DeviceBuffer[DType.uint8]]()
     for p in range(_PLACES):  # driver-loop: over the results' places, four
@@ -790,6 +878,7 @@ def _device_run_group[G: Int](ctx: DeviceContext, call: _Call, dst0: Int, rest: 
     _ = b1^
     _ = b2^
     _ = b3^
+    _ = b4^
     _ = len(call.plan)
 
 
