@@ -589,7 +589,7 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
     var roots = s.form == 3
     if states:
         if chosen:
-            var form = tf_roots(s.b, s.a)
+            var form = tf_roots(s.b, s.a, True)
             w = analog_frequencies(form.z, form.p, mo_word(q, 3))
         t = _state_tables(s.states, w)
     elif roots:
