@@ -1,12 +1,12 @@
 diff --git a/signal/design_cells.mojo b/signal/design_cells.mojo
 --- a/signal/design_cells.mojo
 +++ b/signal/design_cells.mojo
-@@ -457,7 +457,7 @@
+@@ -462,7 +462,7 @@
      if j >= 0:
          var pivot = w + a.i0 + j * a.i2
          var s = row[j]
 -        for k in range(j):  # the columns before
-+        for k in range(j - 1):  # SABOTAGE w778-firls-row-unreduced: a row below the pivot is not reduced by the column before it
++        for k in range(j - 1 if i == a.i2 else j):  # SABOTAGE w778-firls-row-unreduced: the right side's row is not reduced by the column before the pivot's
              s = dsub(s, dmul(row[k], pivot[k]))
          var v = ddiv(s, pivot[j])
          row[j] = v
