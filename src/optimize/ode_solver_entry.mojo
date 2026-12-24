@@ -15,7 +15,8 @@ step has written is 0, and a step that ends the integration leaves row 1 as it w
 THE REQUEST is solve_ivp's (optimize/ivp_fn_entry.mojo: fun, args, jac, the tolerances, max_step, first_step, the method),
 read by its own `ivp_plan`, with these words in place of what a solver has not:
   arrays 1  t0; 2 t_bound (one number each); 4 words; 5 counts; 6 the times asked for; 7 t_old
-  ints  73  the status (0 running, 1 finished, -1 failed); 84, 85, 17 nfev, njev, nlu so far
+  ints  73  the status (0 running, 1 finished, -1 failed); 84, 85, 56 nfev, njev, nlu so far (56: array 6's
+            extents, the times asked for, which a step has not)
 Python-free, no state. A step copies two workspaces: 4 (W + K) words beside the step's own work."""
 from checks.numerics import _nd_nan
 from core.fn_entry_kit import field_f64, field_i64
@@ -50,7 +51,7 @@ comptime _I_STATUS = 73
 comptime _I_METHOD = 79
 comptime _I_NFEV = 84
 comptime _I_NJEV = 85
-comptime _I_NLU = 17
+comptime _I_NLU = 56
 comptime _F_MIN_STEP = 6
 comptime _ADDRESSES = 16
 comptime _INTS = 86
