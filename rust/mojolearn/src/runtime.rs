@@ -929,6 +929,66 @@ impl<'a> SparseMatrix<'a> {
     }
 }
 
+/// An index array of a sparse answer, as the core gave it (int64 offsets, int32 or int64 columns).
+fn sparse_words(output: Option<&FunctionOutput>) -> Option<(*const c_void, i64, usize)> {
+    match output {
+        Some(FunctionOutput::Array(a)) => match a.data() {
+            ArrayData::I32(v) => Some((v.as_ptr().cast::<c_void>(), i32::DTYPE, v.len())),
+            ArrayData::I64(v) => Some((v.as_ptr().cast::<c_void>(), i64::DTYPE, v.len())),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+impl FunctionOutput {
+    /// A sparse output of a function (`sparse.linalg.splu`'s L and U: its CSR parts data, indices, indptr and shape)
+    /// as a borrowed [`SparseMatrix`], to give to another function as it is (`ArrayRef::from(&matrix)`); nothing is
+    /// copied. `None` for any other output.
+    pub fn as_sparse(&self) -> Option<SparseMatrix<'_>> {
+        let parts = match self {
+            FunctionOutput::Map(parts) => parts,
+            _ => return None,
+        };
+        let shape = match parts.get("shape") {
+            Some(FunctionOutput::Array(a)) => match a.data() {
+                ArrayData::I64(v) if v.len() == 2 => [v[0], v[1]],
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let (indices, index_dtype, nnz) = sparse_words(parts.get("indices"))?;
+        let (pointers, pointer_dtype, offsets) = sparse_words(parts.get("indptr"))?;
+        let (data, data_dtype, values) = match parts.get("data") {
+            Some(FunctionOutput::Array(a)) => match a.data() {
+                ArrayData::F32(v) => (v.as_ptr().cast::<c_void>(), f32::DTYPE, v.len()),
+                ArrayData::F64(v) => (v.as_ptr().cast::<c_void>(), f64::DTYPE, v.len()),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let entries = nnz as i64;
+        Some(SparseMatrix {
+            desc: sys::mojolearn_sparse {
+                layout: sys::MOJOLEARN_SPARSE_CSR,
+                rows: shape[0],
+                cols: shape[1],
+                nnz: entries,
+                data,
+                data_dtype,
+                indices,
+                index_dtype,
+                pointers,
+                pointer_dtype,
+                flags: sys::MOJOLEARN_SPARSE_COUNTED,
+                reserved: 0,
+            },
+            counts: [offsets as i64, entries, values as i64],
+            _borrow: PhantomData,
+        })
+    }
+}
+
 impl<'b, 'a: 'b> From<&'b SparseMatrix<'a>> for View<'b> {
     /// The descriptor where X goes: x_dtype MOJOLEARN_LAYOUT_SPARSE, rows / cols the descriptor's (header, ABI 10).
     fn from(s: &'b SparseMatrix<'a>) -> View<'b> {

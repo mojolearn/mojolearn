@@ -8717,7 +8717,7 @@ def _function_array(a, key):
             raise OverflowError("%s holds a value outside int64" % key)
         cell = (c_int64 if code == DTYPE_I64 else c_double)(value)
         return _In(ctypes.addressof(cell), 1, 1, code, cell, True, 0), 0, ()
-    if _is_seq(a) or _is_text_labels(a):
+    if type(a) is not SparseOutput and (_is_seq(a) or _is_text_labels(a)):  # (a sparse answer is a tuple by its parts)
         # (w2-python: the sequence test by type, `_is_seq`, here and in `_function_call_body`; isinstance() read a
         # caller's `__class__` property twice per array, test_parallel_fit_kmeans_refuses_protocol_objects...[X])
         # ABI 10 (decision (c)): an array of str labels (a metric's y_true / y_pred) as TEXT, rank 1: the values'
@@ -9780,8 +9780,17 @@ def _loose_fields(result, f, name, read):
     return None
 
 
-#: a sparse output's parts (CSR), field NAME.<part>
-SparseOutput = collections.namedtuple("SparseOutput", ("data", "indices", "indptr", "shape"))
+class SparseOutput(collections.namedtuple("SparseOutput", ("data", "indices", "indptr", "shape"))):
+    """A sparse output's parts (CSR), field NAME.<part>. It has the attributes a sparse matrix is read by (`format`,
+    `nnz`: `_sparse_layout`, `_sparse_in`), so an answer goes back in wherever a sparse matrix does, by pointer: the L
+    and U of sparse.linalg.splu to splu_solve and spsolve_triangular (lane w791)."""
+
+    __slots__ = ()
+    format = "csr"
+
+    @property
+    def nnz(self):
+        return len(self.indices)
 
 
 def _item(value, k, default=None):

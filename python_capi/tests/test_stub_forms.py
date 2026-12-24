@@ -301,6 +301,18 @@ def test_a_sparse_result():
     assert list(m.indptr) == [0, 2, 3] and list(m.indices) == [0, 2, 1] and list(m.data) == [1.0, 2.0, 3.0]
 
 
+def test_a_sparse_result_goes_back_in_as_a_sparse_matrix():
+    # lane w791: splu's L and U are given to splu_solve and spsolve_triangular as they come: one descriptor of the
+    # answer's own parts, never a sequence of four things
+    m = call("stub.sparse", sparse_outputs=("m",))
+    assert (m.format, m.nnz) == ("csr", 3) and isinstance(m, tuple) and len(m) == 4
+    found, rank, shape = rt._function_array(m, "a")
+    assert found.dtype == rt.LAYOUT_SPARSE and rank == 2 and tuple(shape) == (2, 3) and not found.copied
+    d = found.keep[0]
+    assert (d.layout, d.rows, d.cols, d.nnz) == (rt.SPARSE_CSR, 2, 3, 3)
+    assert "layout=sparse format=csr rows=2 cols=3 nnz=3" in line(call("stub.echo", (("a", m),)), "array a")
+
+
 def test_nested_and_dotted_results():
     r = call("stub.nested", result_object=True, nested_outputs=("a", "b"))
     assert isinstance(r.a, tuple) and list(r.a[0]) == [1.0, 2.0] and r.a[1] == "x"
