@@ -2026,7 +2026,10 @@ def _js_lines[od: MutOrigin, //, DEVICE: Bool](
                 pr.unsafe_store((m + i) * k + j, py.unsafe_load(_line_word(pw, i, j, 1)))
 
         host_parallelize(gather, m, 2 * m * k)
-        _js_host(pr, pr, m * k, m, k, over, dst)
+        # (one list read as both operands: the untracked form, the list named again past the call)
+        var lines = pr.unsafe_origin_cast[MutUntrackedOrigin]()
+        _js_host(lines, lines, m * k, m, k, over, dst)
+        _ = len(rows)
 
 
 def _js_host[ox: Origin, oy: Origin, od: MutOrigin, //](
