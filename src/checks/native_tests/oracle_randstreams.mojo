@@ -19,6 +19,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
+from core.host_predict_threads import host_list_ptr
 from randstreams.qmc import QMC_SOBOL, qmc_fill_host, sobol_table, halton_table
 from randstreams.run import RsRequest, RS_RUN_DRAW, RS_REQUEST_WORDS, rs_run_host
 from randstreams.stream import rs_block, rs_stream
@@ -32,7 +33,7 @@ def _points(kind: Int, d: Int, scramble: Bool, seed: UInt64, first: UInt64, n: I
     """The door's table, then one fill on the host column: points first .. first + n - 1, row-major."""
     var table = sobol_table(d, scramble, seed) if kind == QMC_SOBOL else halton_table(d, scramble, seed)
     var out = List[Float32](length=max(n * d, 1), fill=Float32(0))
-    qmc_fill_host(table, first, n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(out.unsafe_ptr())))
+    qmc_fill_host(table, first, n, host_list_ptr(out))
     return out^
 
 

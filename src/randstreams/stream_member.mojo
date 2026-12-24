@@ -12,7 +12,7 @@ the same seed, stream and calls draw the same bits on the same column, and the c
 family's contract says (randstreams/INTERFACE.md: a draw is a function of (seed, stream, call, element) only). The
 door's value checks are randstreams/stream_admit.mojo (the Python pass switches the door to them); the Sobol / Halton
 tables are randstreams/qmc.mojo `sobol_table` / `halton_table`, built ONCE at NEW as the door builds them at
-__init__, sent to a device ONCE by the first draw there (`QmcTable.on`) and released with the state.
+__init__, placed on the device there too (`QmcTable.place`: a draw reads a field, no lock) and released with the state.
 
 KINDS (NEW word 0) AND NEW WORDS (core/schema/randstream.json "source" gives the same table):
   0 RandomStream  [1] [2] seed (split32: low, high 32 bits), [3] stream, [4] seed given (0: None, the fixed seed of
@@ -105,6 +105,7 @@ from core.member_store import MemberStore
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_INT, RS_RUN_PERM, rs_run_host
 from randstreams.device import disk_run_on_device, law_run_on_device, points_run_on_device, rs_run_device
+from randstreams.device import table_place_for_quad, table_place_on_device
 from randstreams.qmc_disk import DiskPlan, DiskState, disk_run_host
 from randstreams.qmc_laws import LawRun, LawU64P, law_run_host
 from core.d64_words import (
@@ -135,7 +136,7 @@ from x_decomp.eigh_ops_host import eigh_op_sym_host
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES
 from core.member_notices import MEMBER_NOTICE_MVN_NOT_PSD
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
 from checks.numerics import ftz, identical_log, identical_mul, identical_mul_add, identical_sqrt
 # lane w680 (T11): THE meaning of a None seed (RandomStream(seed=None), Sobol / Halton rng=None): the samplers' group,
 # the fixed seed, read once at NEW
@@ -263,9 +264,10 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
     var stream: UInt64
     var counter: UInt64
     var d: Int
-    # a Sobol / Halton engine's table, with what a device holds of it, both shared with qmc_quad (lane w793); `table`: the
-    # few words of the other kinds
+    # a Sobol / Halton engine's table, placed on this family's device context at construction and only read after it
+    # (lane w793); `quad` the same on qmc_quad's context, from its first call on; `table`: the few words of the other kinds
     var sequence: Optional[QmcTable]
+    var quad: Optional[QmcTable]
     var table: List[UInt32]
     var limit: Int
     var generated: Int
@@ -316,6 +318,7 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
         self.counter = 0
         self.d = 0
         self.sequence = Optional[QmcTable]()
+        self.quad = Optional[QmcTable]()
         self.table = List[UInt32]()
         self.limit = 0
         self.generated = 0
@@ -332,7 +335,7 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
 # moved from the slot to the store's cell); name and version moved together. V4: the state gained `turn_lock`. V5 (lane
 # w530-t18): the state gained `words64`, `choice_words` and `notices`. V6 (lane w560-array-params): the state gained
 # `choice_dtype`. V7 (audit w769): the state gained `improve`, `engine`, `owned`, `numbers`, `wide` and `disk`.
-# V8 (lane w776): the state gained `saved` and `saved_disk`. V9 (lane w793): the state gained `sequence`.
+# V8 (lane w776): the state gained `saved` and `saved_disk`. V9 (lane w793): the state gained `sequence` and `quad`.
 comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV9", 9, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
 
@@ -705,11 +708,10 @@ def _qmc_points(engine: RandStreamSlot, first: Int, n: Int) raises -> List[Float
 
 
 def _points_run(table: QmcTable, first: Int, n: Int, mut values: List[Float32]) raises:
-    """Points first .. first + n - 1 (n > 0) of a table on this library's column; a device reads the copy of the table that
-    its first draw left there."""
+    """Points first .. first + n - 1 (n > 0) of a table on this library's column; a device reads the engine's table where
+    its construction placed it."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        qmc_fill_host(table, UInt64(first), n,
-                      MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())))
+        qmc_fill_host(table, UInt64(first), n, host_list_ptr(values))
         _ = len(values)  # written through its pointer
     else:
         points_run_on_device(table, first, n, values)
@@ -737,7 +739,7 @@ def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
     # (built before the points are taken: what it refuses takes none)
     var table = latin_table(slot[].d, Int(slot[].table[0]), slot[].table[1] != 0, slot[].seed, UInt64(0), n)
     var first = _points_taken(slot, n, who)
-    latin_begin(table.shared[].words, slot[].seed, UInt64(first))
+    latin_begin(table, slot[].seed, UInt64(first))
     slot[].values = _latin_points(slot[], table, first, n)
 
 
@@ -766,7 +768,7 @@ def _latin_tables(slot: _SlotPtr, n: Int, count: Int, mut tables: List[QmcTable]
     var d = slot[].d
     var strength = Int(slot[].table[0])
     tables.append(latin_table(d, strength, slot[].table[1] != 0, slot[].seed, UInt64(0), n))
-    latin_begin(tables[0].shared[].words, slot[].seed, UInt64(_points_taken(slot, n, _qmc_who(slot, "random"))))
+    latin_begin(tables[0], slot[].seed, UInt64(_points_taken(slot, n, _qmc_who(slot, "random"))))
     slot[].state[3] = Int64(slot[].generated)
     var spawn = rs_stream(slot[].seed, RS_TAG_SPAWN)
     for k in range(1, count):  # driver-loop: over the engines (one an estimate)
@@ -868,7 +870,15 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
         if kind != RANDSTREAM_KIND_SOBOL and kind != RANDSTREAM_KIND_HALTON:
             raise Error("TypeError: `qrng` must be an instance of scipy.stats.qmc.QMCEngine.")
         first = _points_taken(slot, n, _qmc_who(slot, "random"))
-        tables.append(slot[].sequence.value().copy())  # (the engine's own words and what the device holds of them)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            tables.append(slot[].sequence.value().copy())  # (the engine's own words)
+        else:
+            # the table on the context qmc_quad draws on, the engine's too. Only qmc_quad reads or writes `quad`, and a
+            # function call holds the process lock (core/process_lock.mojo), so the engine's own draws share nothing
+            if not slot[].quad:
+                slot[].quad = slot[].sequence.value().copy()
+            table_place_for_quad(slot[].quad.value())
+            tables.append(slot[].quad.value().copy())
         slot[].state[3] = Int64(slot[].generated)
     else:
         seed = seed_of_none(SEED_NONE_SAMPLER, String("qmc_quad"))
@@ -984,6 +994,8 @@ def _new(call: _CallPtr) raises:
         slot.seed = seed
         slot.limit = Int(table.limit)
         slot.improve = Int(w.word(QMC_W_IMPROVE if kind == RANDSTREAM_KIND_SOBOL else QMC_W_IMPROVE_HALTON, 0.0))
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            table_place_on_device(table)
         slot.sequence = table^
         slot.generated = 0
     elif kind == RANDSTREAM_KIND_LATIN:
@@ -1438,6 +1450,8 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
     own.d = engine_d
     own.seed = seed
     own.limit = Int(table.limit)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        table_place_on_device(table)
     own.sequence = table^
     slot.engine = _mint(own^)
     slot.owned = True
@@ -1497,7 +1511,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         var table = latin_table(r.engine_d, Int(engine[].table[0]), engine[].table[1] != 0, r.seed, UInt64(0), per)
         r.first = UInt64(_points_taken(engine, points, _qmc_who(engine, "random")))
         r.place = r.first
-        latin_begin(table.shared[].words, r.seed, r.first)
+        latin_begin(table, r.seed, r.first)
         r.limit = UInt64(per)
         made = table^
         if not counting:

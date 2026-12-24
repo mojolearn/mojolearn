@@ -694,18 +694,26 @@ def perm_pairs_validate(n: Int, n_y: Int, n_resamples: Int, r_first: Int) raises
 # DATA THAT ARE NOT FINITE (lane w793; SciPy hands them to its statistic, and so do these). The sums carry a NaN and an
 # infinity by the float rules, so 'mean', 'std', 'diff_means' and 'pearson' need nothing more. An order statistic is NaN
 # when its sample holds a NaN (numpy's quantile, trim_mean's nan_policy 'propagate'), which no place of a sorted order
-# says: where the pool holds one (`perm_any_nan`, asked for an order statistic alone), its null is made over the pool with
+# says: where the pool holds one (`perm_not_finite`, asked for an order statistic alone), its null is made over the pool with
 # 0 for each NaN and a second null, the same rearrangements' mean of the pool of NaN and 0, is added to it: NaN where the
-# first sample took a NaN, and +0.0 elsewhere.
+# first sample took a NaN, and +0.0 elsewhere. A quantile between two places needs `perm_quantile_value` where one may
+# be infinite: a comptime arm (`infinite`), chosen once before the launch where the pool holds an infinity, so finite
+# data run the kernel of finite data.
+
+#: `perm_not_finite`'s bits
+comptime PERM_HOLDS_NAN = 1
+comptime PERM_HOLDS_INFINITY = 2
 
 
-def perm_any_nan(values: MutPointer[Float32, MutUntrackedOrigin], n: Int) -> Bool:
-    """Whether a sample holds a NaN. One pass at admission, for an order statistic only."""
+def perm_not_finite(values: MutPointer[Float32, MutUntrackedOrigin], n: Int) -> Int:
+    """What a sample holds that is not finite, PERM_HOLDS_NAN and PERM_HOLDS_INFINITY. One pass at admission, for an order
+    statistic only."""
+    var held = 0
     for i in range(n):
         var v = values[i]
-        if v != v:
-            return True
-    return False
+        if v - v != Float32(0.0):
+            held |= PERM_HOLDS_NAN if v != v else PERM_HOLDS_INFINITY
+    return held
 
 
 @always_inline
@@ -723,8 +731,8 @@ def perm_nan_join(value: Float32, mark: Float32) -> Float32:
 @always_inline
 def perm_quantile_value(low: Float32, high: Float32, frac: Float32) -> Float32:
     """`quantile_interpolate` between two values that may be infinite, where the difference is not a number: at the lower
-    place, or between two equal values, the lower value; on the way from minus infinity to a number, minus infinity. Once
-    a replicate; finite values have the same words by either."""
+    place, or between two equal values, the lower value; on the way from minus infinity to a number, minus infinity. Of a
+    pool that holds an infinity only; finite values have the same words by either."""
     comptime least = bitcast[DType.float32](UInt32(0xFF800000))
     if frac == Float32(0.0) or low == high or (low == least and high < -least):
         return low
@@ -1349,7 +1357,7 @@ def perm_stat_kernel[stat: Int, tpb: Int](
 
     # Phase 3: the ONE statistic body of the permutation null (lane w602a),
     # the membership read from `ranks`.
-    var value = _perm_split_value[stat, tpb, PERM_SRC_RANK, ~UInt64(0)](
+    var value = _perm_split_value[stat, tpb, PERM_SRC_RANK, ~UInt64(0), False](
         pooled, ranks, n_pooled, n_x, key, r, UInt64(0), 0, 0, True
     )
 
@@ -1580,7 +1588,7 @@ def perm_order_words(n_pooled: Int) -> Int:
 
 @always_inline
 def _perm_order_value[
-    stat: Int, tpb: Int, src: Int, key_mask: UInt64, wo: MutOrigin
+    stat: Int, tpb: Int, src: Int, key_mask: UInt64, infinite: Bool, wo: MutOrigin
 ](
     pooled: MutPointer[Float32, MutAnyOrigin],
     words: MutPointer[Int32, wo, address_space = AddressSpace.SHARED],
@@ -1647,7 +1655,10 @@ def _perm_order_value[
     var value = Float32(0.0)
     if tid == 0:
         comptime if stat == STAT_QUANTILE:
-            value = perm_quantile_value(low, high, ftz(h - Float32(lo)))
+            comptime if infinite:
+                value = perm_quantile_value(low, high, ftz(h - Float32(lo)))
+            else:
+                value = quantile_interpolate(low, high, ftz(h - Float32(lo)))
         else:
             value = _mean_of_sum(low, n_x - 2 * cut)
     return value
@@ -1774,7 +1785,7 @@ def perm_pairings_kernel[tpb: Int, exact: Bool](
 
 @always_inline
 def _perm_split_value[
-    stat: Int, tpb: Int, src: Int, key_mask: UInt64, wo: MutOrigin
+    stat: Int, tpb: Int, src: Int, key_mask: UInt64, infinite: Bool, wo: MutOrigin
 ](
     pooled: MutPointer[Float32, MutAnyOrigin],
     words: MutPointer[Int32, wo, address_space = AddressSpace.SHARED],
@@ -1801,7 +1812,7 @@ def _perm_split_value[
     first group) read the pool in its ONE sorted order instead,
     `_perm_order_value`."""
     comptime if stat == STAT_QUANTILE or stat == STAT_TRIMMED_MEAN:
-        return _perm_order_value[stat, tpb, src, key_mask](
+        return _perm_order_value[stat, tpb, src, key_mask, infinite](
             pooled, words, n_pooled, n_x, key, r, kstar, jstar, s, x_minor
         )
     comptime lanes = PINNED_SUM_W // tpb
@@ -1856,7 +1867,7 @@ def _perm_split_value[
 
 
 def perm_select_stat_kernel[
-    stat: Int, tpb: Int, key_mask: UInt64 = ~UInt64(0), exact: Bool = False
+    stat: Int, tpb: Int, key_mask: UInt64 = ~UInt64(0), exact: Bool = False, infinite: Bool = False
 ](
     null_dist: MutPointer[Float32, MutAnyOrigin],
     pooled: MutPointer[Float32, MutAnyOrigin],
@@ -1998,7 +2009,7 @@ def perm_select_stat_kernel[
     # partition. `s` / `x_minor` are the exact partition's (unread when
     # sampled).
     comptime src = PERM_SRC_EXACT if exact else PERM_SRC_DRAW
-    var value = _perm_split_value[stat, tpb, src, key_mask](
+    var value = _perm_split_value[stat, tpb, src, key_mask, infinite](
         pooled, hist, n_pooled, n_x, key, r, kstar, jstar,
         min(n_x, n_pooled - n_x), n_x <= n_pooled - n_x,
     )
@@ -2078,7 +2089,7 @@ def perm_samples_kernel[two: Bool, tpb: Int, exact: Bool = False](
         null_dist.unsafe_store(rr, canonicalize_nan(value))
 
 
-def perm_samples_split_kernel[stat: Int, tpb: Int, src: Int](
+def perm_samples_split_kernel[stat: Int, tpb: Int, src: Int, infinite: Bool = False](
     null_dist: MutPointer[Float32, MutAnyOrigin],
     pooled: MutPointer[Float32, MutAnyOrigin],
     lo_bits: Int32,
@@ -2103,7 +2114,7 @@ def perm_samples_split_kernel[stat: Int, tpb: Int, src: Int](
     var n = Int(n_in)
     # no word is stored: the membership is a function of the position
     var words = stack_allocation[1, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
-    var value = _perm_split_value[stat, tpb, src, ~UInt64(0)](
+    var value = _perm_split_value[stat, tpb, src, ~UInt64(0), infinite](
         pooled, words, Int(samples_in) * n, n, key_join(lo_bits, hi_bits), Int(r_first_in) + rr, UInt64(0), 0,
         Int(samples_in), False,
     )

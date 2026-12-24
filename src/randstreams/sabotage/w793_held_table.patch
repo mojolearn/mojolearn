@@ -1,14 +1,11 @@
 diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
 --- a/randstreams/qmc.mojo
 +++ b/randstreams/qmc.mojo
-@@ -174,6 +174,10 @@
-         two first draws met, the other's does). One test for a copy that was there."""
-         if not sent.fresh:
-             return
-+        try:
-+            sent.words.enqueue_fill(UInt32(0))  # SABOTAGE w793-held-table: the copy a device keeps holds zeros
-+        except:
-+            pass
-         ref shared = self.shared[]
-         var hold = RegistryHold(shared.lock.at())
-         if ctx_cache_find(shared.keys, sent.key) < 0:
+@@ -153,6 +153,7 @@
+         """Keep the table on `ctx`'s device for every later fill there: its owner's step, once, before any draw reads it.
+         Synchronizes."""
+         var sent = self.on(ctx)
++        sent.words.enqueue_fill(UInt32(0))  # SABOTAGE w793-held-table: the copy a device keeps holds zeros
+         ctx.synchronize()
+         self.placed = sent.words.copy()
+         self.key = ctx_cache_key(ctx)

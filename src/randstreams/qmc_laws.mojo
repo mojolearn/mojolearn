@@ -47,7 +47,7 @@ comptime _ALMOST_ONE = dw(1.0 - 1e-10)
 struct LawRun(Copyable, Movable):
     """One call: the engine's words (kind, d, limit, seed, optimization), its first point, n samples, and the law's
     parameters as binary64 words. The engine's table is an argument beside it, read where it is, on a device too: a Sobol
-    one holds up to 1.6 MB, which the engine's first draw there sends and no later call does (lane w793)."""
+    one holds up to 1.6 MB, which the engine's construction sends and no call does (lane w793)."""
     var kind: Int
     var engine_d: Int
     var limit: UInt64
@@ -212,7 +212,7 @@ def _counts_host[GIVEN: Bool, WIDE: Bool = False](r: LawRun, table: QmcTable, ds
     var k = len(r.cumulative)
     var trials = r.trials
     var blocks = max((trials + LAW_TRIALS - 1) // LAW_TRIALS, 1)
-    var base = QmcWP(unsafe_from_address=Int(table.shared[].words.unsafe_ptr()))
+    var base = table.at()
     var words = base
     var tables = List[UInt32]()
     if r.kind == QMC_LATIN:
@@ -373,15 +373,14 @@ def _counts_device[GIVEN: Bool, WIDE: Bool = False](ctx: DeviceContext, r: LawRu
         counts.unsafe_ptr(), dst, Int32(k), Int64(blocks), Int64(n * k),
         grid_dim=(_groups(n * k), 1, 1), block_dim=(LAW_TPB, 1, 1))
     ctx.synchronize()
-    table.keep(sent^)
+    _ = sent^
     _ = tables^
     _ = cumulative^
     _ = counts^
 
 
 def law_run_device(ctx: DeviceContext, r: LawRun, table: QmcTable, dst: LawU64P) raises:
-    """`law_run_host` in kernels: the law's parameters go up once, the engine's table with its first call only, the samples
-    come back once."""
+    """`law_run_host` in kernels: the law's parameters go up once, the samples come back once; the engine's table is there."""
     _admit(r, table)
     if r.n < 1:
         return

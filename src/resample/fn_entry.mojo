@@ -83,8 +83,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.host_parallel import host_parallelize
-from core.hostptr import f32_ptr
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.hostptr import f32_ptr, read_f32
+from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.resident_scope import resident_scope_block  # lane doors-device (P1): inputs kept in the caller's scope
 # lane caps2-core: a TEXT array of resample's list, gathered as values of their own widths
@@ -429,7 +429,7 @@ def _side_by_side(a: WP, m: Int, total: Int) raises -> List[Float32]:
     var others = List[Float32](capacity=total)
     for s in range(1, m):  # driver-loop: over the samples after the first
         var item = _item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        others.extend(Span(unsafe_ptr=f32_ptr(Int(item[0])), length=Int(item[RS_FN_ITEM_WORDS_BOOTSTRAP - 1])))
+        others.extend(read_f32(Int(item[0]), Int(item[RS_FN_ITEM_WORDS_BOOTSTRAP - 1])))
     return others^
 
 
@@ -494,7 +494,7 @@ def _permutation(a: WP, q: WP, f: FP) raises:
             y = Int(yi[0])
         if m > 2:
             others = _side_by_side(a, m, ny)
-            y = Int(others.unsafe_ptr())
+            y = Int(host_list_ptr(others))
         var exact = exact_sign_count(n, r, max(m, 2)) if first == 0 else 0
         if exact > 0:
             count = exact
@@ -546,7 +546,7 @@ def _permutation(a: WP, q: WP, f: FP) raises:
             for s in range(1, m):  # small-loop(the samples after the first)
                 ny += sizes[s]
             others = _side_by_side(a, m, ny)
-            y_at = Int(others.unsafe_ptr())
+            y_at = Int(host_list_ptr(others))
         if exact > 0:
             count = exact
         if q[_I_CAP + 1] < count:

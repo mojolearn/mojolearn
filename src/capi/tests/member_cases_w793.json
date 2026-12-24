@@ -1,5 +1,5 @@
 {
-  "source": "lane w793 (2026-12-23): an engine of stats.qmc holds its table once on a device, sent there by its first draw. Point i of a sequence is a function of i alone (scipy/stats/_qmc.py), so three calls are one call of as many points, bit for bit: the second and the third read the copy that the first left. And two function calls that only this form states: a sparse array (the case that round r29 set aside), and some of a call's values.",
+  "source": "lane w793 (2026-12-23): an engine of stats.qmc holds its table once on a device, placed there when it is made. Point i of a sequence is a function of i alone (scipy/stats/_qmc.py), so three calls are one call of as many points, bit for bit: each reads that copy. And two function calls that only this form states: a sparse array (the case that round r29 set aside), and some of a call's values.",
   "cases": [
     {"name": "w793_matching_empty_row",
      "fixture": "min_weight_full_bipartite_matching of a CSR matrix of three rows and two columns whose third row is empty, by hand: rows 0 and 1 at 1 + 1",

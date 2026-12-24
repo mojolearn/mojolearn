@@ -4,7 +4,7 @@ diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
 @@ -468,7 +468,7 @@
          if m > 2:
              others = _side_by_side(a, m, ny)
-             y = Int(others.unsafe_ptr())
+             y = Int(host_list_ptr(others))
 -        var exact = exact_sign_count(n, r, max(m, 2)) if first == 0 else 0
 +        var exact = 0  # SABOTAGE t2-exact-as-sampled (lane w602; recut lane w602a): the enumeration replaced by sampling
          if exact > 0:

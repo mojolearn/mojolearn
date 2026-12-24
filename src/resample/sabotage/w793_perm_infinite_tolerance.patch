@@ -1,12 +1,11 @@
 diff --git a/resample/resample_intervals.mojo b/resample/resample_intervals.mojo
 --- a/resample/resample_intervals.mojo
 +++ b/resample/resample_intervals.mojo
-@@ -450,7 +450,7 @@
-     the two bounds the null is counted against. An infinite statistic has no
-     tolerance (lane w793): it is compared as it is, where SciPy's infinite
-     gamma makes one bound NaN and so counts not even the observed value."""
+@@ -460,6 +460,6 @@
+     p-value as the share of the null 'greater than or equal to the observed
+     value' ('less than or equal'), and the observed value is in the null: a
+     defect there by its own words. An infinite value is compared as it is."""
 -    if observed - observed != Float32(0.0):  # an infinity, or a NaN, whose bounds are NaN either way
 +    if observed != observed:  # SABOTAGE w793-perm-infinite-tolerance: the tolerance of an infinite statistic is infinite
          return (observed, observed)
-     var gamma = abs(ftz(identical_mul(PERM_EPS_SCALE, observed)))
-     return (ftz(observed + gamma), ftz(observed - gamma))
+     return permutation_bounds(observed)

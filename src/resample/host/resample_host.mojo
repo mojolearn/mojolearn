@@ -65,7 +65,7 @@ from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from core.segmented_sort import float_to_sortable
-from core.host_predict_threads import host_predict_chunk, host_predict_task_count, host_predict_task_count_work
+from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count, host_predict_task_count_work
 from metrics.checks.pinned_sum import (
     PINNED_SUM_W,
     canonicalize_nan,
@@ -130,7 +130,10 @@ from resample.resample_statistics import (
     exact_choice,
     perm_nan_join,
     perm_nan_mark,
+    PERM_HOLDS_INFINITY,
+    perm_not_finite,
     perm_quantile_value,
+    quantile_interpolate,
     quantile_lower_index,
     quantile_position,
     EXACT_MINOR_MAX,
@@ -890,12 +893,18 @@ def _host_split_pearson(pool: List[Float32], n: Int, exact: Bool, key: UInt64, r
     return host_fold_columns[False](a, b, n, STAT_PEARSON, -1)
 
 
-def _host_samples_value(pool: List[Float32], ranks: List[Int], n: Int, stat: Int) -> Float32:
+def _host_holds_infinity(x: List[Float32], y: List[Float32], stat: Int) -> Bool:
+    """Whether the samples of a quantile hold an infinity (`_perm_order_value`'s comptime arm `infinite`). Once per call."""
+    return stat == STAT_QUANTILE and (
+        perm_not_finite(host_list_ptr(x), len(x)) | perm_not_finite(host_list_ptr(y), len(y))) & PERM_HOLDS_INFINITY != 0
+
+
+def _host_samples_value[infinite: Bool](pool: List[Float32], ranks: List[Int], n: Int, stat: Int) -> Float32:
     """The statistic of one 'samples' arrangement (`_launch_samples_stat`'s arms on the host): a rank word for every
     observation of the samples' pool."""
     if stat == STAT_PEARSON:
         return _host_arranged_pearson(pool, n, ranks)
-    return host_permutation_statistic_ranked(pool, ranks, len(ranks), n, stat)
+    return host_permutation_statistic_ranked[infinite](pool, ranks, len(ranks), n, stat)
 
 
 def host_perm_nan_part(mut x: List[Float32]) -> List[Float32]:
@@ -949,14 +958,20 @@ def host_permutation_undefined(
     )
 
 
-def host_permutation_samples_stat(
+def host_permutation_samples_stat[infinite: Bool = False](
     x: List[Float32], y: List[Float32], two: Bool, statistic: Int, n_resamples: Int, seed: UInt64, alternative: Int,
     r_first: Int, exact: Int = 0, batch: Int = 0, q_or_prop: Float32 = Float32(0.5), split: Bool = False,
 ) raises -> HostPermutationResult:
     """`estimator.mojo::permutation_samples_stat_host_into` without the device (lane w782): the pool x ++ y (one
     sample: x ++ -x), a pair's trade the rank words of its two positions (0 in the first sample, n out of it), the
     statistic the independent null's host body; the replicates split across the workers. y may hold more samples of n side
-    by side (lane w793): a place's observation in the first sample is then the drawn or the enumerated sample's."""
+    by side (lane w793): a place's observation in the first sample is then the drawn or the enumerated sample's.
+    `infinite` is this function's own choice."""
+    comptime if not infinite:
+        if _host_holds_infinity(x, y, statistic):
+            return host_permutation_samples_stat[True](
+                x, y, two, statistic, n_resamples, seed, alternative, r_first, exact, batch, q_or_prop, split
+            )
     var n = len(x)
     perm_samples_validate(n, len(y), two, n_resamples, r_first, statistic != STAT_PEARSON)
     perm_samples_stat_validate(statistic, n, two, q_or_prop)
@@ -991,7 +1006,7 @@ def host_permutation_samples_stat(
                         draw_row_index(key, r_first + rr, i, Int32(samples)))
                     for s in range(samples):
                         taken[s * n + i] = 0 if s == chosen else n
-                np_[rr] = _host_samples_value(pool, taken, n, statistic)
+                np_[rr] = _host_samples_value[infinite](pool, taken, n, statistic)
             return
         var ranks = List[Int](length=2 * n, fill=0)
         for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
@@ -1004,7 +1019,7 @@ def host_permutation_samples_stat(
                     ranks[i] = n if draw_pair_flip(key, r_first + rr, i) else 0
             for i in range(n):
                 ranks[n + i] = n - ranks[i]
-            np_[rr] = _host_samples_value(pool, ranks, n, statistic)
+            np_[rr] = _host_samples_value[infinite](pool, ranks, n, statistic)
 
     if tasks == 1:
         _replicates(0)
@@ -1013,7 +1028,7 @@ def host_permutation_samples_stat(
     var stands = List[Int](length=n_pooled, fill=0)
     for i in range(n, n_pooled):
         stands[i] = n
-    var observed = _host_samples_value(pool, stands, n, statistic)
+    var observed = _host_samples_value[infinite](pool, stands, n, statistic)
     var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative, 0 if exact > 0 else 1)
     return HostPermutationResult(observed, null_dist^, pv)
 
@@ -1054,12 +1069,12 @@ def host_permutation_ranks(key: UInt64, r: Int, n_pooled: Int) -> List[Int]:
     return ranks^
 
 
-def host_permutation_statistic(
+def host_permutation_statistic[infinite: Bool](
     pooled: List[Float32], key: UInt64, r: Int, n_pooled: Int, n_x: Int, stat: Int
 ) -> Float32:
     """`perm_stat_kernel[stat]`'s `null_dist[r]`."""
     var ranks = host_permutation_ranks(key, r, n_pooled)
-    return host_permutation_statistic_ranked(pooled, ranks, n_pooled, n_x, stat)
+    return host_permutation_statistic_ranked[infinite](pooled, ranks, n_pooled, n_x, stat)
 
 
 def host_exact_ranks(k: Int, n_pooled: Int, n_x: Int) -> List[Int]:
@@ -1079,7 +1094,7 @@ def host_exact_ranks(k: Int, n_pooled: Int, n_x: Int) -> List[Int]:
     return ranks^
 
 
-def host_permutation_statistic_ranked(
+def host_permutation_statistic_ranked[infinite: Bool](
     pooled: List[Float32], ranks: List[Int], n_pooled: Int, n_x: Int, stat: Int
 ) -> Float32:
     """The permutation statistic of the split `ranks[i] < n_x` (the first
@@ -1109,9 +1124,14 @@ def host_permutation_statistic_ranked(
             rank += 1
         if stat == STAT_QUANTILE:
             # (+0.0: the device's value is a pinned sum with zeros, whose zero is +0)
-            return canonicalize_nan(perm_quantile_value(
-                ftz(low + Float32(0.0)), ftz(high + Float32(0.0)), ftz(h - Float32(lo))
-            ))
+            comptime if infinite:
+                return canonicalize_nan(perm_quantile_value(
+                    ftz(low + Float32(0.0)), ftz(high + Float32(0.0)), ftz(h - Float32(lo))
+                ))
+            else:
+                return canonicalize_nan(quantile_interpolate(
+                    ftz(low + Float32(0.0)), ftz(high + Float32(0.0)), ftz(h - Float32(lo))
+                ))
         return canonicalize_nan(_mean_of_sum(host_kernel_fold(kept, n_pooled), n_x - 2 * cut))
     var n_y = n_pooled - n_x
     var vx = List[Float32](capacity=n_pooled)
@@ -1223,7 +1243,7 @@ def host_permutation_pairings(
     return HostPermutationResult(observed, null_dist^, pv)
 
 
-def host_permutation_test(
+def host_permutation_test[infinite: Bool = False](
     x: List[Float32],
     y: List[Float32],
     statistic: Int,
@@ -1238,7 +1258,13 @@ def host_permutation_test(
     """`estimator.mojo::permutation_test_host` (`:1191`) without the device.
     Lane w602 (T2): `exact > 0` (SciPy's n_max, passed as n_resamples) is the
     exact test: slot k is partition k (`host_exact_ranks`), no seed is read,
-    the p-value drops the `+1`."""
+    the p-value drops the `+1`. `infinite` is this function's own choice (lane
+    w793)."""
+    comptime if not infinite:
+        if _host_holds_infinity(x, y, statistic):
+            return host_permutation_test[True](
+                x, y, statistic, n_resamples, seed, alternative, r_first, exact, batch, q_or_prop
+            )
     var n_x = len(x)
     var n_y = len(y)
     var n_pooled = n_x + n_y
@@ -1283,12 +1309,12 @@ def host_permutation_test(
         if exact > 0:
             # lane w602 (T2): partition rr of SciPy's enumeration, the branch taken once per task
             for rr in range(lo, hi):
-                np.unsafe_store(rr, host_permutation_statistic_ranked(
+                np.unsafe_store(rr, host_permutation_statistic_ranked[infinite](
                     pooled, host_exact_ranks(rr, n_pooled, n_x), n_pooled, n_x, statistic
                 ))
         else:
             for rr in range(lo, hi):
-                np.unsafe_store(rr, host_permutation_statistic(
+                np.unsafe_store(rr, host_permutation_statistic[infinite](
                     pooled, key, r_first + rr, n_pooled, n_x, statistic
                 ))
 
@@ -1302,7 +1328,7 @@ def host_permutation_test(
         var stands = List[Int](length=n_pooled, fill=0)
         for j in range(n_pooled):
             stands[j] = j
-        var seen = host_permutation_statistic_ranked(pooled, stands, n_pooled, n_x, statistic)
+        var seen = host_permutation_statistic_ranked[infinite](pooled, stands, n_pooled, n_x, statistic)
         var share = permutation_pvalue(null_dist, n_resamples, seen, alternative, 0 if exact > 0 else 1)
         return HostPermutationResult(seen, null_dist^, share)
 

@@ -15,11 +15,11 @@ reference code and of scipy), Halton digit by digit. A fill of any slice equals 
 sequence; `fast_forward` is an offset.
 
 THE TABLE (`QmcTable`) is built once per sequence object, on the host: the Sobol direction words (scrambled once by
-the linear matrix scramble) and shifts, or the Halton bases, digit counts and digit-scramble pairs. A device's first draw
-sends it there, where it stays for every later one (`QmcTable.on`; lane w793); every point reads it. A Sobol sequence of
-more than 37 dimensions that a device draws is held as its plan instead (the direction numbers), which the first draw
-sends and expands on the device by the body the host's table is made by (`sobol_expand_at`); a host fill given a plan
-expands it on the cores.
+the linear matrix scramble) and shifts, or the Halton bases, digit counts and digit-scramble pairs. An engine's
+owner places it on the device once (`QmcTable.place`; lane w793), and a draw reads that field; every point reads it. A
+Sobol sequence of more than 37 dimensions that a device draws is held as its plan instead (the direction numbers), which
+the placing sends and expands on the device by the body the host's table is made by (`sobol_expand_at`); a host fill
+given a plan expands it on the cores.
 
 SCRAMBLING, pinned (the family's hazard rows: none of it is a floating decision):
   * Sobol: Matousek's linear matrix scramble (a random lower unit-triangular 32 x 32 bit matrix per dimension,
@@ -45,8 +45,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.bit import pop_count
 from std.memory import ArcPointer, bitcast
-from core.ctx_key import ctx_cache_find, ctx_cache_key
-from core.registry_lock import RegistryHold, RegistryLock
+from core.ctx_key import ctx_cache_key
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.d64_words import ddiv, dfrom_int, dmul, dto_f32
@@ -83,58 +82,46 @@ comptime QMC_TWO_POW_M32_BITS64: UInt64 = 0x3DF0000000000000  # 2^-32, a float64
 comptime QMC_TWO_POW_M53_BITS64: UInt64 = 0x3CA0000000000000  # 2^-53
 
 
-struct QmcWords(Movable):
-    """The words of one table and the copies of them that devices hold, one for each context that drew from it (a buffer
-    is never used on another one's: core/ctx_key.mojo), released with the last copy of the table."""
-    var words: List[UInt32]
-    #: held for one step on the two lists below, a leaf (core/registry_lock.mojo)
-    var lock: RegistryLock
-    var keys: List[Int]
-    var sent: List[DeviceBuffer[DType.uint32]]
-
-    def __init__(out self, var words: List[UInt32]):
-        self.words = words^
-        self.lock = RegistryLock()
-        self.keys = List[Int]()
-        self.sent = List[DeviceBuffer[DType.uint32]]()
-
-
 struct QmcSent(Movable):
     """A table on a device, for the launches of one call (`QmcTable.on`)."""
     var words: DeviceBuffer[DType.uint32]
     #: the plan that queued work expands into `words`: held to the caller's wait
     var plan: List[DeviceBuffer[DType.uint32]]
-    var key: Int
-    var fresh: Bool
 
-    def __init__(out self, var words: DeviceBuffer[DType.uint32], var plan: List[DeviceBuffer[DType.uint32]], key: Int,
-                 fresh: Bool):
+    def __init__(out self, var words: DeviceBuffer[DType.uint32]):
         self.words = words^
-        self.plan = plan^
-        self.key = key
-        self.fresh = fresh
+        self.plan = List[DeviceBuffer[DType.uint32]]()
 
     def at(self) -> QmcWP:
         return QmcWP(unsafe_from_address=Int(self.words.unsafe_ptr()))
 
 
 struct QmcTable(Copyable, Movable):
-    """One sequence's table (module note). A copy shares the words, which nothing changes once a point is drawn, and what
-    the devices hold of them."""
+    """One sequence's table (module note). A copy shares the words, which are only read, and the device's buffer."""
     var kind: Int
     var d: Int
     var limit: UInt64
-    var shared: ArcPointer[QmcWords]
+    var words: ArcPointer[List[UInt32]]
+    #: the table on the device of the context `key` names (core/ctx_key.mojo), set once by `place`; a table that was not
+    #: placed there is sent by each fill
+    var placed: Optional[DeviceBuffer[DType.uint32]]
+    var key: Int
 
     def __init__(out self, kind: Int, d: Int, var words: List[UInt32], limit: UInt64):
         self.kind = kind
         self.d = d
         self.limit = limit
-        self.shared = ArcPointer[QmcWords](QmcWords(words^))
+        self.words = ArcPointer[List[UInt32]](words^)
+        self.placed = Optional[DeviceBuffer[DType.uint32]]()
+        self.key = 0
 
     def size(self) -> Int:
         """The words' count."""
-        return len(self.shared[].words)
+        return len(self.words[])
+
+    def at(self) -> QmcWP:
+        """The words on the host; the caller names the table again after the last read."""
+        return QmcWP(unsafe_from_address=Int(self.words[].unsafe_ptr()))
 
     def wide(self) -> Bool:
         """Whether it is a Sobol sequence of more than 32 bits, as a table or as its plan. Once per call."""
@@ -142,22 +129,15 @@ struct QmcTable(Copyable, Movable):
             self.kind == QMC_SOBOL and self.size() == _sobol_plan_words(self.d, True))
 
     def on(self, ctx: DeviceContext) raises -> QmcSent:
-        """The table on `ctx`'s device: the copy an earlier draw left there, or a new one, sent and (a plan) expanded by work
-        this queues. The caller launches, waits, and then gives it to `keep`. One uncontended lock per call."""
-        var key = ctx_cache_key(ctx)
-        ref shared = self.shared[]
-        var hold = RegistryHold(shared.lock.at())
-        var place = ctx_cache_find(shared.keys, key)
-        if place >= 0:
-            var held = shared.sent[place].copy()
-            hold.give()
-            return QmcSent(held^, List[DeviceBuffer[DType.uint32]](), key, False)
-        hold.give()
-        var count = len(shared.words)
+        """The table on `ctx`'s device: the placed one, a field, or one sent and (a plan) expanded by work this queues, which
+        the caller holds to its wait. No lock."""
+        if self.placed and self.key == ctx_cache_key(ctx):
+            return QmcSent(self.placed.value().copy())
+        var count = self.size()
         var up = ctx.enqueue_create_buffer[DType.uint32](max(count, 1))  # (no point given: one unread word)
         if count > 0:
-            ctx.enqueue_copy(dst_buf=up, src_ptr=shared.words.unsafe_ptr())
-        var sent = QmcSent(up^, List[DeviceBuffer[DType.uint32]](), key, True)
+            ctx.enqueue_copy(dst_buf=up, src_ptr=self.at())
+        var sent = QmcSent(up^)
         if sobol_is_plan(self.kind, self.d, count):
             var plan = sent.at()
             var made = ctx.enqueue_create_buffer[DType.uint32](_sobol_table_words(self.d, self.wide()))
@@ -169,17 +149,14 @@ struct QmcTable(Copyable, Movable):
             sent.plan.append(made^)
         return sent^
 
-    def keep(self, var sent: QmcSent):
-        """After the wait that ended the launches over `sent`: a new copy stays for the later draws on its context (where
-        two first draws met, the other's does). One test for a copy that was there."""
-        if not sent.fresh:
-            return
-        ref shared = self.shared[]
-        var hold = RegistryHold(shared.lock.at())
-        if ctx_cache_find(shared.keys, sent.key) < 0:
-            shared.sent.append(sent.words.copy())
-            shared.keys.append(sent.key)
-        hold.give()
+    def place(mut self, ctx: DeviceContext) raises:
+        """Keep the table on `ctx`'s device for every later fill there: its owner's step, once, before any draw reads it.
+        Synchronizes."""
+        var sent = self.on(ctx)
+        ctx.synchronize()
+        self.placed = sent.words.copy()
+        self.key = ctx_cache_key(ctx)
+        _ = sent^  # (its plan is read to the wait)
 
 
 # ---------------------------------------------------------------- the Sobol initial numbers
@@ -383,9 +360,9 @@ def sobol_table(d: Int, scramble: Bool, seed: UInt64, bits: Int = SOBOL_BITS, on
     reads the words.
 
     ON THE DEVICE (audit w789). For a sequence a device draws (`on_device`) of more dimensions than are compiled in, the
-    words are the plan (`_sobol_plan`: the numbers, 19 words a dimension for the table's 33 or 108), and the first fill
-    expands it on the device, a thread a dimension: at 21,201 dimensions the table is 700,000 words (2.3 million wide), work of the
-    data's size. Up to SOBOL_KEPT_DIM dimensions it is 16 KB at most, made once here on either column."""
+    words are the plan (`_sobol_plan`: the numbers, 19 words a dimension for the table's 33 or 108), and `QmcTable.place`
+    expands it on the device (a fill does, of a table that is not placed), a thread a dimension: at 21,201
+    dimensions the table is 700,000 words (2.3 million wide), work of the data's size. Up to SOBOL_KEPT_DIM dimensions it is 16 KB at most, made once here on either column."""
     if d > SOBOL_MAX_DIM:
         raise Error("ValueError: Maximum supported dimensionality is " + String(SOBOL_MAX_DIM) + ".")
     if d < 1:
@@ -588,8 +565,13 @@ def _latin_side(d: Int, n: Int) raises -> Int:
     return p
 
 
-def latin_begin(mut words: List[UInt32], seed: UInt64, call: UInt64):
-    """A table's own seed, of the hypercube that starts at point `call` of an engine of `seed`: all that the place changes."""
+def latin_begin(mut table: QmcTable, seed: UInt64, call: UInt64):
+    """A table's own seed, of the hypercube that starts at point `call` of an engine of `seed`: all that the place changes.
+    The caller's own table, not yet copied or drawn from."""
+    _latin_seed(table.words[], seed, call)
+
+
+def _latin_seed(mut words: List[UInt32], seed: UInt64, call: UInt64):
     var own = rs_stream(seed, RS_TAG_LATIN)
     words[0] = rs_u32_at(own, 2 * call)
     words[1] = rs_u32_at(own, 2 * call + 1)
@@ -602,7 +584,7 @@ def latin_table(d: Int, strength: Int, scramble: Bool, seed: UInt64, call: UInt6
                     + String(LATIN_MAX_POINTS) + " a hypercube)")
     var p = _latin_side(d, n) if strength == 2 and n > 0 else 0
     var words = List[UInt32](length=LATIN_WORDS, fill=UInt32(0))
-    latin_begin(words, seed, call)
+    _latin_seed(words, seed, call)
     words[2] = UInt32(n)
     words[3] = UInt32(p)
     words[4] = UInt32(1 if scramble else 0)
@@ -779,7 +761,7 @@ def qmc_fill_host[W: DType = DType.float32](t: QmcTable, first: UInt64, n: Int,
     var kind = t.kind
     var d = t.d
     if kind == QMC_GIVEN:
-        given_fill_host[W](t.shared[].words, d, first, n, dst)
+        given_fill_host[W](t.words[], d, first, n, dst)
         return
     if kind == QMC_LATIN:
         qmc_admit(t.limit, first, n)
@@ -795,7 +777,7 @@ def qmc_fill_host[W: DType = DType.float32](t: QmcTable, first: UInt64, n: Int,
         tasks = 1
     var chunk = host_predict_chunk(count, tasks)
     var p = dst.unsafe_origin_cast[MutAnyOrigin]()
-    var w = QmcWP(unsafe_from_address=Int(t.shared[].words.unsafe_ptr()))
+    var w = t.at()
     var made = List[UInt32]()
     var wide = t.wide()
     if sobol_is_plan(kind, d, t.size()):  # (an engine made for a device, drawn here)
@@ -838,10 +820,10 @@ def sobol_wide_kernel[W: DType](dst: MutPointer[Scalar[W], MutAnyOrigin], words:
 
 def qmc_fill_device[W: DType = DType.float32](ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int,
                                               dst: MutPointer[Scalar[W], MutAnyOrigin]) raises:
-    """The same points into the device words at dst, from the table's copy there (sent by its first draw); enqueues,
+    """The same points into the device words at dst, from the table where it is placed, or sent for this fill; enqueues,
     synchronizes."""
     if t.kind == QMC_GIVEN:
-        given_fill_device[W](ctx, t.shared[].words, t.d, first, n, dst)
+        given_fill_device[W](ctx, t.words[], t.d, first, n, dst)
         return
     if t.kind == QMC_LATIN:
         qmc_admit(t.limit, first, n)
@@ -855,7 +837,7 @@ def qmc_fill_device[W: DType = DType.float32](ctx: DeviceContext, t: QmcTable, f
     var sent = t.on(ctx)
     _fill_launch[W](ctx, t.kind, t.wide(), t.d, sent.at(), first, count, dst)
     ctx.synchronize()
-    t.keep(sent^)
+    _ = sent^  # read by the launch, to the wait
 
 
 def sobol_expand_kernel[WIDE: Bool](plan: QmcWP, words: QmcWP, d: Int32):
@@ -899,7 +881,7 @@ def latin_fill_host[W: DType = DType.float32](t: QmcTable, n: Int,
         return
     var tasks = max(host_predict_task_count_work(count, count * 64), 1)
     var chunk = host_predict_chunk(count, tasks)
-    var w = QmcWP(unsafe_from_address=Int(t.shared[].words.unsafe_ptr()))
+    var w = t.at()
 
     def task(u: Int) {imm dst, imm w, imm d, imm count, imm chunk}:
         for e in range(u * chunk, min((u + 1) * chunk, count)):  # this task's elements
@@ -931,4 +913,4 @@ def latin_fill_device[W: DType = DType.float32](ctx: DeviceContext, t: QmcTable,
         grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
     )
     ctx.synchronize()
-    t.keep(sent^)
+    _ = sent^  # read by the launch, to the wait

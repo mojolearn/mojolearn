@@ -119,8 +119,8 @@ from resample.resample_intervals import (
     ALT_TWO_SIDED,
     bca_accel_of,
     bca_bias_of_counts,
-    permutation_bounds,
     permutation_pvalue_of_counts,
+    permutation_test_bounds,
     pvalue_of_observed,
     Interval,
     METHOD_BASIC,
@@ -172,7 +172,9 @@ from resample.resample_statistics import (
     trim_count,
     PERM_SRC_CHOICE,
     PERM_SRC_CHOICE_EXACT,
-    perm_any_nan,
+    PERM_HOLDS_INFINITY,
+    PERM_HOLDS_NAN,
+    perm_not_finite,
     perm_nan_join,
     perm_nan_join_kernel,
     perm_nan_part_kernel,
@@ -689,7 +691,9 @@ def _launch_perm_stat_at[
     n_x: Int,
     stat: Int,
     select: Bool,
+    infinite: Bool = False,
 ) raises:
+    """`infinite`: a quantile's pool holds an infinity (its own kernel, lane w793)."""
     if stat == STAT_DIFF_MEANS:
         if select:
             comptime kern = perm_select_stat_kernel[STAT_DIFF_MEANS, tpb]
@@ -777,6 +781,13 @@ def _launch_perm_stat_at[
                 grid_dim=(n_replicates, 1, 1),
                 block_dim=(tpb, 1, 1),
             )
+    elif stat == STAT_QUANTILE and infinite:
+        comptime ki = perm_select_stat_kernel[STAT_QUANTILE, tpb, ~UInt64(0), False, True]
+        ctx.enqueue_function[ki](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), key_lo(key), key_hi(key), Int32(r_first),
+            Int32(n_replicates), Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_replicates, 1, 1), block_dim=(tpb, 1, 1),
+        )
     elif stat == STAT_QUANTILE:
         comptime kq = perm_select_stat_kernel[STAT_QUANTILE, tpb]
         ctx.enqueue_function[kq](
@@ -825,13 +836,19 @@ def _perm_order_pool(
 
 
 def _perm_order_observed(
-    ctx: DeviceContext, mut pool: DeviceBuffer[DType.float32], n_pooled: Int, n_x: Int, stat: Int
+    ctx: DeviceContext, mut pool: DeviceBuffer[DType.float32], n_pooled: Int, n_x: Int, stat: Int, infinite: Bool
 ) raises -> Float32:
     """The observed order statistic: the null's own kernel on the split as it
     stands. A key mask of 0 makes every key equal, so the select falls to the
     positions and takes the first n_x."""
     var one = ctx.enqueue_create_buffer[DType.float32](1)
-    if stat == STAT_QUANTILE:
+    if stat == STAT_QUANTILE and infinite:
+        comptime ki = perm_select_stat_kernel[STAT_QUANTILE, RESAMPLE_TPB, UInt64(0), False, True]
+        ctx.enqueue_function[ki](
+            one.unsafe_ptr(), pool.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(1), Int32(n_pooled), Int32(n_x),
+            grid_dim=(1, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+        )
+    elif stat == STAT_QUANTILE:
         comptime kq = perm_select_stat_kernel[STAT_QUANTILE, RESAMPLE_TPB, UInt64(0)]
         ctx.enqueue_function[kq](
             one.unsafe_ptr(), pool.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(1), Int32(n_pooled), Int32(n_x),
@@ -860,6 +877,7 @@ def _launch_perm_stat(
     stat: Int,
     tpb: Int,
     force_count: Bool = False,
+    infinite: Bool = False,
 ) raises:
     """`force_count`: main's counting-rank kernel (a check's A arm; it holds
     only up to `PERM_MAX_POOLED`, above which the select kernel runs)."""
@@ -868,15 +886,15 @@ def _launch_perm_stat(
     ) or n_pooled > PERM_MAX_POOLED
     if tpb == 256:
         _launch_perm_stat_at[256](
-            ctx, null_dist, pooled, key, r_first, n_replicates, n_pooled, n_x, stat, use
+            ctx, null_dist, pooled, key, r_first, n_replicates, n_pooled, n_x, stat, use, infinite
         )
     elif tpb == 128:
         _launch_perm_stat_at[128](
-            ctx, null_dist, pooled, key, r_first, n_replicates, n_pooled, n_x, stat, use
+            ctx, null_dist, pooled, key, r_first, n_replicates, n_pooled, n_x, stat, use, infinite
         )
     elif tpb == 64:
         _launch_perm_stat_at[64](
-            ctx, null_dist, pooled, key, r_first, n_replicates, n_pooled, n_x, stat, use
+            ctx, null_dist, pooled, key, r_first, n_replicates, n_pooled, n_x, stat, use, infinite
         )
     else:
         raise Error(
@@ -895,6 +913,7 @@ def _launch_perm_exact_at[
     n_pooled: Int,
     n_x: Int,
     stat: Int,
+    infinite: Bool,
 ) raises:
     """SciPy's exact null of permutation_type='independent' (lane w602, T2): one block per partition, the sampled
     null's own kernel with the enumeration as the membership's source (`perm_select_stat_kernel[..., exact=True]`,
@@ -916,6 +935,13 @@ def _launch_perm_exact_at[
     elif stat == STAT_STD:
         comptime kern3 = perm_select_stat_kernel[STAT_STD, tpb, ~UInt64(0), True]
         ctx.enqueue_function[kern3](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
+            Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    elif stat == STAT_QUANTILE and infinite:
+        comptime kern6 = perm_select_stat_kernel[STAT_QUANTILE, tpb, ~UInt64(0), True, True]
+        ctx.enqueue_function[kern6](
             null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
             Int32(n_pooled), Int32(n_x),
             grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
@@ -949,13 +975,14 @@ def _launch_perm_exact(
     n_x: Int,
     stat: Int,
     tpb: Int,
+    infinite: Bool = False,
 ) raises:
     if tpb == 256:
-        _launch_perm_exact_at[256](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat)
+        _launch_perm_exact_at[256](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat, infinite)
     elif tpb == 128:
-        _launch_perm_exact_at[128](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat)
+        _launch_perm_exact_at[128](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat, infinite)
     elif tpb == 64:
-        _launch_perm_exact_at[64](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat)
+        _launch_perm_exact_at[64](ctx, null_dist, pooled, n_partitions, n_pooled, n_x, stat, infinite)
     else:
         raise Error("permutation_test: threads-per-block must be 64, 128 or 256; got " + String(tpb))
 
@@ -2156,10 +2183,12 @@ def permutation_test_host_into(
             " 2 observations in the first sample; got n_x=" + String(n_x)
         )
     var ordered = stat_needs_sort(statistic)
-    var marked = False
+    var held = 0
     if ordered:
         perm_order_validate(statistic, n_x, q_or_prop)
-        marked = perm_any_nan(xp, n_x) or perm_any_nan(yp, n_y)
+        held = perm_not_finite(xp, n_x) | perm_not_finite(yp, n_y)
+    var marked = held & PERM_HOLDS_NAN != 0
+    var infinite = held & PERM_HOLDS_INFINITY != 0
 
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -2198,10 +2227,12 @@ def permutation_test_host_into(
     var selected = False
     if exact > 0:
         # lane w602 (T2): SciPy's exact test, every partition once (the select arms below draw)
-        _launch_perm_exact(ctx, null_buf, dpool, n_resamples, n_pooled, n_x, statistic, tpb)
+        _launch_perm_exact(ctx, null_buf, dpool, n_resamples, n_pooled, n_x, statistic, tpb, infinite)
         selected = True
     elif ordered:
-        _launch_perm_stat(ctx, null_buf, dpool, key, r_first, n_resamples, n_pooled, n_x, statistic, tpb)
+        _launch_perm_stat(
+            ctx, null_buf, dpool, key, r_first, n_resamples, n_pooled, n_x, statistic, tpb, infinite=infinite
+        )
         selected = True
     comptime if RESAMPLE_FAST_PERM_SELECT:
         from resample.fast_apple import perm_select_fast
@@ -2233,7 +2264,7 @@ def permutation_test_host_into(
     # moves a count). lane/apple-fast-purity2: on the device -- a block per
     # chunk, then one thread over the chunk totals -- where it was a host
     # loop over the pooled sample; the same words.
-    var observed = _perm_order_observed(ctx, dpool, n_pooled, n_x, statistic) if ordered else _perm_observed(
+    var observed = _perm_order_observed(ctx, dpool, n_pooled, n_x, statistic, infinite) if ordered else _perm_observed(
         ctx, dpool, n_pooled, n_x, n_y, statistic
     )
     if marked:
@@ -2241,7 +2272,7 @@ def permutation_test_host_into(
     observed = canonicalize_nan(observed)
     trace.record_scalar_f32("resample.observed", observed)
 
-    var bounds = permutation_bounds(observed)
+    var bounds = permutation_test_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
     var pv = pvalue_of_observed(
         permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1), observed
@@ -2316,7 +2347,7 @@ def permutation_pairings_host_into(
     ctx.synchronize()
     _download_f32_into(ctx, null_buf, null_out, n_resamples)
     var observed = _download_f32(ctx, stats, 8)[0]
-    var bounds = permutation_bounds(observed)
+    var bounds = permutation_test_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
     var pv = pvalue_of_observed(
         permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1), observed
@@ -2437,7 +2468,7 @@ def permutation_samples_host_into(
     if two:
         observed = ftz(observed - _perm_observed(ctx, dy, n, n, 0, STAT_MEAN))
     observed = canonicalize_nan(observed)
-    var bounds = permutation_bounds(observed)
+    var bounds = permutation_test_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
     var pv = pvalue_of_observed(
         permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1), observed
@@ -2452,11 +2483,18 @@ def permutation_samples_host_into(
 
 def _launch_samples_stat[src: Int](
     ctx: DeviceContext, mut values: DeviceBuffer[DType.float32], mut pool: DeviceBuffer[DType.float32], key: UInt64,
-    r_first: Int, count: Int, n: Int, stat: Int, samples: Int,
+    r_first: Int, count: Int, n: Int, stat: Int, samples: Int, infinite: Bool = False,
 ) raises:
     """`count` arrangements of the pool of `samples` samples of n (2 of a sample alone), one block each, the statistic a
     comptime arm (lane w782); `src` says where a pair's coin comes from (`_pair_trades`), or which sample a place's
-    observation does (PERM_SRC_CHOICE; lane w793)."""
+    observation does (PERM_SRC_CHOICE; lane w793). `infinite`: a quantile's pool holds an infinity (its own kernel)."""
+    if infinite and stat == STAT_QUANTILE:
+        comptime ends = perm_samples_split_kernel[STAT_QUANTILE, RESAMPLE_TPB, src, True]
+        ctx.enqueue_function[ends](
+            values.unsafe_ptr(), pool.unsafe_ptr(), key_lo(key), key_hi(key), Int32(r_first), Int32(count), Int32(n),
+            Int32(samples), grid_dim=(count, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+        )
+        return
     comptime for t in range(4):
         comptime arm = STAT_MEAN if t == 0 else (STAT_STD if t == 1 else (STAT_QUANTILE if t == 2 else STAT_TRIMMED_MEAN))
         if stat == arm:
@@ -2472,17 +2510,17 @@ def _launch_samples_stat[src: Int](
 
 def _launch_samples_null(
     ctx: DeviceContext, mut values: DeviceBuffer[DType.float32], mut pool: DeviceBuffer[DType.float32], key: UInt64,
-    r_first: Int, count: Int, n: Int, stat: Int, samples: Int, exact: Bool,
+    r_first: Int, count: Int, n: Int, stat: Int, samples: Int, exact: Bool, infinite: Bool = False,
 ) raises:
     """The null of permutation_type='samples': `count` drawn arrangements from the r_first-th on, or (`exact`) every one."""
     if exact and samples > 2:
-        _launch_samples_stat[PERM_SRC_CHOICE_EXACT](ctx, values, pool, key, 0, count, n, stat, samples)
+        _launch_samples_stat[PERM_SRC_CHOICE_EXACT](ctx, values, pool, key, 0, count, n, stat, samples, infinite)
     elif samples > 2:
-        _launch_samples_stat[PERM_SRC_CHOICE](ctx, values, pool, key, r_first, count, n, stat, samples)
+        _launch_samples_stat[PERM_SRC_CHOICE](ctx, values, pool, key, r_first, count, n, stat, samples, infinite)
     elif exact:
-        _launch_samples_stat[PERM_SRC_FLIP_EXACT](ctx, values, pool, key, 0, count, n, stat, samples)
+        _launch_samples_stat[PERM_SRC_FLIP_EXACT](ctx, values, pool, key, 0, count, n, stat, samples, infinite)
     else:
-        _launch_samples_stat[PERM_SRC_FLIP](ctx, values, pool, key, r_first, count, n, stat, samples)
+        _launch_samples_stat[PERM_SRC_FLIP](ctx, values, pool, key, r_first, count, n, stat, samples, infinite)
 
 
 def _launch_arranged_pearson[src: Int](
@@ -2525,7 +2563,13 @@ def permutation_samples_stat_host_into(
     perm_samples_stat_validate(statistic, n, two, q_or_prop)
     var samples = 1 + n_y // n if two else 2
     var n_pooled = samples * n
-    var marked = stat_needs_sort(statistic) and (perm_any_nan(xp, n) or (two and perm_any_nan(yp, n_y)))
+    var held = 0
+    if stat_needs_sort(statistic):
+        held = perm_not_finite(xp, n)
+        if two:
+            held |= perm_not_finite(yp, n_y)
+    var marked = held & PERM_HOLDS_NAN != 0
+    var infinite = held & PERM_HOLDS_INFINITY != 0
     if split:
         perm_split_validate(statistic, n, n_resamples, r_first)
     var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS if split else RESAMPLE_KIND_PERM_SAMPLES)
@@ -2549,8 +2593,10 @@ def permutation_samples_stat_host_into(
     elif split:
         _launch_arranged_pearson[PERM_SRC_SHUFFLE](ctx, null_buf, pool, key, r_first, n_resamples, n)
     else:
-        _launch_samples_null(ctx, null_buf, pool, key, r_first, n_resamples, n, statistic, samples, exact > 0)
-    _launch_samples_stat[PERM_SRC_STANDS](ctx, one, pool, key, 0, 1, n, statistic, samples)
+        _launch_samples_null(
+            ctx, null_buf, pool, key, r_first, n_resamples, n, statistic, samples, exact > 0, infinite
+        )
+    _launch_samples_stat[PERM_SRC_STANDS](ctx, one, pool, key, 0, 1, n, statistic, samples, infinite)
     if marked:  # the same arrangements' mean of the marks
         var marked_null = ctx.enqueue_create_buffer[DType.float32](n_resamples)
         var marked_one = ctx.enqueue_create_buffer[DType.float32](1)
@@ -2563,7 +2609,7 @@ def permutation_samples_stat_host_into(
     ctx.synchronize()
     _download_f32_into(ctx, null_buf, null_out, n_resamples)
     var observed = _download_f32(ctx, one, 1)[0]
-    var bounds = permutation_bounds(observed)
+    var bounds = permutation_test_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
     var pv = pvalue_of_observed(
         permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1), observed

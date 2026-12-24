@@ -13,7 +13,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_list
+from core.transfer import transfer_download_list, transfer_upload_list
 from signal.design import words_dw
 from signal.design_cells import DESIGN_FOLD, StepArgs, design_cell
 from signal.design_words import DW
@@ -88,10 +88,8 @@ struct DesignRun[DEVICE: Bool](Movable):
     def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
         """`count` words from `at`; waits."""
         comptime if Self.DEVICE:
-            var made = List[UInt64](length=count, fill=UInt64(0))
             var part = self.there[0].create_sub_buffer[DType.uint64](at, count)
-            self.ctx[0].enqueue_copy(dst_ptr=made.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), src_buf=part)
-            self.ctx[0].synchronize()
+            var made = transfer_download_list(self.ctx[0], part, count)
             _ = part^
             return made^
         else:

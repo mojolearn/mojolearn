@@ -17,7 +17,8 @@ from resample.resample_statistics import (
     STAT_MEAN,
     STAT_PEARSON,
     mc_closed_form,
-    perm_any_nan,
+    PERM_HOLDS_NAN,
+    perm_not_finite,
     stat_needs_sort,
 )
 from resample.host.resample_host import (
@@ -120,9 +121,9 @@ def _bootstrap_unpaired_run(
 
 
 def _undefined(x: List[Float32], y: List[Float32], statistic: Int) -> Bool:
-    """Whether the samples of an order statistic hold a NaN (`perm_any_nan`); no other statistic asks."""
+    """Whether the samples of an order statistic hold a NaN (`perm_not_finite`); no other statistic asks."""
     return stat_needs_sort(statistic) and (
-        perm_any_nan(host_list_ptr(x), len(x)) or perm_any_nan(host_list_ptr(y), len(y)))
+        perm_not_finite(host_list_ptr(x), len(x)) | perm_not_finite(host_list_ptr(y), len(y))) & PERM_HOLDS_NAN != 0
 
 
 def _permutation_run(
