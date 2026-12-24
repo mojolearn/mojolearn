@@ -82,7 +82,7 @@ from core.special_elem_eval import (
     SX_SPHERICAL_KN, SX_Y0_ZEROS, SX_Y1_ZEROS, SX_Y1P_ZEROS, SX_IT2I0K0, SX_IT2J0Y0, SX_ITI0K0, SX_ITJ0Y0, SX_JNJNP_ZEROS,
     SX_KELVIN, SX_LQN, SX_MATHIEU_CEM, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_STIRLING2,
     SX_STIRLING2_EXACT, SX_ZERO_AT, SX_ZEROS_MERGE,
-    sx_word4, sx_word_z, SX_ASSOC_LAGUERRE, SX_BER_ZEROS, SX_ERF_ZEROS, SX_FRESNEL_ZEROS, SX_ITAIRY, SX_KEIP_ZEROS,
+    sx_word4, sx_word_z, SX_ASSOC_LEGENDRE_Z, SX_PBDN_SEQ, SX_ASSOC_LAGUERRE, SX_BER_ZEROS, SX_ERF_ZEROS, SX_FRESNEL_ZEROS, SX_ITAIRY, SX_KEIP_ZEROS,
     SX_KELVIN_ZEROS, SX_LMBDA, SX_MATHIEU_EVEN_COEF, SX_MATHIEU_MODCEM1, SX_MATHIEU_ODD_COEF, SX_MODFRESNELP, SX_OBL_CV_SEQ,
     SX_OBL_RAD2_CV, SX_PBDV_SEQ, SX_PBVV_SEQ, SX_PRO_CV_SEQ, SX_PRO_RAD2, SX_RICCATI_JN, SX_RICCATI_YN, SX_ROOTS_CHEBYC,
     SX_ROOTS_CHEBYS, SX_ROOTS_SH_CHEBYT, SX_ROOTS_SH_CHEBYU, SX_ROOTS_SH_JACOBI, SX_ROOTS_SH_LEGENDRE,
@@ -102,7 +102,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 comptime SPECIAL_ELEM_ABI = "mojolearn.special.elementwise.v1"
 comptime SPECIAL_ELEM_OPERATION_COUNT = SX_END
 #: the operations as text (tools/ops/gen_function_schema.py `entry_facts` reads the codes; `_name` the names)
-comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -;101 jvp -;102 yvp -;103 ivp -;104 kvp -;105 hankel1 -;106 hankel1e -;107 hankel2 -;108 hankel2e -;109 h1vp -;110 h2vp -;111 spherical_jn -;112 spherical_yn -;113 spherical_in -;114 spherical_kn -;115 airy -;116 airye -;117 struve -;118 modstruve -;119 jn_zeros -;120 jnp_zeros -;121 yn_zeros -;122 ynp_zeros -;123 jnyn_zeros -;124 y0_zeros -;125 y1_zeros -;126 y1p_zeros -;127 ai_zeros -;128 bi_zeros -;129 bdtr -;130 bdtrc -;131 bdtri -;132 nbdtr -;133 nbdtrc -;134 nbdtri -;135 pdtr -;136 pdtrc -;137 pdtri -;138 kolmogorov -;139 kolmogi -;140 smirnov -;141 smirnovi -;142 owens_t -;143 boxcox -;144 boxcox1p -;145 inv_boxcox -;146 inv_boxcox1p -;147 zetac -;148 wrightomega -;149 lambertw -;150 bernoulli -;151 euler -;152 lpmv -;153 legendre_p -;154 legendre_p_all -;155 assoc_legendre_p -;156 assoc_legendre_p_all -;157 sph_legendre_p -;158 sph_legendre_p_all -;159 sph_harm_y -;160 sph_harm_y_all -;161 lqn -;162 ber -;163 bei -;164 ker -;165 kei -;166 berp -;167 beip -;168 kerp -;169 keip -;170 kelvin -;171 itj0y0 -;172 it2j0y0 -;173 iti0k0 -;174 it2i0k0 -;175 itstruve0 -;176 it2struve0 -;177 itmodstruve0 -;178 besselpoly -;179 jnjnp_zeros -;180 stirling2 -;181 mathieu_a -;182 mathieu_b -;183 mathieu_cem -;184 mathieu_sem -;185 pro_cv -;186 obl_cv -;187 pro_ang1 -;188 obl_ang1 -;189 pro_rad1 -;190 obl_rad1 -;191 pbdv -;192 pbvv -;193 pbwa -;194 jve -;195 yve -;196 log_ndtr -;197 mathieu_modcem1 -;198 mathieu_modsem1 -;199 mathieu_modcem2 -;200 mathieu_modsem2 -;201 pro_rad2 -;202 obl_rad2 -;203 pro_ang1_cv -;204 obl_ang1_cv -;205 pro_rad1_cv -;206 obl_rad1_cv -;207 pro_rad2_cv -;208 obl_rad2_cv -;209 pro_cv_seq -;210 obl_cv_seq -;211 mathieu_even_coef -;212 mathieu_odd_coef -;213 modfresnelp -;214 modfresnelm -;215 itairy -;216 ber_zeros -;217 bei_zeros -;218 ker_zeros -;219 kei_zeros -;220 berp_zeros -;221 beip_zeros -;222 kerp_zeros -;223 keip_zeros -;224 kelvin_zeros -;225 erf_zeros -;226 fresnelc_zeros -;227 fresnels_zeros -;228 fresnel_zeros -;229 roots_chebyc -;230 roots_chebys -;231 roots_sh_legendre -;232 roots_sh_chebyt -;233 roots_sh_chebyu -;234 roots_sh_jacobi -;235 assoc_laguerre -;236 diric -;237 tklmbda -;238 lmbda -;239 riccati_jn -;240 riccati_yn -;241 pbdv_seq -;242 pbvv_seq -;243 bdtrik -;244 bdtrin -;245 btdtria -;246 btdtrib -;247 fdtridfd -;248 nbdtrik -;249 nbdtrin -;250 stdtridf -;251 gdtrib -;252 pdtrik -;253 chdtriv -;254 chndtr -;255 chndtrix -;256 chndtridf -;257 chndtrinc -;258 nctdtr -;259 nctdtrit -;260 nctdtridf -;261 nctdtrinc -;262 ncfdtr -;263 ncfdtri -;264 ncfdtridfn -;265 ncfdtridfd -;266 ncfdtrinc -;267 nrdtrimn -;268 nrdtrisd -;269 ndtri_exp -;270 gdtria -;271 gdtrix -;272 wright_bessel -;273 log_wright_bessel -"
+comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -;101 jvp -;102 yvp -;103 ivp -;104 kvp -;105 hankel1 -;106 hankel1e -;107 hankel2 -;108 hankel2e -;109 h1vp -;110 h2vp -;111 spherical_jn -;112 spherical_yn -;113 spherical_in -;114 spherical_kn -;115 airy -;116 airye -;117 struve -;118 modstruve -;119 jn_zeros -;120 jnp_zeros -;121 yn_zeros -;122 ynp_zeros -;123 jnyn_zeros -;124 y0_zeros -;125 y1_zeros -;126 y1p_zeros -;127 ai_zeros -;128 bi_zeros -;129 bdtr -;130 bdtrc -;131 bdtri -;132 nbdtr -;133 nbdtrc -;134 nbdtri -;135 pdtr -;136 pdtrc -;137 pdtri -;138 kolmogorov -;139 kolmogi -;140 smirnov -;141 smirnovi -;142 owens_t -;143 boxcox -;144 boxcox1p -;145 inv_boxcox -;146 inv_boxcox1p -;147 zetac -;148 wrightomega -;149 lambertw -;150 bernoulli -;151 euler -;152 lpmv -;153 legendre_p -;154 legendre_p_all -;155 assoc_legendre_p -;156 assoc_legendre_p_all -;157 sph_legendre_p -;158 sph_legendre_p_all -;159 sph_harm_y -;160 sph_harm_y_all -;161 lqn -;162 ber -;163 bei -;164 ker -;165 kei -;166 berp -;167 beip -;168 kerp -;169 keip -;170 kelvin -;171 itj0y0 -;172 it2j0y0 -;173 iti0k0 -;174 it2i0k0 -;175 itstruve0 -;176 it2struve0 -;177 itmodstruve0 -;178 besselpoly -;179 jnjnp_zeros -;180 stirling2 -;181 mathieu_a -;182 mathieu_b -;183 mathieu_cem -;184 mathieu_sem -;185 pro_cv -;186 obl_cv -;187 pro_ang1 -;188 obl_ang1 -;189 pro_rad1 -;190 obl_rad1 -;191 pbdv -;192 pbvv -;193 pbwa -;194 jve -;195 yve -;196 log_ndtr -;197 mathieu_modcem1 -;198 mathieu_modsem1 -;199 mathieu_modcem2 -;200 mathieu_modsem2 -;201 pro_rad2 -;202 obl_rad2 -;203 pro_ang1_cv -;204 obl_ang1_cv -;205 pro_rad1_cv -;206 obl_rad1_cv -;207 pro_rad2_cv -;208 obl_rad2_cv -;209 pro_cv_seq -;210 obl_cv_seq -;211 mathieu_even_coef -;212 mathieu_odd_coef -;213 modfresnelp -;214 modfresnelm -;215 itairy -;216 ber_zeros -;217 bei_zeros -;218 ker_zeros -;219 kei_zeros -;220 berp_zeros -;221 beip_zeros -;222 kerp_zeros -;223 keip_zeros -;224 kelvin_zeros -;225 erf_zeros -;226 fresnelc_zeros -;227 fresnels_zeros -;228 fresnel_zeros -;229 roots_chebyc -;230 roots_chebys -;231 roots_sh_legendre -;232 roots_sh_chebyt -;233 roots_sh_chebyu -;234 roots_sh_jacobi -;235 assoc_laguerre -;236 diric -;237 tklmbda -;238 lmbda -;239 riccati_jn -;240 riccati_yn -;241 pbdv_seq -;242 pbvv_seq -;243 bdtrik -;244 bdtrin -;245 btdtria -;246 btdtrib -;247 fdtridfd -;248 nbdtrik -;249 nbdtrin -;250 stdtridf -;251 gdtrib -;252 pdtrik -;253 chdtriv -;254 chndtr -;255 chndtrix -;256 chndtridf -;257 chndtrinc -;258 nctdtr -;259 nctdtrit -;260 nctdtridf -;261 nctdtrinc -;262 ncfdtr -;263 ncfdtri -;264 ncfdtridfn -;265 ncfdtridfd -;266 ncfdtrinc -;267 nrdtrimn -;268 nrdtrisd -;269 ndtri_exp -;270 gdtria -;271 gdtrix -;272 wright_bessel -;273 log_wright_bessel -;274 pbdn_seq -"
 comptime SPECIAL_ELEM_ADDRESSES = 6
 comptime SPECIAL_ELEM_INTS = 62
 comptime SPECIAL_ELEM_FLOATS = 0
@@ -379,6 +379,27 @@ def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _C
     elif op >= SX_Y0_ZEROS and op <= SX_Y1P_ZEROS:
         call.count = _whole(op, a, q, 0, "nt", 1, "ValueError: Arguments must be scalar positive integer.")
         one = dw(Float64(op - SX_Y0_ZEROS))
+        two = D64_ONE if q[_I_FLAG] != 0 else D64_ZERO  # complex=True: the zeros off the real axis
+        call.dtype = FN_C128
+    elif op == SX_PBDN_SEQ:
+        var n = dv(_parameter(op, a, q, 0, "n"))
+        if not (abs(n) <= 1.0e6) or n != Float64(Int(n)):
+            raise Error("ValueError: n must be an integer.")
+        if n < -1.0:
+            raise Error("ValueError: " + _name(op) + ": n below -1 is not served: the orders run upward from 0")
+        var z = _lent(a, q, 1)
+        if not z.given() or z.rank() != 0:
+            raise Error("ValueError: arguments must be scalars.")
+        if z.dtype == FN_C64:  # (a complex number: its two words in the place of one)
+            var halves = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=z.address)
+            one = f32_to_f64_bits(UInt64(halves[0]))
+            two = f32_to_f64_bits(UInt64(halves[1]))
+        elif z.dtype == FN_C128:
+            one = _word_of(z.address, FN_F64)
+            two = _word_of(z.address + 8, FN_F64)
+        else:
+            one = _word_of(z.address, z.dtype)
+        call.count = max(Int(n), 1) + 1
         call.dtype = FN_C128
     else:
         # (operand 0 is nt in every sequence of zeros, so operand 1 is n)
@@ -445,22 +466,25 @@ def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Ca
             if k == 3 and not harmonic:
                 continue  # branch_cut at its default
             raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
-        if x.dtype != FN_F32 and x.dtype != FN_F64:
+        if k == 2 and kernel == SX_ASSOC_LEGENDRE_P and (x.dtype == FN_C64 or x.dtype == FN_C128):
+            call.kernel = SX_ASSOC_LEGENDRE_Z
+        elif x.dtype != FN_F32 and x.dtype != FN_F64:
             raise Error("TypeError: " + _name(op) + ": an argument of dtype code " + String(x.dtype)
                         + " is not supported")
         if k == 2 or (k == 3 and harmonic):
+            var narrow = x.dtype == FN_F32 or x.dtype == FN_C64
             if x.rank() == 0:
-                scalars_f32 = scalars_f32 and x.dtype == FN_F32
+                scalars_f32 = scalars_f32 and narrow
             else:
                 any_array = True
-                arrays_f32 = arrays_f32 and x.dtype == FN_F32
+                arrays_f32 = arrays_f32 and narrow
         call.addresses[k] = x.address
         shapes.append(x.dims.copy())
         slots.append(k)
         dtypes.append(x.dtype)
     var inner = _broadcast(shapes)
     var single = arrays_f32 if any_array else scalars_f32
-    if harmonic:
+    if harmonic or call.kernel == SX_ASSOC_LEGENDRE_Z:
         call.dtype = FN_C64 if single else FN_C128
     elif single:
         call.dtype = FN_F32
@@ -481,6 +505,8 @@ def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Ca
         call.shape.append(inner[d])
     for k in range(len(slots)):  # driver-loop: over the function's operands
         _put_operand(call.plan, slots[k], shapes[k], dtypes[k], inner)
+        if dtypes[k] == FN_C64 or dtypes[k] == FN_C128:
+            call.plan[TP_OPS + slots[k] * TP_OP_WORDS + TP_DTYPE] = UInt64(SX_C64 if dtypes[k] == FN_C64 else SX_C128)
     call.count = count * (1 if harmonic else order + 1) * (degrees * orders if every else 1)
     call.plan[TP_N] = UInt64(call.count)
     call.plan[TP_RANK] = UInt64(len(inner))
@@ -925,6 +951,8 @@ def _fields(op: Int, kernel: Int) -> List[String]:
         return ["y", "yp"]
     if kernel >= SX_PRO_RAD2 and kernel <= SX_OBL_RAD2_CV:
         return ["s", "sp"]
+    if op == SX_PBDN_SEQ:
+        return ["dv", "dp"]
     if op == SX_LMBDA:
         return ["vl", "dl"]
     if op == SX_RICCATI_JN:

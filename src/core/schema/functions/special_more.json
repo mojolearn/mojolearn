@@ -422,6 +422,16 @@
       ]
     },
     {
+      "name": "pbdn_seq",
+      "doc": "The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).",
+      "signature": ["n", "z", "*", "device"], "entry": {"operation": 274}, "params": ["device"],
+      "arrays": [{"like": "n0", "name": "n", "doc": "The last order, one whole number."}, {"like": "n1", "name": "z", "dtypes": ["F32", "F64", "C64", "C128"], "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real number; got dtype {dtype_name}", "doc": "The argument, one real or complex number."}],
+      "outputs": [
+        {"name": "dv", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The values."},
+        {"name": "dp", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The derivatives, as dv."}
+      ]
+    },
+    {
       "name": "bdtrik",
       "doc": "The number of successes k, a real number, at which the binomial distribution function bdtr(k, n, p) is y, element by element over the broadcast arguments (scipy.special.bdtrik); 0 where bdtr(0, n, p) is y or more. NaN outside the domain. Found by halving, to about 1e-14 over the function's slope.",
       "signature": ["y", "n", "p", "out", "*", "where", "casting", "device"], "entry": {"operation": 243},
