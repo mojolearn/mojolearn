@@ -74,11 +74,12 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_R2,
     SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE,
 )
-from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_abi import MEMBER_DEVICE_X_QUERY
+from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_NLME, MEMBER_FAMILY_SEQMC
 from model_selection.inspection_recursion import (
     RECURSION_TYPES, recursion_average, recursion_prepare, recursion_serves, recursion_trees,
 )
-from core.member_host_door import member_host_call_result, member_host_apply
+from core.member_host_door import member_host_call_result, member_host_apply, member_host_mask
 from model_selection.msel_scorer_call import (
     MselScorerPrepared, msel_scorer_prepare, msel_scorer_answer, msel_scorer_value_of,
 )
@@ -337,7 +338,7 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
                                        Int(ws.unsafe_ptr()) if weights != 0 else 0)
     var blocks = copies.d * repeats
     var importances = List[Float64](length=max(blocks, 1), fill=0.0)
-    var per = max(1, min(blocks, _BATCH_WORDS // max(m * copies.d, 1)))
+    var per = _batched(whole.entry, blocks, m * copies.d)
     copies.reserve(per)
     var first = 0
     while first < blocks:  # driver-loop: over the batches of copies (one estimator call each)
@@ -352,10 +353,23 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
     return importances^
 
 
-def _reads_slot(entry: MemberStatePtr, op: Int, query: Int) -> Bool:
-    """The estimator's method reads X from a slot of the device (core/member_device_io.mojo `member_device_x`; a method
-    served as a query reads host words). Once per call."""
-    return query < 0 and member_device_x(entry[].record.mask, op)
+def _reads_slot(entry: MemberStatePtr, op: Int, query: Int) raises -> Bool:
+    """The estimator's method reads X from a slot of the device (core/member_device_io.mojo `member_device_x`), a method
+    served as a query too where its kind says so (MEMBER_DEVICE_X_QUERY). Asked of the state as it stands: a wrapper's
+    answer is its fitted models'. Once per call."""
+    var mask = member_host_mask(entry[].plan, entry[].state)
+    return member_device_x(mask, op) and (query < 0 or (mask & MEMBER_DEVICE_X_QUERY) != 0)
+
+
+def _batched(entry: MemberStatePtr, blocks: Int, words: Int) -> Int:
+    """How many copies of the rows (`words` float32 words each) one estimator call answers: a batch's worth, or ONE for
+    a model that reads its rows together, whose answer for a copy would change with the copies stacked beside it: a
+    hidden Markov model reads X as one sequence (seqmc/seqmc_member.mojo), a mixed-effects model groups its rows by their
+    subject numbers (nlme/records.mojo). (lane w833: they were stacked, and answered for the stack.)"""
+    var family = entry[].plan.family
+    if family == MEMBER_FAMILY_SEQMC or family == MEMBER_FAMILY_NLME:
+        return 1
+    return max(1, min(blocks, _BATCH_WORDS // max(words, 1)))
 
 
 struct _Copies(Movable):
@@ -756,7 +770,7 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, features: List[Int],
         outputs = trees.outputs
         return _answer(axes, extents, outputs, n, kind, average, List[Float64](), True)
     # the predictions, batched over grid points
-    var per = max(1, min(points, _BATCH_WORDS // max(n * d, 1)))
+    var per = _batched(entry, points, n * d)
     var individual = List[Float64]()
     var keep_rows = kind != 0
     copies.reserve(per)
