@@ -1,0 +1,12 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -624,7 +624,7 @@
+     while size < len(values) and first > 1:  # small-loop(the program's inputs, the last first)
+         first -= 1
+         size += um_plan_header(plan, uh_in_size(first))
+-    if size != len(values):
++    if size > len(values):  # SABOTAGE (w835-args-any-length): numbers that fill no input are dropped unsaid
+         raise Error("TypeError: " + what + ": args holds " + String(len(values)) + " numbers; they fill the program's "
+                     + "last inputs, whole, and leave the first one to the variables")
+     return _bind_inputs(plan, first, um_plan_header(plan, UH_NIN) - first, size, values)

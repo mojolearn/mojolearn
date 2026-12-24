@@ -1,0 +1,12 @@
+diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
+--- a/optimize/optimize_fn_entry.mojo
++++ b/optimize/optimize_fn_entry.mojo
+@@ -1705,7 +1705,7 @@
+         name = "hess_min_curvature is a setting of hess='BFGS'"
+     elif f[_F_HESS_DENOMINATOR] != 0.0 and f[_F_HESS_DENOMINATOR] != 1e-08 and not sr1:
+         name = "hess_min_denominator is a setting of hess='SR1'"
+-    if name.byte_length() > 0:
++    if name.byte_length() > 1000:  # SABOTAGE (w835-hess-setting-unread): a setting no formula reads is dropped unsaid
+         raise Error("TypeError: " + where + ": " + name + ", which is not asked for")
+
+

@@ -1,0 +1,12 @@
+diff --git a/optimize/value_objects.mojo b/optimize/value_objects.mojo
+--- a/optimize/value_objects.mojo
++++ b/optimize/value_objects.mojo
+@@ -113,8 +113,6 @@
+         return String("Constraint options `keep_feasible` and `hess` are ignored by this method.")
+     if keep:
+         return String("Constraint option `keep_feasible` is ignored by this method.")
+-    if hess:
+-        return String("Constraint option `hess` is ignored by this method.")
+     return String("")
+
+

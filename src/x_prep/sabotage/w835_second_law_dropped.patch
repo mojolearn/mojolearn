@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_nulls_entry.mojo b/x_prep/stats_nulls_entry.mojo
+--- a/x_prep/stats_nulls_entry.mojo
++++ b/x_prep/stats_nulls_entry.mojo
+@@ -443,7 +443,7 @@
+     laws.append(Law(dist, _words(prog, law_words(a[_A_ARGS], q[_Q_ARGS], dist, who, "args"))))
+     if a[_A_ARGS2] == 0 or q[_Q_ARGS2] == 0:
+         laws.append(laws[0].copy())
+-    elif not pair:
++    elif not pair and q[_Q_ARGS2] < 0:  # SABOTAGE (w835-second-law-dropped): args2 beside one sample is dropped unsaid
+         # (SciPy's words of a second rvs beside one sample, which args2 is)
+         raise Error("ValueError: If `rvs` is a sequence, `len(rvs)` must equal `len("
+                     + ("n_observations" if who == "power" else "data") + ")`.")

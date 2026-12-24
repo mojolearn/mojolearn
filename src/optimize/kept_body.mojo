@@ -7,11 +7,13 @@ float32, a unit's own words; optimize/quasi_newton_run.mojo has the same rule fo
 
   kept_unit     B = a multiple of the unit matrix: scipy's `initialize`, the unit matrix until the first update
   kept_update   scipy's `HessianUpdateStrategy.update(delta_x, delta_grad)` (_hessian_update_strategy.py)
+  kept_learn    WHERE it is made, scipy's `ScalarFunction._update_x`: at every point the objective is evaluated at, a line
+                search's trial and a step that is not taken too, by the change since the point before it (lane w835)
   kept_times    B v
 
 The settings `qs` are KF_LEN words (optimize/words.mojo KF_*), then init_scale's n x n matrix where KF_FORM is 2.
 Module state: none."""
-from checks.numerics import _nd_add, _nd_div, _nd_mul, _nd_sub
+from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
 from optimize.linalg_body import PF, opt_abs, opt_dot, opt_sqrt
 from optimize.words import KF_DAMP, KF_FORM, KF_LEAST, KF_LEN, KF_SCALE, KF_SR1
 
@@ -58,6 +60,8 @@ def kept_update(B: PF, n: Int, dx: PF, dg: PF, qs: PF, mw: PF, mut first: Bool):
         linear = linear and dg[j] == Float32(0)
     if still or linear:
         return
+    if not (opt_dot(dg, dg, n) < _nd_inf()):  # a trial point past float32's range teaches nothing
+        return
     if first:
         if qs[KF_FORM] == Float32(2):
             for k in range(n * n):  # small-loop(over the matrix)
@@ -89,3 +93,21 @@ def kept_update(B: PF, n: Int, dx: PF, dg: PF, qs: PF, mw: PF, mut first: Bool):
         wz = opt_dot(dx, dg, n)
     _add_outer(B, n, dg, dg, _nd_div(Float32(1), wz))
     _add_outer(B, n, mw, mw, _nd_div(Float32(-1), wbw))
+
+
+@always_inline
+def kept_point(last: PF, x: PF, g: PF, n: Int):
+    """`last` (2 n words): the point the objective was evaluated at last, x, and its gradient g."""
+    for j in range(n):  # small-loop(over the variables)
+        last[j] = x[j]
+        last[n + j] = g[j]
+
+
+@always_inline
+def kept_learn(B: PF, n: Int, last: PF, x: PF, g: PF, qs: PF, mw: PF, mut first: Bool):
+    """The update at the point x of gradient g, by the change since `last`, which x then is. mw: n words."""
+    for j in range(n):  # small-loop(over the variables)
+        last[j] = _nd_sub(x[j], last[j])
+        last[n + j] = _nd_sub(g[j], last[n + j])
+    kept_update(B, n, last, last + n, qs, mw, first)
+    kept_point(last, x, g, n)

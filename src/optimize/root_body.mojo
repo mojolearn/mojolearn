@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The roots of a function of ONE variable (lane w730), written ONCE: scipy.optimize's bracketing methods (bisect,
-brentq, brenth, ridder: scipy/optimize/Zeros/*.c; toms748: `_zeros_py.py` `TOMS748Solver`, k = 1) and its open ones
+brentq, brenth, ridder: scipy/optimize/Zeros/*.c; toms748: `_zeros_py.py` `TOMS748Solver`) and its open ones
 (newton, halley, secant: `_zeros_py.py` `newton`), statement for statement. optimize.root_scalar, brentq, bisect and
 newton (optimize/scalar_fn_entry.mojo) run them.
 
@@ -15,6 +15,12 @@ THE PINNED DECISIONS:
   R3 FLOAT32'S RESOLUTION: a relative tolerance under ROOT_RTOL_MIN (four spacings, 2^-21) is that: scipy's own
      smallest allowed rtol is the same multiple of float64's epsilon. A smaller one asks for a bracket narrower than
      two neighbouring float32 values.
+     WHY FLOAT32, for one number on the host (decided in lane w835): these methods share the program's evaluation and its
+     numbers (its tensors and args are float32), its exact slope (a reverse sweep, float32 alone: usermodel/eval.mojo) and
+     one contract with newton's array form, whose starts are a device's threads and must give the number that one start
+     gives here. WHAT BOUNDS THE ANSWER: the last bracket, at most xtol + max(rtol, 2^-21) |x| wide, and the program's own
+     rounding, about 2^-23 of its largest term over |f'(x)|. A tolerance above that ends a method at scipy's iteration;
+     below it (scipy's defaults, 2e-12 and 8.9e-16) sooner than scipy's float64 does.
   R4 ridder's quotient fm dm / sqrt(fm^2 - fa fb) is formed on the three values divided by the largest of them, so
      that small values do not underflow; the tolerance's |xn| is an absolute value (scipy's `rtol * xn` is negative
      for a negative root).
@@ -428,7 +434,7 @@ def root_toms748[F: OptScalarFn](fun: F, a: Float32, b: Float32, xtol: Float32, 
                 _put(r, c, it, calls, RF_VALUE)
                 return
             if fc == Float32(0):
-                _put(r, c, it, calls, RF_CONVERGED)
+                _put(r, c, it if it > 1 else 0, calls, RF_CONVERGED)  # (scipy counts the secant's point after its test)
                 return
             s.take(c, fc)
         if it > 1:
