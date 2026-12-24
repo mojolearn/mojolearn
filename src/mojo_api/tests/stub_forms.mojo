@@ -239,6 +239,15 @@ def adapter_own_forms(mut failures: Int) raises:
     check(failures, len(cut) == 2 and len(cut[0]) == 2 and cut[1][0] == 3.0, "a nested output's items")
     var n_ints = outs.ints(String("n_bins"))
     check(failures, len(n_ints) == 2 and n_ints[0] == 3, "an output's ints")
+    # lane w791: a sparse answer goes back in as it is (splu's L and U to splu_solve): one descriptor of its own parts
+    var no_arrays = List[FunctionArray]()
+    var answered = call("stub.sparse", List[String](), List[SchemaValue](), List[String](), no_arrays)
+    var back_keys: List[String] = ["a"]
+    var back_arrays = List[FunctionArray]()
+    back_arrays.append(answered.sparse("m"))
+    var back = record_line(echo(List[String](), List[SchemaValue](), back_keys, back_arrays), "array a")
+    check(failures, has(back, "layout=sparse format=csr rows=2 cols=3 nnz=3") and has(back, "counts=3,3,3"),
+          "a sparse answer goes back in as a sparse array")
     # (forms_c_case) THE TABLE X as the header lays it out, read back from its words; the notice categories named
     var t = Table()
     var nums: List[Float64] = [1.5, 2.5, 3.5]

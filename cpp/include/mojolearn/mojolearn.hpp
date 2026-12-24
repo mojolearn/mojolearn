@@ -1071,6 +1071,24 @@ public:
         return make(MOJOLEARN_SPARSE_COO, rows, cols, static_cast<const float *>(nullptr), col, row, nnz, false);
     }
 
+    /// CSR over the parts of an answer (AnyArray, defined below), each in the dtype the core gave it.
+    template <class Part>
+    static SparseMatrix parts(std::int64_t rows, std::int64_t cols, const Part &data, const Part &indices,
+                              const Part &indptr) {
+        SparseMatrix s;
+        s.d_.layout = MOJOLEARN_SPARSE_CSR;
+        s.d_.rows = rows;
+        s.d_.cols = cols;
+        s.d_.nnz = indices.size();
+        s.d_.data = data.raw();
+        s.d_.data_dtype = data.dtype();
+        s.d_.indices = indices.raw();
+        s.d_.index_dtype = indices.dtype();
+        s.d_.pointers = indptr.raw();
+        s.d_.pointer_dtype = indptr.dtype();
+        return s;
+    }
+
     /// The same arrays counted from 1 (Julia, Fortran).
     SparseMatrix &one_based() noexcept {
         d_.flags |= MOJOLEARN_SPARSE_ONE_BASED;
@@ -3259,6 +3277,16 @@ public:
     const SparseResult &sparse() const {
         if (form_ != Form::csr || !csr_) throw Error("TypeError: mojolearn: this nested value is not a sparse matrix");
         return *csr_;
+    }
+
+    /// lane w791: a sparse answer, a function's (a mapping of its CSR parts data, indices, indptr and shape:
+    /// sparse.linalg.splu's L and U) or a Form::csr value, VIEWED as the SparseMatrix a function takes (Input(view)), so it
+    /// goes back in as it came. No copy: this value outlives the view.
+    SparseMatrix sparse_view() const {
+        if (form_ == Form::csr && csr_) return SparseMatrix::parts(csr_->rows, csr_->cols, csr_->data, csr_->indices, csr_->indptr);
+        const std::int64_t *extents = at("shape").array().data<std::int64_t>();
+        if (at("shape").array().size() != 2) throw Error("ValueError: mojolearn: a sparse answer's shape is two extents");
+        return SparseMatrix::parts(extents[0], extents[1], at("data").array(), at("indices").array(), at("indptr").array());
     }
 
 private:

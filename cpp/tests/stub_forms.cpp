@@ -175,6 +175,10 @@ void results_read() {
     CHECK(n.find("b") != nullptr && n.at("b").tree != nullptr);
     mojolearn::Outputs sp = call("stub.sparse");
     CHECK(sp.find("m") != nullptr && sp.at("m").tree != nullptr);
+    // lane w791: a sparse answer goes back in as it is (splu's L and U to splu_solve): one descriptor of its own parts
+    const mojolearn::SparseMatrix back = sp.nested("m").sparse_view();
+    CHECK(back.rows() == 2 && back.cols() == 3 && back.nnz() == 3);
+    CHECK(has(line(echo(mojolearn::Input(back)), "array a"), "layout=sparse format=csr rows=2 cols=3 nnz=3"));
     mojolearn::Outputs b = call("stub.bytes");
     CHECK(b.find("items") != nullptr && b.at("items").tree != nullptr);
     mojolearn::Outputs l = call("stub.labels");
