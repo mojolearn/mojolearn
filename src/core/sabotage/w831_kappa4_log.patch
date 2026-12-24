@@ -1,0 +1,12 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -483,7 +483,7 @@
+     else:
+         var w = _gev_log(x, s2)
+         if dlt(s1, D64_ZERO):  # log(1 + |h| t) / |h| from log t, which stays where t has left the float64 range (lane w831)
+-            return ddiv(sd_softplus(dadd(dlog(dneg(s1)), w)), dneg(s1))
++            return ddiv(sd_log1p(dneg(dmul(s1, dexp(w)))), dneg(s1))  # SABOTAGE w831-kappa4-log: from t itself, both columns
+         var t = dexp(w)
+         return t if deq(s1, D64_ZERO) else dneg(ddiv(sd_log1p(dneg(dmul(s1, t))), s1))
+

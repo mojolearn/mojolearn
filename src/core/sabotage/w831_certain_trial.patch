@@ -1,0 +1,12 @@
+diff --git a/core/discrete_further_d64.mojo b/core/discrete_further_d64.mojo
+--- a/core/discrete_further_d64.mojo
++++ b/core/discrete_further_d64.mojo
+@@ -57,7 +57,7 @@
+ def _is_open(p: ListP, i: Int) -> Bool:
+     """The trial is not certain, as `_certain` counts them: read from p itself, for 1 - p is 1 to rounding at a p below 1e-16 (lane
+     w831: such a trial was counted and its factor left out: poisson_binom([1e-20, .5, .5]).sf(1) answered .75 for .25)."""
+-    return dgt(p[i], D64_ZERO) and dlt(p[i], D64_ONE)
++    return dlt(dsub(D64_ONE, p[i]), D64_ONE) and dlt(p[i], D64_ONE)  # SABOTAGE w831-certain-trial: read from 1 - p, both columns
+
+
+ def _certain(p: ListP, n: Int) -> SIMD[DType.uint64, 4]:

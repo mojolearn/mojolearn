@@ -1,0 +1,12 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -461,7 +461,7 @@
+             x = dexp(dmul(ddiv(D64_ONE, a), dlog(ddiv(p, t))))
+         else:
+             x = dsub(D64_ONE, dlog(ddiv(q, dsub(D64_ONE, t))))
+-    if dlt(q if upper else p, _FAR_TAIL):
++    if dlt(q if upper else p, D64_ZERO):  # SABOTAGE w831-gamma-far-start: a far target is left to Halley's steps, both columns
+         return _d_gamma_inv_far(a, x, q if upper else p, upper)
+     for j in range(_HALLEY):  # small-loop(Halley steps of one scalar)
+         if not dgt(x, D64_ZERO):

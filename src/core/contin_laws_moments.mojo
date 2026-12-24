@@ -37,7 +37,7 @@ from core.contin_laws import (  # lane w808
     LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE, integral_place, law_lower, law_upper,
 )
 from core.contin_laws_integral import (
-    LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_gap, quantile_node, range_raw_moment, stable_logpdf, stable_zeta,
+    LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_root, quantile_node, range_raw_moment, stable_logpdf, stable_zeta,
 )
 from core.special_dist_d64 import gl16_node
 from core.contin_moments import (
@@ -427,7 +427,7 @@ def _integral_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64) ->
             return D64_ZERO if SKEW else dneg(ddiv(_SIX, dmul(dfrom_int(5), s1)))
     elif DIST == LAW_NORMINVGAUSS:
         # closed (scipy.stats.norminvgauss' `_stats`), g = sqrt(a^2 - b^2): b / g, a^2 / g^3, 3 b / (a sqrt g), 3 (1 + 4 b^2 / a^2) / g
-        var g = dsqrt(_mix_gap(s1, s2))
+        var g = _mix_root(s1, s2)
         var share = ddiv(s2, s1)
         comptime if MEAN:
             return ddiv(s2, g)

@@ -14,10 +14,10 @@ q (24 q^4 + 636 q^3 + 285 q^2 + 99 q + 36) / ((q - 16) (q - 9) (q - 4) (q - 1)^4
 moments (chi, invgauss, ncx2 by Laguerre's, ncf over it, nct over the normal's, skewnorm's over the half-line's).
 QUADRATURE elsewhere (SciPy integrates numerically too): the mean of a function of x under the law over the variable the
 law is a map of, so the integrand is analytic there and a trapezoid rule converges at double-exponential speed:
-  `_hazard_mean`    E = e^w exponential: weibull, gumbel, genextreme (c >= -0.05), gompertz, exponpow, exponweib
+  `_hazard_mean`    E = e^w exponential: weibull, gumbel, genextreme (its mean from c = -0.05, the others from -0.15), gompertz, exponpow, exponweib
   `_normal_mean`    Z normal: johnsonsu, johnsonsb
   `_logistic_mean`  L logistic: fisk (c >= 8)
-  `_gamma_mean`     g = a e^(2 v) of the gamma law: loggamma, chi (df >= 20)
+  `_gamma_mean`     g = a e^(2 v) of the gamma law: loggamma, chi (df >= 4)
   `_truncnorm_mean` the interval cut to where the density has not fallen by e^-(45 + 4 n), by the tanh-sinh rule
   `_vonmises_mean`  x in [0, pi] by the logit of x / pi
 A central moment is the mean of (x - mu)^k, so none is a difference of large raw moments. The entropies of nct, ncx2, ncf

@@ -42,8 +42,8 @@ from core.contin_d64 import (
     gamma_low_log_tail, gamma_low_quantile, gamma_low_tail, quantile_solve, SolvedLaw,
 )
 from core.contin_laws_integral import (
-    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_upper, irwin_low, irwin_pdf,
-    ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, log_two_k, mix_log_norm, mix_log_upper,
+    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_upper, gig_logpdf,
+    irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, log_two_ke, mix_log_norm, mix_log_upper,
     mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
@@ -1526,7 +1526,7 @@ def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D
     elif DIST == LAW_GENHYPERBOLIC:
         return mix_log_norm(s1, s2, s3)
     elif DIST == LAW_GENINVGAUSS:
-        return dneg(log_two_k(s1, s2))
+        return dneg(log_two_ke(s1, s2))
     elif DIST == LAW_GAUSSHYPER:
         return dneg(gauss_log_lower(D64_ONE, s1, s2, s3, s4))
     elif DIST == LAW_ALPHA:
@@ -1630,8 +1630,7 @@ def _integral_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, sha
     elif DIST == LAW_GENINVGAUSS:
         if not dgt(x, D64_ZERO):
             return D64_NEG_INF
-        var away = dmul(dmul(D64_HALF, s2), dadd(x, ddiv(D64_ONE, x)))
-        return dsub(dadd(shape, dmul(dsub(s1, D64_ONE), dlog(x))), away)
+        return gig_logpdf(x, s1, s2, shape)
     elif DIST == LAW_GAUSSHYPER:
         if deq(x, D64_ZERO):
             return _power_end(dsub(s1, D64_ONE), shape)

@@ -518,6 +518,11 @@ estimators of lanes w803, w808 and w810 read against SciPy 1.18.1's source; what
 and fault arm (`src/core/schema/verify_lanes.d/stats_laws_w817*.json`, arms w817-*). OWED BY THE ORCHESTRATOR before the
 generators run: `src/capi/tests/function_conformance_stats_laws_oracle.json` holds the marker `FILL scipy` in the place of each
 answer; the expressions that print them are in `~/mojolearn-evidence/w817/oracle.txt`.
+Written by lane w831 (2026-12-24), NOT compiled, generated or run: the accuracy grid of the laws and of scipy.special and the
+repairs reading the bodies asked for (`src/core/schema/verify_lanes.d/stats_laws_w831.json`, arms w831-*). OWED BY THE
+ORCHESTRATOR before the generators run: the answers of `src/capi/tests/function_conformance_w831_laws.json`, `.._laws_discrete.json`
+and `.._special.json`, marked `FILL mpmath` or `FILL scipy` (`~/mojolearn-evidence/r35-fails/w831-oracle-requests.json` says how
+each entry is read). STILL TO WRITE: the rows marked TASK in `~/mojolearn-evidence/r35-fails/w831-findings.tsv`.
 Written by lane w816 (2026-12-24), NOT compiled, generated or run: BootstrapMethod in pearsonr's result (`resample/pearson_ci.mojo`
 through the seam 614); sobol_indices of a function, a saved program or 'ishigami' / 'sobol_g', with its result's `bootstrap`
 (`optimize/program_points.mojo` through the seams 615 and 616, `x_prep/stats_sensitivity.mojo`); the method of moments of

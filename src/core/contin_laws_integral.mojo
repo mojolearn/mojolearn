@@ -9,7 +9,7 @@ peak of g outwards, for a g that rises once and falls. The variable is chosen so
 |Im u| < pi / 2: the step is at most 1 / 8, where the rule errs by e^(-2 pi (pi / 2) 8) of its size, and at most half of the distance
 at which the integrand has lost a factor e^(1/2) (a normal peak then errs by e^-79). Every term is positive, so a small tail keeps its
 digits.
-  geninvgauss        K_p(b) as the integral of e^(p u - b cosh u) / 2; the upper tail at v = x + e^u; the lower one is the upper
+  geninvgauss        e^b K_p(b) as the integral of e^(p u - b (cosh u - 1)) / 2; the upper tail at v = x + e^u; the lower one is the upper
                      tail of 1 / X, the law at -p
   genhyperbolic      a normal law of mean b V and variance V, V a generalized inverse Gaussian: the upper tail is the mean of
   and norminvgauss   Phi((b V - x) / sqrt V), over log V; the lower one is the law at -b (norminvgauss is genhyperbolic at p = -1/2)
@@ -98,9 +98,11 @@ def quantile_node(j: Int) -> SIMD[DType.uint64, 2]:
 
 #: the logarithm of what is integrated, its parameters p1 .. p5: `_line_term`'s up to LT_RANGE_PDF, closed; `_nested_term`'s from
 #: LT_STUDENT_CDF on, each of whose values is an integral of the first kind (never the other way: no function here calls back)
-comptime LT_BESSEL = 0       # p1 u - p2 cosh u
-comptime LT_GIG_UPPER = 1    # (p1 - 1) log v - p2 (v + 1 / v) / 2 + u, v = p3 + e^u
-comptime LT_MIX_UPPER = 2    # p1 u - (e^-u + p2 e^u) / 2 + log Phi((p3 e^u - p4) e^(-u / 2)), p2 = a^2 - b^2
+# (lane w831: the first three as squares, their exponents' largest value, -p2, taken out: at a b of a million the terms and the
+# normalizer were each of the size b and their difference kept ten digits)
+comptime LT_BESSEL = 0       # p1 u - p2 (cosh u - 1)
+comptime LT_GIG_UPPER = 1    # (p1 - 1) log v - p2 (v - 1)^2 / (2 v) + u, v = p3 + e^u
+comptime LT_MIX_UPPER = 2    # p1 u - (e^(-u / 2) - p2 e^(u / 2))^2 / 2 + log Phi((p3 e^u - p4) e^(-u / 2)), p2 = sqrt(a^2 - b^2)
 comptime LT_GAUSS_LOWER = 3  # a log x' + (b - 1) log(1 - x') - c log(1 + z x') + log(1 - t), x' = p5 t, t = expit u
 comptime LT_RANGE_CDF = 4    # log phi(u) + (k - 1) log(Phi(u) - Phi(u - w)), p1 = k, p2 = w
 comptime LT_RANGE_SF = 5     # log phi(u) + (k - 1) log Phi(u) + log(1 - (1 - Phi(u - w) / Phi(u))^(k - 1))
@@ -112,10 +114,10 @@ comptime LT_RANGE_MOMENT = 10  # p2 u + log(the range's density at e^u e^u), p1 
 
 
 @always_inline
-def _half_cosh_sum(u: D64, down: D64, up: D64) -> D64:
-    """(down e^-u + up e^u) / 2."""
-    var e = dexp(u)
-    return dmul(D64_HALF, dadd(ddiv(down, e), dmul(up, e)))
+def _cosh_less_one(u: D64) -> D64:
+    """cosh u - 1 = m^2 / (2 (1 + m)), m = e^|u| - 1; inf at a far u."""
+    var m = sd_expm1(dabs(u))
+    return dmul(dmul(D64_HALF, m), dsub(D64_ONE, ddiv(D64_ONE, dadd(D64_ONE, m))))
 
 
 @always_inline
@@ -142,15 +144,18 @@ def _range_term[TERM: Int](u: D64, k: D64, w: D64) -> D64:
 def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
     """The logarithm of integrand TERM at u (the list above); -inf where the integrand is 0."""
     comptime if TERM == LT_BESSEL:
-        return dsub(dmul(p1, u), _half_cosh_sum(u, p2, p2))
+        return dsub(dmul(p1, u), dmul(p2, _cosh_less_one(u)))
     elif TERM == LT_GIG_UPPER:
-        var v = dadd(p3, dexp(u))
-        var away = dmul(dmul(D64_HALF, p2), dadd(v, ddiv(D64_ONE, v)))
+        var e = dexp(u)
+        var v = dadd(p3, e)
+        var past = dadd(dsub(p3, D64_ONE), e)  # v - 1
+        var away = dmul(dmul(D64_HALF, p2), dmul(past, ddiv(past, v))) if dlt(v, D64_INF) else D64_INF
         return dadd(dsub(dmul(dsub(p1, D64_ONE), dlog(v)), away), u)
     elif TERM == LT_MIX_UPPER:
         var root = dexp(dmul(D64_HALF, u))
         var z = dsub(dmul(p3, root), ddiv(p4, root))
-        return dadd(dsub(dmul(p1, u), _half_cosh_sum(u, D64_ONE, p2)), d_log_ndtr(z))
+        var away = dsub(ddiv(D64_ONE, root), dmul(p2, root))
+        return dadd(dsub(dmul(p1, u), dmul(D64_HALF, dmul(away, away))), d_log_ndtr(z))
     elif TERM == LT_GAUSS_LOWER:
         # p1 = a, p2 = b, p3 = c, p4 = z, p5 = x: 1 + z x' = (1 - x') + (1 + z) x'
         var x = dmul(p5, sd_expit(u))
@@ -385,8 +390,8 @@ def nested_log_integral[TERM: Int, Team: LineTeam](start: D64, k: D64, p2: D64, 
 # ================================================================ geninvgauss, norminvgauss, genhyperbolic
 
 
-def log_two_k(p: D64, b: D64) -> D64:
-    """log(2 K_p(b)), b > 0, at any order: the peak of p u - b cosh u is asinh(p / b)."""
+def log_two_ke(p: D64, b: D64) -> D64:
+    """log(2 e^b K_p(b)), b > 0, at any order: the peak of p u - b cosh u is asinh(p / b)."""
     var r = ddiv(dabs(p), b)
     # (the quotient of a far smaller b may leave the float64 range: its logarithm by parts)
     var u = (dlog(dadd(r, dsqrt(dadd(D64_ONE, dmul(r, r))))) if dlt(r, dfrom_int(1 << 60))
@@ -399,38 +404,54 @@ def gig_log_upper(x: D64, p: D64, b: D64) -> D64:
     var r = ddiv(dsub(p, D64_ONE), b)
     var mode = dadd(r, dsqrt(dadd(D64_ONE, dmul(r, r))))
     var start = dlog(dsub(mode, x)) if dgt(mode, x) else dneg(dlog(dadd(D64_ONE, b)))
-    return dsub(line_log_integral[LT_GIG_UPPER](start, p, b, x, D64_ZERO, D64_ZERO), log_two_k(p, b))
+    return dsub(line_log_integral[LT_GIG_UPPER](start, p, b, x, D64_ZERO, D64_ZERO), log_two_ke(p, b))
+
+
+def gig_logpdf(x: D64, p: D64, b: D64, shape: D64) -> D64:
+    """geninvgauss' log density at x > 0, `shape` -`log_two_ke`."""
+    var past = dsub(x, D64_ONE)
+    return dsub(dadd(shape, dmul(dsub(p, D64_ONE), dlog(x))), dmul(dmul(D64_HALF, b), dmul(past, ddiv(past, x))))
 
 
 @always_inline
-def _mix_gap(a: D64, b: D64) -> D64:
-    """a^2 - b^2."""
-    return dmul(dsub(a, b), dadd(a, b))
+def _mix_root(a: D64, b: D64) -> D64:
+    """sqrt(a^2 - b^2)."""
+    return dsqrt(dmul(dsub(a, b), dadd(a, b)))
 
 
 def mix_log_norm(p: D64, a: D64, b: D64) -> D64:
-    """log of the integral of v^(p - 1) e^(-(1 / v + (a^2 - b^2) v) / 2): psi^(-p / 2) 2 K_p(sqrt psi), and Gamma(-p) 2^-p at psi = 0."""
-    var psi = _mix_gap(a, b)
-    if not dgt(psi, D64_ZERO):
+    """log of the integral of v^(p - 1) e^(-(1 - r v)^2 / (2 v)), r = sqrt(a^2 - b^2): r^-p 2 e^r K_p(r), and Gamma(-p) 2^-p at r = 0."""
+    var root = _mix_root(a, b)
+    if not dgt(root, D64_ZERO):
         return dsub(sd_gammaln(dneg(p)), dmul(p, _LN2))
-    var root = dsqrt(psi)
-    return dsub(log_two_k(p, root), dmul(p, dlog(root)))
+    return dsub(log_two_ke(p, root), dmul(p, dlog(root)))
 
 
 def mix_log_upper(x: D64, p: D64, a: D64, b: D64) -> D64:
     """log P(X > x) of genhyperbolic."""
     # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
     var start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))
-    return dsub(line_log_integral[LT_MIX_UPPER](start, p, _mix_gap(a, b), b, x, D64_ZERO), mix_log_norm(p, a, b))
+    return dsub(line_log_integral[LT_MIX_UPPER](start, p, _mix_root(a, b), b, x, D64_ZERO), mix_log_norm(p, a, b))
 
 
 def mix_logpdf(x: D64, p: D64, a: D64, b: D64, norm: D64) -> D64:
-    """genhyperbolic's log density, `norm` its `mix_log_norm`: e^(b x) (d / a)^q 2 K_q(a d) / sqrt(2 pi), d = sqrt(1 + x^2), q = p - 1/2."""
+    """genhyperbolic's log density, `norm` its `mix_log_norm`: e^(b x - a d + r) (d / a)^q 2 e^(a d) K_q(a d) / sqrt(2 pi),
+    d = sqrt(1 + x^2), q = p - 1/2, r = sqrt(a^2 - b^2). With s = a d - b x and t = a x - b d, s^2 = r^2 + t^2, so the exponent is
+    -t^2 / (s + r), and s and t are sums of terms of one sign over a - |b| (lane w831)."""
     var ax = dabs(x)
     var d = dsqrt(dadd(D64_ONE, dmul(x, x))) if dlt(ax, dfrom_int(1 << 40)) else ax
     var q = dsub(p, D64_HALF)
-    var head = dadd(dmul(b, x), dmul(q, dlog(ddiv(d, a))))
-    return dsub(dsub(dadd(head, log_two_k(q, dmul(a, d))), _LOG_SQRT_2PI), norm)
+    var ab = dabs(b)
+    var s = dadd(dmul(a, d), dmul(ab, ax))
+    var t = dadd(dmul(a, ax), dmul(ab, d))
+    if dgt(b, D64_ZERO) == dgt(x, D64_ZERO):  # b and x on one side
+        var near = ddiv(ab, dadd(d, ax))
+        var gap = dsub(a, ab)
+        s = dadd(dmul(gap, d), near)
+        t = dsub(dmul(gap, ax), near)
+    var fall = D64_ZERO if deq(t, D64_ZERO) else dmul(t, ddiv(t, dadd(s, _mix_root(a, b))))
+    var head = dsub(dmul(q, dlog(ddiv(d, a))), fall)
+    return dsub(dsub(dadd(head, log_two_ke(q, dmul(a, d))), _LOG_SQRT_2PI), norm)
 
 
 # ================================================================ gausshyper
