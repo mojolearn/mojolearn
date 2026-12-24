@@ -3,9 +3,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TYPED ENTRY OF THE FILTER DESIGNS AND FORMS (lane w752, 2026-12-23): the table "mojolearn.signal.filters.v1", one
 Python-free `NativeDescriptorCall` for the functions of core/schema/functions/signal_filters.json. The work is host
-arithmetic on a filter's own numbers (signal/analog_design.mojo, fir_design.mojo, filter_forms.mojo: their module notes
-say why) but for firwin2, whose window, mesh and taps are made on the library's column (signal/sampled_run.mojo); the bits
-are the same everywhere and no function here takes a signal.
+arithmetic on a filter's own few numbers (signal/analog_design.mojo, filter_forms.mojo: their module notes say why) but
+for firwin2, firls and remez, whose work grows with the taps and is done on the library's column (signal/fir_design.mojo);
+the bits are the same everywhere and no function here takes a signal.
 
 THE REQUEST (descriptor; borrowed until return):
   addresses (FI_ADDRESSES): 0 .. 3 the arrays in the row's order (float64 or complex128, cast by the core; 0: not given),
@@ -24,7 +24,6 @@ from core.fn_entry_kit import (
     FN_C128, FN_F64, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text,
 )
 from core.fn_words import fn_word_int
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -52,7 +51,7 @@ from signal.table_windows import point_window
 from signal.window_name import window_made, window_named
 from signal.windows import WIN_KAISER, WinSpec
 
-#: whether this library's column is the GPU (firwin2's: signal/sampled_run.mojo)
+#: whether this library's column is the GPU (firwin2's, firls's, remez's)
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 
 comptime FI_ABI = "mojolearn.signal.filters.v1"
@@ -415,16 +414,12 @@ def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
             window = point_window[_DEVICE](WinSpec(WIN_KAISER, f[4], Float64(0), 1, False), numtaps, True)
         taps = fir_sampled[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), q[53], window, q[54] != 0, nyq)
     elif operation == FI_FIRLS:
-        taps = fir_least_squares(numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), 0.5 * _fs(q, f, 2.0))
+        taps = fir_least_squares[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), 0.5 * _fs(q, f, 2.0))
     else:
-        taps = fir_equiripple(numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), q[55], q[53], q[54],
-                              _fs(q, f, 1.0))
+        taps = fir_equiripple[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), q[55], q[53], q[54],
+                                       _fs(q, f, 1.0))
     var r = _fields([String("taps")], [FN_F64])
     put_vector(r, 0, taps)
-    comptime if HOST_RAN_REPORTS:
-        if operation != FI_FIRWIN2:
-            r.notice(1, host_ran_text("signal.firls" if operation == FI_FIRLS else "signal.remez", "the design of the taps",
-                                      "each of its steps in float64 reads the one before"))
     return r^
 
 

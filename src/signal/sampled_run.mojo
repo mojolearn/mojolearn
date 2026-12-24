@@ -1,85 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""FIRWIN2'S TAPS AND THE OVERLAP CHECKS ON THE CALL'S COLUMN (lane w783, 2026-12-23): one unit an element, called by the
-host's tasks and by the kernels, so both columns make the same words. They were loops of the host whatever the device.
+"""THE OVERLAP CHECKS ON THE CALL'S COLUMN (lane w783, 2026-12-23): one unit an element, called by the host's tasks and by
+the kernels, so both columns make the same words. They were loops of the host whatever the device.
 
-FIRWIN2 (`sampled_taps`): the response at every mesh frequency (`mesh_unit`: the line between the two given points beside
-it, found by halving), one turn's cosines (or minus sines) made once (`wave_unit`), then every tap the sum over the mesh,
-ascending (`tap_unit`). A direct sum and not the device FFT: that one is float32, and the taps are float64.
 CHECK_COLA, CHECK_NOLA (`overlap_holds`): the sum of the window's points a whole number of steps apart, ascending
 (`overlap_sum_unit`). NOLA asks whether every sum is above tol. COLA asks whether every sum is within tol of their median:
 the sums are sorted by merges of runs in pairs, each key placed by its rank (`merge_unit`), then one thread reads the
 median and the two ends.
 
-ON THE GPU: the call's numbers go up once, the launches run in stream order, the answer comes down once. ON THE HOST in both: the
-given points' admission (signal/fir_design.mojo; a caller's few breakpoints). CARE: once per call. No state."""
+ON THE GPU: the call's numbers go up once, the launches run in stream order, the answer comes down once. CARE: once per
+call. No state."""
 from max.gpu import block_dim, block_idx, thread_idx
-from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, dfrom_int, dge, dgt, dlt, dmul, dneg, dsub, dv, dw,
-)
+from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dadd, dcanon, dgt, dlt, dmul, dsub, dw
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_list
 from signal.design import words_dw
-from signal.design_words import DW, dcos_sin
+from signal.design_words import DW
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
 
 comptime _TPB = 256
 comptime _SIGN = UInt64(0x8000000000000000)
 
 
-# ---------------------------------------------------------------- firwin2's units
-
-
-@always_inline
-def mesh_unit(i: Int, points: Int, nyq: D64, n: Int, freq: DW, gain: DW) -> D64:
-    """The response at mesh frequency i of points, twice it but at the two ends (a frequency and its negative)."""
-    var x = dmul(nyq, ddiv(dfrom_int(i), dfrom_int(points)))
-    var v = gain[n - 1]
-    if dlt(x, freq[n - 1]):
-        var lo = 0
-        var hi = n - 2
-        while lo < hi:  # the last given point that is not past x
-            var at = (lo + hi + 1) // 2
-            if dge(x, freq[at]):
-                lo = at
-            else:
-                hi = at - 1
-        var slope = ddiv(dsub(gain[lo + 1], gain[lo]), dsub(freq[lo + 1], freq[lo]))
-        v = dadd(gain[lo], dmul(slope, dsub(x, freq[lo])))
-    return dmul(D64_TWO, v) if i > 0 and i < points else v
-
-
-@always_inline
-def wave_unit(i: Int, turns: Int, sine: Bool) -> D64:
-    """cos(2 pi i / turns), or for `sine` its minus sine."""
-    var cs = dcos_sin(i, turns)
-    return dneg(cs.im) if sine else cs.re
-
-
-@always_inline
-def tap_unit(t: Int, numtaps: Int, points: Int, response: DW, wave: DW, window: DW, windowed: Bool, odd: Bool) -> D64:
-    """Tap t: the inverse transform, of length 2 points, of the response turned by the delay (numtaps - 1) / 2; term k is
-    response cos(2 pi k (2 t - numtaps + 1) / (4 points)), or minus the sine. `odd`: an odd symmetry's middle tap is 0."""
-    if odd and t == numtaps // 2:
-        return D64_ZERO
-    var turns = 4 * points
-    var step = (2 * t - numtaps + 1) % turns
-    if step < 0:
-        step += turns
-    var sum = D64_ZERO
-    var at = 0
-    for k in range(points + 1):  # the mesh, ascending
-        sum = dadd(sum, dmul(response[k], wave[at]))
-        at += step
-        if at >= turns:
-            at -= turns
-    var v = ddiv(sum, dfrom_int(2 * points))
-    return dmul(v, window[t]) if windowed else v
-
-
-# ---------------------------------------------------------------- the overlap checks' units
+# ---------------------------------------------------------------- the units
 
 
 @always_inline
@@ -145,24 +90,6 @@ def _grid(total: Int) -> Int:
     return max((total + _TPB - 1) // _TPB, 1)
 
 
-def mesh_kernel(points: Int32, nyq: UInt64, n: Int32, given: DW, dst: DW):
-    var i = _tid()
-    if i <= Int(points):
-        dst[i] = mesh_unit(i, Int(points), nyq, Int(n), given, given + Int(n))
-
-
-def wave_kernel(turns: Int32, sine: Int32, dst: DW):
-    var i = _tid()
-    if i < Int(turns):
-        dst[i] = wave_unit(i, Int(turns), sine != 0)
-
-
-def tap_kernel(numtaps: Int32, points: Int32, response: DW, wave: DW, window: DW, windowed: Int32, odd: Int32, dst: DW):
-    var t = _tid()
-    if t < Int(numtaps):
-        dst[t] = tap_unit(t, Int(numtaps), Int(points), response, wave, window, windowed != 0, odd != 0)
-
-
 def overlap_order_kernel(nperseg: Int32, step: Int32, win: DW, dst: DW):
     var j = _tid()
     if j < Int(step):
@@ -191,85 +118,11 @@ def nola_kernel(nperseg: Int32, step: Int32, tol: UInt64, win: DW, failed: DW):
 # ---------------------------------------------------------------- the runs
 
 
-def _append_words(mut words: List[UInt64], values: List[Float64]):
-    for i in range(len(values)):  # small-loop(a filter's given points, or a copy of a window's)
-        words.append(dw(values[i]))
-
-
-def sampled_taps[DEVICE: Bool](numtaps: Int, freq: List[Float64], gain: List[Float64], nyq: Float64, points: Int,
-                               window: List[Float64], antisymmetric: Bool) raises -> List[Float64]:
-    """firwin2's taps from its admitted points (freq rising, no two alike); `window` numtaps values, or none."""
-    var n = len(freq)
-    var turns = 4 * points
-    var windowed = len(window) > 0
-    var odd = antisymmetric and numtaps % 2 == 1
-    var given = List[UInt64](capacity=2 * n)
-    _append_words(given, freq)
-    _append_words(given, gain)
-    var shade = _words_or_one(window)
-    var made = List[UInt64](length=numtaps, fill=0)
-    comptime if DEVICE:
-        var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
-        var gb = transfer_upload_list[DType.uint64](ctx, given, len(given), len(given))
-        var sb = transfer_upload_list[DType.uint64](ctx, shade, len(shade), len(shade))
-        var rb = ctx.enqueue_create_buffer[DType.uint64](points + 1)
-        var wb = ctx.enqueue_create_buffer[DType.uint64](turns)
-        var tb = ctx.enqueue_create_buffer[DType.uint64](numtaps)
-        ctx.enqueue_function[mesh_kernel](
-            Int32(points), dw(nyq), Int32(n), gb.unsafe_ptr(), rb.unsafe_ptr(), grid_dim=_grid(points + 1), block_dim=_TPB,
-        )
-        ctx.enqueue_function[wave_kernel](
-            Int32(turns), Int32(1 if antisymmetric else 0), wb.unsafe_ptr(), grid_dim=_grid(turns), block_dim=_TPB,
-        )
-        ctx.enqueue_function[tap_kernel](
-            Int32(numtaps), Int32(points), rb.unsafe_ptr(), wb.unsafe_ptr(), sb.unsafe_ptr(), Int32(1 if windowed else 0),
-            Int32(1 if odd else 0), tb.unsafe_ptr(), grid_dim=_grid(numtaps), block_dim=_TPB,
-        )
-        ctx.enqueue_copy(dst_ptr=made.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), src_buf=tb)
-        ctx.synchronize()
-        _ = gb^  # read by the launches and the copy above: named past the wait
-        _ = sb^
-        _ = rb^
-        _ = wb^
-        _ = tb^
-    else:
-        var response = List[UInt64](length=points + 1, fill=0)
-        var wave = List[UInt64](length=turns, fill=0)
-        var gp = words_dw(given)
-        var sp = words_dw(shade)
-        var rp = words_dw(response)
-        var wp = words_dw(wave)
-        var mp = words_dw(made)
-        var top = dw(nyq)
-
-        def mesh(i: Int) {imm points, imm top, imm n, imm gp, imm rp}:
-            rp[i] = mesh_unit(i, points, top, n, gp, gp + n)
-
-        host_parallelize(mesh, points + 1, (points + 1) * 40)
-
-        def angle(i: Int) {imm turns, imm antisymmetric, imm wp}:
-            wp[i] = wave_unit(i, turns, antisymmetric)
-
-        host_parallelize(angle, turns, turns * 40)
-
-        def tap(t: Int) {imm numtaps, imm points, imm rp, imm wp, imm sp, imm windowed, imm odd, imm mp}:
-            mp[t] = tap_unit(t, numtaps, points, rp, wp, sp, windowed, odd)
-
-        host_parallelize(tap, numtaps, numtaps * points * 4)
-        _ = len(response)  # read through their pointers by the tasks above
-        _ = len(wave)
-        _ = len(given)
-        _ = len(shade)
-    var taps = List[Float64](capacity=numtaps)
-    for t in range(numtaps):  # small-loop(a copy of the taps)
-        taps.append(dv(made[t]))
-    return taps^
-
-
 def _words_or_one(values: List[Float64]) -> List[UInt64]:
     """The values' words; one word for none, so that the operand has an address."""
     var words = List[UInt64](capacity=len(values) + 1)
-    _append_words(words, values)
+    for i in range(len(values)):  # small-loop(a copy of a window's points)
+        words.append(dw(values[i]))
     if len(words) == 0:
         words.append(D64_ONE)
     return words^
