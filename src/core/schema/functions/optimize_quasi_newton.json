@@ -1,7 +1,7 @@
 {
   "module": "optimize",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.optimize still absent): scipy.optimize 1.18.1's BFGS and SR1 (_hessian_update_strategy.py) and LbfgsInvHessProduct (_lbfgsb_py.py) as the objects below.",
-  "note": "optimize/quasi_newton_entry.mojo, operations 42 to 48 of the search table (its module note states the words and why the host makes them). Not here, and why: HessianUpdateStrategy is the base of a caller's own class, whose update the library would have to call; minimize's trust-constr forms the exact Hessian of its objective, so a BFGS or SR1 is not taken as its hess.",
+  "note": "optimize/quasi_newton_entry.mojo, operations 42 to 48 of the search table (its module note states the words), every product and update on the column asked for (optimize/quasi_newton_run.mojo). Not here, and why: HessianUpdateStrategy is the base of a caller's own class, whose update the library would have to call; minimize's trust-constr forms the exact Hessian of its objective, so a BFGS or SR1 is not taken as its hess.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

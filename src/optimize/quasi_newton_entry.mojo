@@ -14,19 +14,23 @@ THE REQUEST (optimize/search_request.mojo's layout), arrays float64:
   46 quasi_newton_matrix  array 0 matrix. Field M
   47 lbfgs_inverse_product, 48 lbfgs_inverse_dense   arrays 0 sk, 1 yk, 2 x
 
-WHERE. float64 on the host's cores in every library, every product pinned, each sum in the order of its index: a call brings the
-whole matrix from the caller's memory and gives it back, 16 n^2 bytes, for one or two operations a number, less than the way
-to a device and back takes; L-BFGS's two passes over the pairs each need the vector the one before left. A GPU library says so
-in a notice. CARE: once per call. No state."""
-from std.math import sqrt
+WHERE. Every product, sum and update is a step of optimize/quasi_newton_run.mojo on the column asked for, in float64 with the
+same words on every column; the caller's thread reads the few numbers that decide what comes next (the curvature, a
+denominator). L-BFGS's two passes go over the pairs one after another, each pair's sums and updates side by side. CARE: once
+per call. No state."""
+from std.math import ceildiv, sqrt
 from checks.numerics import identical_mul64
+from core.d64_words import D64_ONE, dw
 from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_mint
 from core.fn_words import fn_word_int
-from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_F64
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import ResultArray, result_notices_append
 from optimize.fn_shared import opt_put_int
+from optimize.quasi_newton_run import (
+    QN_BLEND, QN_CHUNK, QN_CURVE, QN_DOWN, QN_LESS, QN_PAIR, QN_REST, QN_SPREAD, QN_TAKE, QN_TIMES, QN_UNIT, QN_UP, QnArgs,
+    QuasiRun, qn_words,
+)
 from optimize.search_request import SearchCall, SearchNotes
 
 comptime QUASI_FIRST = 42
@@ -52,55 +56,8 @@ def _put(name: String, values: List[Float64], shape: List[Int]) -> ResultArray:
     return field^
 
 
-def _dot(a: List[Float64], b: List[Float64]) -> Float64:
-    var s = 0.0
-    for i in range(len(a)):  # small-loop(the variables)
-        s += identical_mul64(a[i], b[i])
-    return s
-
-
-def _times(m: List[Float64], p: List[Float64], n: Int) -> List[Float64]:
-    """The matrix times a vector."""
-    var y = List[Float64](length=n, fill=0.0)
-
-    def row(i: Int) {mut y, imm m, imm p, imm n}:
-        var s = 0.0
-        for j in range(n):
-            s += identical_mul64(m[i * n + j], p[j])
-        y[i] = s
-
-    host_parallelize(row, n, 2 * n * n)
-    return y^
-
-
-def _add_pair(mut m: List[Float64], n: Int, u: List[Float64], v: List[Float64], by: Float64):
-    """m + by (u v^T + v u^T) / 2, symmetric to the bit."""
-
-    def row(i: Int) {mut m, imm u, imm v, imm n, imm by}:
-        for j in range(n):
-            m[i * n + j] += identical_mul64(by, 0.5 * (identical_mul64(u[i], v[j]) + identical_mul64(v[i], u[j])))
-
-    host_parallelize(row, n, 6 * n * n)
-
-
-def _scaled_unit(n: Int, by: Float64) -> List[Float64]:
-    var m = List[Float64](length=n * n, fill=0.0)
-    for i in range(n):  # small-loop(the variables)
-        m[i * n + i] = by
-    return m^
-
-
-def _auto(dx: List[Float64], dg: List[Float64], inverse: Bool) -> Float64:
-    """scipy's `_auto_scale` (Nocedal and Wright, 6.20)."""
-    var yy = _dot(dg, dg)
-    var ys = abs(_dot(dg, dx))
-    if ys == 0.0 or yy == 0.0 or _dot(dx, dx) == 0.0:
-        return 1.0
-    return ys / yy if inverse else yy / ys
-
-
 def _zero(v: List[Float64]) -> Bool:
-    for i in range(len(v)):  # small-loop(the variables)
+    for i in range(len(v)):  # admission: a step of zeros
         if v[i] != 0.0:
             return False
     return True
@@ -114,7 +71,83 @@ def _matrix_fields(m: List[Float64], n: Int, first: Int, kind: Int) -> List[Resu
     return fields^
 
 
-def _update(call: SearchCall, rank_two: Bool, mut notes: SearchNotes) raises -> List[ResultArray]:
+def _given_scale(call: SearchCall, n: Int) raises -> List[Float64]:
+    """init_scale as an array: one number, or the whole symmetric matrix."""
+    var count = fn_word_int(call.q, 86)
+    var given = List[Float64](capacity=count)
+    if count > 0:
+        given.extend(Span(unsafe_ptr=_F64P(unsafe_from_address=call.a[3]), length=count))
+    if count == 1:
+        return given^
+    if count != n * n or fn_word_int(call.q, 87) != n:
+        raise Error("ValueError: If init_scale is an array, it must have the dimensions of the hess/inv_hess: ("
+                    + String(n) + ", " + String(n) + ").")
+    for i in range(n):  # admission: the matrix given
+        for j in range(i):  # admission: the matrix given
+            if given[i * n + j] != given[j * n + i]:
+                raise Error("ValueError: If init_scale is an array, it must be symmetric (passing "
+                            + "scipy.linalg.issymmetric) to be an approximation of a hess/inv_hess.")
+    return given^
+
+
+struct _Update[DEVICE: Bool](Movable):
+    """The matrix M (n x n), delta_x, delta_grad and M w on the column, and room for a sum."""
+    var run: QuasiRun[Self.DEVICE]
+    var n: Int
+    var x: Int
+    var g: Int
+    var mw: Int
+    var parts: Int
+    var w: Int
+    var z: Int
+    var inverse: Bool
+
+    def __init__(out self, m: List[Float64], dx: List[Float64], dg: List[Float64], inverse: Bool) raises:
+        """w the vector the matrix multiplies and z the one it should answer: the step and the gradient's change, or for the
+        inverse the other way round."""
+        self.n = len(dx)
+        self.x = self.n * self.n
+        self.g = self.x + self.n
+        self.mw = self.g + self.n
+        self.parts = self.mw + self.n
+        self.inverse = inverse
+        self.w = self.g if inverse else self.x
+        self.z = self.x if inverse else self.g
+        var words = List[UInt64](capacity=self.parts + self.n + 2)
+        qn_words(m, words)
+        qn_words(dx, words)
+        qn_words(dg, words)
+        words.resize(self.parts + ceildiv(self.n, QN_CHUNK) + 1, UInt64(0))
+        self.run = QuasiRun[Self.DEVICE](words^)
+
+    def dot(self, a: Int, b: Int) raises -> Float64:
+        return self.run.dot(a, b, self.n, self.parts)
+
+    def auto(self) raises -> Float64:
+        """scipy's `_auto_scale` (Nocedal and Wright, 6.20)."""
+        var yy = self.dot(self.g, self.g)
+        var ys = abs(self.dot(self.g, self.x))
+        if ys == 0.0 or yy == 0.0 or self.dot(self.x, self.x) == 0.0:
+            return 1.0
+        return ys / yy if self.inverse else yy / ys
+
+    def unit(self, by: Float64) raises:
+        """M = by times the identity."""
+        self.run.run[QN_UNIT](self.n, self.n, QnArgs(0, 0, 0, self.n, d0=dw(by)))
+
+    def times(self) raises:
+        """M w."""
+        self.run.run[QN_TIMES](self.n, 2 * self.n, QnArgs(0, self.w, self.mw, self.n))
+
+    def pair(self, u: Int, v: Int, by: Float64) raises:
+        """M + by (u v^T + v u^T) / 2."""
+        self.run.run[QN_PAIR](self.n, 6 * self.n, QnArgs(0, u, v, self.n, d0=dw(by)))
+
+    def matrix(self) raises -> List[Float64]:
+        return self.run.take(0, self.n * self.n)
+
+
+def _update[DEVICE: Bool](call: SearchCall, rank_two: Bool, mut notes: SearchNotes) raises -> List[ResultArray]:
     var m = _numbers(call, 0, String("matrix"))
     var dx = _numbers(call, 1, String("delta_x"))
     var dg = _numbers(call, 2, String("delta_grad"))
@@ -123,72 +156,58 @@ def _update(call: SearchCall, rank_two: Bool, mut notes: SearchNotes) raises -> 
         raise Error("ValueError: " + call.where + ": the matrix holds " + String(len(m)) + " numbers and delta_x and delta_grad "
                     + String(n) + " and " + String(len(dg)) + ": call initialize(n, approx_type) first, and give vectors of n")
     var first = fn_word_int(call.q, 90)
-    var inverse = fn_word_int(call.q, 91) != 0
+    var kind = 1 if fn_word_int(call.q, 91) != 0 else 0
     if _zero(dx):
-        return _matrix_fields(m, n, first, 1 if inverse else 0)
+        return _matrix_fields(m, n, first, kind)
     if _zero(dg):
         notes.add("delta_grad == 0.0. Check if the approximated function is linear. If the function is linear better results can "
                   + "be obtained by defining the Hessian as zero instead of using quasi-Newton approximations.",
                   MEMBER_NOTICE_CATEGORY_USER)
-        return _matrix_fields(m, n, first, 1 if inverse else 0)
-    if first != 0:
-        var form = fn_word_int(call.q, 84)
-        if form == 2:
-            var given = List[Float64]()
-            var count = fn_word_int(call.q, 86)
-            for i in range(count):  # admission: the matrix given
-                given.append(_F64P(unsafe_from_address=call.a[3])[i])
-            if count == 1:
-                m = _scaled_unit(n, given[0])
-            else:
-                if count != n * n or fn_word_int(call.q, 87) != n:
-                    raise Error("ValueError: If init_scale is an array, it must have the dimensions of the hess/inv_hess: ("
-                                + String(n) + ", " + String(n) + ").")
-                for i in range(n):  # admission: the matrix given
-                    for j in range(i):  # admission: the matrix given
-                        if given[i * n + j] != given[j * n + i]:
-                            raise Error("ValueError: If init_scale is an array, it must be symmetric (passing "
-                                        + "scipy.linalg.issymmetric) to be an approximation of a hess/inv_hess.")
-                m = given^
+        return _matrix_fields(m, n, first, kind)
+    var form = fn_word_int(call.q, 84) if first != 0 else -1
+    var scale = call.f[0]
+    if form == 2:
+        var given = _given_scale(call, n)
+        if len(given) == 1:
+            scale = given[0]
+            form = 1
         else:
-            m = _scaled_unit(n, _auto(dx, dg, inverse) if form == 0 else call.f[0])
-        first = 0
-    var w = dg.copy() if inverse else dx.copy()
-    var z = dx.copy() if inverse else dg.copy()
-    var mw = _times(m, w, n)
+            m = given^
+    var s = _Update[DEVICE](m, dx, dg, kind == 1)
+    if form == 0 or form == 1:
+        s.unit(s.auto() if form == 0 else scale)
+    s.times()
     if not rank_two:
-        for i in range(n):  # small-loop(the variables)
-            z[i] -= mw[i]
-        var below = _dot(w, z)
-        var least = identical_mul64(call.f[2], identical_mul64(sqrt(_dot(w, w)), sqrt(_dot(z, z))))
+        s.run.run[QN_LESS](n, 1, QnArgs(s.z, s.mw, 0, n))
+        var below = s.dot(s.w, s.z)
+        var least = identical_mul64(call.f[2], identical_mul64(sqrt(s.dot(s.w, s.w)), sqrt(s.dot(s.z, s.z))))
         if not (abs(below) <= least):
-            _add_pair(m, n, z, z, 1.0 / below)
-        return _matrix_fields(m, n, first, 1 if inverse else 0)
-    var wz = _dot(w, z)
-    var wmw = _dot(mw, w)
+            s.pair(s.z, s.z, 1.0 / below)
+        return _matrix_fields(s.matrix(), n, 0, kind)
+    var wz = s.dot(s.w, s.z)
+    var wmw = s.dot(s.mw, s.w)
     if wmw <= 0.0:  # a matrix that rounding made indefinite begins anew
-        m = _scaled_unit(n, _auto(dx, dg, inverse))
-        mw = _times(m, w, n)
-        wmw = _dot(mw, w)
+        s.unit(s.auto())
+        s.times()
+        wmw = s.dot(s.mw, s.w)
     var damp = fn_word_int(call.q, 88) != 0
     var curvature = call.f[1] if fn_word_int(call.q, 89) != 0 else (0.2 if damp else 1e-8)
     if wz <= identical_mul64(curvature, wmw):
         if not damp:
-            return _matrix_fields(m, n, first, 1 if inverse else 0)
+            return _matrix_fields(s.matrix(), n, 0, kind)
         var share = (1.0 - curvature) / (1.0 - wz / wmw)
-        for i in range(n):  # small-loop(the variables)
-            z[i] = identical_mul64(share, z[i]) + identical_mul64(1.0 - share, mw[i])
-        wz = _dot(w, z)
-    if inverse:  # H <- H - (z (Hw)^T + (Hw) z^T) / wz + (wz + wHw) / wz^2 z z^T
-        _add_pair(m, n, z, mw, -2.0 / wz)
-        _add_pair(m, n, z, z, (wz + wmw) / identical_mul64(wz, wz))
+        s.run.run[QN_BLEND](n, 3, QnArgs(s.z, s.mw, 0, n, d0=dw(share), d1=dw(1.0 - share)))
+        wz = s.dot(s.w, s.z)
+    if s.inverse:  # H <- H - (z (Hw)^T + (Hw) z^T) / wz + (wz + wHw) / wz^2 z z^T
+        s.pair(s.z, s.mw, -2.0 / wz)
+        s.pair(s.z, s.z, (wz + wmw) / identical_mul64(wz, wz))
     else:  # B <- B + z z^T / wz - (Bw) (Bw)^T / wBw
-        _add_pair(m, n, z, z, 1.0 / wz)
-        _add_pair(m, n, mw, mw, -1.0 / wmw)
-    return _matrix_fields(m, n, first, 1 if inverse else 0)
+        s.pair(s.z, s.z, 1.0 / wz)
+        s.pair(s.mw, s.mw, -1.0 / wmw)
+    return _matrix_fields(s.matrix(), n, 0, kind)
 
 
-def _two_loops(call: SearchCall, dense: Bool) raises -> List[ResultArray]:
+def _two_loops[DEVICE: Bool](call: SearchCall, dense: Bool) raises -> List[ResultArray]:
     """The product with L-BFGS's inverse Hessian of the pairs (sk, yk), the last ones the newest (Nocedal 1980)."""
     var shape = call.shape(0)
     var other = call.shape(1)
@@ -196,50 +215,57 @@ def _two_loops(call: SearchCall, dense: Bool) raises -> List[ResultArray]:
         raise Error("ValueError: sk and yk must have matching shape, (n_corrs, n)")
     var pairs = shape[0]
     var n = shape[1]
-    var s = _numbers(call, 0, String("sk"))
-    var y = _numbers(call, 1, String("yk"))
-    var x: List[Float64]
+    var words = List[UInt64]()
+    qn_words(_numbers(call, 0, String("sk")), words)
+    qn_words(_numbers(call, 1, String("yk")), words)
     var given: List[Int]
     if dense:
-        x = _scaled_unit(n, 1.0)
         given = [n, n]
     else:
-        x = _numbers(call, 2, String("x"))
         given = call.shape(2)
+        var x = _numbers(call, 2, String("x"))
         if len(given) < 1 or len(given) > 2 or given[0] != n:
             raise Error("ValueError: dimension mismatch: the operator is (" + String(n) + ", " + String(n) + "), x has "
                         + String(len(x)) + " numbers")
+        qn_words(x, words)
     var k = given[1] if len(given) == 2 else 1
-    var rho = List[Float64](capacity=pairs)
-    for i in range(pairs):  # small-loop(the pairs)
-        var total = 0.0
-        for j in range(n):  # small-loop(the variables)
-            total += identical_mul64(s[i * n + j], y[i * n + j])
-        rho.append(1.0 / total)
-    var made = x.copy()
-
-    def column(c: Int) {mut made, imm s, imm y, imm rho, imm pairs, imm n, imm k}:
-        var alpha = List[Float64](length=pairs, fill=0.0)
-        for back in range(pairs):
-            var i = pairs - 1 - back
-            var total = 0.0
-            for j in range(n):
-                total += identical_mul64(s[i * n + j], made[j * k + c])
-            alpha[i] = identical_mul64(rho[i], total)
-            for j in range(n):
-                made[j * k + c] -= identical_mul64(alpha[i], y[i * n + j])
-        for i in range(pairs):
-            var total = 0.0
-            for j in range(n):
-                total += identical_mul64(y[i * n + j], made[j * k + c])
-            var rest = alpha[i] - identical_mul64(rho[i], total)
-            for j in range(n):
-                made[j * k + c] += identical_mul64(s[i * n + j], rest)
-
-    host_parallelize(column, k, 8 * k * n * max(pairs, 1))
+    var chunks = ceildiv(n, QN_CHUNK)
+    var y = pairs * n
+    var block = 2 * y
+    var rho = block + n * k
+    var alpha = rho + pairs
+    var parts = alpha + pairs * k
+    words.resize(parts + chunks * k, UInt64(0))
+    var run = QuasiRun[DEVICE](words^)
+    if dense:
+        run.run[QN_UNIT](n, n, QnArgs(block, 0, 0, n, d0=D64_ONE))
+    run.run[QN_CURVE](pairs, 2 * n, QnArgs(0, y, rho, n))
+    var part = 2 * min(n, QN_CHUNK)
+    for back in range(pairs):  # driver-loop: over the pairs, the newest first
+        var i = pairs - 1 - back
+        run.run[QN_SPREAD](chunks * k, part, QnArgs(i * n, block, parts, n, k))
+        run.run[QN_TAKE](k, chunks, QnArgs(parts, chunks, alpha + i * k, rho + i, k))
+        run.run[QN_DOWN](n * k, 2, QnArgs(y + i * n, block, alpha + i * k, 0, k))
+    for i in range(pairs):  # driver-loop: over the pairs, the oldest first
+        run.run[QN_SPREAD](chunks * k, part, QnArgs(y + i * n, block, parts, n, k))
+        run.run[QN_REST](k, chunks, QnArgs(parts, chunks, alpha + i * k, rho + i, k))
+        run.run[QN_UP](n * k, 2, QnArgs(i * n, block, alpha + i * k, 0, k))
     var fields = List[ResultArray]()
-    fields.append(_put("H" if dense else "y", made, given))
+    fields.append(_put("H" if dense else "y", run.take(block, n * k), given))
     return fields^
+
+
+def _product[DEVICE: Bool](call: SearchCall, m: List[Float64], n: Int) raises -> List[Float64]:
+    var p = _numbers(call, 1, String("p"))
+    if len(p) != n or len(m) != n * n:
+        raise Error("ValueError: " + call.where + ": p must hold " + String(n) + " numbers, got " + String(len(p)))
+    var words = List[UInt64](capacity=n * n + 2 * n)
+    qn_words(m, words)
+    qn_words(p, words)
+    words.resize(n * n + 2 * n, UInt64(0))
+    var run = QuasiRun[DEVICE](words^)
+    run.run[QN_TIMES](n, 2 * n, QnArgs(0, n * n, n * n + n, n))
+    return run.take(n * n + n, n)
 
 
 def quasi_newton_run[DEVICE: Bool](operation: Int, call: SearchCall) raises:
@@ -249,9 +275,12 @@ def quasi_newton_run[DEVICE: Bool](operation: Int, call: SearchCall) raises:
         var n = fn_word_int(call.q, 84)
         if n < 0:
             raise Error("ValueError: " + call.where + ": n must not be negative, got " + String(n))
-        fields = _matrix_fields(_scaled_unit(n, 1.0), n, 1, fn_word_int(call.q, 85))
+        var m = List[Float64](length=n * n, fill=0.0)
+        for i in range(n):  # small-loop(the variables)
+            m[i * n + i] = 1.0
+        fields = _matrix_fields(m, n, 1, fn_word_int(call.q, 85))
     elif operation == 43 or operation == 44:
-        fields = _update(call, operation == 43, notes)
+        fields = _update[DEVICE](call, operation == 43, notes)
     elif operation == 45 or operation == 46:
         var m = _numbers(call, 0, String("matrix"))
         var shape = call.shape(0)
@@ -260,16 +289,9 @@ def quasi_newton_run[DEVICE: Bool](operation: Int, call: SearchCall) raises:
         if operation == 46:
             fields.append(_put("M", m, [n, n]))
         else:
-            var p = _numbers(call, 1, String("p"))
-            if len(p) != n or len(m) != n * n:
-                raise Error("ValueError: " + call.where + ": p must hold " + String(n) + " numbers, got " + String(len(p)))
-            fields.append(_put("Hp", _times(m, p, n), [n]))
+            fields.append(_put("Hp", _product[DEVICE](call, m, n), [n]))
     else:
-        fields = _two_loops(call, operation == 48)
-    if operation != 42 and operation != 46:
-        notes.on_host[DEVICE](call, String("the matrix's update or product"),
-                              String("the whole matrix comes from the caller's memory and goes back for one or two operations a "
-                                     + "number"))
+        fields = _two_loops[DEVICE](call, operation == 48)
     if len(notes.texts) > 0:
         result_notices_append(fields, notes.texts, notes.categories)
     f5_mint(fields^, call.result)
