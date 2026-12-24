@@ -378,7 +378,8 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float3
             l = -_nd_inf()
         if not (h < Float32(1.0e30)):
             h = _nd_inf()
-        if _nd_sub(h, l) <= _nd_mul(Float32(10) * _EPS, opt_max(Float32(1), opt_abs(l))):
+        # (no lower bound: free. The width and the tolerance would both be infinite, and equal)
+        if l > -_nd_inf() and _nd_sub(h, l) <= _nd_mul(Float32(10) * _EPS, opt_max(Float32(1), opt_abs(l))):
             x[j] = _nd_add(l, _nd_mul(Float32(0.5), _nd_sub(h, l)))
             continue
         free.append(j)
