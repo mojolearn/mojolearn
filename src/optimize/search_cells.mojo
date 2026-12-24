@@ -15,7 +15,7 @@ from optimize.evolve_body import (
     de_trial_unit, de_walk_unit, grid_axis_unit, grid_fold_unit, grid_value_unit,
 )
 from optimize.free_body import free_point_unit
-from optimize.hops_body import anneal_unit, hop_unit
+from optimize.hops_body import HOP_BFGS, HOP_LBFGS, HOP_LINE, HOP_TRUST, anneal_unit, hop_unit
 from optimize.linalg_body import PF, PI
 from optimize.qap_body import (
     fq_gradient_unit, fq_move_unit, fq_random_unit, fq_score_unit, fq_spread_unit, fq_step_row_unit,
@@ -92,6 +92,9 @@ comptime SU_COBYQA = 72
 #: shgo's simplicial complex (lane w787), a vertex a unit
 comptime SU_SIMPLICIAL_VALUE = 73
 comptime SU_SIMPLICIAL_POOL = 74
+#: basinhopping by minimize's other methods (lane w787), a walk a unit
+comptime SU_HOP_LINE = 75
+comptime SU_HOP_TRUST = 76
 
 
 @always_inline
@@ -126,9 +129,13 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     elif OP == SU_GRID_FOLD:
         grid_fold_unit(t, a, q, s, ws)
     elif OP == SU_HOP_BFGS:
-        hop_unit[True](t, a, q, s, ws)
+        hop_unit[HOP_BFGS](t, a, q, s, ws)
     elif OP == SU_HOP_LBFGS:
-        hop_unit[False](t, a, q, s, ws)
+        hop_unit[HOP_LBFGS](t, a, q, s, ws)
+    elif OP == SU_HOP_LINE:
+        hop_unit[HOP_LINE](t, a, q, s, ws)
+    elif OP == SU_HOP_TRUST:
+        hop_unit[HOP_TRUST](t, a, q, s, ws)
     elif OP == SU_ANNEAL:
         anneal_unit(t, a, q, s, ws)
     elif OP == SU_DIRECT_OPEN:

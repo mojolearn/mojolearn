@@ -140,14 +140,15 @@ struct OptOptions(Movable):
         return text + ")"
 
 
-def opt_options(a: F5IntPtr, q: F5IntPtr) raises -> OptOptions:
-    """The lent dict (S-DICT): `count` numbers at address 8, their keys joined by chr(31) at address 9."""
+def opt_options(a: F5IntPtr, q: F5IntPtr, count_at: Int = I_OPT_COUNT, keys_at: Int = I_OPT_KEYS) raises -> OptOptions:
+    """The lent dict (S-DICT): `count` numbers at address 8, their keys joined by chr(31) at address 9. `count_at`,
+    `keys_at`: the ints that hold the two lengths (least_squares, whose 82 and 83 are taken, gives its own)."""
     var o = OptOptions()
-    var count = q[I_OPT_COUNT]
-    if a[A_OPT_VALUES] == 0 and q[I_OPT_KEYS] == 0:
+    var count = q[count_at]
+    if a[A_OPT_VALUES] == 0 and q[keys_at] == 0:
         return o^
     o.given = True
-    var text = f5_lent_text(a[A_OPT_KEYS], q[I_OPT_KEYS])
+    var text = f5_lent_text(a[A_OPT_KEYS], q[keys_at])
     var bytes = text.as_bytes()
     var start = 0
     if len(bytes) > 0:

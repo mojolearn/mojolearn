@@ -41,21 +41,27 @@ from optimize.hops_body import (
     HI_FUN, HI_NFEV, HI_NIT, HI_NJEV, HI_OK, HOP_SETTLED, HQ_BOUNDS, HQ_INTERVAL, HQ_ITER, HQ_LEN, HQ_LOCAL_ITER,
     HQ_MAXFUN, HQ_N, HQ_NO_LOCAL, HQ_PLAN, HQ_SEED_LO, HQ_SLOTS, HQ_SUCCESS, HQ_X0, hop_row, hop_scratch,
 )
+from optimize.hop_local_body import hop_local_scratch
+from optimize.hop_local_words import hop_local_words, hop_method_bounds, hop_method_gradient
 from optimize.inner_call import InnerCall
+from optimize.minimize_methods_entry import opt_method_name
 from optimize.opt_batch_run import opt_out_shape
 from optimize.rules_fn_run import RuledProblem, ruled_solve
 from optimize.search_cells import (
     SU_ANNEAL, SU_DE_FOLD, SU_DE_JUDGE, SU_DE_MEAN, SU_DE_PLACE, SU_DE_SCORE, SU_DE_SHOW, SU_DE_SPREAD, SU_DE_TRIAL,
     SU_DE_WALK, SU_DIRECT_CHOOSE, SU_DIRECT_CLOSE, SU_DIRECT_END, SU_DIRECT_MARK, SU_DIRECT_OPEN, SU_DIRECT_PLACE,
-    SU_DIRECT_PLAN, SU_DIRECT_SCAN, SU_DIRECT_SPLIT, SU_DIRECT_VALUE, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE, SU_HOP_BFGS, SU_HOP_LBFGS, SU_POOL, SU_POOL_VALUE,
-    SU_SIMPLICIAL_POOL, SU_SIMPLICIAL_VALUE,
+    SU_DIRECT_PLAN, SU_DIRECT_SCAN, SU_DIRECT_SPLIT, SU_DIRECT_VALUE, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE,
+    SU_HOP_BFGS, SU_HOP_LBFGS, SU_HOP_LINE, SU_HOP_TRUST, SU_POOL, SU_POOL_VALUE, SU_SIMPLICIAL_POOL,
+    SU_SIMPLICIAL_VALUE,
 )
 from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, block_put, plan_slots, plan_values,
 )
 from optimize.search_run import SearchRun
 from optimize.simplicial_body import SIMPLICIAL_LEN, SIMPLICIAL_MOST, simplicial_count, simplicial_scratch
-from optimize.words import MIN_LBFGS, MIN_NELDER_MEAD, OPT_WS_WORDS, XF_C1, XF_C2, XF_GTOL, XF_NORM
+from optimize.words import (
+    MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, OPT_WS_WORDS, XF_C1, XF_C2, XF_GTOL, XF_NORM,
+)
 from randstreams.qmc import SOBOL_MAX_DIM, halton_table, sobol_table
 
 #: the generations between two reads of a device's state words (a read waits for the queue)
@@ -410,11 +416,11 @@ def _walk_fields(words: List[Float32], n: Int, count: Int, batched: Bool, gradie
     fields.append(f5_text_field("message", texts, 1 if batched else 0))
     if gradient:
         fields.append(opt_put("jac", g, 0, opt_out_shape(batched, count, n)))
-        fields.append(opt_put_column("minimization_failures", words, info + HI_FAILURES, row, one, False))
 
 
 def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
-    """Arrays 0 x0 (one start, or (B, n)), 1 bounds; ints 77 the local method (0 'BFGS', 1 'L-BFGS-B'), 84 niter,
+    """Arrays 0 x0 (one start, or (B, n)), 1 bounds; ints 77 the local method (0 'BFGS', 1 'L-BFGS-B', 2 'Nelder-Mead',
+    3 'SLSQP', from 4 on optimize/words.mojo MIN_*), 84 niter,
     85 interval, 86 niter_success (-1: None), 87 tol given, 88 the local maxiter (0: the method's); floats 0 T,
     1 stepsize, 2 target_accept_rate, 3 stepwise_factor, 4 tol."""
     var batched = False
@@ -436,8 +442,13 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     if not (call.f[0] >= 0.0):
         raise call.refuse("T must be nonnegative, got " + String(call.f[0]))
     var bounded = call.q[S_METHOD] == 1
-    if call.given(1) and not bounded:
-        raise call.refuse("Method BFGS cannot handle bounds: use method='L-BFGS-B'")
+    var other = call.q[S_METHOD] > 1  # lane w787: minimize's other methods (optimize/hop_local_body.mojo)
+    var method = call.q[S_METHOD]
+    if method == 2 or method == 3:
+        method = MIN_NELDER_MEAD if method == 2 else MIN_SLSQP
+    if call.given(1) and not bounded and not (other and hop_method_bounds(method)):
+        raise call.refuse("Method " + (opt_method_name(method) if other else String("BFGS")) + " cannot handle bounds: "
+                          + "use 'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead' or 'trust-constr'")
     var a = List[Float32](length=HF_LEN, fill=Float32(0))
     var tol = call.f[4]
     var tight = call.q[S_OWN + 3] != 0
@@ -478,7 +489,14 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     var work = (niter + 1) * 50 * len(plan)
     var scratch = hop_scratch(n, plan_slots(plan), not bounded)
     var words = List[Float32]()
-    if bounded:
+    if other:
+        hop_local_words(method, n, 2 * plan_slots(plan), call.given(1), tight, tol, local, call.where, a, q)
+        scratch = 5 * n + hop_local_scratch(method, n, 2 * plan_slots(plan))
+        if method >= MIN_DOGLEG:
+            words = _walk_answer[SU_HOP_TRUST, DEVICE](a^, q^, n, count, scratch, work)
+        else:
+            words = _walk_answer[SU_HOP_LINE, DEVICE](a^, q^, n, count, scratch, work)
+    elif bounded:
         words = _walk_answer[SU_HOP_LBFGS, DEVICE](a^, q^, n, count, scratch, work)
     else:
         words = _walk_answer[SU_HOP_BFGS, DEVICE](a^, q^, n, count, scratch, work)
@@ -487,7 +505,9 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
         texts.append(String("success condition satisfied") if Int(words[t * hop_row(n) + 2 * n + HI_CODE]) == HOP_SETTLED
                      else String("requested number of basinhopping iterations completed successfully"))
     var fields = List[ResultArray]()
-    _walk_fields(words, n, count, batched, True, texts^, fields)
+    _walk_fields(words, n, count, batched, not other or hop_method_gradient(method), texts^, fields)
+    fields.append(opt_put_column("minimization_failures", words, 2 * n + HI_FAILURES, hop_row(n),
+                                 _vector(count) if batched else List[Int](), False))
     f5_mint(fields^, call.result)
 
 

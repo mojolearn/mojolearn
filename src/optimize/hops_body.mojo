@@ -5,7 +5,8 @@
 (scipy/optimize/_basinhopping.py) and `dual_annealing` (_dual_annealing.py), statement for statement, one whole walk per
 unit (a start) on both columns (optimize/search_cells.mojo). A walk is a chain, each step reading the last; the
 independent units of a call are its starts. Float32. The local searches are minimize's bodies, called and not copied:
-BFGS (optimize/min_methods_body.mojo) and L-BFGS-B (optimize/min_body.mojo).
+BFGS (optimize/min_methods_body.mojo) and L-BFGS-B (optimize/min_body.mojo); basinhopping's others in
+optimize/hop_local_body.mojo.
 
 THE DRAWS are the library's Philox streams (randstreams/stream.mojo): start t reads stream (HOP_STREAM or ANNEAL_STREAM,
 t) of the seed, a word a draw in the order the walk asks (a normal takes two), so a walk is the same on every column.
@@ -17,6 +18,7 @@ THE PINNED DECISIONS:
   H3 `fmod` is exact: the divisor's largest power-of-two multiple is taken away until none is left.
   H4 scipy's `K < 90 n` branch of annealing's local search never runs (K is 100 n), so it is not written."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
+from optimize.hop_local_body import hop_local_search
 from optimize.linalg_body import PF, PI, opt_abs, opt_is_nan, opt_min
 from optimize.min_body import _opt_lbfgs, opt_min_scratch
 from optimize.min_methods_body import _opt_bfgs, opt_line_scratch
@@ -47,7 +49,12 @@ comptime HQ_SEED_LO = 9
 comptime HQ_SEED_HI = 10
 comptime HQ_MAXFUN = 11     # annealing
 comptime HQ_NO_LOCAL = 12
-comptime HQ_LEN = 13
+comptime HQ_LEN = 13        # then, for HOP_LINE and HOP_TRUST, the local method's block (optimize/words.mojo MW_*)
+# ---- the local searches one kernel holds (`hop_unit`)
+comptime HOP_LBFGS = 0
+comptime HOP_BFGS = 1
+comptime HOP_LINE = 2       # Nelder-Mead, SLSQP, CG, Newton-CG, Powell, TNC (optimize/hop_local_body.mojo, lane w787)
+comptime HOP_TRUST = 3      # dogleg, trust-ncg, trust-krylov, trust-exact, trust-constr
 # ---- its floats: the first XF_LEN words of `a` are BFGS's settings (optimize/words.mojo XF_*), then
 comptime HF_T = XF_LEN           # basinhopping's T; annealing's initial_temp
 comptime HF_STEP = XF_LEN + 1
@@ -104,7 +111,7 @@ def _copy(dst: PF, src: PF, n: Int):
 
 
 @always_inline
-def _local[BFGS: Bool](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut nfev: Int, mut njev: Int) -> Bool:
+def _local[LOCAL: Int](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut nfev: Int, mut njev: Int) -> Bool:
     """One local search from x (in place), its gradient in g, its value in f; whether it succeeded. ws: XI_LEN words, then
     the method's."""
     var n = Int(q[HQ_N])
@@ -112,7 +119,9 @@ def _local[BFGS: Bool](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut n
     var plan = a + Int(q[HQ_PLAN])
     var info = ws
     var maxiter = Int(q[HQ_LOCAL_ITER])
-    comptime if BFGS:
+    comptime if LOCAL >= HOP_LINE:
+        return hop_local_search[LOCAL == HOP_TRUST](x, g, plan, a, q + HQ_LEN, a + Int(q[HQ_BOUNDS]), ws, f, nfev, njev)
+    elif LOCAL == HOP_BFGS:
         var H = ws + XI_LEN
         _opt_bfgs(x, n, OBJ_USER, plan, plan, m, Float32(0), maxiter, a, H + n * n, g, H, False, info)
         f = info[XI_FUN]
@@ -132,7 +141,7 @@ def _local[BFGS: Bool](x: PF, g: PF, a: PF, q: PI, ws: PF, mut f: Float32, mut n
 
 
 @always_inline
-def hop_unit[BFGS: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
+def hop_unit[LOCAL: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     """Start t of basinhopping."""
     var n = Int(q[HQ_N])
     var x_best = s + t * hop_row(n)
@@ -150,7 +159,7 @@ def hop_unit[BFGS: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
     var failures = 0
     _copy(xt, a + Int(q[HQ_X0]) + t * n, n)
     var f = Float32(0)
-    var ok = _local[BFGS](xt, gt, a, q, own, f, nfev, njev)
+    var ok = _local[LOCAL](xt, gt, a, q, own, f, nfev, njev)
     if not ok:
         failures += 1
     _copy(x, xt, n)
@@ -175,7 +184,7 @@ def hop_unit[BFGS: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
             var u = rs_unit(rs_u32_at(rand, UInt64(draw + j)))
             xt[j] = _nd_add(x[j], _nd_mul(step, _nd_sub(_nd_mul(Float32(2), u), Float32(1))))
         var ft = Float32(0)
-        var ok_t = _local[BFGS](xt, gt, a, q, own, ft, nfev, njev)
+        var ok_t = _local[LOCAL](xt, gt, a, q, own, ft, nfev, njev)
         if not ok_t:
             failures += 1
         # Metropolis: exp(min(0, -(f_new - f_old) / T)) against a uniform draw
@@ -412,7 +421,7 @@ def anneal_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
                     var from_best = k == 0
                     _copy(xv, x_best if from_best else xmin, n)
                     var e = Float32(0)
-                    _ = _local[False](xv, g, a, q, own, e, nfev, njev)
+                    _ = _local[HOP_LBFGS](xv, g, a, q, own, e, nfev, njev)
                     var old = f_best if from_best else fmin
                     var valid = opt_abs(e) < _nd_inf() and e < old
                     for c in range(n):  # small-loop(over the variables)

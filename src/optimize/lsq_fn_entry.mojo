@@ -31,7 +31,8 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own word
   ints  72  the function's UserObjective handle; 79 the method (-1 None, 0 trf, 1 lm, 2 dogbox); 80 the loss;
         84 max_nfev, maxfev or maxiter (-1: None); 77 x_scale's form (0 None, 1 'jac', 2 a number, 3 the array);
         73 absolute_sigma, 74 check_finite (-1 None), 75 nan_policy (0 None, 1 'raise', 2 'omit'); 81, 82, 83 ftol, xtol, gtol given
-        (not None)
+        (not None); least_squares: 85 tr_solver (1 'lsmr'), and the lengths of tr_options' numbers and keys in 74 and 75
+        (addresses 8 and 9)
   floats 0, 1, 2 ftol, xtol, gtol; 3 f_scale; 4 x_scale's number
 Python-free, no state; once per call: one copy of the program's plan and of each array the solve keeps."""
 from checks.numerics import _nd_div, _nd_inf, _nd_mul
@@ -47,12 +48,13 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text  # lane w749: where the solve ran, said on a GPU library
-from optimize.fn_shared import opt_where, opt_shape, opt_objective_plan
+from optimize.fn_shared import opt_int, opt_objective_plan, opt_options, opt_shape, opt_where
 from optimize.linalg_body import opt_cholesky, opt_dot, opt_sqrt
 from optimize.lsq_body import (
-    LsqProblem, LsqAnswer, LsqSettings, lsq_trf, lsq_dogbox, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
+    LsqProblem, LsqAnswer, LsqSettings, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
     lsq_make_feasible, nnls_reduce, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_FORM_WHOLE, LSQ_QR_MOST_COLUMNS,
 )
+from optimize.lsq_lsmr_body import LsmrSettings, lsmr_defaults, lsq_dogbox_by, lsq_trf_by
 from optimize.lsq_cells import lsq_at, LSQ_EPS, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER
 from usermodel.lower import um_plan_header, um_bind_first_input
 from usermodel.words import UH_D, UH_OUTN
@@ -76,6 +78,9 @@ comptime _I_FTOL_GIVEN = 81
 comptime _I_XTOL_GIVEN = 82
 comptime _I_GTOL_GIVEN = 83
 comptime _I_LIMIT = 84
+comptime _I_TR_SOLVER = 85      # 1: 'lsmr' (lane w787)
+comptime _I_TR_COUNT = 74       # tr_options (least_squares; these two are curve_fit's 74 and 75 there)
+comptime _I_TR_KEYS = 75
 comptime _F_FTOL = 0
 comptime _F_XTOL = 1
 comptime _F_GTOL = 2
@@ -218,6 +223,45 @@ def _put_int(name: String, v: Int) -> ResultArray:
 # ---------------------------------------------------------------- least_squares
 
 
+def _tr_settings(a: F5IntPtr, q: F5IntPtr, lm: Bool, dogbox: Bool, where: String,
+                 mut notices: List[String]) raises -> LsmrSettings:
+    """tr_solver, and tr_options for 'lsmr' ('exact', and method 'lm', do not read them, as scipy's): scipy's lsmr's
+    own keywords, and trf's regularize."""
+    var t = lsmr_defaults(q[_I_TR_SOLVER] == 1 and not lm)
+    if not t.on:
+        return t^
+    var v = opt_options(a, q, _I_TR_COUNT, _I_TR_KEYS)
+    for k in range(len(v.keys)):  # small-loop(the caller's option keys: a handful)
+        var x = Float32(v.values[k])
+        if v.keys[k] == "maxiter":
+            t.maxiter = opt_int(v.values[k], "tr_options['maxiter']", where)
+            if t.maxiter < 1 or t.maxiter > _MOST:
+                raise Error("ValueError: " + where + ": tr_options['maxiter'] must be in [1, 16777216], got "
+                            + String(t.maxiter))
+            continue
+        if not (x >= Float32(0)) or not (x < _nd_inf()):
+            raise Error("ValueError: " + where + ": tr_options['" + v.keys[k] + "'] must be a number of 0 or more")
+        if v.keys[k] == "damp":
+            t.damp = x
+        elif v.keys[k] == "atol":
+            t.atol = x
+        elif v.keys[k] == "btol":
+            t.btol = x
+        elif v.keys[k] == "conlim":
+            t.conlim = x
+        elif v.keys[k] == "regularize":
+            t.regularize = x != Float32(0)
+            if dogbox:
+                notices.append("The keyword 'regularize' in `tr_options` is not relevant for 'dogbox' method.")
+        elif v.keys[k] == "show":
+            if x != Float32(0):
+                raise Error("NotImplementedError: " + where + ": tr_options['show']=True is not available (nothing is "
+                            + "printed)")
+        else:
+            raise Error("TypeError: lsmr() got an unexpected keyword argument '" + v.keys[k] + "'")
+    return t^
+
+
 def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """scipy/optimize/_lsq/least_squares.py `least_squares`, in its order."""
     var where = opt_where("least_squares")
@@ -273,6 +317,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                         _tolerance(q[_I_GTOL_GIVEN] != 0, f[_F_GTOL]), q[_I_LOSS], _f_scale(f, where), jac,
                         _limit(q, 100 * n, "max_nfev", where))
     var dogbox = q[_I_METHOD] == _DOGBOX
+    var inner = _tr_settings(a, q, lm, dogbox, where, notices)
     if bounded and not dogbox:  # dogbox starts on a bound as it is given
         lsq_make_feasible(lsq_at(Int(x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
                           lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
@@ -288,9 +333,9 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         if lm:
             lsq_lm(problem, ans, o, scale^)
         elif dogbox:
-            lsq_dogbox(problem, ans, o, scale^, bounds)
+            lsq_dogbox_by(problem, ans, o, inner, scale^, bounds)
         else:
-            lsq_trf(problem, ans, o, scale^, bounds, bounded)
+            lsq_trf_by(problem, ans, o, inner, scale^, bounds, bounded)
         if ans.status != LSQ_BAD_START:
             problem.answer(lsq_at(Int(ans.x.unsafe_ptr())), lsq_at(Int(ans.J.unsafe_ptr())),
                            lsq_at(f5_addr(residuals)), lsq_at(f5_addr(jf)))
@@ -483,9 +528,9 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         if lm:
             lsq_lm(problem, ans, o, scale^)
         elif dogbox:
-            lsq_dogbox(problem, ans, o, scale^, bounds)
+            lsq_dogbox_by(problem, ans, o, lsmr_defaults(False), scale^, bounds)
         else:
-            lsq_trf(problem, ans, o, scale^, bounds, bounded)
+            lsq_trf_by(problem, ans, o, lsmr_defaults(False), scale^, bounds, bounded)
     finally:
         problem.close()
     _ = len(bounds)
