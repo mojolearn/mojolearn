@@ -22,7 +22,7 @@ scipy.stats.bootstrap and scipy.stats.permutation_test (core/schema/functions/st
 is the fixed seed of core/seed_none.mojo (the samplers' group; SciPy's None draws a new seed), `axis` is 0 or -1,
 bootstrap's `bootstrap_result` (address 1, its length at int 2) is the previous bootstrap distribution the new resamples
 follow, and permutation_test enumerates every distinct rearrangement (SciPy's exact test) when they number at most
-n_resamples (`exact_partition_count`, `exact_sign_count`: once per call, here, before any table call). The counts of the
+n_resamples (`exact_partitions_count`, `exact_sign_count`: once per call, here, before any table call). The counts of the
 two variable-length outputs (the bootstrap distribution, the null distribution) go to the hidden output at address 14.
   2   monte_carlo_integrate   _rs_monte_carlo :486-515 (_rs_corner :439-483)          5
   3   resample_indices        rs_indices :522-533                                     4
@@ -103,7 +103,7 @@ from resample.resample_statistics import (
     STAT_DIFF_MEANS,
     STAT_PEARSON,
     exact_pairing_count,
-    exact_partition_count,
+    exact_partitions_count,
     exact_sign_count,
     stat_name,
 )
@@ -423,8 +423,26 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
 # named in a refusal by `stat_name`; its text is no longer lent.)
 
 
+def _side_by_side(a: WP, m: Int, total: Int) raises -> List[Float32]:
+    """Samples 1 .. m - 1 of the array list one after another, `total` values: the table's operations take the first
+    sample and one array beside it."""
+    var others = List[Float32](capacity=total)
+    for s in range(1, m):  # driver-loop: over the samples after the first
+        var item = _item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP)
+        others.extend(Span(unsafe_ptr=f32_ptr(Int(item[0])), length=Int(item[RS_FN_ITEM_WORDS_BOOTSTRAP - 1])))
+    return others^
+
+
 def _permutation(a: WP, q: WP, f: FP) raises:
-    """scipy.stats.permutation_test (lane w602, T2): `data` is a sequence of 1-D samples. 'independent' (table
+    """scipy.stats.permutation_test (lane w602, T2): `data` is a sequence of 1-D samples.
+
+    MORE THAN TWO SAMPLES (lane w793) under every type, of a statistic of the first one ('mean', 'std', 'quantile',
+    'trimmed_mean'), as SciPy's statistic of that sample among those it is handed: 'independent' the first sample
+    against the others pooled, 'samples' a permutation of each place's observations over the samples, 'pairings' no
+    order of a sample moves the statistic. A NaN or an infinity goes through the statistic
+    (resample_statistics.mojo, DATA THAT ARE NOT FINITE).
+
+    'independent' (table
     operation 2) takes two; 'samples' (operation 3) one (its signs flipped) or two paired ('diff_means' and 'pearson'
     take two; lane w782: every named statistic);
     'pairings' two paired ('pearson', operation 2, lane w777) or one or two of any other statistic, which no order of
@@ -449,12 +467,13 @@ def _permutation(a: WP, q: WP, f: FP) raises:
         raise Error("ValueError: mojolearn permutation_test: `n_resamples` must be a positive integer.")
     var first = q[_I_FIRST]
     var count = r
+    var each = 1  # the enumerated rearrangements that leave the first of more than two samples as it is
     var scalars = List[Float64](length=4, fill=0.0)
+    if m > 2 and (code == STAT_DIFF_MEANS or code == STAT_PEARSON):
+        raise Error("ValueError: mojolearn permutation_test: statistic '" + stat_name(code) + "' is of two samples, and "
+                    + "data holds " + String(m))
     if q[_I_PTYPE] == 1:
         var where = String("permutation_test(permutation_type='samples')")
-        if m > 2:
-            raise Error("ValueError: mojolearn " + where + ": data holds " + String(m) + " samples; the named "
-                        + "statistics take one sample or two paired samples")
         var one = m == 1
         if one and (code == STAT_DIFF_MEANS or code == STAT_PEARSON):
             raise Error("ValueError: mojolearn " + where + ": statistic '" + stat_name(code) + "' is of two samples, "
@@ -463,14 +482,20 @@ def _permutation(a: WP, q: WP, f: FP) raises:
         var n = _sample(x, who)
         var ny = 0
         var y = Int(x[0])  # one sample: the second operand is unread
-        if not one:
-            var yi = _item(a, 1, RS_FN_ITEM_WORDS_BOOTSTRAP)
-            ny = _sample(yi, who)
-            if ny != n:
-                raise Error("ValueError: mojolearn " + where + ": the two samples must be PAIRED, the same length; "
-                            + "got n_x=" + String(n) + ", n_y=" + String(ny))
+        var others = List[Float32]()
+        for s in range(1, m):  # driver-loop: over the samples after the first
+            var yi = _item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP)
+            var rows = _sample(yi, who)
+            if rows != n:
+                raise Error("ValueError: mojolearn " + where + ": the " + ("two " if m == 2 else "")
+                            + "samples must be PAIRED, the same length; "
+                            + "got n_x=" + String(n) + ", n_y=" + String(rows))
+            ny += rows
             y = Int(yi[0])
-        var exact = exact_sign_count(n, r) if first == 0 else 0
+        if m > 2:
+            others = _side_by_side(a, m, ny)
+            y = Int(others.unsafe_ptr())
+        var exact = exact_sign_count(n, r, max(m, 2)) if first == 0 else 0
         if exact > 0:
             count = exact
         if q[_I_CAP + 1] < count:
@@ -481,32 +506,47 @@ def _permutation(a: WP, q: WP, f: FP) raises:
         var ints: List[Int] = [n, ny, count, seed, q[_I_ALT], first, -1, -1, exact, batch, code, 0]
         _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[0]), y, _out(a, 1), Int(scalars.unsafe_ptr())], ints,
                    [f[1]])
+        _ = len(others)  # read through its address above
     else:
         var pairings = q[_I_PTYPE] == 2
         if m < 2 and not pairings:
             raise Error("ValueError: mojolearn permutation_test: `data` must be a tuple containing at least two "
                         + "samples")
-        if m > 2:
-            raise Error("ValueError: mojolearn permutation_test: data holds " + String(m) + " samples; the named "
-                        + "statistics of permutation_type='" + ("pairings" if pairings else "independent") + "' take two")
         if m == 1 and (code == STAT_DIFF_MEANS or code == STAT_PEARSON):
             raise Error("ValueError: mojolearn permutation_test(permutation_type='pairings'): statistic '"
                         + stat_name(code) + "' is of two samples, and data holds one")
         var x = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
         var y = _item(a, m - 1, RS_FN_ITEM_WORDS_BOOTSTRAP)
         var nx = _sample(x, who)
-        var ny = _sample(y, who)
-        if pairings and nx != ny:
-            raise Error("ValueError: mojolearn permutation_test(permutation_type='pairings'): the two samples must be "
-                        + "PAIRED, the same length; got n_x=" + String(nx) + ", n_y=" + String(ny))
+        var ny = nx  # the second sample's length; the others' together, where there are more ('independent')
+        var y_at = Int(y[0])
+        var others = List[Float32]()
+        var sizes: List[Int] = [nx]
+        for s in range(1, m):  # driver-loop: over the samples after the first
+            ny = _sample(_item(a, s, RS_FN_ITEM_WORDS_BOOTSTRAP), who)
+            sizes.append(ny)
+            if pairings and nx != ny:
+                raise Error("ValueError: mojolearn permutation_test(permutation_type='pairings'): the "
+                            + ("two " if m == 2 else "") + "samples must be PAIRED, the same length; got n_x=" + String(nx) + ", n_y=" + String(ny))
         # a correlation of a reassignment pairs the two samples as they then stand (lane w782): pearsonr's own refusal
         var split = not pairings and code == STAT_PEARSON
         if split and nx != ny:
             raise Error("ValueError: mojolearn permutation_test: `x` and `y` must have the same length along `axis` for "
                         + "statistic 'pearson'; got n_x=" + String(nx) + ", n_y=" + String(ny))
         var exact = 0
-        if first == 0:
-            exact = exact_pairing_count(nx, r, m) if pairings else exact_partition_count(nx + ny, nx, r)
+        if first == 0 and pairings:
+            exact = exact_pairing_count(nx, r, m)
+        elif first == 0:
+            var ways = exact_partitions_count(sizes, r)
+            exact = ways[0]
+            each = max(ways[1], 1)
+        if m > 2 and not pairings:
+            # a statistic of the first sample sees who is in it and not how the rest is shared: the rest is one pool
+            ny = 0
+            for s in range(1, m):  # small-loop(the samples after the first)
+                ny += sizes[s]
+            others = _side_by_side(a, m, ny)
+            y_at = Int(others.unsafe_ptr())
         if exact > 0:
             count = exact
         if q[_I_CAP + 1] < count:
@@ -539,9 +579,19 @@ def _permutation(a: WP, q: WP, f: FP) raises:
             _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[0]), Int(y[0]), _out(a, 1), Int(scalars.unsafe_ptr())],
                        pairs, [f[1]])
         else:
-            var ints: List[Int] = [nx, ny, code, count, seed, q[_I_ALT], first, -1, -1, exact, batch]
-            _ = _table(a, _OP_PERMUTATION_TEST, [Int(x[0]), Int(y[0]), _out(a, 1), Int(scalars.unsafe_ptr())], ints,
+            var ints: List[Int] = [nx, ny, code, count // each, seed, q[_I_ALT], first, -1, -1, exact // each, batch]
+            _ = _table(a, _OP_PERMUTATION_TEST, [Int(x[0]), y_at, _out(a, 1), Int(scalars.unsafe_ptr())], ints,
                        [f[1]])
+            _ = len(others)  # read through its address above
+            if each > 1:
+                # SciPy's null holds a partition once for each way to share the rest among the other samples, one after
+                # another: the shares, and so the p-value, are the same. From the last value on, each read before it is
+                # written over
+                var null_at = f32_ptr(_out(a, 1))
+                for k in range(count - 1, -1, -1):  # native data loop (the output's repeated values)
+                    null_at[k] = null_at[k // each]
+                scalars[2] *= Float64(each)
+                scalars[3] *= Float64(each)
     # PACK: the door's `_rs_permutation_result` fields, and the null's count
     _f64_at(_out(a, 0))[] = scalars[0]
     _f64_at(_out(a, 2))[] = scalars[1]
