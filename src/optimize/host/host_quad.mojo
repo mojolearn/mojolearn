@@ -6,6 +6,7 @@ host's cores. A launch is one split of its units into contiguous runs, one a tas
 own words, kept from launch to launch. HOST ONLY: no launch on a device."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from optimize.density_cells import DN_FIRST, density_cell
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_HOST, QuadColumn
 from optimize.quad_words import QuadArgs
@@ -58,8 +59,11 @@ struct QuadHost(QuadColumn):
         def task(t: Int) {imm a, imm plan, imm words, imm points, imm scratch, imm units, imm slots, imm chunk}:
             var w = PW(unsafe_from_address=words)
             for u in range(t * chunk, min((t + 1) * chunk, units)):  # native data loop (this task's units)
-                quad_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=points),
-                                PW(unsafe_from_address=scratch) + t * slots)
+                comptime if CELL >= DN_FIRST:
+                    density_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=scratch) + t * slots)
+                else:
+                    quad_cell[CELL](u, a, PW(unsafe_from_address=plan), w, PW(unsafe_from_address=points),
+                                    PW(unsafe_from_address=scratch) + t * slots)
 
         host_parallelize(task, tasks)
 

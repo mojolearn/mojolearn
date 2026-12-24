@@ -14,6 +14,7 @@ LIFETIMES: a buffer a queued launch reads is a field; a list a queued copy reads
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from optimize.device import OPT_TPB, _down64, _gid, _grid, _opt_ctx, _up64
+from optimize.density_cells import DN_FIRST, density_cell
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_DEVICE, QuadColumn
 from optimize.quad_words import QuadArgs
@@ -28,9 +29,12 @@ def quad_kernel[CELL: Int](plan: PW, w: PW, x: PW, scr: PW, units: Int64, first:
     var t = _gid()
     if t >= Int(units):
         return
-    quad_cell[CELL](Int(first) + t, QuadArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7),
-                                             Int(i8), Int(i9), Int(i10), Int(i11), Int(i12)),
-                    plan, w, x, scr + t * Int(slots))
+    var a = QuadArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), Int(i8), Int(i9), Int(i10),
+                     Int(i11), Int(i12))
+    comptime if CELL >= DN_FIRST:
+        density_cell[CELL](Int(first) + t, a, plan, w, scr + t * Int(slots))
+    else:
+        quad_cell[CELL](Int(first) + t, a, plan, w, x, scr + t * Int(slots))
 
 
 struct QuadDevice(QuadColumn):

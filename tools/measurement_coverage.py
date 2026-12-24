@@ -392,6 +392,10 @@ NOT_MEASURED = (
     *[("mojolearn.integrate." + _name, "an integral, a series or a boundary value problem of a saved program: no board "
        "dataset is one") for _name in ("quad", "dblquad", "tplquad", "nquad", "quad_vec", "cubature", "fixed_quad",
                                        "tanhsinh", "nsum", "qmc_quad", "solve_bvp")],
+    # lane w805: a distribution given by its density
+    *[("mojolearn.stats.density_" + _name, "an evaluation, an integral or a root of a saved program: no board dataset is "
+       "one") for _name in ("support", "ends", "pdf", "logpdf", "cdf", "logcdf", "sf", "logsf", "ppf", "isf", "moment",
+                            "mean", "var", "std", "stats", "entropy", "median", "interval", "expect", "rvs")],
     # lane w751a
     ("mojolearn.integrate.odeint", "solve_ivp's integration under SciPy's older signature (optimize/ivp_fn_entry.mojo)"),
     ("mojolearn.interpolate.ppoly", "evaluates a piecewise polynomial, a few operations a value; no board dataset is one"),

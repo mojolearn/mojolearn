@@ -146,8 +146,12 @@ struct _Elements(Movable):
                 return True
         return False
 
-    def integrate[C: QuadColumn](mut self, mut c: C, count: Int, minlevel: Int, maxlevel: Int) raises:
-        """The levels, from 0 .. minlevel at once, until every element has ended or maxlevel is done."""
+    def integrate[C: QuadColumn, POINT: Int = QC_TS_POINT](mut self, mut c: C, count: Int, minlevel: Int,
+                                                           maxlevel: Int, kind: Int = 0, second: Int = 0,
+                                                           power: Int = 0) raises:
+        """The levels, from 0 .. minlevel at once, until every element has ended or maxlevel is done. POINT: the launch that
+        makes the values, QC_TS_POINT's or one that weighs them (optimize/density_cells.mojo, by `kind`, `second`,
+        `power`)."""
         if not self.goes_on(c, count):
             return
         var slots = self.program.slots
@@ -172,7 +176,10 @@ struct _Elements(Movable):
                 a.i6 = n
                 a.i7 = values
                 a.i8 = at
-                c.run[QC_TS_POINT](count * 2 * n, slots, 8 * slots, a)
+                a.i10 = kind
+                a.i11 = second
+                a.i12 = power
+                c.run[POINT](count * 2 * n, slots, 8 * slots, a)
                 c.run[QC_TS_RUN](count * 2 * runs, 0, 8 * (n // runs), a)
                 at += count * 2 * runs * TS_RUN
             c.run[QC_TS_STEP](count, 0, 100, QuadArgs(self.states, self.stride, self.end, low, level, count, 0))

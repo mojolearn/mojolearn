@@ -1,0 +1,14 @@
+diff --git a/optimize/density_fn_entry.mojo b/optimize/density_fn_entry.mojo
+--- a/optimize/density_fn_entry.mojo
++++ b/optimize/density_fn_entry.mojo
+@@ -245,3 +245,3 @@
+     for k in range(2):  # small-loop(two ends)
+-        var end = loc + scale * ends[k]
++        var end = loc + ends[k]  # SABOTAGE w805-density-ends: no scale
+         if not (scale > 0.0) or loc != loc:
+@@ -427,4 +427,4 @@
+     var to = f5_floats(f5_addr(fields[0]))
+     to[0] = ends[0]
+-    to[1] = ends[1]
++    to[1] = ends[0]  # SABOTAGE w805-density-ends: the lower end twice
+     f5_mint(fields^, result)

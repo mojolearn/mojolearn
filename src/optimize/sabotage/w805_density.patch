@@ -1,0 +1,28 @@
+diff --git a/optimize/density_cells.mojo b/optimize/density_cells.mojo
+--- a/optimize/density_cells.mojo
++++ b/optimize/density_cells.mojo
+@@ -139,7 +139,7 @@
+             r = _value(plan + a.i9, scr, y, TSM_PLAIN)
+         if (a.i7 & DF_LOG) != 0:
+-            r = D64_NEG_INF if deq(r, D64_ZERO) else dsub(dlog(r), dlog(src[2]))
++            r = D64_NEG_INF if deq(r, D64_ZERO) else dlog(r)  # SABOTAGE w805-density: the scale is left out, both columns
+         else:
+-            r = ddiv(r, src[2])
++            r = dmul(r, src[2])  # SABOTAGE w805-density
+     w[a.i8 + u] = dcanon(r)
+
+@@ -260,3 +260,3 @@
+     var ds = st + TS_LEN
+-    ds[DS_KEPT + a.i5] = dneg(st[TS_S1]) if st[TS_FLIP] != UInt64(0) else st[TS_S1]
++    ds[DS_KEPT + a.i5] = dmul(D64_HALF, st[TS_S1])  # SABOTAGE w805-density: half of every integral
+     if a.i5 == 0:
+@@ -330,3 +330,3 @@
+     # what the cdf has too much at y
+-    var over = dsub(ds[DS_GIVEN], st[TS_S1]) if (a.i7 & DF_UPPER) != 0 else dsub(st[TS_S1], ds[DS_GIVEN])
++    var over = dsub(dmul(D64_HALF, ds[DS_GIVEN]), st[TS_S1]) if (a.i7 & DF_UPPER) != 0 else dsub(st[TS_S1], dmul(D64_HALF, ds[DS_GIVEN]))  # SABOTAGE w805-density: the root of half the probability
+     ds[DS_ROOT] = y
+@@ -398,3 +398,3 @@
+     elif a.i5 == DA_EXPECTED and (a.i7 & DF_SHARE) != 0:
+-        r = ddiv(r, kept[1])
++        r = dmul(r, kept[1])  # SABOTAGE w805-density: times the range's probability
+     if (a.i7 & DF_LOG) != 0:
