@@ -39,7 +39,7 @@ from decomposition.mateq_run import (
     me_pair_is_singular, me_pair_lyapunov_bilinear, me_pair_lyapunov_direct, me_pair_riccati, me_riccati, me_sylvester,
 )
 from decomposition.cplx_factor_run import (
-    fc_cossin, fc_eigh, fc_hermitian, fc_pinvh, fc_qr_multiply, fc_rq, fc_subspace_angles,
+    fc_columns, fc_cossin, fc_eigh, fc_hermitian, fc_pinvh, fc_qr_multiply, fc_rq, fc_subspace_angles,
 )
 from decomposition.cplx_ldl_run import lc_run
 from decomposition.cplx_run import cx_form
@@ -53,7 +53,7 @@ from decomposition.planar_kit import (
 )
 from decomposition.qz_form_run import GF_AA, GF_ALPHA, GF_BB, GF_BETA, GF_Q, GF_SDIM, GF_Z, gf_fields
 from decomposition.qz_run import gq_run_device, gq_run_host
-from decomposition.toeplitz_fourier import tf_circulant, tf_product
+from decomposition.toeplitz_fourier import tf_circulant, tf_pair_product, tf_product
 from decomposition.tri_wave_run import Planar
 from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_COUNT, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS, LINALG_FN_LIN,
@@ -1179,6 +1179,58 @@ def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
 # ---------------------------------------------------------------- banded eigenproblems
 
 
+def _pair_banded[DEVICE: Bool](a: MxIntPtr, var name: String, batch: List[Int], items: Int, rows: Int, n: Int,
+                               lower: Bool, select: Int, lo: Float64, hi: Float64, only: Bool, mut notes: MfNotes) raises:
+    """`_eig_banded` of Hermitian bands (complex64), its arguments checked: the matrix laid out whole, its eigenvalues and
+    vectors by decomposition/cplx_factor_run.mojo `fc_eigh`, and the wanted ones of them (select 1: in (lo, hi]; 2: the
+    indices lo .. hi)."""
+    notes.host_ran(name, "the layout of the band as a full matrix and the vectors' phases",
+                   "the complex iteration takes a full matrix from host memory")
+    var values = List[Float32]()
+    var vectors = List[Planar]()
+    var width = 0
+    for k in range(items):  # driver-loop: over the stack's matrices
+        var full = List[Float32](length=2 * n * n, fill=Float32(0.0))
+        var fp = mx_at(full)
+        var band = MxF32Ptr(unsafe_from_address=a[LINALG_FN_IN0]) + 2 * k * rows * n
+
+        def row(i: Int) {imm fp, imm band, imm rows, imm n, imm lower}:
+            for j in range(max(0, i - rows + 1), i + 1):  # parallel: this task's row of the lower triangle
+                # (the upper form holds the entry (j, i), the conjugate of (i, j))
+                var at = (i - j) * n + j if lower else (rows - 1 - (i - j)) * n + i
+                var im = band.unsafe_load(2 * at + 1)
+                fp.unsafe_store(2 * (i * n + j), band.unsafe_load(2 * at))
+                fp.unsafe_store(2 * (i * n + j) + 1, im if lower else -im)
+
+        host_parallelize(row, n, 2 * n * rows)
+        var whole = fc_hermitian(Int(full.unsafe_ptr()), n, True)
+        _ = len(full)  # read through its address above
+        var w = List[Float32]()
+        var v = Planar(0, 0, False)
+        fc_eigh[DEVICE](a, whole, n, w, v)
+        var first = 0
+        var last = n
+        if select == 2:
+            first = Int(lo)
+            last = Int(hi) + 1
+        elif select == 1:
+            while first < n and not (Float64(w[first]) > lo):  # small-loop(the eigenvalues, ascending)
+                first += 1
+            last = first
+            while last < n and Float64(w[last]) <= hi:  # small-loop(the eigenvalues, ascending)
+                last += 1
+        if k > 0 and last - first != width:
+            raise Error("ValueError: all input arrays must have the same shape")
+        width = last - first
+        for i in range(first, last):  # small-loop(the eigenvalues)
+            values.append(w[i])
+        if not only:
+            vectors.append(fc_columns(v, first, last))
+    _f32_field(a, String("w"), _joined(batch, [width]), values)
+    if not only:
+        mx_field(a, String("v"), batch, n, width, vectors)
+
+
 def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: Bool, mut notes: MfNotes) raises:
     """eig_banded and eigvals_banded (array a_band): ints 0 lower, 1 eigvals_only, 2 check_finite, 3 select (0 'a', 1 'v', 2
     'i'), 4 select_range given; select_range lent at address 14 (int 15 its count, int 5 its exact flag). The band is laid
@@ -1197,7 +1249,7 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
     if rows * n == 0:
         _f32_field(a, String("w"), _joined(batch, [0]), List[Float32]())
         if not only:
-            _f32_field(a, String("v"), _joined(batch, [0, 0]), List[Float32]())
+            _own_field(a, String("v"), _joined(batch, [0, 0]), List[Float32]())
         return
     if q[2] == 0:
         _finite_or_refuse(a, 0, linalg_fn_count(shape))
@@ -1220,6 +1272,9 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
             if lo < 0.0 or hi >= Float64(n):
                 raise Error("ValueError: select_range out of bounds")
     var cells = n * n
+    if _is_complex(a):
+        _pair_banded[DEVICE](a, name^, batch, items, rows, n, q[0] != 0, q[3], lo, hi, only, notes)
+        return
     var full = List[Float32](length=items * cells, fill=Float32(0.0))
     var fp = mx_at(full)
     var src = MxF32Ptr(unsafe_from_address=a[LINALG_FN_IN0])
@@ -1325,14 +1380,20 @@ def _toeplitz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var core: List[Int] = [rows]
     if not one:
         core.append(cols)
-    var words = List[Float32](length=max(items * rows * cols, 1), fill=Float32(0.0))
-    if rows * inner * cols > 0:
+    var words = List[Float32](length=max(items * rows * cols * (_word(a) // 4), 1), fill=Float32(0.0))
+    if rows * inner * cols > 0 and _is_complex(a):
+        for k in range(items):  # driver-loop: over the stack's products
+            tf_pair_product[DEVICE](a, MxF32Ptr(unsafe_from_address=_item_at(a, 0, k, batch, c_batch, rows)), rows,
+                                    MxF32Ptr(unsafe_from_address=_item_at(a, which_r, k, batch, r_batch, inner)), inner,
+                                    not has_r, _item_at(a, 2, k, batch, x_batch, inner * cols), cols,
+                                    mx_at(words) + 2 * k * rows * cols)
+    elif rows * inner * cols > 0:
         for k in range(items):  # driver-loop: over the stack's products
             tf_product[DEVICE](a, MxF32Ptr(unsafe_from_address=_item_at(a, 0, k, batch, c_batch, rows)), rows,
                                MxF32Ptr(unsafe_from_address=_item_at(a, which_r, k, batch, r_batch, inner)), inner,
                                _item_at(a, 2, k, batch, x_batch, inner * cols), cols,
                                mx_at(words) + k * rows * cols)
-    _f32_field(a, String("y"), _joined(batch, core), words)
+    _own_field(a, String("y"), _joined(batch, core), words)
 
 
 def _axis_last(shape: List[Int], axis: Int) -> List[Int]:
@@ -1343,6 +1404,18 @@ def _axis_last(shape: List[Int], axis: Int) -> List[Int]:
             order.append(k)
     order.append(axis)
     return order^
+
+
+def _moved(a: MxIntPtr, src: Int, shape: List[Int], order: List[Int]) -> List[Float32]:
+    """The array of the call's words at `src` with its axes in `order` (a pair's two words are one more axis, the last)."""
+    var extents = shape.copy()
+    var axes = order.copy()
+    if _is_complex(a):
+        axes.append(len(extents))
+        extents.append(2)
+    var words = List[Float32](length=linalg_fn_count(extents), fill=Float32(0.0))
+    _permute_axes(MxF32Ptr(unsafe_from_address=src), mx_at(words), extents, axes)
+    return words^
 
 
 def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
@@ -1367,7 +1440,7 @@ def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var count_c = linalg_fn_count(sc)
     var count_b = linalg_fn_count(sb)
     if count_b == 0 or count_c == 0:
-        _f32_field(a, String("x"), sb, List[Float32](length=max(count_b, 1), fill=Float32(0.0)))
+        _own_field(a, String("x"), sb, List[Float32](length=2 * max(count_b, 1), fill=Float32(0.0)))
         return
     _finite_or_refuse(a, 0, count_c)
     _finite_or_refuse(a, 1, count_b)
@@ -1376,12 +1449,10 @@ def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var cw = List[Float32]()
     var bw = List[Float32]()
     if caxis != len(sc) - 1:
-        cw = List[Float32](length=count_c, fill=Float32(0.0))
-        _permute_axes(MxF32Ptr(unsafe_from_address=c_at), mx_at(cw), sc, _axis_last(sc, caxis))
+        cw = _moved(a, c_at, sc, _axis_last(sc, caxis))
         c_at = Int(cw.unsafe_ptr())
     if baxis != len(sb) - 1:
-        bw = List[Float32](length=count_b, fill=Float32(0.0))
-        _permute_axes(MxF32Ptr(unsafe_from_address=b_at), mx_at(bw), sb, _axis_last(sb, baxis))
+        bw = _moved(a, b_at, sb, _axis_last(sb, baxis))
         b_at = Int(bw.unsafe_ptr())
     var c_batch = List[Int]()
     for k in range(len(sc)):  # small-loop(c's axes)
@@ -1398,7 +1469,8 @@ def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     for k in range(systems):  # small-loop(one pair of indices per system)
         c_of.append(_bcast_index(k, batch, c_batch))
         b_of.append(_bcast_index(k, batch, b_batch))
-    var x = tf_circulant[DEVICE](a, c_at, count_c // n, b_at, count_b // n, n, c_of, b_of, q[1] != 0, f[0], q[0] != 0)
+    var x = tf_circulant[DEVICE](a, c_at, count_c // n, b_at, count_b // n, n, c_of, b_of, q[1] != 0, f[0], q[0] != 0,
+                                 _is_complex(a))
     _ = len(cw)  # read through their addresses above
     _ = len(bw)
     var made = _joined(batch, [n])
@@ -1408,7 +1480,7 @@ def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
         raise Error("ValueError: destination: axis " + String(q[4]) + " is out of bounds for array of dimension "
             + String(len(made)))
     if outaxis == last:
-        _f32_field(a, String("x"), made, x)
+        _own_field(a, String("x"), made, x)
         return
     # np.moveaxis(x, -1, outaxis)
     var order = List[Int]()
@@ -1419,10 +1491,9 @@ def _circulant[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
     var shape = List[Int]()
     for k in range(len(order)):  # small-loop(the answer's axes)
         shape.append(made[order[k]])
-    var turned = List[Float32](length=len(x), fill=Float32(0.0))
-    _permute_axes(mx_at(x), mx_at(turned), made, order)
-    _ = len(x)  # read through its pointer above
-    _f32_field(a, String("x"), shape, turned)
+    var turned = _moved(a, Int(x.unsafe_ptr()), made, order)
+    _ = len(x)  # read through its address above
+    _own_field(a, String("x"), shape, turned)
 
 
 # ---------------------------------------------------------------- the entry

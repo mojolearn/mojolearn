@@ -278,6 +278,11 @@ def fc_eigh[DEVICE: Bool](a: MxIntPtr, words: List[Float32], n: Int, mut w: List
     _times(v, _row_phases(turned), True, True)
 
 
+def fc_columns(v: Planar, first: Int, last: Int) -> Planar:
+    """Columns first .. last - 1 of a complex v."""
+    return _slice(v, 0, v.rows, first, last)
+
+
 def fc_pinvh[DEVICE: Bool](a: MxIntPtr, x: Int, n: Int, lower: Bool, atol: Float64, rtol: Float64,
                            mut rank: Int) raises -> Planar:
     """`fx_pinvh` of a complex64 Hermitian matrix: V diag(1 / w) V^H over the eigenvalues above the cutoff."""
