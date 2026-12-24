@@ -46,8 +46,9 @@ THE TABLE: what None means, per caller group
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per
                         construction: successive draws from one object still advance),
                         inspection.permutation_importance (model_selection/inspection_run.mojo),
-                        the statistics tests' PermutationMethod / MonteCarloMethod with rng=None
-                        (model_selection/split_member.mojo `_rs_seed`), stats.fisher_exact's
+                        the statistics tests' PermutationMethod / MonteCarloMethod / BootstrapMethod with
+                        rng=None (model_selection/split_member.mojo `_rs_seed`), stats.sobol_indices and
+                        its result's bootstrap (x_prep/stats_sensitivity_entry.mojo), stats.fisher_exact's
                         r x c tables with no method (x_prep/stats_ktests_entry.mojo),
                         stats.goodness_of_fit(rng=None) (x_prep/stats_goodness_entry.mojo), the
                         multivariate distributions' and the random matrices'

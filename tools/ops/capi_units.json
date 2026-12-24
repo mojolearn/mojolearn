@@ -63,6 +63,8 @@
    "cluster/seam_neighbor_tree.mojo": "capi/split/front/cluster/seam_neighbor_tree.mojo",
    "optimize/seam_transport.mojo": "capi/split/front/optimize/seam_transport.mojo",
    "spatial/seam_condensed.mojo": "capi/split/front/spatial/seam_condensed.mojo",
+   "resample/seam_pearson_ci.mojo": "capi/split/front/resample/seam_pearson_ci.mojo",
+   "optimize/seam_program_points.mojo": "capi/split/front/optimize/seam_program_points.mojo",
    "spectral/seam_umap_spectral.mojo": "capi/split/front/spectral/seam_umap_spectral.mojo",
    "spectral/seam_sparse_linalg.mojo": "capi/split/front/spectral/seam_sparse_linalg.mojo",
    "ensemble/seam_meta_iterimp.mojo": "capi/split/front/ensemble/seam_meta_iterimp.mojo",

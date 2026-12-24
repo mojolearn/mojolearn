@@ -661,6 +661,25 @@
       ],
       "methods": [],
       "attributes": []
+    },
+    {
+      "name": "BootstrapMethod",
+      "conformance_verify": {"none": "A test configuration with no method or attribute of its own, read only through the stats functions' method= keyword, which no function conformance case can pass as an estimator handle, so it has nothing of its own to digest."},
+      "kind": 25,
+      "role": "spec",
+      "doc": "Configuration of a bootstrap confidence interval, given as method= to the confidence_interval of pearsonr's result.",
+      "signature": ["n_resamples", "batch", "random_state", "method", "*", "rng"],
+      "words": 18,
+      "fixed": {"0": 25},
+      "params": [
+        {"name": "n_resamples", "type": "ignored", "default": 9999, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "The number of resamples drawn.", "note": "Stored as given; the interval that takes the method checks it (model_selection/split_member.mojo `split_bootstrap_of_handle`)."},
+        {"name": "batch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "The number of resamples held in memory at once; it does not change the answer. None: all of them."},
+        {"name": "random_state", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the resamples (the legacy name of rng)."},
+        {"name": "method", "type": "ignored", "default": "BCa", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "The interval: 'BCa' (bias-corrected and accelerated), 'percentile' or 'basic'."},
+        {"name": "rng", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Seed of the resamples. None uses seed 0."}
+      ],
+      "methods": [],
+      "attributes": []
     }
   ],
   "stages": "Every constructor check runs at construct, in the Python constructor's order (device first: bindings/msel_split_door.mojo:321-332). What Python stores as given and checks at split or iteration (a splitter's random_state, the shuffle family's sizes and n_splits, RepeatedKFold's n_splits, ParameterSampler's n_iter and random_state) is packed with a kind word and refused by model_selection/split_member.mojo at the call, in the door's words and order; PermutationMethod / MonteCarloMethod values are checked by the test that reads them (model_selection/split_member.mojo `split_resample_of_state`). LeavePOut's p and LeavePGroupsOut's n_groups are stored as given with a kind word and refused at split / get_n_splits in Python's words (lane AUDIT-N-SPLIT). One stage deviation is left: TimeSeriesSplit's test_size / gap / max_train_size given as a str that int() refuses are refused at construct (Python: at split), because the refusal carries the str's repr, which no NEW word holds; a no-fit state's CALL stage (SHARED NEED R1-7 of lane AUDIT-N-SPLIT) moves them."

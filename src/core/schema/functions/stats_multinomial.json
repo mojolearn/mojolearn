@@ -2,7 +2,7 @@
   "module": "stats.multinomial",
   "frozen": {"holds": ["n", "p", "device"], "doc": "A frozen multinomial distribution, as scipy.stats.multinomial(n, p): it holds n and p (and device), and each method (pmf, logpmf, rvs, entropy, mean, cov) is the stats.multinomial function of that name called with them, so its answer is that function's, bit for bit. Example: stats.multinomial(2, [0.25, 0.75]).pmf([1, 1]) is 0.375.", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
   "source": "lane w765b (2026-12-23): scipy.stats.multinomial's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1).",
-  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. One n and one vector p a call.",
+  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. n is a number or an array and p a vector or several (lane w816).",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -12,10 +12,10 @@
     },
     "arrays": {
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The counts: the last axis holds one for each outcome."},
-      "p": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The probability of each outcome, a vector that adds up to 1; one that does not makes the answers NaN."}
+      "p": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The probability of each outcome along the last axis, which adds up to 1; a vector that does not makes its answers NaN. Several vectors, n and x's rows are broadcast together."},
+      "n": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The number of trials, or an array of them, without its fraction; a negative one makes its answers NaN."}
     },
     "params": {
-      "n": {"type": "number", "required": true, "default": null, "pack": {"float": 0}, "truncate": true, "kind_texts": ["", "", "", "TypeError: n must be an integer, got {repr}", "TypeError: n must be an integer, got None"], "stage": "fit", "value": "int", "doc": "The number of trials; a negative one makes the answers NaN."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
     }
   },
@@ -24,23 +24,22 @@
       "name": "pmf",
       "doc": "Probability mass of the multinomial distribution (scipy.stats.multinomial.pmf), float64; 0 for counts that do not add up to n. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.pmf([1, 1], 2, [0.25, 0.75]) is 0.375.",
       "signature": ["x", "n", "p", "*", "device"],
-      "entry": {"operation": 24}, "arrays": ["x", "p"], "params": ["n", "device"],
+      "entry": {"operation": 24}, "arrays": ["x", "n", "p"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The probability of each row of counts."}]
     },
     {
       "name": "logpmf",
       "doc": "Logarithm of the probability mass of the multinomial distribution (scipy.stats.multinomial.logpmf), float64. The same bits come out on the CPU and on every GPU. Example: stats.multinomial.logpmf([1, 1], 2, [0.25, 0.75]) is log(0.375).",
       "signature": ["x", "n", "p", "*", "device"],
-      "entry": {"operation": 25}, "arrays": ["x", "p"], "params": ["n", "device"],
+      "entry": {"operation": 25}, "arrays": ["x", "n", "p"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the probability of each row of counts."}]
     },
     {
       "name": "rvs",
       "doc": "Random draws from the multinomial distribution (scipy.stats.multinomial.rvs): each outcome's count is the binomial quantile, given the counts before it, of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.multinomial.rvs(10, [0.5, 0.5], random_state=0) gives two counts that add up to 10.",
       "signature": ["n", "p", "size", "random_state", "*", "device"],
-      "entry": {"operation": 27}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["p"],
+      "entry": {"operation": 27}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["n", "p"],
       "params": [
-        "n",
         {"name": "size", "type": "int_list", "default": null, "pack": {"address": 3}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.multinomial.rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.multinomial.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.multinomial.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.multinomial.rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The number of draws, or their shape; None is one draw without an axis of its own."},
         {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 38, "truncate": true, "pack": {"int": 37}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.multinomial.rvs: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.multinomial.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.multinomial.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.multinomial.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of the draws; None is a fixed seed, the same draws on every call."},
         "device"
@@ -51,21 +50,21 @@
       "name": "entropy",
       "doc": "Entropy of the multinomial distribution (scipy.stats.multinomial.entropy), float64; n times the number of outcomes may be at most 1,073,741,824. Example: stats.multinomial.entropy(1, [0.5, 0.5]) is log(2).",
       "signature": ["n", "p", "*", "device"],
-      "entry": {"operation": 28}, "arrays": ["p"], "params": ["n", "device"],
-      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy, a number."}]
+      "entry": {"operation": 28}, "arrays": ["n", "p"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy, a number for each distribution."}]
     },
     {
       "name": "mean",
       "doc": "Mean of the multinomial distribution (scipy.stats.multinomial.mean): n p, float64. Example: stats.multinomial.mean(2, [0.25, 0.75]) is [0.5, 1.5].",
       "signature": ["n", "p", "*", "device"],
-      "entry": {"operation": 29}, "arrays": ["p"], "params": ["n", "device"],
+      "entry": {"operation": 29}, "arrays": ["n", "p"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean of each count."}]
     },
     {
       "name": "cov",
       "doc": "Covariance matrix of the multinomial distribution (scipy.stats.multinomial.cov), float64. Example: stats.multinomial.cov(2, [0.25, 0.75]) is [[0.375, -0.375], [-0.375, 0.375]].",
       "signature": ["n", "p", "*", "device"],
-      "entry": {"operation": 31}, "arrays": ["p"], "params": ["n", "device"],
+      "entry": {"operation": 31}, "arrays": ["n", "p"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The covariance matrix."}]
     }
   ]

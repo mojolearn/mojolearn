@@ -16,11 +16,12 @@ THE OPERATIONS: 8 distribution + method: distribution 0 multivariate_normal, 1 m
 4 entropy, 5 mean (vonmises_fisher: fit), 6 var, 7 cov; 54 uniform_direction.rvs (lane w808; dim is the float 0).
 THE REQUEST (descriptor; every array float64, borrowed for the call):
   addresses (SH_FN_ADDRESSES): 0 x, 1 the mean, loc, alpha, p or m, 2 the covariance or shape (multivariate_normal: of three
-    axes, the parts of a scipy.stats.Covariance, x_prep/stats_covariance.mojo), 3 the size (elements), 4 the cdf's lower corner
+    axes, the parts of a scipy.stats.Covariance, x_prep/stats_covariance.mojo), or n, the numbers of trials of the distributions 3 to 5
+    (any shape; `_discrete_many` where it or address 1 holds more than one distribution, lane w816), 3 the size (elements), 4 the cdf's lower corner
   ints (SH_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 .. 17 the second array's, 18 .. 26 the third's, 27 .. 35 the lower
     corner's, 36 the count of the size's elements (0: one draw, no axis), 37 the seed, 38 the seed given, 39 allow_singular, 40 the cdf's
     maxpts (0: none given)
-  floats (SH_FN_FLOATS): 0 the degrees of freedom, n or kappa, 1 the cdf's abseps, 2 its releps
+  floats (SH_FN_FLOATS): 0 the degrees of freedom or kappa, 1 the cdf's abseps, 2 its releps
 THE RESULT: a RESULT this entry mints, the field "result"; vonmises_fisher.fit's "mu" and "kappa".
 
 THE SEED: the draws' and the normal integral's counter stream; none given is core/seed_none.mojo's sampler group, fixed.
@@ -34,19 +35,25 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, dadd, disnan, dle, dmul, dsqrt, dsub, dw
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers
+from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers, fn_shape_text
+from core.special_tails_entry import _broadcast
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from x_prep.axis_plan import _count
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
+from x_prep.sc_prep import SP_ORDER_GATHER
 from x_prep.stats_covariance import CV_LOG_PDET, CVU_MOVE
 from x_prep.stats_covariance_program import CovarianceParts, covariance_colorize, covariance_matrix, covariance_squares
 from x_prep.stats_ktests_entry import _fill, _nan64
 from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
 )
+from x_prep.stats_nulls import SN_VECTORS
 from x_prep.stats_summary_entry import _one_field
+from x_prep.stats_vectors_many import (
+    VM_BAD, VM_CHECK, VM_COUNT_DRAW, VM_ENTROPY, VM_ENTROPY_TERM, VM_MASS, VM_MOMENT, VM_PLANES, VM_TRIALS, VM_VECTOR,
+)
 from x_prep.stats_vectors import (
     SH_CHECK, SH_COLUMN, SH_COUNT_DRAW, SH_COVARIANCE, SH_COUNTS, SH_CUBE, SH_CUBE_ADD, SH_CUBE_MEAN, SH_CUBE_SINGULAR, SH_EIGEN, SH_ELLIPTIC, SH_ELLIPTIC_DRAW,
     SH_ELLIPTIC_ENTROPY, SH_ENTROPY, SH_ENTROPY_TERM, SH_FISHER, SH_FISHER_DRAW, SH_FISHER_FIT, SH_FISHER_HEIGHT,
@@ -521,7 +528,7 @@ def _parameters(d: Int, a: FnIntPtr, pa: FnArray, n: Float64, mut good: Bool) ra
             good = False
     if d != _DIRICHLET:
         if not _whole(n):
-            raise Error("ValueError: `n` must be a non-negative integer.")
+            raise Error(_set_refusal(d, VM_TRIALS))
         if n < 0.0:
             if d != _MULTINOMIAL and d != _HYPERGEOM:
                 raise Error("ValueError: `n` must be a non-negative integer.")
@@ -556,7 +563,15 @@ def _discrete(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     var who = _name(d)
     var pa = _second_array(a, q)
     var good = True
-    var number = 0.0 if d == _DIRICHLET else f[0]
+    var number = 0.0
+    if d != _DIRICHLET:
+        var na = fn_array(a, q, 2, _Q_THIRD, -1)
+        if len(na.dims) > 0 or len(pa.dims) > 1:
+            _discrete_many(d, method, a, q, pa, na, result)
+            return
+        number = fn_numbers(na.address, 1)[0]
+        if d == _MULTINOMIAL and abs(number) <= 9007199254740992.0:
+            number = Float64(Int(number))  # (SciPy's conversion to an integer)
     var words = _parameters(d, a, pa, number, good)
     var k = len(words)
     var which = d - _DIRICHLET  # (the units' SHD_* row, in the same order)
@@ -646,6 +661,158 @@ def _discrete(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
         prep_program_stage(prog.program, SH_MOMENT + which, total, par, k, nw, moment, o)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
+    for u in range(len(planes)):  # driver-loop: over the refusals
+        if _w32(arena, sums[u]) != 0.0:
+            raise Error(_refusal(d, planes[u]))
+    _copy_words(dst, arena, o, 2 * total)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+# ---------------------------------------------------------------- several numbers of trials, several vectors (lane w816)
+
+
+def _spread(mut prog: EncProgram, src: Int, dims: List[Int], shape: List[Int], words: Int) -> Int:
+    """The items of `words` words each at `src`, an array of shape `dims`, one for each place of `shape` (NumPy's broadcasting)."""
+    if _count(dims) == _count(shape):  # (the axes that differ are of one)
+        return src
+    var rank = len(shape)
+    var desc: List[Int] = [rank + 1]
+    for k in range(rank):  # small-loop(the axes)
+        desc.append(shape[k])
+    desc.append(words)
+    var strides = List[Int](length=rank, fill=0)
+    var stride = words
+    for u in range(len(dims)):  # small-loop(the axes)
+        var k = len(dims) - 1 - u
+        if dims[k] != 1:
+            strides[rank - 1 - u] = stride
+        stride *= dims[k]
+    for k in range(rank):  # small-loop(the axes)
+        desc.append(strides[k])
+    desc.append(1)
+    var total = _count(shape) * words
+    var spread = prog.work(total)
+    prep_program_stage(prog.program, SP_ORDER_GATHER, total, src, prog.put_ints(desc), spread)
+    return spread
+
+
+def _leading(dims: List[Int]) -> List[Int]:
+    """The axes before the last."""
+    var kept = List[Int]()
+    for k in range(len(dims) - 1):  # small-loop(the axes)
+        kept.append(dims[k])
+    return kept^
+
+
+def _set_refusal(d: Int, plane: Int) -> String:
+    """The words a set's vector (VM_VECTOR) or number of trials (VM_TRIALS) is refused in, `_parameters`'."""
+    if plane == VM_VECTOR:
+        return ("TypeError: 'm' must an array of integers." if d == _HYPERGEOM
+                else "ValueError: `alpha` must contain only positive values.")
+    return "TypeError: 'n' must an array of integers." if d == _HYPERGEOM else "ValueError: `n` must be a non-negative integer."
+
+
+def _discrete_many(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, pa: FnArray, na: FnArray, result: Int) raises:
+    """multinomial, dirichlet_multinomial and multivariate_hypergeom of arrays of parameters: n of any shape, the vectors along the
+    parameters' last axis, x's along x's, the axes before them broadcast together (SciPy's shapes). Every answer is that of the
+    call with its own vector and its own n (x_prep/stats_vectors_many.mojo A SET)."""
+    var who = _name(d)
+    if len(pa.dims) == 0:
+        raise Error("ValueError: " + who + ": the parameters must be one vector, got an array of 0 dimensions")
+    var k = pa.dims[len(pa.dims) - 1]
+    if k < 1 or k > _MAX_COMPONENTS:
+        raise Error("ValueError: " + who + ": the vector of parameters has " + String(k) + " components")
+    var vectors = _leading(pa.dims)
+    var xa = _first_array(a, q)
+    var points = List[Int]()
+    var shapes: List[List[Int]] = [vectors.copy(), na.dims.copy()]
+    if method <= _LOGPDF:
+        if len(xa.dims) == 0 or xa.dims[len(xa.dims) - 1] != k:
+            raise Error("ValueError: " + who + ": the last axis of x must have the length " + String(k))
+        points = _leading(xa.dims)
+        shapes.append(points.copy())
+    var shape = _broadcast(shapes)
+    if method == _RVS and q[_Q_SIZE_COUNT] != 0:
+        var given = _draw_shape(a, q)
+        var fits = len(shape) <= len(given)
+        for u in range(min(len(shape), len(given))):  # small-loop(the axes)
+            var e = shape[len(shape) - 1 - u]
+            fits = fits and (e == 1 or e == given[len(given) - 1 - u])
+        if not fits:
+            raise Error("ValueError: Output size " + fn_shape_text(given) + " is not compatible with broadcast dimensions of inputs "
+                        + fn_shape_text(shape) + ".")
+        shape = given^
+    var sets = _count(shape)
+    var item = 1
+    var answer = shape.copy()
+    if method == _RVS or method == _MEAN or method == _VAR or method == _COV:
+        item = k
+        answer.append(k)
+    if method == _COV:
+        item = k * k
+        answer.append(k)
+    var total = sets * item
+    var fields = _one_field(FN_F64)
+    var dst = fields.alloc(0, answer)
+    if total == 0:
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [pa.address, na.address]
+    var par = _spread(prog, enc_input(prog, 2 * pa.count(), 0), vectors, shape, 2 * k)
+    var given_n = _spread(prog, enc_input(prog, 2 * na.count(), 1), na.dims, shape, 2)
+    var trials = prog.work(2 * sets)
+    var flags = prog.work(VM_PLANES * sets)
+    var which = d - _DIRICHLET  # (the units' SHD_* row, in the same order)
+    prep_program_stage(prog.program, SN_VECTORS + VM_CHECK, sets, par, k, given_n, which, flags, sets, trials)
+    var refused_vector = _fsum_tree(prog, flags + VM_VECTOR * sets, sets)
+    var refused_trials = _fsum_tree(prog, flags + VM_TRIALS * sets, sets)
+    var outside = _fsum_tree(prog, flags + VM_BAD * sets, sets)
+    var o = prog.alloc(2 * total)
+    # the flags of x read, in the order of SciPy's checks
+    var planes = List[Int]()
+    var sums = List[Int]()
+    if method <= _LOGPDF:
+        owners.append(xa.address)
+        var x = _spread(prog, enc_input(prog, 2 * xa.count(), 2), points, shape, 2 * k)
+        if d == _HYPERGEOM:
+            planes = [4]
+        elif d != _MULTINOMIAL:
+            planes = [1, 4]
+        var refused = prog.work(SH_FLAGS * sets)
+        prep_program_stage(prog.program, SN_VECTORS + VM_MASS + which, sets, x, k, 1, k, par, trials, 1 if method == _LOGPDF else 0, o,
+                           refused, k, sets, flags + VM_BAD * sets)
+        for u in range(len(planes)):  # driver-loop: over the refusals
+            sums.append(_fsum_tree(prog, refused + planes[u] * sets, sets))
+    elif method == _ENTROPY:
+        var each = fn_numbers(na.address, na.count())
+        var most = 0.0
+        for u in range(len(each)):  # driver-loop: over the numbers of trials (the length of the sums)
+            if each[u] <= 9007199254740992.0:
+                most = max(most, each[u])
+        if most * Float64(k) * Float64(sets) > _MAX_TRIALS:
+            raise Error("ValueError: multinomial.entropy: the largest n times the number of components, over all the distributions of "
+                        + "the call, may be at most " + String(Int(Float64(_MAX_TRIALS))))
+        var runs = max((Int(most) - 1 + SH_COUNTS - 1) // SH_COUNTS, 1)
+        var terms = prog.work(2 * sets * k * runs)
+        prep_program_stage(prog.program, SN_VECTORS + VM_ENTROPY_TERM, sets * k * runs, par, runs, trials, k, terms)
+        prep_program_stage(prog.program, SN_VECTORS + VM_ENTROPY, sets, terms, k * runs, trials, o, flags + VM_BAD * sets)
+    elif method == _RVS:
+        var seeds: List[D64] = [_seed(q, who + ".rvs")]
+        prep_program_stage(prog.program, SN_VECTORS + VM_COUNT_DRAW, sets, par, k, trials, 1 if d == _HYPERGEOM else 0, _words(prog, seeds), o)
+    else:
+        var moment = SHM_MEAN if method == _MEAN else (SHM_VAR if method == _VAR else SHM_COV)
+        prep_program_stage(prog.program, SN_VECTORS + VM_MOMENT + which, total, par, k, trials, moment, o, flags + VM_BAD * sets, item)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if _w32(arena, refused_vector) != 0.0:
+        raise Error(_set_refusal(d, VM_VECTOR))
+    if _w32(arena, refused_trials) != 0.0:
+        raise Error(_set_refusal(d, VM_TRIALS))
+    if method == _RVS and _w32(arena, outside) != 0.0:
+        raise Error("ValueError: " + who + ".rvs: the parameters are outside the distribution's domain")
     for u in range(len(planes)):  # driver-loop: over the refusals
         if _w32(arena, sums[u]) != 0.0:
             raise Error(_refusal(d, planes[u]))

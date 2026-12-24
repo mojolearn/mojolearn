@@ -178,7 +178,13 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # tuple-bunch result (ks_2samp's KstestResult); lane old-python-core r2 F4: an optional "methods"
                  # {method: {"function", "arrays": [the bunch's fields lent as the function's first arrays], "carry":
                  # [the call's own arguments kept on the bunch and passed again by name]}} (TtestResult's
-                 # confidence_interval: ttest_confidence_interval over df / standard_error / estimate, alternative)
+                 # confidence_interval: ttest_confidence_interval over df / standard_error / estimate, alternative).
+                 # Lane w816, a method's optional "with" {"param", "place", "array", "of", "carry"}: when its caller gives
+                 # `param`, the call's own arrays `of` are lent again as the list `array`, with its arguments `carry`
+                 # (pearsonr's x and y for confidence_interval(method=BootstrapMethod())); "given": true: those of
+                 # "arrays" the answer does not hold are the ones the call was given (sobol_indices' f_A, f_B, f_AB);
+                 # "keeps": {argument: [names]}: the bunch holds the method's last answer and lends these parts of it to
+                 # the next call (SobolResult.bootstrap's distributions, to which a second call adds)
                  "python_bunch",
                  # lane leftovers-b (parity-main G03 W8; manifest only): the estimator class Python answers, made by
                  # name from the one JSON output's fields that are its parameters (a nested value as its JSON text):
@@ -1386,7 +1392,14 @@ def check_function(gen, f):
             # lane old-python-core r2 F12 (manifest only, layout): a subkey that is an int k >= 0 places the output at
             # position k of a TUPLE under key (ranking_report's roc_curve / precision_recall_curve, the old
             # bindings/metrics_exp_curve_door.mojo:540-549); the positions of one key are 0 .. m-1, each once
-            if "python_in" in o and (not isinstance(o["python_in"], list) or len(o["python_in"]) != 2
+            # lane w816: on a function whose python_result is namespace, the names of the nested objects down to this
+            # output (SciPy's BootstrapSobolResult: first_order.confidence_interval.low)
+            if "python_in" in o and f.get("python_result") == "namespace":
+                place = o["python_in"]
+                if not isinstance(place, list) or len(place) < 2 or not all(
+                        isinstance(k, str) and k.isidentifier() for k in place):
+                    gen.problem(w, "python_in on a namespace is two or more names, the outermost first")
+            elif "python_in" in o and (not isinstance(o["python_in"], list) or len(o["python_in"]) != 2
                                      or not (isinstance(o["python_in"][0], str) and o["python_in"][0])
                                      or not ((isinstance(o["python_in"][1], str) and o["python_in"][1])
                                              or (gen._is_int(o["python_in"][1]) and o["python_in"][1] >= 0))

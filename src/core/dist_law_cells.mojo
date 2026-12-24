@@ -30,7 +30,8 @@ from core.d64_words import (
 )
 from core.contin_d64 import CONT_LAPLACE, CONT_LOGLAPLACE, CONT_TRIANG, _log1mexp
 from core.contin_laws import (
-    LAW_CRYSTALBALL, LAW_DGAMMA, LAW_DWEIBULL, LAW_GENNORM, LAW_LAPLACE_ASYMMETRIC, LAW_TRAPEZOID,
+    LAW_CRYSTALBALL, LAW_DGAMMA, LAW_DWEIBULL, LAW_GENNORM, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO,
+    LAW_LAPLACE_ASYMMETRIC, LAW_TRAPEZOID,
 )
 from core.contin_laws_moments import (
     law_corner, law_has_corner, quantile_node, quantile_place, QUANTILE_HIGH, QUANTILE_LOW,
@@ -41,7 +42,7 @@ from core.dist_law_words import (
 )
 from core.special_d64 import sd_gammaln, sd_log1p
 from core.special_tails_eval import (
-    TailsP, _operand, _operand_offset, _uniform_midpoint, ST_MORE, TP_MODE, TP_OPS, TP_OP_WORDS,
+    TailsP, _operand, _operand_offset, _uniform_midpoint, ST_LAWS_LAST, ST_MORE, TP_MODE, TP_OPS, TP_OP_WORDS,
 )
 from core.tails_d64 import d_betainc, d_betaincinv, d_log_gamma_ratio
 
@@ -125,7 +126,7 @@ comptime DLC_INSIDE = 125
 comptime DLC_NO_MASS = 126
 #: + a row of `corner_law`
 comptime DLC_CORNER = 130
-comptime CORNER_LAWS = 9
+comptime CORNER_LAWS = 12
 comptime DLC_COUNT = DLC_CORNER + CORNER_LAWS
 
 
@@ -147,11 +148,56 @@ def corner_law(k: Int) -> Int:
         return ST_MORE + LAW_DGAMMA
     if k == 7:
         return ST_MORE + LAW_DWEIBULL
-    return ST_MORE + LAW_GENNORM
+    if k == 8:
+        return ST_MORE + LAW_GENNORM
+    if k == 9:
+        return _IRWINHALL
+    if k == 10:
+        return _KSONE
+    return _KSTWO
+
+
+# THE LAWS OF PIECES (lane w816). irwinhall, ksone and kstwo are polynomials between the multiples of a step that depends on their n,
+# so their corners stand at numbers and not at probabilities. At a corner of the ORDER p the distribution function's p-th derivative
+# is the first that jumps: irwinhall's order is n at every whole number, ksone's is j at j / n, kstwo's (the interval of j values
+# whose bounds meet, or a bound that passes 0) j at j / (2 n) for an odd j and j / 2 for an even one. The corners up to the order
+# PIECES_ORDER are taken; the rule of the nodes does not see one of a higher order. A law has the same number of words whatever its
+# n: a corner that is not there stands at the upper end, where a piece has no width.
+comptime PIECES_ORDER = 10
+comptime _IRWINHALL = ST_LAWS_LAST + LAW_IRWINHALL - LAW_INTEGRAL_FIRST
+comptime _KSONE = ST_LAWS_LAST + LAW_KSONE - LAW_INTEGRAL_FIRST
+comptime _KSTWO = ST_LAWS_LAST + LAW_KSTWO - LAW_INTEGRAL_FIRST
+
+
+def corner_placed(dist: Int) -> Bool:
+    """The law's corners are numbers (`piece_corner`), not probabilities (compile time, or once per call)."""
+    return dist == _IRWINHALL or dist == _KSONE or dist == _KSTWO
+
+
+@always_inline
+def piece_corner[DIST: Int](k: Int, n: D64) -> D64:
+    """Corner k of a law of pieces with the parameter n, or the upper end of the support."""
+    comptime if DIST == _IRWINHALL:
+        var at = dfrom_int(k + 1)
+        return at if dlt(at, n) and dle(n, dfrom_int(PIECES_ORDER)) else n
+    elif DIST == _KSONE:
+        var at = dfrom_int(k + 1)
+        return ddiv(at, n) if dlt(at, n) else D64_ONE
+    else:
+        # 2 .. PIECES_ORDER, then the even ones up to twice that
+        var at = dfrom_int(k + 2 if k < PIECES_ORDER - 1 else PIECES_ORDER + 2 * (k - PIECES_ORDER + 2))
+        var twice = dmul(D64_TWO, n)
+        return ddiv(at, twice) if dlt(at, twice) else D64_ONE
 
 
 def corner_count(dist: Int) -> Int:
     """The places inside the support of the law `dist` where its density has a cusp or a jump (once per call)."""
+    if dist == _IRWINHALL:
+        return PIECES_ORDER - 1
+    if dist == _KSONE:
+        return PIECES_ORDER
+    if dist == _KSTWO:
+        return PIECES_ORDER - 1 + PIECES_ORDER // 2
     return 2 if dist == ST_MORE + LAW_TRAPEZOID else (1 if corner_row(dist) >= 0 else 0)
 
 
@@ -1147,11 +1193,14 @@ def _fold(b: Int, a: LawArgs, w: TailsP):
 
 @always_inline
 def _corner[ROW: Int](i: Int, a: LawArgs, w: TailsP):
-    """The lower tail at corner i2 of a law, from its shape parameters: i0 their row, i1 B, i3 the answer, i4 the upper tail."""
+    """The lower tail at corner i2 of a law, from its shape parameters: i0 their row, i1 B, i3 the answer, i4 the upper tail. Of a law
+    of pieces (`corner_placed`) i3 holds the corner itself, and i4 is not read."""
     comptime DIST = corner_law(ROW)
     var s1 = w[a.i0 + i]
     var p = D64_HALF
-    comptime if DIST == ST_MORE + CONT_TRIANG:
+    comptime if corner_placed(DIST):
+        p = piece_corner[DIST](a.i2, s1)
+    elif DIST == ST_MORE + CONT_TRIANG:
         p = s1
     elif law_has_corner(DIST - ST_MORE):
         p = law_corner[DIST - ST_MORE, False](a.i2, s1, w[a.i0 + a.i1 + i])

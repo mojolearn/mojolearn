@@ -1,0 +1,9 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -183,4 +183,4 @@
+     elif DIST == _KSONE:
+         var at = dfrom_int(k + 1)
+-        return ddiv(at, n) if dlt(at, n) else D64_ONE
++        return D64_ONE  # SABOTAGE w816-corners-at-end: every corner at the upper end, both columns
+     else:

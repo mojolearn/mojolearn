@@ -174,7 +174,8 @@ def _map_block[MAP: Int](t: Int, f: FP, q: IP):
 
 def sf_linear_unit(t: Int, f: FP, q: IP):
     """q = [V, n, nb, REC, CENTRE, AT, POWERS]; t = block. With y = v - c, c the values' median (CENTRE 1: it keeps the squares
-    small), 0 (0) or the float64 word at AT (2): the sums of y, y^2 and |y|, and with POWERS y^3 and y^4; POWERS 2: y^5 for |y|."""
+    small), 0 (0) or the float64 word at AT (2): the sums of y, y^2 and |y|, and with POWERS y^3 and y^4; POWERS 2: y^5 for |y|;
+    3: y^6 for it."""
     var n = p(q, 1)
     var at = p(q, 0)
     var c = D64_ZERO
@@ -206,6 +207,13 @@ def sf_linear_unit(t: Int, f: FP, q: IP):
         s5 = dadd(s5, dmul(y4, y))
     if p(q, 6) == 2:
         _put_d(f, rec + 4, s5)
+    elif p(q, 6) == 3:  # (lane w816: a loop of its own, so that the other sums form no sixth power)
+        var s6 = D64_ZERO
+        for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
+            var y = dsub(sk_value[True](f, at, i), c)
+            var y2 = dmul(y, y)
+            s6 = dadd(s6, dmul(dmul(y2, y2), y2))
+        _put_d(f, rec + 4, s6)
     _put_d(f, rec + 6, s3)
     _put_d(f, rec + 8, s4)
 

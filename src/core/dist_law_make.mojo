@@ -7,7 +7,7 @@ corners of the density taken along, a truncation's masses. The parameters' work 
 (core/dist_law_run.mojo); the host writes the structure. Once per call; no state."""
 from core.d64_words import D64_ONE, D64_ZERO, dw
 from core.dist_law_cells import (
-    corner_count, corner_row, DLC_CORNER, DLC_FORTH, DLC_MASS, DLC_MERGE, DLC_NEXT_END, DLC_PLUS, DLC_POINT, DLC_RISING,
+    corner_count, corner_placed, corner_row, DLC_CORNER, DLC_FORTH, DLC_MASS, DLC_MERGE, DLC_NEXT_END, DLC_PLUS, DLC_POINT, DLC_RISING,
     DLC_UPRIGHT, DLC_WORDS,
 )
 from core.dist_law_run import _closed_quantile, law_tails, LawRun, Pair, Spread
@@ -63,7 +63,7 @@ def base_law(mut r: LawRun, dist: Int, shapes: List[Int], to: List[Int]) -> Law:
     for k in range(inner):  # driver-loop: over the corners inside the support
         var given = Pair(r.hold(count), r.hold(count))
         r.cell(DLC_CORNER + corner_row(dist), count, law.row(DL_HEAD + CW_S1), count, k, given.low, given.high)
-        var x = _closed_quantile(r, law, Spread(1, to.copy()), given)
+        var x = given.low if corner_placed(dist) else _closed_quantile(r, law, Spread(1, to.copy()), given)
         r.copy_to(x, low + (2 + k) * count, count)
     return law^
 

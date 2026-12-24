@@ -654,8 +654,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`stats.fit`**: a distribution's parameters inside bounds by differential evolution, laws on whole numbers and whole-number
   parameters too, by likelihood or by spacings (`method='mse'`), with a result that has `nllf()`.
 - **More tests and estimates in `stats`**: `bws_test`, `spearmanrho`, `multiscale_graphcorr`, `monte_carlo_test`, `power`,
-  `quantile` with SciPy 1.18's sixteen definitions and weights, `estimated_cdf`, `mvsdist`, and `sobol_indices` of a function's
-  values.
+  `quantile` with SciPy 1.18's sixteen definitions and weights, `estimated_cdf`, `mvsdist`, and `sobol_indices` of a function
+  (a program, or `'ishigami'` and `'sobol_g'`) or of its values, whose result has `bootstrap()`.
+- **`stats.BootstrapMethod`**, for `pearsonr(x, y).confidence_interval(method=...)`.
+- **`stats.logrank` takes a `CensoredData`** with right-censored times for x or y.
+- **`stats.multinomial`, `stats.dirichlet_multinomial` and `stats.multivariate_hypergeom` take arrays**: several numbers of trials and
+  several vectors of parameters a call, broadcast together.
 - **`method=` takes a `PermutationMethod` or a `MonteCarloMethod`** in `pearsonr` and `chi2_contingency` too, a
   `PermutationMethod` in `ansari`, `chatterjeexi` and `anderson_ksamp`, and a `MonteCarloMethod` in `anderson`.
 - **`stats.bayes_mvs`**, the posterior mean and interval of a sample's mean, variance and standard deviation, each a pair (center,
