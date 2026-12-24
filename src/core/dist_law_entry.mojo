@@ -18,7 +18,7 @@ THE REQUEST (borrowed until return):
             a size (float64 lengths; 0: None), 7 the column's companion (the route row's)
   ints (LAW_FN_INTS): 9 k and 9 k + 1 .. 9 k + 8 the rank and the extents of array k (0 .. 5), 54 the text's bytes or the size's
             length, 55 a choice (a moment's kind, kurtosis' convention, expect's function, a histogram's density), 56 the seed, 57
-            1 when it is given, 58 expect's conditional
+            1 when it is given, 58 expect's conditional, or 1 when a histogram's density is given
   floats    0 a number (a moment's order, a power, a base)
 THE RESULT: a RESULT this entry mints: `law`, `result`, or the names of the answered arrays.
 
@@ -724,7 +724,8 @@ def _histogram(mut c: _Call) raises -> Int:
             raise Error("ValueError: " + c.where + ": the bin edges must increase")
         if not (abs(width - (edges[1] - edges[0])) <= 1.0e-8 + 1.0e-5 * (edges[1] - edges[0])):
             vary = True
-    var density = c.q[_Q_CHOICE]  # 0 None, 1 True, 2 False
+    # 0 None, 1 True, 2 False (the word beside the value says whether one is given)
+    var density = 0 if c.q[_Q_CONDITIONAL] == 0 else (1 if c.q[_Q_CHOICE] != 0 else 2)
     if density == 0 and vary:
         c.fields.notice(2, String("Bin widths are not constant. Assuming `density=True`.Specify `density` explicitly to "
                                   + "silence this warning."))
