@@ -358,7 +358,7 @@ def test_a_row_of_a_template_is_written_out_whole():
     held = fsf.expand({"module": "stats.gamma", "template": "stats_fit", "functions": [{"name": "fit"}],
                        "row": {"name": "gamma", "title": "gamma", "code": 5, "shapes": shapes[:1], "estimate": "e",
                                "without_loc": "w", "without_scale": "v", "moments": "m"}})["functions"][0]
-    assert held["signature"] == ["data", "dfn", "*", "f0", "floc", "fscale", "loc", "scale", "method", "device"]
+    assert held["signature"] == ["data", "dfn", "*", "f0", "floc", "fscale", "loc", "scale", "method", "censored", "device"]
     assert [(q["name"], q.get("none_flag_word"), q["pack"]) for q in held["params"][:1]] == [("dfn", 24, {"float": 5})]
     assert held["entry"]["operation"] == 5 and [o["name"] for o in held["outputs"]] == ["dfn", "loc", "scale"]
     # every row of the fits in the repo: the two functions at its distribution's code, no word left open, and a verify
@@ -367,16 +367,19 @@ def test_a_row_of_a_template_is_written_out_whole():
     rows = {path: json.loads(path.read_text(encoding="utf-8"))
             for path in sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*_fit.json"))}
     rows = {path: doc_ for path, doc_ in rows.items() if doc_.get("template") == "stats_fit"}
-    assert len(rows) == 98
+    assert len(rows) == 109
     codes = set()
     for path, doc_ in rows.items():
         whole = fsf.expand(doc_)
+        if path.name == "stats_irwinhall_fit.json":  # (round r35: its row serves the likelihood alone, at its code)
+            assert [(f["name"], f["entry"]["operation"]) for f in whole["functions"]] == [("nnlf", 116 + 256)]
+            continue
         fit, nnlf = whole["functions"]
         assert (fit["name"], nnlf["name"]) == ("fit", "nnlf") and "<<" not in json.dumps(whole), path.name
         assert nnlf["entry"]["operation"] == fit["entry"]["operation"] + 256, path.name
         codes.add(fit["entry"]["operation"])
         assert "verify_none" not in fit["conformance"] and "verify_none" not in nnlf["conformance"], path.name
-    assert codes == set(range(6)) | set(range(13, 105))
+    assert codes == set(range(6)) | set(range(13, 105)) | set(range(117, 127))
     # the further discrete laws: a third shape in slot 4, nine methods, each at its own operation
     laws = [json.loads(path.read_text(encoding="utf-8"))
             for path in sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*.json"))]
@@ -1368,7 +1371,7 @@ def test_repository_function_schemas_load():
     # the repository's own core/schema/functions/*.json (none before the F lanes merge) and the lanes' cases
     estimators, functions, constants, digest = gen.load_all()
     # (50 constants: test_gen_member_schema.py test_pass3_repository_constants says which)
-    assert isinstance(functions, list) and len(constants) == 50 and isinstance(digest, int)
+    assert isinstance(functions, list) and len(constants) == 53 and isinstance(digest, int)
     assert fn.cli_problems(functions) == []
     outputs = fn.outputs_of(gen, functions, gen.abi_numbers(), digest, estimators)
     # lane cases-one (2026-12-10): the case file is written from the two conformance documents built in memory; no

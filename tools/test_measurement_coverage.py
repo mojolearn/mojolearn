@@ -77,6 +77,8 @@ def test_every_public_metric_has_a_lane_with_concrete_parameters():
     # record can match; consensus_score reads biclusters, no input kind of the board: the three are add-recipe in
     # measurement_coverage, never a lane without a peer)
     public = public - {"check_scoring", "confusion_matrix_at_thresholds", "metric_at_thresholds", "consensus_score"}
+    # (round r35: DistanceMetric's two elementwise conversions are array functions, n/a rows in MC.NOT_MEASURED)
+    public = public - {"dist_to_rdist", "rdist_to_dist"}
     lanes = {m[0] for m in M.METRICS}
     assert public <= lanes, sorted(public - lanes)
     for name, kind, params, sk, binding in M.METRICS:

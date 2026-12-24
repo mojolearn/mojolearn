@@ -1480,7 +1480,7 @@ def test_pass3_repository_constants():
     # with the fused-epilogue functions it named, and with scikit-learn's two tables of pairwise metric names (lane w743)
     del gen._PROBLEMS[:]
     constants = gen.load_constants()
-    assert gen._PROBLEMS == [] and len(constants) == 50
+    assert gen._PROBLEMS == [] and len(constants) == 53
     assert {"PAIRWISE_DISTANCE_FUNCTIONS", "PAIRWISE_KERNEL_FUNCTIONS"} == {
         c["name"] for c in constants if c["module"] == "metrics.pairwise"}
     # models.FAMILIES is made from core/schema/imports/hf_architectures.json (one source), in its row order

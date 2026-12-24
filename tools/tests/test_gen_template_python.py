@@ -598,7 +598,7 @@ def test_the_runtime_reads_a_lone_item_as_item_0():
     source = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
     wanted = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name in ("_item", "_tuple_of")]
     assert sorted(n.name for n in wanted) == ["_item", "_tuple_of"]
-    scope = {}
+    scope = {"_Estimator": type("_Estimator", (), {})}  # (the class `_item` tells a value object by)
     exec(compile(ast.Module(body=wanted, type_ignores=[]), "_runtime.py", "exec"), scope)
     item, of = scope["_item"], scope["_tuple_of"]
     column, row = [1.0, 2.0], [1.0, 3.0]

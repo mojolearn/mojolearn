@@ -301,6 +301,21 @@ INDIRECT = {
                                                   "caller's Gram, the lane's per-row encoder"),
 }
 
+# lane w803: the 56 further continuous laws of scipy.stats (src/core/contin_laws.mojo)
+_FURTHER_LAWS = (
+    "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma",
+    "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic",
+    "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3",
+    "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami",
+    "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular",
+    "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald",
+    "wrapcauchy")
+# lane w808: the laws whose tails are an integral or a finite sum (src/core/contin_laws_integral.mojo)
+_INTEGRAL_LAWS = (
+    "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper",
+    "dpareto_lognorm", "studentized_range", "levy_stable")
+
+
 #: Public names the board does not time, each with its reason (fnmatch patterns over the canonical name).
 #: Andrew 2026-10-22: every exposed API is measured "if appropriate"; these are the ones where it is not.
 NOT_MEASURED = (
@@ -324,12 +339,14 @@ NOT_MEASURED = (
                           "estimators the board times, no workload of their own"),
     ("mojolearn.metrics.dist_to_rdist", "one square or power an element; no workload of its own"),
     ("mojolearn.metrics.rdist_to_dist", "one root or power an element; no workload of its own"),
-    ("mojolearn.metrics.DistanceMetric", "an object over metrics.pairwise_distances, which has its own recipe"),
+    # (round r35, 2026-12-24: the class is served through its functions since lane w818; the row follows the names)
+    ("mojolearn.metrics.dist_to_rdist", "DistanceMetric's elementwise change to the reduced distance; one formula per element"),
+    ("mojolearn.metrics.rdist_to_dist", "DistanceMetric's elementwise change back from the reduced distance"),
     ("mojolearn.base.clone", "makes an unfitted estimator from another's parameters; no compute a board times"),
     ("mojolearn.tree.export_text", "a fitted tree's rules as text; no compute a board times"),
     ("mojolearn.tree.export_graphviz", "a fitted tree as DOT text; no compute a board times"),
     ("mojolearn.compose.column_selection", "picks names from a list; no compute a board times"),
-    ("mojolearn.compose.make_column_selector", "picks names from a list; no compute a board times"),
+    ("mojolearn.compose.column_selection", "picks names from a list; no compute a board times"),
     ("mojolearn.get_config", "answers fixed settings; no compute a board times"),
     ("mojolearn.set_config", "refuses or accepts settings; no compute a board times"),
     # lane w748 (2026-12-23): the two trees are built and searched on the GPU in a GPU library
@@ -607,7 +624,16 @@ NOT_MEASURED = (
     ("mojolearn.spatial.distance_matrix", "cdist(metric='minkowski') under SciPy's older name (one body)"),
     ("mojolearn.spatial.procrustes", "two standardizations around linalg.orthogonal_procrustes' steps, on small sets"),
     *[("mojolearn.spatial." + _name, "an exact hull; no board dataset asks for one")
-      for _name in ("ConvexHull", "Delaunay", "Voronoi")],
+      for _name in ("ConvexHull", "Delaunay", "Voronoi", "HalfspaceIntersection", "SphericalVoronoi", "tsearch")],
+    # round r35 (2026-12-24): the tree queries and the rectangle of scipy.spatial
+    *[("mojolearn.spatial.kdtree_" + _name, "a query of scipy.spatial's k-d tree; the board times neighbor searches "
+       "through the neighbors estimators, and no board dataset asks for the tree's own calls")
+      for _name in ("count_neighbors", "query", "query_ball_point", "query_ball_tree", "query_pairs",
+                    "sparse_distance_matrix")],
+    *[("mojolearn.spatial." + _name, "a few numbers from one or two boxes; no array to time")
+      for _name in ("rectangle", "rectangle_max_distance_point", "rectangle_max_distance_rectangle",
+                    "rectangle_min_distance_point", "rectangle_min_distance_rectangle", "rectangle_split",
+                    "rectangle_volume")],
     # lane w752 (2026-12-23): scipy.fft's other names around the one FFT pass
     *[("mojolearn.fft." + _name, "the library's FFT pass (timed by the fft lanes) between two elementwise steps")
       for _name in ("dct", "idct", "dst", "idst", "dctn", "idctn", "dstn", "idstn", "fht", "ifht", "hfft2", "hfftn",
@@ -1080,20 +1106,6 @@ NOT_MEASURED = (
 #: functions) the board does not time, beyond NOT_MEASURED. Kept apart from NOT_MEASURED when the old 418-name
 #: runtime inventory still existed; since lane old-python-tools (2026-12-08) both tables are over the C library's
 #: names and every row of both must match at least one of them (test_not_measured_and_indirect_rows_are_live).
-# lane w803: the 56 further continuous laws of scipy.stats (src/core/contin_laws.mojo)
-_FURTHER_LAWS = (
-    "alpha", "anglit", "arcsine", "argus", "betaprime", "bradford", "burr", "burr12", "cosine", "crystalball", "dgamma",
-    "dweibull", "erlang", "exponnorm", "fatiguelife", "foldcauchy", "foldnorm", "genexpon", "gengamma", "genhalflogistic",
-    "genlogistic", "gennorm", "gibrat", "halfgennorm", "halflogistic", "hypsecant", "invweibull", "jf_skew_t", "kappa3",
-    "kappa4", "kstwobign", "laplace_asymmetric", "levy", "levy_l", "loguniform", "lomax", "mielke", "moyal", "nakagami",
-    "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular",
-    "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald",
-    "wrapcauchy")
-# lane w808: the laws whose tails are an integral or a finite sum (src/core/contin_laws_integral.mojo)
-_INTEGRAL_LAWS = (
-    "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper",
-    "dpareto_lognorm", "studentized_range", "levy_stable")
-
 API_NOT_MEASURED = (
     ("mojolearn.*StepLR", "learning-rate schedule: host lr_at calls, call overhead and not a race (Andrew "
                          "2026-11-17; race_fairness.lane_class rule 1c)"),

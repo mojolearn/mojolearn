@@ -1875,10 +1875,11 @@ def _law_moments(d: Int, row: List[D64], count: Int) -> List[D64]:
                 got.append(law_raw_moment[k](dfrom_int(i), row[0], row[1], row[4], row[2], row[3]))
     comptime for k in range(ST_LAWS_LAST, ST_DISC_LAST):  # (lane w810: the laws whose tails are an integral)
         comptime if law_row(k) != LAW_IRWINHALL:
-            var s4 = row[_FOURTH] if dist_fourth(k) else D64_ZERO
-            if d == k and _dist_ok[k](row[0], row[1], row[4], s4):
-                for i in range(1, count + 1):  # small-loop(at most six moments)
-                    got.append(law_raw_moment[law_row(k)](dfrom_int(i), row[0], row[1], row[4], row[2], row[3], s4))
+            if d == k:  # (the fourth shape is read only from the row of a law that has one)
+                var s4 = row[_FOURTH] if dist_fourth(k) else D64_ZERO
+                if _dist_ok[k](row[0], row[1], row[4], s4):
+                    for i in range(1, count + 1):  # small-loop(at most six moments)
+                        got.append(law_raw_moment[law_row(k)](dfrom_int(i), row[0], row[1], row[4], row[2], row[3], s4))
     return got^
 
 
