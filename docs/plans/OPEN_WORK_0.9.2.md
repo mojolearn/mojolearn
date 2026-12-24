@@ -528,9 +528,8 @@ STILL TO WRITE of `scipy.stats`: nothing is listed.
 The stage table of the preprocessing and statistics programs (lane w821, 2026-12-24, NOT compiled or run): 464 kinds at most of
 the 512 that nine compares tell apart, 48 left (`src/x_prep/stage_split.mojo`, its module note; the count is written by hand
 there and held by assertions). A new run of kinds that one body or one table serves is written as a span or as rows of a kind
-of many words. WAITING: the SP range has ONE op word left below ST_BASE (`x_prep/sc_prep.mojo` SP_BASE 300 + SP_N 99 = 399 of
-400; the runners' assertion stops a second new SP kind): the next lane that needs SP kinds opens a range above the statistics'
-(a family is a range and its `is_*_op`), it does not move ST_BASE (SM_BASE 430 and SE_FIRST_WORD 663 are written by hand).
+of many words. The SP range (`x_prep/sc_prep.mojo` SP_BASE 300, SP_N 100) has 100 op words free below ST_BASE since lane w833
+moved the statistics' ranges up (ST_BASE 500, SM_BASE 530, SE_FIRST_WORD 763, written by hand and held by assertions).
 Written by lane w803 too, NOT compiled or run: the Box-Cox and Yeo-Johnson functions, the probability plots, lmoment,
 expectile, obrientransform, sigmaclip, poisson_means_test, logrank, contingency.relative_risk and odds_ratio
 (`x_prep/stats_transforms.mojo`, `x_prep/stats_transforms_entry.mojo`).
