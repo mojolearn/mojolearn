@@ -513,23 +513,13 @@ integrate_kde of another gaussian_kde (`stats_kde_entry.mojo` operations 14 and 
 multiscale_graphcorr's `compute_distance` 'sqeuclidean', 'cityblock' and 'chebyshev' (`stats_graphcorr.mojo` GC_NAMED); and a
 repair of lane w810's stats.fit for a law on whole numbers, whose stage had no row in the runners (`x_prep/device.mojo`
 `_launch_distribution`, `x_prep/host/program.mojo` `_host_distribution`). `SE_FIRST_WORD` is 663.
-STILL TO WRITE of `scipy.stats`: arrays of parameters for the discrete distributions of vectors; logrank of right-censored
-samples given as CensoredData (logrank_test takes event flags); and:
-- BootstrapMethod, which SciPy takes only in the result of pearsonr: `confidence_interval(method=BootstrapMethod())`. It needs
-  three things no lane has written: a third `method=` value beside PermutationMethod and MonteCarloMethod
-  (`core/schema/split.json`, the next free kind of the members' table); x and y carried by pearsonr's result into
-  `pearsonr_confidence_interval` (the result's method names its arrays and what it carries); and the BCa interval of r in
-  the statistics entry (the draws with replacement, the n values with one pair left out, the percentiles), or a call of
-  the resampling library's bootstrap through a companion of the route row. `stats.bootstrap([x, y], 'pearson', paired=True)`
-  gives that interval today.
-- sobol_indices of a function: its points (a Sobol' sequence of 2 d dimensions, `randstreams/qmc.mojo`, through the variables'
-  ppf) and its values by a saved program (`optimize`'s form), both in other libraries than the statistics entry, so each by a
-  companion of the route row; and its result's `bootstrap()`, the BCa interval over the n columns of f_A, f_B and f_AB. It
-  takes the values f_A, f_B and f_AB.
-- the method of moments of gausshyper and dpareto_lognorm with all six parameters free (a sixth moment's sum).
-- corners inside the support for the distribution objects over irwinhall, ksone and kstwo (their densities have kinks at
-  places that depend on n; `core/dist_law_cells.mojo` `corner_law` has a fixed count a law): a mean of a transformed law of
-  these is cut at the ends and at 1/2 alone.
+Written by lane w816 (2026-12-24), NOT compiled, generated or run: BootstrapMethod in pearsonr's result (`resample/pearson_ci.mojo`
+through the seam 614); sobol_indices of a function, a saved program or 'ishigami' / 'g_function', with its result's `bootstrap`
+(`optimize/program_points.mojo` through the seams 615 and 616, `x_prep/stats_sensitivity.mojo`); the method of moments of
+gausshyper and dpareto_lognorm with all six parameters free; logrank of CensoredData (`x_prep/stats_logrank.mojo`); arrays of
+parameters for multinomial, dirichlet_multinomial and multivariate_hypergeom (`x_prep/stats_vectors_many.mojo`; their n is an array
+argument now); the corners of irwinhall, ksone and kstwo in the distribution objects (`core/dist_law_cells.mojo` `piece_corner`).
+STILL TO WRITE of `scipy.stats`: nothing is listed.
 Written by lane w803 too, NOT compiled or run: the Box-Cox and Yeo-Johnson functions, the probability plots, lmoment,
 expectile, obrientransform, sigmaclip, poisson_means_test, logrank, contingency.relative_risk and odds_ratio
 (`x_prep/stats_transforms.mojo`, `x_prep/stats_transforms_entry.mojo`).
