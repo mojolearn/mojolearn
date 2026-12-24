@@ -18,7 +18,7 @@ from optimize.checks.optimize_suite import (  # lane w747: linprog's dual simple
     check_ipm_status_words, check_milp_two_variables,
 )
 from optimize.checks.methods_suite import (  # lane w787: LSODA, least_squares by LSMR, shgo's triangulated box
-    check_lsoda_coefficients, check_plane_step, check_simplicial_count,
+    check_lsoda_coefficients, check_plane_step, check_simplicial_complex, check_simplicial_count,
 )
 
 # One test per check (lane oracle-2, 2026-12-05): the single test_optimize (all fourteen in one) passed alone and
@@ -111,6 +111,10 @@ def test_lsoda_coefficients() raises:
 
 def test_plane_step() raises:
     check_plane_step()
+
+
+def test_simplicial_complex() raises:
+    check_simplicial_complex()
 
 
 def test_simplicial_count() raises:

@@ -1,0 +1,12 @@
+diff --git a/optimize/shgo_fn_run.mojo b/optimize/shgo_fn_run.mojo
+--- a/optimize/shgo_fn_run.mojo
++++ b/optimize/shgo_fn_run.mojo
+@@ -602,7 +602,7 @@
+         return k >= iters
+     var over = (c.maxiter > 0 and k >= c.maxiter) or (c.maxfev > 0 and allowed >= c.maxfev) or (
+         c.maxev > 0 and points >= c.maxev)
+-    if c.minhgrd >= 0 and len(found.fun) > 0 and growth <= c.minhgrd:
++    if c.minhgrd >= 0 and len(found.fun) > 0 and growth < c.minhgrd:  # SABOTAGE (w795-shgo-growth-unread)
+         over = True
+     if c.f_known:
+         var least = f_low

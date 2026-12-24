@@ -6,12 +6,14 @@ checks/native_tests/optimize_check.mojo). Every expected value is worked by hand
 
   * LSODA's coefficients of order 3 (optimize/lsoda_table.mojo)
   * the trust-region step of least_squares(tr_solver='lsmr') in its plane (optimize/lsq_lsmr_body.mojo)
-  * the vertices of shgo's triangulated box (optimize/simplicial_body.mojo)"""
+  * the vertices of shgo's triangulated box (optimize/simplicial_body.mojo), and scipy's own complex grown vertex by
+    vertex (optimize/simplicial_complex.mojo)"""
 from checks.native_tests.testsuite_cases import require
 from optimize.linalg_body import PF
 from optimize.lsoda_table import ADAMS_ORDERS, LsodaOptions, lsoda_words
 from optimize.lsq_lsmr_body import plane_step
 from optimize.simplicial_body import simplicial_count
+from optimize.simplicial_complex import SimplicialComplex
 from optimize.words import LT_ROW
 
 
@@ -59,6 +61,37 @@ def check_plane_step() raises:
     var idle = _plane(0.0, 0.0, 1.0, 0.0, -1.0, 2.0)
     _close(idle[0], 0.0, 1e-5, "plane step, one idle flat direction, first")
     _close(idle[1], 1.0, 1e-5, "plane step, one idle flat direction, second")
+
+
+def check_simplicial_complex() raises:
+    """scipy's complex grown vertex by vertex. In the plane, rounds of 5: the 4 corners and the centre; then the 4 sides'
+    middles and the first part's centre (1/4, 1/4), which stands on the diagonal from the corner 0 to the centre: that
+    edge is gone, and its two ends are the new vertex's neighbours. In space, every cell cut once: 27 + 8 vertices, and a
+    face is cut from its middle outward: (1/2, 1/2, 0) is joined to the corner (1, 0, 0), which Freudenthal's
+    triangulation would not have, and (1/2, 0, 0) is not joined to (1, 1/2, 0), which it would."""
+    var plane = SimplicialComplex(2, 5, 2, 1000)
+    require(len(plane.rounds) == 2 and plane.rounds[0].points == 5 and plane.rounds[1].points == 10,
+            "simplicial complex: rounds of 5 in the plane")
+    var side = 1 << plane.bits
+    var width = plane.bits + 1
+    var centre = plane.found.get(side // 2 + ((side // 2) << width), -1)
+    var part = plane.found.get(side // 4 + ((side // 4) << width), -1)
+    require(centre >= 0 and part >= 0, "simplicial complex: the two centres")
+    require(plane.joined(part, centre) and plane.joined(part, 0) and not plane.joined(centre, 0),
+            "simplicial complex: the diagonal is cut")
+    var space = SimplicialComplex(3, 0, 2, 1000)
+    require(len(space.rounds) == 2 and space.rounds[0].points == 9 and space.rounds[1].points == 35,
+            "simplicial complex: space, every cell cut")
+    side = 1 << space.bits
+    width = space.bits + 1
+    var face = space.found.get(side // 2 + ((side // 2) << width), -1)
+    var corner = space.found.get(side, -1)
+    var lower = space.found.get(side // 2, -1)
+    var upper = space.found.get(side + ((side // 2) << width), -1)
+    require(face >= 0 and corner >= 0 and lower >= 0 and upper >= 0, "simplicial complex: the face's vertices")
+    require(space.joined(face, corner) and not space.joined(lower, upper), "simplicial complex: the face from its middle")
+    var none = SimplicialComplex(3, 0, 4, 100)  # 9 and 35 vertices, then more than 100
+    require(none.full and len(none.rounds) == 2, "simplicial complex: no room for the third round")
 
 
 def check_simplicial_count() raises:
