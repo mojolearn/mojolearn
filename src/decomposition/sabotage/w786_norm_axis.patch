@@ -1,16 +1,16 @@
 diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
 --- a/decomposition/sparse_direct_fn_entry.mojo
 +++ b/decomposition/sparse_direct_fn_entry.mojo
-@@ -592,7 +592,7 @@
-         var held = result_at(handle)
-         for k in range(len(held[].arrays)):  # small-loop(the RESULT's fields)
-             if held[].arrays[k].name == "s":
--                value = Float64(held[].arrays[k].data.unsafe_ptr().bitcast[Float32]()[0])
-+                value = 0.5 * Float64(held[].arrays[k].data.unsafe_ptr().bitcast[Float32]()[0])  # SABOTAGE w786-norm-axis
-     finally:
-         result_release(handle)
-     return value
-@@ -675,7 +675,7 @@
+@@ -597,7 +597,7 @@
+     var matrix = sp_admit(x, who)
+     if form == 1 and abs(order) == 2.0 and min(x.dims[0], x.dims[1]) > 1:
+         var ran = 0
+-        var value = singular_value[DEVICE](matrix^, order > 0.0, ran)
++        var value = 0.5 * singular_value[DEVICE](matrix^, order > 0.0, ran)  # SABOTAGE w786-norm-axis
+         _served[DEVICE](ran)
+         _scalar(fields, "n", value)
+         return
+@@ -610,7 +610,7 @@
          _scalar(fields, "n", value)
          return
      # the sums along `first` for ord 1 and -1, along `second` for the infinities: along the rows they are the columns'

@@ -1,12 +1,12 @@
-diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
---- a/decomposition/sparse_lu_cells.mojo
-+++ b/decomposition/sparse_lu_cells.mojo
-@@ -192,7 +192,7 @@
-             break
-         if e != i and _ahead(b[e * nc + k], Int(ids[e]), own, Int(ids[i])):
-             ahead += 1
--    return ahead >= quota
-+    return False  # SABOTAGE w786-ilu-quota-ignored: a column of L keeps every entry
-
-
- @always_inline
+diff --git a/decomposition/sparse_column_lu_cells.mojo b/decomposition/sparse_column_lu_cells.mojo
+--- a/decomposition/sparse_column_lu_cells.mojo
++++ b/decomposition/sparse_column_lu_cells.mojo
+@@ -268,7 +268,7 @@
+             most = dmax(most, own)
+             least = dmin(least, own)
+             kept += 1
+-    places = Int(room[2 * u])
++    places = n  # SABOTAGE w786-ilu-quota-ignored: a column of L keeps every entry
+     if kept > places:
+         var left = 0
+         if places > 0:

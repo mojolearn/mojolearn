@@ -1,12 +1,16 @@
-diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
---- a/decomposition/sparse_direct_fn_entry.mojo
-+++ b/decomposition/sparse_direct_fn_entry.mojo
-@@ -475,7 +475,7 @@
-         # A^T = Pc U^T L^T Pr
-         low = sp_turned(low)
-         up = sp_turned(up)
--        swap(perm_r, perm_c)
-+    swap(perm_r, perm_c)  # SABOTAGE w786-splu-solve-permutations: trans='N' takes them the wrong way round too
-     var y = permuted[True, DEVICE](run, perm_r, given, k)
-     _ = len(words)  # read by the upload the wait ended, as the blank matrix is
-     blank.val.keep()
+diff --git a/decomposition/sparse_square_run.mojo b/decomposition/sparse_square_run.mojo
+--- a/decomposition/sparse_square_run.mojo
++++ b/decomposition/sparse_square_run.mojo
+@@ -42,10 +42,10 @@
+         var x = permuted[False, DEVICE](run, perm_r, z, width)
+         swap(y, x)
+     else:
+-        var z = permuted[True, DEVICE](run, perm_r, y, width)
++        var z = permuted[True, DEVICE](run, perm_c, y, width)  # SABOTAGE w786-splu-solve-permutations: exchanged
+         ran = tri_solve[DEVICE](low, True, True, z, width)
+         last = tri_solve[DEVICE](up, False, False, z, width)
+-        var x = permuted[False, DEVICE](run, perm_c, z, width)
++        var x = permuted[False, DEVICE](run, perm_r, z, width)
+         swap(y, x)
+     blank.val.keep()  # read by the upload the waits ended
+     return ran if ran == last else 0

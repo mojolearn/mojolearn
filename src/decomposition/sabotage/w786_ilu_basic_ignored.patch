@@ -1,12 +1,12 @@
-diff --git a/decomposition/sparse_lu_cells.mojo b/decomposition/sparse_lu_cells.mojo
---- a/decomposition/sparse_lu_cells.mojo
-+++ b/decomposition/sparse_lu_cells.mojo
-@@ -145,7 +145,7 @@
-
- @always_inline
- def _kept(x: D64, least: D64) -> D64:
--    return D64_ZERO if dlt(dabs(x), least) else x
-+    return x  # SABOTAGE w786-ilu-basic-ignored: drop_tol drops nothing
-
-
- @always_inline
+diff --git a/decomposition/sparse_column_lu_cells.mojo b/decomposition/sparse_column_lu_cells.mojo
+--- a/decomposition/sparse_column_lu_cells.mojo
++++ b/decomposition/sparse_column_lu_cells.mojo
+@@ -261,7 +261,7 @@
+             continue
+         var l = trsm_pivot_d64(value[r], pivot)
+         var own = dabs(l)
+-        if own != D64_ZERO and not dlt(own, a.tol_l):
++        if own != D64_ZERO:  # SABOTAGE w786-ilu-basic-ignored: no multiplier is dropped by drop_tol
+             value[r] = l
+             list[end - 1 - kept] = Int32(r)
+             size[kept] = own
