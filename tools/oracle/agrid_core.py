@@ -8,7 +8,9 @@ it does not rest on this library, on SciPy, or on one working precision.
   auto_quad     the integral of a function over (part of) a law's support: each piece between the law's corners in its
                 own variable u (a logarithm of the distance to each end, so mass a rounding from an end is kept), over
                 the FINITE window of u outside which the integrand has fallen by e^-(2.31 (dps + 25)) from its peak,
-                cut at the points the caller names and at the integrand's own peak and shoulders
+                cut at the points the caller names and at the integrand's own peak and shoulders; each piece is
+                integrated as the integrand over its own peak (mp.quad's convergence test is absolute: unscaled,
+                a tail of 1e-300 was accepted at the coarsest rule)
   solve_up      the root of an increasing function by a bracket, Illinois' false position and bisection
   to_word       the binary64 nearest an mp number, or the request file's words: "inf", "-inf", "nan", 0.0
 
@@ -30,8 +32,11 @@ INF = float("inf")
 WALK_CAP = 30
 #: an integrand that is 0 at every seed is looked for this far (doublings of 1) before the piece is taken as empty
 BLIND_CAP = 12
-GOLDEN_STEPS = 40
-BISECT_STEPS = 18
+#: an edge met at the first step of 1/16 is halved toward the peak at most this often: a width down to 2^-204
+INWARD_CAP = 200
+GOLDEN_STEPS = 60
+#: the bisections of ONE shoulder (three a side)
+BISECT_STEPS = 40
 SHOULDERS = (2, 25, 150)
 
 
@@ -180,13 +185,18 @@ def _log_size(h, u):
 
 
 def window(h, ulo, uhi, seeds=()):
-    """Where the integral of h over (ulo, uhi) lives: (cuts, left, right). The walk starts at the seeds (the caller's
-    cut points, else the middle of a finite range, a unit inside a half range, 0 on the line), goes out each side in
-    doubling steps from the best point found, moves the best point when a probe is higher, and ends a side at the
-    first probe below the peak by e^-(2.31 (dps + 25)) (the window's edge) or at the range's own finite end. Then the
-    peak by a golden section between its neighbours and, each side, the shoulders where |h| has fallen by e^2, e^25
-    and e^150. At most len(seeds) + 2 + 2 BLIND_CAP + 2 WALK_CAP + GOLDEN_STEPS + 6 BISECT_STEPS evaluations of h
-    (264 and the seeds). (None, None, None): h is 0 wherever it was looked at."""
+    """Where the integral of h over (ulo, uhi) lives: (cuts, left, right, top). The walk starts at the seeds (the
+    caller's cut points, else the middle of a finite range, a unit inside a half range, 0 on the line) and at the
+    range's own finite ends (a far tail's integrand has its peak at the tail's cut), goes out each side in doubling
+    steps from the best point found, moves the best point when a probe is higher, and ends a side at the first probe
+    below the peak by e^-(2.31 (dps + 25)) (the window's edge) or at the range's own finite end. An edge met at the
+    very first step of 1/16 is brought in by halving (INWARD_CAP halvings at most), so an integrand a millionth of a
+    unit wide has its edge at its own width. Then the peak by a golden section between its neighbours and, each
+    side, the shoulders where |h| has fallen by e^2, e^25 and e^150, each by its own bisection between the peak and
+    that side's edge (or the range's finite end, where the walk ended there: lane w832b; before, a side closed by the
+    range's end had no shoulders and one piece carried a fall of e^-170). `top` is the logarithm of |h| at the peak:
+    the caller integrates h / e^top (`auto_quad`). At most len(seeds) + 5 + 2 BLIND_CAP + 2 (WALK_CAP + INWARD_CAP) +
+    GOLDEN_STEPS + 6 BISECT_STEPS evaluations of h. (None, None, None, None): h is 0 wherever it was looked at."""
     drop = mpf("2.31") * (mp.dps + 25)
     seen = {}
 
@@ -202,6 +212,9 @@ def window(h, ulo, uhi, seeds=()):
         home = ulo + 1 if not mp.isinf(ulo) else (uhi - 1 if not mp.isinf(uhi) else mpf(0))
     for seed in [mpf(s) for s in seeds if inside(s)] + [home]:
         size(seed)
+    for end in (ulo, uhi):
+        if not mp.isinf(end):
+            size(end)
     best = max(seen, key=seen.get)
     if seen[best] == -mp.inf:
         step = mpf(1)
@@ -212,12 +225,14 @@ def window(h, ulo, uhi, seeds=()):
                 break
             step *= 2
         else:
-            return None, None, None
+            return None, None, None, None
     edges = {}
     for sign in (1, -1):
         end = uhi if sign > 0 else ulo
         anchor, step, edges[sign] = best, mpf(1) / 16, None
-        for _ in range(WALK_CAP):
+        if anchor == end:
+            continue  # the peak is at this end of the range: nothing lies beyond it
+        for count in range(WALK_CAP):
             probe = anchor + sign * step
             if not inside(probe):
                 if mp.isinf(end):
@@ -227,6 +242,16 @@ def window(h, ulo, uhi, seeds=()):
                 best = probe
             elif size(probe) < seen[best] - drop:
                 edges[sign] = probe
+                if count == 0:  # fallen within the first step: the edge is nearer, halve toward the peak
+                    for _ in range(INWARD_CAP):
+                        step /= 2
+                        probe = anchor + sign * step
+                        if size(probe) < seen[best] - drop:
+                            edges[sign] = probe
+                            continue
+                        if size(probe) > seen[best]:
+                            best = probe
+                        break
                 break
             step *= 2
         else:
@@ -257,22 +282,26 @@ def window(h, ulo, uhi, seeds=()):
     for sign in (1, -1):
         far = edges[sign]
         if far is None:
+            far = uhi if sign > 0 else ulo  # the walk ended at the range's finite end: the shoulders lie before it
+        if mp.isinf(far) or (far - top_u) * sign <= 0:
             continue
+        far_size = size(far)
         near = top_u
-        levels = list(SHOULDERS)
-        for _ in range(BISECT_STEPS):  # one bisection toward each shoulder in turn, nearest first
-            if not levels:
-                break
-            mid = (near + far) / 2
-            if _log_size(h, mid) < top - levels[0]:
-                far = mid
-            else:
-                near = mid
-            if abs(far - near) <= abs(far - top_u) / 8:
-                cuts.append(far)
-                levels.pop(0)
-                near, far = far, edges[sign]
-    return cuts, edges[-1], edges[1]
+        for level in SHOULDERS:  # nearest first; each is found to an eighth of its distance from the peak
+            if far_size >= top - level:
+                break  # the integrand does not fall this far before the side ends
+            low, high = near, far
+            for _ in range(BISECT_STEPS):
+                mid = (low + high) / 2
+                if _log_size(h, mid) < top - level:
+                    high = mid
+                else:
+                    low = mid
+                if abs(high - low) <= abs(high - top_u) / 8:
+                    break
+            cuts.append(high)
+            near = high
+    return cuts, edges[-1], edges[1], top
 
 
 def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, start=None, stop=None):
@@ -318,8 +347,9 @@ def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, s
                     continue
                 if mp.isfinite(cut):
                     cuts.add(cut)
+        top = None
         if scan:
-            found, low, high = window(hu, ulo, uhi, seeds=sorted(cuts))
+            found, low, high, top = window(hu, ulo, uhi, seeds=sorted(cuts))
             if found is None:
                 continue
             cuts |= set(found)
@@ -331,9 +361,19 @@ def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, s
         high = uhi if high is None else min(high, uhi)
         cuts = sorted(u for u in cuts if low < u < high)
         points = [low] + cuts + [high]
+        if top is None:  # not scanned: the largest value at the cut points stands for the integrand's size
+            sizes = [_log_size(hu, p) for p in cuts]
+            top = max(sizes) if sizes else None
         if split > 1:
             points = sorted(set(points) | {(p + q) / 2 for p, q in zip(points, points[1:])})
-        total += mp.quad(hu, points)
+        # mp.quad ends a piece when two rules differ by less than eps ABSOLUTELY: a tail of 1e-300 passed that test
+        # at the coarsest rule and came back with six digits (lane w832b: the far tails whose two workings
+        # differed). The integrand is therefore divided by its own peak, and the integral multiplied back.
+        if top is None or not mp.isfinite(top):
+            total += mp.quad(hu, points)
+        else:
+            unit = mp.exp(-top)
+            total += mp.quad(lambda u: hu(u) * unit, points) / unit
     return total
 
 
