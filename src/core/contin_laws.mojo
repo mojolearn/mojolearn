@@ -42,7 +42,7 @@ from core.contin_d64 import (
     quantile_solve, SolvedLaw,
 )
 from core.contin_laws_integral import (
-    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, gauss_log_lower, gauss_mirror, gig_log_upper, irwin_low, irwin_pdf,
+    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_upper, irwin_low, irwin_pdf,
     ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, log_two_k, mix_log_norm, mix_log_upper,
     mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
@@ -1215,7 +1215,8 @@ def _integral_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64
         return pareto_lognorm_log_tail(x, s1, s2, s3, s4, UPPER)
     else:
         comptime assert DIST == LAW_STUDENTIZED_RANGE, "a law without a tail"
-        return range_log[LT_STUDENT_SF if UPPER else LT_STUDENT_CDF](x, s1, s2)
+        var alone = LoneWorker()
+        return range_log[LT_STUDENT_SF if UPPER else LT_STUDENT_CDF](x, s1, s2, alone)
 
 
 def _integral_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
@@ -1455,10 +1456,11 @@ def _integral_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, sha
     elif DIST == LAW_DPARETO_LOGNORM:
         return pareto_lognorm_logpdf(x, s1, s2, s3, s4)
     elif DIST == LAW_STUDENTIZED_RANGE:
+        var alone = LoneWorker()
         if deq(x, D64_ZERO):  # as x^(k - 2)
-            var least = range_log[LT_STUDENT_PDF](_E_8, s1, s2) if deq(s1, D64_TWO) else D64_ZERO
+            var least = range_log[LT_STUDENT_PDF](_E_8, s1, s2, alone) if deq(s1, D64_TWO) else D64_ZERO
             return _power_end(dsub(s1, D64_TWO), least)
-        return range_log[LT_STUDENT_PDF](x, s1, s2)
+        return range_log[LT_STUDENT_PDF](x, s1, s2, alone)
     else:
         return stable_logpdf(x, s1, s2, s3)
 

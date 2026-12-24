@@ -89,7 +89,8 @@ def quantile_node(j: Int) -> SIMD[DType.uint64, 2]:
 
 # ================================================================ the integrands over the real line
 
-#: the logarithm of what is integrated (`_line_term`), its parameters p1 .. p5
+#: the logarithm of what is integrated, its parameters p1 .. p5: `_line_term`'s up to LT_RANGE_PDF, closed; `_nested_term`'s from
+#: LT_STUDENT_CDF on, each of whose values is an integral of the first kind (never the other way: no function here calls back)
 comptime LT_BESSEL = 0       # p1 u - p2 cosh u
 comptime LT_GIG_UPPER = 1    # (p1 - 1) log v - p2 (v + 1 / v) / 2 + u, v = p3 + e^u
 comptime LT_MIX_UPPER = 2    # p1 u - (e^-u + p2 e^u) / 2 + log Phi((p3 e^u - p4) e^(-u / 2)), p2 = a^2 - b^2
@@ -153,60 +154,73 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
             return D64_NEG_INF
         var r = dadd(dmul(p1, dadd(log_t, dlog(p5))), dmul(dsub(p2, D64_ONE), dlog(other)))
         return dadd(dsub(r, dmul(p3, dlog(dadd(other, dmul(dadd(D64_ONE, p4), x))))), log_rest)
-    elif TERM == LT_RANGE_CDF or TERM == LT_RANGE_SF or TERM == LT_RANGE_PDF:
-        return _range_term[TERM](u, p1, p2)
-    elif TERM == LT_RANGE_MOMENT:
-        var w = dexp(u)
-        var density = line_log_integral[LT_RANGE_PDF](dmul(D64_HALF, w), p1, w, D64_ZERO, D64_ZERO, D64_ZERO)
-        return dadd(dmul(dadd(p2, D64_ONE), u), density)
     else:
-        comptime INNER = (LT_RANGE_CDF if TERM == LT_STUDENT_CDF else
-                          (LT_RANGE_SF if TERM == LT_STUDENT_SF else LT_RANGE_PDF))
-        var s = dexp(u)
-        var w = dmul(p3, s)
-        var law = dsub(dmul(p2, u), dmul(dmul(D64_HALF, p2), dmul(s, s)))
-        var inner = line_log_integral[INNER](_range_start(p1, w), p1, w, D64_ZERO, D64_ZERO, D64_ZERO)
-        var r = dadd(law, inner)
-        return dadd(r, u) if TERM == LT_STUDENT_PDF else r
+        comptime assert TERM == LT_RANGE_CDF or TERM == LT_RANGE_SF or TERM == LT_RANGE_PDF, "a term that is an integral itself"
+        return _range_term[TERM](u, p1, p2)
 
 
-@always_inline
-def _range_start(k: D64, w: D64) -> D64:
-    """Where the largest of k values is looked for first: half the range, no further than sqrt(2 log k) + 1."""
-    return dmin(dmul(D64_HALF, w), dadd(D64_ONE, dsqrt(dmul(D64_TWO, dlog(k)))))
+struct LinePeak(Copyable, Movable):
+    """The search of an integrand's peak (the module note): up the hill by doubling steps, then halved until one step from the peak
+    loses at most a factor e^(1/2). It is handed the values; who forms them is the caller's (`line_log_integral`,
+    `nested_log_integral`), so neither of the two calls the other's integrand."""
+    var peak: D64
+    var top: D64
+    var step: D64
+
+    def __init__(out self, start: D64, top: D64):
+        self.peak = start
+        self.top = top
+        self.step = D64_ONE
+
+    @always_inline
+    def climbs(mut self, at: D64, value: D64) -> Bool:
+        """`value`, the integrand one step away at `at`, is above the peak: it is the peak, and the step doubles."""
+        if not dgt(value, self.top):
+            return False
+        self.peak = at
+        self.top = value
+        self.step = dmul(D64_TWO, self.step)
+        return True
+
+    @always_inline
+    def settled(mut self, right: D64, left: D64) -> Bool:
+        """Neither side is higher: whether the search is over (the step halved, or doubled where nothing was seen yet, if it is not)."""
+        if deq(self.top, D64_NEG_INF):
+            self.step = dmul(D64_TWO, self.step)
+            return dgt(self.step, dfrom_int(4096))
+        if dle(dsub(self.top, dmin(left, right)), D64_HALF):
+            return True
+        self.step = dmul(D64_HALF, self.step)
+        return False
+
+    @always_inline
+    def spacing(self) -> D64:
+        """The rule's step."""
+        return dmin(_EIGHTH, dmul(D64_HALF, self.step))
 
 
 def line_log_integral[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -> D64:
     """The logarithm of the integral of e^(`_line_term`) over the real line (the module note), looked for from `start`; -inf where
-    the integrand is below the float64 range everywhere looked at."""
-    var peak = start
-    var top = _line_term[TERM](peak, p1, p2, p3, p4, p5)
-    if disnan(top):
+    the integrand is below the float64 range everywhere looked at. It calls no function that comes back to it."""
+    var hill = LinePeak(start, _line_term[TERM](start, p1, p2, p3, p4, p5))
+    if disnan(hill.top):
         return D64_NAN
-    var step = D64_ONE
-    # up the hill by doubling steps, then halve until one step from the peak loses at most a factor e^(1/2)
     for _ in range(_CLIMBS):  # small-loop(the search of one scalar's peak)
-        var right = _line_term[TERM](dadd(peak, step), p1, p2, p3, p4, p5)
-        if dgt(right, top):
-            peak = dadd(peak, step)
-            top = right
-            step = dmul(D64_TWO, step)
+        var after = dadd(hill.peak, hill.step)
+        var right = _line_term[TERM](after, p1, p2, p3, p4, p5)
+        if hill.climbs(after, right):
             continue
-        var left = _line_term[TERM](dsub(peak, step), p1, p2, p3, p4, p5)
-        if dgt(left, top):
-            peak = dsub(peak, step)
-            top = left
-            step = dmul(D64_TWO, step)
+        var before = dsub(hill.peak, hill.step)
+        var left = _line_term[TERM](before, p1, p2, p3, p4, p5)
+        if hill.climbs(before, left):
             continue
-        if deq(top, D64_NEG_INF):
-            step = dmul(D64_TWO, step)
-            if dgt(step, dfrom_int(4096)):
-                return D64_NEG_INF
-            continue
-        if dle(dsub(top, dmin(left, right)), D64_HALF):
+        if hill.settled(right, left):
             break
-        step = dmul(D64_HALF, step)
-    var h = dmin(_EIGHTH, dmul(D64_HALF, step))
+    if deq(hill.top, D64_NEG_INF):
+        return D64_NEG_INF
+    var peak = hill.peak
+    var top = hill.top
+    var h = hill.spacing()
     var total = D64_ONE
     for side in range(2):  # small-loop(right of the peak, then left)
         for j in range(1, _NODES):  # small-loop(the rule's nodes: until a term is lost)
@@ -216,6 +230,113 @@ def line_log_integral[TERM: Int](start: D64, p1: D64, p2: D64, p3: D64, p4: D64,
             if not dgt(fall, dneg(_LEVEL)):
                 break
             total = dadd(total, dexp(fall))
+    return dadd(top, dlog(dmul(h, total)))
+
+
+# ================================================================ the integrals whose integrand is an integral
+
+
+@always_inline
+def _range_start(k: D64, w: D64) -> D64:
+    """Where the largest of k values is looked for first: half the range, no further than sqrt(2 log k) + 1."""
+    return dmin(dmul(D64_HALF, w), dadd(D64_ONE, dsqrt(dmul(D64_TWO, dlog(k)))))
+
+
+def _nested_term[TERM: Int](u: D64, k: D64, p2: D64, q: D64) -> D64:
+    """The logarithm of integrand LT_STUDENT_CDF, _SF, _PDF or LT_RANGE_MOMENT at u: one `line_log_integral` of a range's term."""
+    comptime if TERM == LT_RANGE_MOMENT:
+        var w = dexp(u)
+        var density = line_log_integral[LT_RANGE_PDF](dmul(D64_HALF, w), k, w, D64_ZERO, D64_ZERO, D64_ZERO)
+        return dadd(dmul(dadd(p2, D64_ONE), u), density)
+    else:
+        comptime INNER = (LT_RANGE_CDF if TERM == LT_STUDENT_CDF else
+                          (LT_RANGE_SF if TERM == LT_STUDENT_SF else LT_RANGE_PDF))
+        var s = dexp(u)
+        var w = dmul(q, s)
+        var law = dsub(dmul(p2, u), dmul(dmul(D64_HALF, p2), dmul(s, s)))
+        var r = dadd(law, line_log_integral[INNER](_range_start(k, w), k, w, D64_ZERO, D64_ZERO, D64_ZERO))
+        return dadd(r, u) if TERM == LT_STUDENT_PDF else r
+
+
+trait LineTeam:
+    """Who forms the outer rule's nodes, WIDTH at a time: one worker, or the threads of a device block that share the values. Every
+    worker reads all of a batch's values and folds them alike, in the nodes' order, so the word is the same at every WIDTH."""
+    comptime WIDTH: Int
+
+    def holds(self, j: Int) -> Bool: ...
+
+    def put(mut self, j: Int, value: D64): ...
+
+    def value_at(self, j: Int) -> D64: ...
+
+    def meet(self): ...
+
+
+struct LoneWorker(LineTeam):
+    """One worker: a node at a time, up to the first lost one."""
+    comptime WIDTH = 1
+    var word: D64
+
+    def __init__(out self):
+        self.word = D64_ZERO
+
+    @always_inline
+    def holds(self, j: Int) -> Bool:
+        return True
+
+    @always_inline
+    def put(mut self, j: Int, value: D64):
+        self.word = value
+
+    @always_inline
+    def value_at(self, j: Int) -> D64:
+        return self.word
+
+    @always_inline
+    def meet(self):
+        pass
+
+
+def nested_log_integral[TERM: Int, Team: LineTeam](start: D64, k: D64, p2: D64, q: D64, mut team: Team) -> D64:
+    """`line_log_integral` of a `_nested_term`: the same search and the same rule, the nodes formed by `team` in batches (the search,
+    some ten terms that wait on each other, by every worker alike)."""
+    var hill = LinePeak(start, _nested_term[TERM](start, k, p2, q))
+    if disnan(hill.top):
+        return D64_NAN
+    for _ in range(_CLIMBS):  # small-loop(the search of one scalar's peak)
+        var after = dadd(hill.peak, hill.step)
+        var right = _nested_term[TERM](after, k, p2, q)
+        if hill.climbs(after, right):
+            continue
+        var before = dsub(hill.peak, hill.step)
+        var left = _nested_term[TERM](before, k, p2, q)
+        if hill.climbs(before, left):
+            continue
+        if hill.settled(right, left):
+            break
+    if deq(hill.top, D64_NEG_INF):
+        return D64_NEG_INF
+    var peak = hill.peak
+    var top = hill.top
+    var h = hill.spacing()
+    var total = D64_ONE
+    for side in range(2):  # small-loop(right of the peak, then left)
+        var first = 1
+        var lost = False
+        while not lost and first < _NODES:  # small-loop(the batches: until a term is lost)
+            team.meet()  # (every worker has folded the batch before)
+            for j in range(Team.WIDTH):  # small-loop(a batch's nodes, each its holder's)
+                if team.holds(j):
+                    var off = dmul(h, dfrom_int(first + j))
+                    team.put(j, _nested_term[TERM](dadd(peak, off) if side == 0 else dsub(peak, off), k, p2, q))
+            team.meet()
+            for j in range(Team.WIDTH):  # small-loop(the batch's fold, in the nodes' order)
+                var fall = dsub(team.value_at(j), top)
+                if not dgt(fall, dneg(_LEVEL)):
+                    lost = True
+                    break
+                total = dadd(total, dexp(fall))
+            first += Team.WIDTH
     return dadd(top, dlog(dmul(h, total)))
 
 
@@ -291,8 +412,9 @@ def _student_scale(df: D64) -> D64:
     return dadd(_LN2, dsub(dmul(half, dlog(half)), sd_gammaln(half)))
 
 
-def range_log[TERM: Int](q: D64, k: D64, df: D64) -> D64:
-    """The logarithm of studentized_range's cdf, sf or density at q > 0 (TERM LT_STUDENT_CDF, _SF or _PDF)."""
+def range_log[TERM: Int, Team: LineTeam](q: D64, k: D64, df: D64, mut team: Team) -> D64:
+    """The logarithm of studentized_range's cdf, sf or density at q > 0 (TERM LT_STUDENT_CDF, _SF or _PDF), its outer nodes formed by
+    `team`."""
     var count = dlog(k)
     comptime if TERM == LT_STUDENT_PDF:
         count = dadd(count, dlog(dsub(k, D64_ONE)))
@@ -300,7 +422,7 @@ def range_log[TERM: Int](q: D64, k: D64, df: D64) -> D64:
         comptime INNER = (LT_RANGE_CDF if TERM == LT_STUDENT_CDF else
                           (LT_RANGE_SF if TERM == LT_STUDENT_SF else LT_RANGE_PDF))
         return dadd(count, line_log_integral[INNER](_range_start(k, q), k, q, D64_ZERO, D64_ZERO, D64_ZERO))
-    return dadd(dadd(count, _student_scale(df)), line_log_integral[TERM](D64_ZERO, k, df, q, D64_ZERO, D64_ZERO))
+    return dadd(dadd(count, _student_scale(df)), nested_log_integral[TERM](D64_ZERO, k, df, q, team))
 
 
 def range_raw_moment(m: Int, k: D64, df: D64) -> D64:
@@ -308,7 +430,8 @@ def range_raw_moment(m: Int, k: D64, df: D64) -> D64:
     if m == 0:
         return D64_ONE
     var order = dfrom_int(m)
-    var own = line_log_integral[LT_RANGE_MOMENT](D64_ZERO, k, order, D64_ZERO, D64_ZERO, D64_ZERO)
+    var alone = LoneWorker()
+    var own = nested_log_integral[LT_RANGE_MOMENT](D64_ZERO, k, order, D64_ZERO, alone)
     own = dadd(own, dadd(dlog(k), dlog(dsub(k, D64_ONE))))
     if not deq(df, D64_INF):
         var half = dmul(D64_HALF, df)

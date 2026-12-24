@@ -1,8 +1,8 @@
 diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
 --- a/core/contin_laws_integral.mojo
 +++ b/core/contin_laws_integral.mojo
-@@ -226,5 +226,5 @@
-     var h = dmin(_EIGHTH, dmul(D64_HALF, step))
+@@ -223,5 +223,5 @@
+     var h = hill.spacing()
      var total = D64_ONE
 -    for side in range(2):  # small-loop(right of the peak, then left)
 +    for side in range(1):  # SABOTAGE w808-line-integral-half: the integral from the peak to the right alone, both columns
