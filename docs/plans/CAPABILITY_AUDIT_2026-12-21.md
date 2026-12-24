@@ -71,15 +71,24 @@ not the counts below, for what is served today. How this re-read was made, and i
 
 - The truth is the SCHEMA on this branch (`src/core/schema/*.json` and `src/core/schema/functions/*.json`), read by
   `rg` for each reference name of a row; a name with a row there is served, a name with no row is absent, and a row whose
-  reference names are only partly there says `partly` and names what is absent. `src/capi/mojolearn_api.json` was NOT
-  used (it is generated, and on a lane branch it can be behind the schema).
-- COMPILED OR NOT. Round r29 compiled the tree at commit f544294b3b. A capability whose schema file was added after that
-  commit is marked WRITTEN ONLY in `ours_where`; every other served row reads "written, compiled in round r29, run".
-  The six files added since are `functions/cluster_vq.json`, `functions/csgraph_more.json`,
-  `functions/interpolate_objects.json`, `functions/sparse_linalg_direct.json`, `functions/spatial_geometry.json` and
-  `functions/spatial_vectors.json`. A name added to an OLDER file since f544294b3b is not distinguished here: the marking
-  is by file, as the task asked, so "compiled in round r29" means the file was in that round, not that every row of it was.
-- Nothing was compiled, run or measured; no interpreter ran. The reading used `git`, `rg` and bounded `sed -n` only.
+  reference names are only partly there says `partly` and names what is absent or refused. The counts of names per module
+  below use the paths of `src/capi/mojolearn_api.json` as an index, with the schema rows it does not have yet
+  (`functions/sparse_linalg_direct.json`, `optimize.fmin_cobyla`, the interpolate classes) added from the schema.
+- WHAT `[r29]` MEANS (some rows spell it "written, compiled in round r29, run"). The name stood in the schema at commit
+  f544294b3b; round r29 compiled the 30 HOST libraries of that commit and ran the host test groups, 79 of 81 without a
+  failure. It does not say that a test calls that very name, that the code is unchanged since, or that any GPU ran it.
+- WRITTEN ONLY, neither compiled nor run in r29, because the name was added after f544294b3b: every name of
+  `functions/cluster_vq.json`, `functions/csgraph_more.json`, `functions/interpolate_objects.json`,
+  `functions/sparse_linalg_direct.json`, `functions/spatial_geometry.json` and `functions/spatial_vectors.json`; and in
+  older files `optimal_leaf_ordering`, `cut_tree` and `linkage`'s optimal_ordering and wider metric list; `fmin_cobyla` and
+  `minimize`'s COBYLA and COBYQA; `solve_ivp`'s LSODA; `interp1d_values`, `barycentric_weights`,
+  `barycentric_derivatives`, `krogh_derivatives` and the three `*_univariate_spline_fit` functions.
+- The columns after `ours_where` (q1 to q4, in_verify, fault_arm, priority, task) are still 2026-12-21's: a row now `served`
+  can still read `n/a` in `in_verify`.
+- Nothing was compiled, run or measured: this is reading.
+- CORRECTION. The first pass of this re-read, earlier on 2026-12-23, called names absent that have schema rows: cheb2ord,
+  ellipap, besselap, lp2hp, lp2bp, lp2bs, the `_zpk` transforms, freqz_zpk, freqs, freqs_zpk, argrelmin and argrelmax; and
+  it called cut_tree compiled in r29. The rows are corrected.
 
 What changed since 2026-12-21, by area re-read (every row's new cell names its schema file and line):
 
@@ -94,23 +103,135 @@ What changed since 2026-12-21, by area re-read (every row's new cell names its s
 | cluster.vq: kmeans, kmeans2, vq, whiten | served through other names | served under SciPy's own names, WRITTEN ONLY (`functions/cluster_vq.json`) |
 | spatial: ConvexHull, Delaunay, Voronoi, procrustes, distance_matrix and the 19 per-pair distances | partial | served, WRITTEN ONLY (`functions/spatial_geometry.json`, `functions/spatial_vectors.json`) |
 | stats.qmc: LatinHypercube, PoissonDisk, MultivariateNormalQMC, MultinomialQMC, discrepancy, update_discrepancy, geometric_discrepancy, scale | missing | served (`randstream.json`, `functions/stats_qmc.json`); QMCEngine is the base class |
-| cluster.hierarchy: cut_tree | missing | served (`functions/hierarchy_fn.json:146`) |
+| cluster.hierarchy: cut_tree, optimal leaf ordering, linkage on the other metrics | missing | served, WRITTEN ONLY (`functions/hierarchy_fn.json`) |
+| special: the gamma, error, Bessel, elliptic, hypergeometric, Legendre, spheroidal and Mathieu families | mostly missing | 239 of 342 names served (`functions/special*.json`); 82 more are in work, lane w799 |
+| stats: 42 continuous families with fit, 7 discrete, 14 multivariate, the tests, summaries, resampling | mostly missing | served (`functions/stats_*.json`); 85 distributions absent |
+| integrate: quadrature, solve_ivp, solve_bvp, odeint | mostly missing | served over saved programs (`functions/integrate_quad.json`, `functions/integrate_ivp.json`) |
+| ndimage | mostly missing | served, all but six callable-taking names that are refused (`functions/ndimage*.json`) |
+| interpolate | missing | the functions served (`functions/interpolate_*.json`), the classes WRITTEN ONLY (`functions/interpolate_objects.json`) |
+| sparse.linalg: Krylov and least-squares solvers, eigsh, eigs, svds | missing | served (`functions/sparse_linalg_solvers.json`) |
+| scikit-learn: the estimator and function rows | mostly missing | served, but the exports, the array checks and the constants |
+| scikit-learn: the refused parameters | refused | trees, linear, early stopping served; the rest named in the rows |
 
-Still ABSENT in the areas re-read (no schema row; by module):
+The TSV's 224 rows now read: 123 served, 8 served through another name, 64 partly, 11 missing, 2 refused, 16 not planned.
 
-- `spatial.distance`: is_valid_dm, is_valid_y, num_obs_dm, num_obs_y.
-- `cluster.hierarchy`: leaders, maxdists, maxinconsts, maxRstat; is_valid_linkage, is_valid_im, is_monotonic, correspond,
-  is_isomorphic, num_obs_linkage, from_mlab_linkage, to_mlab_linkage.
-- `spatial`: SphericalVoronoi, HalfspaceIntersection, tsearch.
-- `sparse`: save_npz, load_npz. `sparse.csgraph`: yen, breadth_first_tree, depth_first_tree, maximum_bipartite_matching,
-  structural_rank, csgraph_from_dense, csgraph_from_masked, csgraph_masked_from_dense, csgraph_to_dense,
-  csgraph_to_masked, construct_dist_matrix, reconstruct_path.
-- `optimize`: RootResults as an object (the values are the result's fields).
+### Names per module, 2026-12-23
 
-Areas NOT re-read by w800 (their rows still carry their 2026-12-21 status): special, stats' distribution families and
-tests, integrate, ndimage, interpolate's own rows (the lanes w764, w779 and w785 notes there are the latest), and every
-scikit-learn row but `feature_extraction`'s, whose lost column separator was repaired. Those rows are the next task of
-this table.
+SciPy: 1,365 public names as each module's own listing gives them (most modules build `__all__` with `dir()`), duplicates
+counted once. "Elsewhere" is a name served under another module of ours. "Served" says the name has a schema row, not that
+every parameter is taken.
+
+| module | names | served | elsewhere | refused | absent |
+|---|---|---|---|---|---|
+| cluster.hierarchy | 33 | 7 | 0 | 0 | 26 |
+| cluster.vq | 5 | 4 | 0 | 0 | 1 |
+| fft | 41 | 35 | 0 | 0 | 6 |
+| integrate | 33 | 20 | 0 | 0 | 13 |
+| interpolate | 56 | 36 | 0 | 0 | 20 |
+| linalg | 97 | 91 | 0 | 0 | 6 |
+| ndimage | 74 | 68 | 0 | 6 | 0 |
+| optimize | 71 | 47 | 0 | 0 | 24 |
+| signal | 158 | 122 | 0 | 0 | 36 |
+| sparse | 34 | 0 | 0 | 0 | 34 |
+| sparse.csgraph | 26 | 13 | 0 | 0 | 13 |
+| sparse.linalg | 38 | 28 | 0 | 0 | 10 |
+| spatial | 18 | 5 | 1 | 0 | 12 |
+| spatial.distance | 27 | 22 | 0 | 0 | 5 |
+| spatial.transform | 4 | 0 | 0 | 0 | 4 |
+| special | 342 | 239 | 0 | 0 | 103 |
+| stats | 297 | 158 | 2 | 0 | 137 |
+| stats.qmc | 11 | 4 | 6 | 0 | 1 |
+| total | 1365 | 899 | 9 | 6 | 451 |
+
+scikit-learn 1.9.1: of the 466 names of the computational modules 430 are served, 1 elsewhere (feature_selection.f_oneway is
+stats.f_oneway) and 35 absent; of the 46 names of `datasets` 20 are served and 26 absent; of the 32 public names of `utils`
+1 is served (murmurhash3_32), 1 elsewhere (resample, `functions/resample.json:57`) and 30 absent; the 5 top-level functions
+are absent. No scikit-learn name is refused whole; the refused parameters are named in the TSV's rows.
+
+### The names still absent, by module
+
+SciPy:
+
+- `cluster.hierarchy`: single, complete, average, weighted, centroid, median, ward (method words of `linkage`), fclusterdata,
+  leaders, maxRstat, maxdists, maxinconsts, is_valid_linkage, is_valid_im, is_monotonic, is_isomorphic, correspond,
+  num_obs_linkage, from_mlab_linkage, to_mlab_linkage, to_tree, ClusterNode, DisjointSet, dendrogram,
+  set_link_color_palette, ClusterWarning. `cluster.vq`: ClusterError.
+- `fft`: get_workers, set_workers, register_backend, set_backend, set_global_backend, skip_backend.
+- `integrate`: OdeSolver, RK23, RK45, DOP853, Radau, BDF, LSODA (method words of `solve_ivp`), DenseOutput, OdeSolution, ode,
+  complex_ode, IntegrationWarning, ODEintWarning.
+- `interpolate`: AAA, FloaterHormannInterpolator, approximate_taylor_polynomial, BivariateSpline, RectBivariateSpline,
+  SmoothBivariateSpline, LSQBivariateSpline, RectSphereBivariateSpline, SmoothSphereBivariateSpline,
+  LSQSphereBivariateSpline, bisplrep, bisplev, NdBSpline, NdPPoly, Rbf, generate_knots, make_splrep, make_splprep, splprep,
+  interp2d (removed by SciPy itself).
+- `linalg`: matrix_balance, find_best_blas_type, get_blas_funcs, get_lapack_funcs, LinAlgError, LinAlgWarning.
+- `ndimage`: none absent; refused at every call: generic_filter, generic_filter1d, generic_laplace, geometric_transform,
+  labeled_comprehension, vectorized_filter.
+- `optimize`: brenth, ridder, toms748 (method words of `root_scalar`), anderson, broyden1, broyden2, diagbroyden,
+  excitingmixing, linearmixing (method words of `root`), newton_krylov (`root`'s krylov), BroydenFirst, InverseJacobian,
+  KrylovJacobian, BFGS, SR1, HessianUpdateStrategy, LbfgsInvHessProduct, NonlinearConstraint, OptimizeResult, RootResults,
+  OptimizeWarning, NoConvergence, show_options, linprog_verbose_callback.
+- `signal`: iirnotch, iirpeak, iircomb, gammatone, firwin_2d, findfreqs, band_stop_obj, abcd_normalize, choose_conv_method,
+  find_peaks_cwt, vectorstrength, whittaker_henderson, czt_points, CZT, ZoomFFT, ShortTimeFFT, closest_STFT_dual_window, lti,
+  dlti, StateSpace, TransferFunction, ZerosPolesGain, dbode, dfreqresp, place_poles, cspline1d, cspline1d_eval, cspline2d,
+  qspline1d, qspline1d_eval, qspline2d, spline_filter, gauss_spline, symiirorder1, symiirorder2, BadCoefficients.
+- `sparse`: every name (there is no sparse array class): the bsr, coo, csc, csr, dia, dok and lil arrays, sparray, issparse,
+  isspmatrix, eye_array, diags_array, random_array, block_array, block_diag, hstack, vstack, kron, kronsum, tril, triu, find,
+  expand_dims, permute_dims, swapaxes, matrix_transpose, get_index_dtype, safely_cast_index_arrays, save_npz, load_npz,
+  SparseWarning, SparseEfficiencyWarning, and the two submodules, counted in their own lines.
+- `sparse.csgraph`: yen, breadth_first_tree, depth_first_tree, maximum_bipartite_matching, structural_rank,
+  csgraph_from_dense, csgraph_from_masked, csgraph_masked_from_dense, csgraph_to_dense, csgraph_to_masked,
+  construct_dist_matrix, reconstruct_path, NegativeCycleError.
+- `sparse.linalg`: lobpcg, funm_multiply_krylov, LinearOperator, aslinearoperator, LaplacianNd, SuperLU, use_solver, ArpackError,
+  ArpackNoConvergence, MatrixRankWarning.
+- `spatial`: SphericalVoronoi, HalfspaceIntersection, tsearch, geometric_slerp, minkowski_distance, minkowski_distance_p,
+  cKDTree, Rectangle, QhullError, convex_hull_plot_2d, delaunay_plot_2d, voronoi_plot_2d. `spatial.distance`:
+  directed_hausdorff, is_valid_dm, is_valid_y, num_obs_dm, num_obs_y. `spatial.transform`: Rotation, RotationSpline, Slerp,
+  RigidTransform.
+- `special`, not in work: the polynomial objects legendre, chebyt, chebyu, chebyc, chebys, jacobi, laguerre, genlaguerre, hermite,
+  hermitenorm, gegenbauer, sh_legendre, sh_chebyt, sh_chebyu, sh_jacobi; round; errstate, geterr, seterr,
+  SpecialFunctionError, SpecialFunctionWarning.
+- `special`, in work on lane w799 (82; schema rows seen on its branch at 6b9561db41, not on this one): assoc_laguerre, bdtrik,
+  bdtrin, btdtria, btdtrib, chdtriv, chndtr, chndtridf, chndtrinc, chndtrix, diric, ellip_harm, ellip_harm_2, ellip_normal,
+  erf_zeros, fdtridfd, fresnel_zeros, fresnelc_zeros, fresnels_zeros, gdtria, gdtrib, gdtrix, itairy, bei_zeros, beip_zeros,
+  ber_zeros, berp_zeros, kei_zeros, keip_zeros, ker_zeros, kerp_zeros, kelvin_zeros, lmbda, log_wright_bessel, lqmn,
+  mathieu_even_coef, mathieu_odd_coef, mathieu_modcem1, mathieu_modcem2, mathieu_modsem1, mathieu_modsem2, modfresnelm,
+  modfresnelp, nbdtrik, nbdtrin, ncfdtr, ncfdtri, ncfdtridfd, ncfdtridfn, ncfdtrinc, nctdtr, nctdtridf, nctdtrinc, nctdtrit,
+  ndtri_exp, nrdtrimn, nrdtrisd, obl_ang1_cv, obl_cv_seq, obl_rad1_cv, obl_rad2, obl_rad2_cv, pbdn_seq, pbdv_seq, pbvv_seq,
+  pdtrik, pro_ang1_cv, pro_cv_seq, pro_rad1_cv, pro_rad2, pro_rad2_cv, riccati_jn, riccati_yn, roots_chebyc, roots_chebys,
+  roots_sh_chebyt, roots_sh_chebyu, roots_sh_jacobi, roots_sh_legendre, stdtridf, tklmbda, wright_bessel.
+- `stats`, distributions: alpha, anglit, arcsine, argus, betabinom, betanbinom, betaprime, boltzmann, bradford, burr, burr12,
+  cosine, crystalball, dgamma, dlaplace, dpareto_lognorm, dweibull, erlang, exponnorm, fatiguelife, foldcauchy, foldnorm,
+  gausshyper, genexpon, gengamma, genhalflogistic, genhyperbolic, geninvgauss, genlogistic, gennorm, gibrat, halfgennorm,
+  halflogistic, hypsecant, invweibull, irwinhall, jf_skew_t, kappa3, kappa4, ksone, kstwo, kstwobign, landau,
+  laplace_asymmetric, levy, levy_l, levy_stable, logser, loguniform, lomax, matrix_t, mielke, moyal, nakagami,
+  nchypergeom_fisher, nchypergeom_wallenius, nhypergeom, normal_inverse_gamma, norminvgauss, pearson3, planck, poisson_binom,
+  powerlognorm, powernorm, random_table, rdist, recipinvgauss, rel_breitwigner, rice, semicircular, skellam, skewcauchy,
+  studentized_range, trapezoid, truncexpon, truncpareto, truncweibull_min, tukeylambda, uniform_direction, vonmises_line,
+  wald, wrapcauchy, yulesimon, zipf, zipfian; rv_continuous, rv_discrete, rv_histogram, Normal, Uniform, Binomial, Logistic,
+  Mixture, Covariance, CensoredData, make_distribution, order_statistic, truncate, abs, exp, log.
+- `stats`, functions: bws_test, skewtest, kurtosistest, poisson_means_test, multiscale_graphcorr, spearmanrho,
+  monte_carlo_test, BootstrapMethod, power, quantile, estimated_cdf, expectile, lmoment, obrientransform, sigmaclip, fit,
+  bayes_mvs, mvsdist, sobol_indices, gaussian_kde (KernelDensity is the near one), logrank (`logrank_test`), boxcox,
+  boxcox_llf, boxcox_normmax, yeojohnson, yeojohnson_llf, yeojohnson_normmax (PowerTransformer), boxcox_normplot,
+  yeojohnson_normplot, ppcc_max, ppcc_plot, probplot, FitError and the three warnings. `stats.contingency`, whose names the
+  count leaves out: relative_risk, odds_ratio. `stats.qmc`: QMCEngine.
+
+scikit-learn:
+
+- `calibration`: CalibrationDisplay. `callback`: all 8 names. `compose`: make_column_selector. `ensemble`: BaseEnsemble.
+  `feature_extraction.text`: ENGLISH_STOP_WORDS. `feature_selection`: SelectorMixin. `inspection`: DecisionBoundaryDisplay,
+  PartialDependenceDisplay.
+- `metrics`: ConfusionMatrixDisplay, DetCurveDisplay, DistanceMetric, PrecisionRecallDisplay, PredictionErrorDisplay,
+  RocCurveDisplay. `metrics.pairwise`: check_paired_arrays, check_pairwise_arrays, distance_metrics, kernel_metrics.
+- `model_selection`: BaseCrossValidator, BaseShuffleSplit, LearningCurveDisplay, ValidationCurveDisplay. `neighbors`:
+  VALID_METRICS, VALID_METRICS_SPARSE. `tree`: BaseDecisionTree, export_graphviz, export_text, plot_tree.
+- `datasets`: the 11 load_* names, the 12 fetch_* names, dump_svmlight_file, get_data_home, clear_data_home.
+- `utils`: Bunch, Tags and its five parts, get_tags, DataConversionWarning, all_estimators, as_float_array,
+  assert_all_finite, check_X_y, check_array, check_consistent_length, check_random_state, check_scalar, check_symmetric,
+  column_or_1d, compute_class_weight, compute_sample_weight, deprecated, estimator_html_repr, gen_batches, gen_even_slices,
+  indexable, metadata_routing, safe_mask, safe_sqr, shuffle; and the helpers of its submodules but
+  utils.graph.single_source_shortest_path_length.
+- top level: clone, get_config, set_config, config_context, show_versions.
 
 ### By capability (this audit)
 
