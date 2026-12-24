@@ -8,7 +8,8 @@ gamma): the methods of SciPy's frozen object that are no density, tail or quanti
 whose broadcasting and operand plan this entry uses). The formulas: core/stats_dist_eval.mojo. Lane w731: mean, var, std
 and stats of the discrete binom, bernoulli, poisson, geom, nbinom, hypergeom and randint (operand 4 is hypergeom's N).
 Lane w745: the 36 further continuous distributions, expon .. johnsonsb (operand 5 is ncf's nc); their formulas
-core/contin_moments.mojo.
+core/contin_moments.mojo. Lane w803: 56 more, alpha .. wrapcauchy (core/contin_laws_moments.mojo; operand 5 the third shape of
+genexpon and truncweibull_min), and the discrete betabinom .. zipfian (operand 4 a third shape).
 
 THE OPERATIONS: DM_STRIDE d + m (d special_tails_eval's distribution codes, m DM_*).
 THE REQUEST (borrowed until return):
@@ -49,15 +50,15 @@ from core.special_tails_entry import (
     _broadcast, _dist_name, _np_shape, _put_operand, _shape_count, _shape_in_scale, _third_shape,
 )
 from core.special_tails_eval import (
-    TailsP, _operand, dist_discrete, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OPS,
-    TP_OP_WORDS, TP_MODE, TP_DEFAULT, TP_C0, TP_C1, TP_FLAG, TP_SEED, TM_ABSENT, ST_DIST_BASE, ST_DIST_COUNT, ST_MORE,
-    ST_T,
+    TailsP, _dist_ok, _operand, dist_discrete, dist_third, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TP_N, TP_RANK,
+    TP_EXT, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DEFAULT, TP_C0, TP_C1, TP_FLAG, TP_SEED, TM_ABSENT, ST_DIST_BASE, ST_DISC_MORE,
+    ST_DIST_COUNT, ST_MORE, ST_T,
 )
 from core.contin_d64 import (  # lane w745: the rows whose shape parameters have a domain of their own
-    CONT_GENEXTREME, CONT_GENPARETO, CONT_JOHNSONSB, CONT_JOHNSONSU, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM,
+    CONT_COUNT, CONT_GENEXTREME, CONT_GENPARETO, CONT_JOHNSONSB, CONT_JOHNSONSU, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM,
     CONT_TRIANG, CONT_TRUNCNORM, CONT_VONMISES,
 )
-from core.d64_words import dlt
+from core.special_tails_host import request_words
 from core.stats_dist_eval import (
     DK_STRIDE, DK_MEAN, DK_VAR, DK_STD, DK_SKEW, DK_KURT, DK_MOMENT, DK_ENTROPY, DK_EXPECT, DK_EXPECT_LOG,
     DK_EXPECT_SQUARE, DK_QUANTILE, DK_RVS,
@@ -124,7 +125,7 @@ comptime _CHECK_SCALE = 3       # negative or NaN
 comptime _CHECK_FINITE = 4      # not finite or NaN (a shape of any sign)
 comptime _CHECK_COUNTED = 5     # negative, not finite or NaN (a noncentrality, vonmises' kappa)
 comptime _CHECK_UNIT = 6        # outside [0, 1] or NaN (triang's c)
-comptime _CHECK_NUMBER = 7      # NaN (truncnorm's a and b, whose order `_count_unordered` reads)
+comptime _CHECK_NUMBER = 7      # NaN (truncnorm's a and b, whose order `_count_outside` reads)
 comptime _CHECK_RULES = 8
 
 
@@ -240,22 +241,26 @@ def _count_broken(address: Int, dtype: Int, count: Int, rule: Int) -> Int:
     return 0
 
 
-def _count_unordered(plan: List[UInt64], a: F5IntPtr, count: Int) -> Int:
-    """How many of the draws have truncnorm's a not below b, the two broadcast by the plan (fixed chunks across the host's
-    cores)."""
+def _count_outside[DIST: Int](plan: List[UInt64], a: F5IntPtr, count: Int) -> Int:
+    """How many of the first `count` draws have shape parameters outside law DIST's domain (truncnorm's a not below b among them),
+    broadcast by the plan (fixed chunks across the host's cores)."""
     if count <= 0:
         return 0
     var chunks = (count + _CHECK_CHUNK - 1) // _CHECK_CHUNK
     var bad = List[Int](length=chunks, fill=0)
     var counts = bad.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var words = TailsP(unsafe_from_address=Int(plan.unsafe_ptr()))
-    var lows = TailsP(unsafe_from_address=a[1])
-    var highs = TailsP(unsafe_from_address=a[2])
+    var first = request_words(Int(a), 1)
+    var second = request_words(Int(a), 2)
+    var third = request_words(Int(a), 5)
 
-    def one(c: Int) {imm words, imm lows, imm highs, imm count, imm counts}:
+    def one(c: Int) {imm words, imm first, imm second, imm third, imm count, imm counts}:
         var found = 0
         for i in range(c * _CHECK_CHUNK, min((c + 1) * _CHECK_CHUNK, count)):  # one chunk's draws
-            if not dlt(_operand(words, 1, i, lows), _operand(words, 2, i, highs)):
+            var s3 = _W_ZERO
+            comptime if dist_third(DIST):
+                s3 = _operand(words, 5, i, third)
+            if not _dist_ok[DIST](_operand(words, 1, i, first), _operand(words, 2, i, second), s3):
                 found += 1
         counts[c] = found
 
@@ -265,6 +270,18 @@ def _count_unordered(plan: List[UInt64], a: F5IntPtr, count: Int) -> Int:
         total += bad[c]
     _ = len(plan)  # read by the tasks through its address: named again past them
     return total
+
+
+def _refuse_outside(op: Int, where: String, plan: List[UInt64], a: F5IntPtr, counts: List[Int], n: Int) raises:
+    """The refusal of rvs' shape parameters for truncnorm and the rows of core/contin_laws.mojo, whose domains join several
+    shapes: one check for scalar parameters, else one a draw."""
+    var checked = n if counts[1] > 1 or counts[2] > 1 or counts[5] > 1 else min(n, 1)
+    comptime for d in range(ST_MORE, ST_DISC_MORE):
+        comptime if d == ST_MORE + CONT_TRUNCNORM or d >= ST_MORE + CONT_COUNT:
+            if op // DM_STRIDE == d:
+                if _count_outside[d](plan, a, checked) > 0:
+                    raise Error(_domain_text(op, where))
+                return
 
 
 def _operand_used(op: Int, k: Int) -> Bool:
@@ -334,6 +351,8 @@ def _refuse_rvs_domain(op: Int, where: String, a: F5IntPtr, q: F5IntPtr, counts:
     for k in range(1, _UPPER):  # small-loop(the shape and scale operands)
         if k == 3 or a[k] == 0 or not _operand_used(op, k):
             continue
+        if k != 4 and op // DM_STRIDE >= ST_MORE + CONT_COUNT:
+            continue  # (its shapes: `_refuse_outside`)
         var rule = _CHECK_SCALE if k == 4 else _shape_rule(op // DM_STRIDE, k)
         bad += _count_broken(a[k], q[_I_DTYPE + k], counts[k], rule)
     if bad > 0:
@@ -419,8 +438,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     for k in range(len(result_shape)):  # driver-loop: over the result's axes
         plan[TP_EXT + k] = UInt64(result_shape[k])
     plan[TP_FLAG] = UInt64(1 if m == DM_EXPECT and q[_I_CONDITIONAL] != 0 else 0)
-    if m == DM_RVS and d == ST_MORE + CONT_TRUNCNORM and _count_unordered(plan, a, n) > 0:
-        raise Error(_domain_text(op, where))
+    if m == DM_RVS and (d == ST_MORE + CONT_TRUNCNORM or d >= ST_MORE + CONT_COUNT):
+        _refuse_outside(op, where, plan, a, counts, n)
     # the answered arrays: each its name, its compute code and the quantile's two words
     var names = List[String]()
     var codes = List[Int]()
