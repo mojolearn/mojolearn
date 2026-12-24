@@ -16,8 +16,8 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The epochs stepped (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "step_size", "param": true, "doc": "As constructed."},
-        {"name": "gamma", "param": true, "doc": "As constructed."}
+        {"name": "step_size", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "gamma", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ],
       "params": [
         {"name": "optimizer", "type": "estimator", "family": "NN_OPTIM", "kinds": ["SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam", "RAdam", "Adadelta"], "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 40}, "kind_texts": ["TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", ""], "stage": "construct", "value": "estimator", "doc": "The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives.", "note": "lane w662: torch's first argument (was base_lr); training/optim_rates.mojo reads and writes its groups"},
@@ -56,7 +56,7 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The epochs stepped (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "gamma", "param": true, "doc": "As constructed."}
+        {"name": "gamma", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ],
       "params": [
         {"name": "optimizer", "type": "estimator", "family": "NN_OPTIM", "kinds": ["SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam", "RAdam", "Adadelta"], "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 40}, "kind_texts": ["TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", ""], "stage": "construct", "value": "estimator", "doc": "The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives."},
@@ -98,13 +98,13 @@
         {"name": "total_steps", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Steps of the cycle."},
         {"name": "anneal_strategy", "block": "FAMILY+8", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "'cos' or 'linear'."},
         {"name": "three_phase", "block": "FAMILY+9", "shape": "scalar", "dtype": "U8", "as": "BOOL", "doc": "As given."},
-        {"name": "max_lr", "param": true, "doc": "As constructed."},
-        {"name": "pct_start", "param": true, "doc": "As constructed."},
-        {"name": "div_factor", "param": true, "doc": "As constructed."},
-        {"name": "final_div_factor", "param": true, "doc": "As constructed."},
-        {"name": "cycle_momentum", "param": true, "doc": "As constructed."},
-        {"name": "base_momentum", "param": true, "doc": "As constructed."},
-        {"name": "max_momentum", "param": true, "doc": "As constructed."}
+        {"name": "max_lr", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "pct_start", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "div_factor", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "final_div_factor", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "cycle_momentum", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "base_momentum", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "max_momentum", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ],
       "params": [
         {"name": "optimizer", "type": "estimator", "family": "NN_OPTIM", "kinds": ["SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam", "RAdam", "Adadelta"], "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 40}, "kind_texts": ["TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", ""], "stage": "construct", "value": "estimator", "doc": "The optimizer whose parameter groups' learning rates (and momentum) this schedule sets; it is kept alive while the schedule lives."},
@@ -125,7 +125,7 @@
       "methods": [
         {"name": "step", "doc": "Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate (and with cycle_momentum its momentum) into the optimizer. Call it after the optimizer's step. Returns None.", "op": "PREDICT", "query": 5, "admit": "training/schedule_member.mojo schedule_member_v2", "params": [{"name": "epoch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None: the next step; a step: last_epoch set to it (PyTorch's deprecated form)."}], "outputs": []},
         {"name": "get_last_lr", "doc": "The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.", "op": "TRANSFORM", "query": 6, "inputs": [], "params": [], "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+10", "doc": "Each group's learning rate."}]},
-        {"name": "state_dict", "doc": "The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and total_steps. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
+        {"name": "state_dict", "doc": "The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its settings (a text choice as the number `anneal_linear`). `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
         {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]},
         {"name": "lr_at", "doc": "The learning rate of step `t` (one-based) under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`; a step past total_steps + 1 is refused.", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
@@ -154,7 +154,7 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The steps taken (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "warmup_steps", "param": true, "doc": "As constructed."}
+        {"name": "warmup_steps", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ],
       "params": [
         {"name": "optimizer", "type": "estimator", "family": "NN_OPTIM", "kinds": ["SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam", "RAdam", "Adadelta"], "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 40}, "kind_texts": ["TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", ""], "stage": "construct", "value": "estimator", "doc": "The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives."},
@@ -164,8 +164,8 @@
       "methods": [
         {"name": "step", "doc": "Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Call it after the optimizer's step. Returns None.", "op": "PREDICT", "query": 5, "admit": "training/schedule_member.mojo schedule_member_v2", "params": [{"name": "epoch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None: the next step; a step: last_epoch set to it."}], "outputs": []},
         {"name": "get_last_lr", "doc": "The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.", "op": "TRANSFORM", "query": 6, "inputs": [], "params": [], "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+10", "doc": "Each group's learning rate."}]},
-        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
-        {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]},
+        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
+        {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]},
         {"name": "lr_at", "doc": "The learning rate of step `t` (one-based) of the first parameter group under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`.", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "rank": 0, "doc": "The float32 rate as Python's float."}]},
@@ -193,9 +193,9 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The steps taken (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial (peak) learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "warmup_steps", "param": true, "doc": "As constructed."},
-        {"name": "total_steps", "param": true, "doc": "As constructed."},
-        {"name": "min_lr", "param": true, "doc": "As constructed."}
+        {"name": "warmup_steps", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "total_steps", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "min_lr", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ],
       "params": [
         {"name": "optimizer", "type": "estimator", "family": "NN_OPTIM", "kinds": ["SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam", "RAdam", "Adadelta"], "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 40}, "kind_texts": ["TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", ""], "stage": "construct", "value": "estimator", "doc": "The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives."},
@@ -207,8 +207,8 @@
       "methods": [
         {"name": "step", "doc": "Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Call it after the optimizer's step. Returns None.", "op": "PREDICT", "query": 5, "admit": "training/schedule_member.mojo schedule_member_v2", "params": [{"name": "epoch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None: the next step; a step: last_epoch set to it."}], "outputs": []},
         {"name": "get_last_lr", "doc": "The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.", "op": "TRANSFORM", "query": 6, "inputs": [], "params": [], "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+10", "doc": "Each group's learning rate."}]},
-        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
-        {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]},
+        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
+        {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]},
         {"name": "lr_at", "doc": "The learning rate of step `t` (one-based) of the first parameter group under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`.", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "rank": 0, "doc": "The float32 rate as Python's float."}]},
@@ -236,9 +236,9 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The steps taken (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial (peak) learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "warmup_steps", "param": true, "doc": "As constructed."},
-        {"name": "total_steps", "param": true, "doc": "As constructed."},
-        {"name": "min_lr", "param": true, "doc": "As constructed."}
+        {"name": "warmup_steps", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "total_steps", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "min_lr", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ],
       "params": [
         {"name": "optimizer", "type": "estimator", "family": "NN_OPTIM", "kinds": ["SGD", "Adam", "AdamW", "RMSprop", "Adagrad", "Lion", "Adafactor", "LAMB", "Adamax", "NAdam", "RAdam", "Adadelta"], "fitted": "keep", "roles": ["spec"], "required": true, "default": null, "pack": {"state_words": 40}, "kind_texts": ["TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", "TypeError: optimizer must be an optimizer of mojolearn.optim", ""], "stage": "construct", "value": "estimator", "doc": "The optimizer whose parameter groups' learning rates this schedule sets; it is kept alive while the schedule lives."},
@@ -250,8 +250,8 @@
       "methods": [
         {"name": "step", "doc": "Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Call it after the optimizer's step. Returns None.", "op": "PREDICT", "query": 5, "admit": "training/schedule_member.mojo schedule_member_v2", "params": [{"name": "epoch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None: the next step; a step: last_epoch set to it."}], "outputs": []},
         {"name": "get_last_lr", "doc": "The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.", "op": "TRANSFORM", "query": 6, "inputs": [], "params": [], "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+10", "doc": "Each group's learning rate."}]},
-        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs and _last_lr. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
-        {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters and rates are taken. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]},
+        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and its settings. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
+        {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]},
         {"name": "lr_at", "doc": "The learning rate of step `t` (one-based) of the first parameter group under this schedule, computed in float32 and returned as a float: the rate the optimizer steps with after t - 1 calls of `step()`.", "op": "TRANSFORM", "query": 0, "inputs": [], "python_positional": ["t"],
          "params": [{"name": "t", "type": "number", "default": null, "required": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "call", "value": "int", "doc": "One-based step."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "block": "FAMILY", "rank": 0, "doc": "The float32 rate as Python's float."}]},
@@ -283,14 +283,14 @@
       "methods": [
         {"name": "step", "doc": "Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None.", "op": "PREDICT", "query": 5, "admit": "training/schedule_member.mojo schedule_member_v2", "params": [{"name": "epoch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form)."}], "outputs": []},
         {"name": "get_last_lr", "doc": "The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.", "op": "TRANSFORM", "query": 6, "inputs": [], "params": [], "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+10", "doc": "Each group's learning rate."}]},
-        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
+        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, milestones and gamma. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
         {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]}
       ],
       "attributes": [
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The epochs stepped (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "gamma", "param": true, "doc": "As constructed."}
+        {"name": "gamma", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ]
     },
     {
@@ -317,8 +317,8 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The epochs stepped (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "T_max", "param": true, "doc": "As constructed."},
-        {"name": "eta_min", "param": true, "doc": "As constructed."}
+        {"name": "T_max", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "eta_min", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ]
     },
     {
@@ -346,9 +346,9 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The epochs stepped (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "T_0", "param": true, "doc": "As constructed."},
-        {"name": "T_mult", "param": true, "doc": "As constructed."},
-        {"name": "eta_min", "param": true, "doc": "As constructed."}
+        {"name": "T_0", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "T_mult", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "eta_min", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ]
     },
     {
@@ -373,19 +373,19 @@
       "methods": [
         {"name": "step", "doc": "One epoch's end with its metric: the rate of each parameter group falls by factor after patience epochs without improvement (then cooldown epochs of no counting). Returns None.", "op": "PREDICT", "query": 5, "admit": "training/schedule_member.mojo schedule_member_v2", "python_positional": ["metrics", "epoch"], "params": [{"name": "metrics", "type": "ignored", "required": true, "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "float", "doc": "The epoch's monitored quantity (a loss, an accuracy)."}, {"name": "epoch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None: the next epoch (PyTorch's deprecated form sets it)."}], "outputs": []},
         {"name": "get_last_lr", "doc": "The learning rates after the last step (or at construction), one per parameter group, as a list of floats.", "op": "TRANSFORM", "query": 6, "inputs": [], "params": [], "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+10", "doc": "Each group's learning rate."}]},
-        {"name": "state_dict", "doc": "The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
+        {"name": "state_dict", "doc": "The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the settings (the text choices as the numbers `mode_max` and `threshold_abs`). `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
         {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters, best metric and rates are taken, and its settings replace this schedule's. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]}
       ],
       "attributes": [
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The epochs stepped (0 after construction)."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule reduces."},
-        {"name": "mode", "param": true, "doc": "As constructed."},
-        {"name": "factor", "param": true, "doc": "As constructed."},
-        {"name": "patience", "param": true, "doc": "As constructed."},
-        {"name": "threshold", "param": true, "doc": "As constructed."},
-        {"name": "threshold_mode", "param": true, "doc": "As constructed."},
-        {"name": "cooldown", "param": true, "doc": "As constructed."},
-        {"name": "eps", "param": true, "doc": "As constructed."}
+        {"name": "mode", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "factor", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "patience", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "threshold", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "threshold_mode", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "cooldown", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "eps", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ]
     },
     {
@@ -413,9 +413,9 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The epochs stepped (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "start_factor", "param": true, "doc": "As constructed."},
-        {"name": "end_factor", "param": true, "doc": "As constructed."},
-        {"name": "total_iters", "param": true, "doc": "As constructed."}
+        {"name": "start_factor", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "end_factor", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "total_iters", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ]
     },
     {
@@ -442,8 +442,8 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The epochs stepped (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "total_iters", "param": true, "doc": "As constructed."},
-        {"name": "power", "param": true, "doc": "As constructed."}
+        {"name": "total_iters", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "power", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ]
     },
     {
@@ -473,17 +473,17 @@
       "methods": [
         {"name": "step", "doc": "Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate (and with cycle_momentum its momentum) into the optimizer. Call it after the optimizer's step. Returns None.", "op": "PREDICT", "query": 5, "admit": "training/schedule_member.mojo schedule_member_v2", "params": [{"name": "epoch", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None: the next step; a step: last_epoch set to it."}], "outputs": []},
         {"name": "get_last_lr", "doc": "The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats.", "op": "TRANSFORM", "query": 6, "inputs": [], "params": [], "outputs": [{"name": "lrs", "kind": "data", "dtype": "F64", "block": "FAMILY+10", "doc": "Each group's learning rate."}]},
-        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
+        {"name": "state_dict", "doc": "The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size, step_ratio and its other settings (the mode as its position, `mode_index`). `load_state_dict` restores it.", "op": "PREDICT", "query": 7, "admit": "training/schedule_member.mojo schedule_member_v2", "python_result": "flat_dict", "params": [], "outputs": [{"name": "state", "kind": "data", "dtype": "F64", "rank": "any", "named": true, "doc": "The schedule's state dict."}]},
         {"name": "load_state_dict", "doc": "Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.", "op": "PREDICT", "query": 8, "admit": "training/schedule_member.mojo schedule_member_v2", "arrays": [], "named": true, "params": [{"name": "state_dict", "type": "ignored", "required": true, "default": null, "python_dict_flatten": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "dict", "doc": "A state dict as state_dict returns it."}], "outputs": [{"name": "none", "kind": "none", "doc": "Nothing (None)."}]}
       ],
       "attributes": [
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The steps taken (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's lower rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "max_lr", "param": true, "doc": "As constructed."},
-        {"name": "mode", "param": true, "doc": "As constructed."},
-        {"name": "gamma", "param": true, "doc": "As constructed."},
-        {"name": "cycle_momentum", "param": true, "doc": "As constructed."}
+        {"name": "max_lr", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "mode", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "gamma", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "cycle_momentum", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ]
     },
     {
@@ -511,8 +511,8 @@
         {"name": "last_epoch", "block": "FAMILY+12", "shape": "scalar", "dtype": "I64", "doc": "The epochs stepped (0 after construction)."},
         {"name": "base_lrs", "block": "FAMILY+11", "shape": "[n]", "dtype": "F64", "doc": "Each parameter group's initial learning rate."},
         {"name": "optimizer", "block": "FAMILY+13", "shape": "scalar", "dtype": "ESTIMATOR", "doc": "The optimizer this schedule steps."},
-        {"name": "factor", "param": true, "doc": "As constructed."},
-        {"name": "total_iters", "param": true, "doc": "As constructed."}
+        {"name": "factor", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."},
+        {"name": "total_iters", "param": true, "doc": "The setting the schedule uses: as constructed, assigned or loaded."}
       ]
     },
     {

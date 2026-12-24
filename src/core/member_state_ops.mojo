@@ -160,6 +160,12 @@ from core.seed_stream import (
 )
 from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.member_state_table import member_state_hold_more, member_state_hold_held
+# lane w800: `member_state_schedule_loaded`
+from core.member_abi import MEMBER_BLOCK_FAMILY
+from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL
+from core.member_walk import walk_take_f64
+from core.saved_parts import saved_take_texts
+from core.schedule_words import SCHEDULE_PARAM_NAMES_AT, SCHEDULE_PARAM_WORDS_AT
 from core.member_state_table import member_state_streams_seen
 from core.member_host_params import _set_plain
 from core.member_host_params import member_host_send_again  # lane w776: the holders of a state several loaded ones name
@@ -2014,6 +2020,84 @@ def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMetho
             var name = method.out_names[k].copy() if k < len(method.out_names) else String("state")
             kept.append(ResultArray(name^, MEMBER_I64, 1, 2, 0, bytes^))
     return minted^
+
+
+def member_state_schedule_loaded(entry: MemberStatePtr) raises:
+    """After a learning-rate schedule's load_state_dict: the settings the state brought become the state's named values,
+    and those of each schedule a composition holds, so get_params, the attributes (`scheduler.gamma`), set_params, a
+    clone and a save answer what the schedule steps with, as torch's `__dict__.update(state_dict)` does. They answered
+    the constructed settings before (lane w800). Once per such call, nothing on any other."""
+    _schedule_settings(entry)
+    for k in range(len(entry[].record.keys)):  # small-loop(the state's named values)
+        if entry[].record.keys[k] != "schedulers":
+            continue
+        var held = entry[].record.values[k].handles.copy()
+        for h in range(len(held)):  # small-loop(the held schedules: at most eight)
+            _schedule_settings(member_state_find_held(Int(held[h])))
+        return
+
+
+def _schedule_settings(entry: MemberStatePtr) raises:
+    """One schedule's settings (core/schedule_words.mojo: the names, then a value kind and a number each) into its
+    record. A setting its record already answers is left as given (a gamma given as an int stays one)."""
+    var ask = MemberCall(entry[].plan.route, entry[].state)
+    ask.block = MEMBER_BLOCK_FAMILY + SCHEDULE_PARAM_NAMES_AT
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+    var names = saved_take_texts(ask.dst, entry[].record.name, "settings")
+    ask = MemberCall(entry[].plan.route, entry[].state)
+    ask.block = MEMBER_BLOCK_FAMILY + SCHEDULE_PARAM_WORDS_AT
+    _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+    var words = walk_take_f64(ask.dst, entry[].record.name, "settings", 2 * len(names))
+    var k = 0
+    while k < len(names):  # small-loop(the settings of one schedule: at most ten, and eight milestones)
+        var name = names[k].copy()
+        var kind = Int(words[2 * k])
+        var x = words[2 * k + 1]
+        k += 1
+        var value: SchemaValue
+        if kind == SCHEMA_VALUE_TEXT:
+            var cut = name.find("=")
+            var word = String(name[byte=cut + 1:])
+            name = String(names[k - 1][byte=0:cut])
+            value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, word^)
+        elif kind == SCHEMA_VALUE_NUMBERS:
+            var numbers: List[Float64] = [x]
+            while k < len(names) and names[k] == name:  # small-loop(the milestones)
+                numbers.append(words[2 * k + 1])
+                k += 1
+            value = SchemaValue(numbers^)
+        else:
+            value = SchemaValue(kind, x, String(""))
+        var at = -1
+        for j in range(len(entry[].record.keys)):  # small-loop(the state's named values)
+            if entry[].record.keys[j] == name:
+                at = j
+        if at >= 0:
+            if not _same_setting(entry[].record.values[at], value):
+                entry[].record.values[at] = value^
+            continue
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        for j in range(len(e.params)):  # small-loop(the schedule's parameters)
+            if e.params[j].name == name:
+                if not _same_setting(e.params[j].default_value, value):
+                    entry[].record.keys.append(name.copy())
+                    entry[].record.values.append(value.copy())
+                break
+
+
+def _same_setting(have: SchemaValue, now: SchemaValue) -> Bool:
+    """Whether a named value already says the setting `now` (a number by its value, whatever its kind)."""
+    if now.kind == SCHEMA_VALUE_TEXT:
+        return have.kind == SCHEMA_VALUE_TEXT and have.text == now.text
+    if now.kind == SCHEMA_VALUE_NUMBERS:
+        if have.kind == SCHEMA_VALUE_TEXT or len(have.numbers) != len(now.numbers):
+            return False
+        for k in range(len(now.numbers)):  # small-loop(the milestones: at most eight)
+            if have.numbers[k] != now.numbers[k]:
+                return False
+        return True
+    return (have.kind == SCHEMA_VALUE_INT or have.kind == SCHEMA_VALUE_FLOAT
+            or have.kind == SCHEMA_VALUE_BOOL) and have.number == now.number
 
 
 def member_state_kept_handles(params: List[SchemaParam], keys: List[String], values: List[SchemaValue],

@@ -5174,7 +5174,11 @@ def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
             # optimizer copied is refused above (`lent_to`)
             or name == "StepLR" or name == "ExponentialLR" or name == "OneCycleLR" or name == "ConstantLR"
             # (lane w720: ConstantWithWarmupLR is the old package's ConstantLR; its rename by lane w655 left it out)
-            or name == "ConstantWithWarmupLR" or name == "WarmupLinearLR" or name == "WarmupCosineLR"):
+            or name == "ConstantWithWarmupLR" or name == "WarmupLinearLR" or name == "WarmupCosineLR"
+            # lane w800: PyTorch's later schedules, whose settings are plain attributes too (`scheduler.factor = 0.5`):
+            # refused before as classes the old package never had. The compositions have no public setting in PyTorch
+            or name == "MultiStepLR" or name == "CosineAnnealingLR" or name == "CosineAnnealingWarmRestarts"
+            or name == "ReduceLROnPlateau" or name == "LinearLR" or name == "PolynomialLR" or name == "CyclicLR"):
         # lane AUDIT-W2-CORE (SN2 as Python has it, class by class): only these specification classes HAVE set_params in
         # the old package (bindings/mojolearn/statespace.py ParamsMixin; _seqmc_pf.py class _Model :25 and
         # ParticleFilter :302). Every other one has none and Python raises AttributeError: the GP kernels (_gp_impl.py

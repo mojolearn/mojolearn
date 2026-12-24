@@ -101,7 +101,7 @@ from core.member_families import MEMBER_FAMILY_NN_SCHEDULE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
-from core.result_array import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
+from core.result_array import ResultArray, ResultNesting
 from checks.numerics import identical_mul64, identical_pow64  # audit lane w676: `_recursive_lr`'s float64 words
 from sequence.lr_table import LrSpec, F32P, lr_spec_fill, onecycle_momentum
 from training.optimizer_schedule_plan import (
@@ -110,8 +110,12 @@ from training.optimizer_schedule_plan import (
 from training.optim_rates import (
     OptimRates, optim_rates_read, optim_rates_write, RATES_MOMENTUM_NONE, optim_rates_live, RATES_PER_GROUP,
 )
-from core.schedule_words import SCHEDULE_BASE_LRS_AT, SCHEDULE_Q_LOAD_STATE_DICT, SCHEDULE_Q_PARAMS
-from core.member_abi import MEMBER_BOOL, MEMBER_IMPORT_SET
+from core.schedule_words import (
+    SCHEDULE_BASE_LRS_AT, SCHEDULE_Q_LOAD_STATE_DICT, SCHEDULE_PARAM_NAMES_AT, SCHEDULE_PARAM_WORDS_AT,
+)
+from core.member_abi import MEMBER_IMPORT_SET
+from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
+from core.saved_parts import saved_texts, saved_row_u8
 from autograd.model import epoch_lr, SCHED_STEP, SCHED_EXPONENTIAL
 from autograd.nn_optim import (
     NN_SCHED_ARGS, NN_SCHED_MULTI_STEP, NN_SCHED_COSINE, NN_SCHED_WARM_RESTARTS, NN_SCHED_LINEAR_WARMUP,
@@ -161,7 +165,7 @@ comptime SCHED_Q_LRS = 3
 comptime SCHED_Q_STEP = 5
 comptime SCHED_Q_GET_LAST_LR = 6
 comptime SCHED_Q_STATE_DICT = 7
-comptime SCHED_Q_LOAD_STATE_DICT = SCHEDULE_Q_LOAD_STATE_DICT  # (9: SCHEDULE_Q_PARAMS, core/schedule_words.mojo)
+comptime SCHED_Q_LOAD_STATE_DICT = SCHEDULE_Q_LOAD_STATE_DICT
 
 # ---- export blocks
 comptime SCHED_BLOCK_LR = MEMBER_BLOCK_FAMILY
@@ -176,6 +180,9 @@ comptime SCHED_BLOCK_BASE_LRS = MEMBER_BLOCK_FAMILY + SCHEDULE_BASE_LRS_AT    # 
 comptime SCHED_BLOCK_LAST_EPOCH = MEMBER_BLOCK_FAMILY + 12  # last_epoch (int64)
 comptime SCHED_BLOCK_OPTIMIZER = MEMBER_BLOCK_FAMILY + 13   # optimizer (int64 C handle)
 comptime SCHED_BLOCK_COUNT = 15
+# (not of the walk above: asked by name, the names first, by the state operations after a load_state_dict)
+comptime SCHED_BLOCK_PARAMS = MEMBER_BLOCK_FAMILY + SCHEDULE_PARAM_NAMES_AT
+comptime SCHED_BLOCK_PARAM_WORDS = MEMBER_BLOCK_FAMILY + SCHEDULE_PARAM_WORDS_AT
 
 comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT
 comptime _CHUNK = 256
@@ -276,6 +283,7 @@ struct ScheduleSlot(Movable, Defaultable):
     var flag: List[UInt8]         # three_phase
     var one: List[Float32]        # one table value (kept: the step's fill target)
     var w_i64: List[Int64]
+    var param_names: List[UInt8]  # `_params_out`'s names, each NUL-ended (empty until a load_state_dict)
 
     def __init__(out self):
         self.kind = 0
@@ -313,6 +321,7 @@ struct ScheduleSlot(Movable, Defaultable):
         self.flag = List[UInt8](length=1, fill=UInt8(0))
         self.one = List[Float32](length=1, fill=Float32(0))
         self.w_i64 = List[Int64](length=1, fill=Int64(0))
+        self.param_names = List[UInt8]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo. V4 (lane w662): the slot holds the optimizer's
@@ -1191,102 +1200,116 @@ def _milestones_of(slot: _SlotPtr) -> List[Float64]:
     return m^
 
 
-def _put_bool(call: _CallPtr, name: String, x: Bool):
-    var data = List[UInt8](length=1, fill=UInt8(1) if x else UInt8(0))
-    _put(call, ResultArray(name.copy(), MEMBER_BOOL, 0, 1, 0, data^))
+struct _Params(Movable):
+    """The settings by parameter name (`_params_out`): text k names parameter k (a text choice is "name=word"), words
+    2 k and 2 k + 1 are its value kind (SCHEMA_VALUE_*) and its number; the milestones are one entry each, in order."""
+    var names: List[String]
+    var words: List[Float64]
+
+    def __init__(out self):
+        self.names = List[String]()
+        self.words = List[Float64]()
+
+    def put(mut self, name: String, kind: Int, x: Float64):
+        self.names.append(name.copy())
+        self.words.append(Float64(kind))
+        self.words.append(x)
+
+    def real(mut self, name: String, x: Float64):
+        self.put(name, SCHEMA_VALUE_FLOAT, x)
+
+    def whole(mut self, name: String, x: Float64):
+        """An integer parameter (a CyclicLR step size a loaded state split unevenly stays the number it is)."""
+        self.put(name, SCHEMA_VALUE_INT if Float64(Int(x)) == x else SCHEMA_VALUE_FLOAT, x)
+
+    def flag(mut self, name: String, x: Bool):
+        self.put(name, SCHEMA_VALUE_BOOL, Float64(1.0 if x else 0.0))
+
+    def choice(mut self, name: String, word: String):
+        self.put(name + "=" + word, SCHEMA_VALUE_TEXT, 0.0)
+
+    def list(mut self, name: String, values: List[Float64]):
+        for k in range(len(values)):  # small-loop(1 .. 8 milestones)
+            self.put(name, SCHEMA_VALUE_NUMBERS, values[k])
 
 
-def _put_text(call: _CallPtr, name: String, text: String):
-    var data = List[UInt8]()
-    var bytes = text.as_bytes()
-    for k in range(len(bytes)):  # small-loop(one word's bytes)
-        data.append(bytes[k])
-    data.append(UInt8(0))
-    _put(call, ResultArray(name.copy(), RESULT_DTYPE_TEXT, 0, 1, 0, data^))
-
-
-def _put_whole(call: _CallPtr, name: String, x: Float64):
-    """An integer parameter (a CyclicLR step size a loaded state split unevenly stays the number it is)."""
-    if Float64(Int(x)) == x:
-        _put_i64(call, name, Int(x))
-    else:
-        _put_f64(call, name, x)
-
-
-def _params_out(slot: _SlotPtr, call: _CallPtr):
-    """SCHEDULE_Q_PARAMS (lane w800): the settings the schedule steps with now, each under its constructor's parameter
-    name and in its type; asked by core/member_state_ops.mojo `member_state_schedule_loaded` after a load_state_dict
-    changed them. A parameter that is None as constructed and means so (total_steps of a warmup kind, base_lr of
-    CyclicLR) is left out. Once per load."""
+def _params_out(slot: _SlotPtr):
+    """The settings the schedule steps with now, each under its constructor's parameter name and in its type (lane
+    w800), into the kept blocks SCHED_BLOCK_PARAMS (the names) and SCHED_BLOCK_PARAM_WORDS; read by
+    core/member_state_ops.mojo `member_state_schedule_loaded` after a load_state_dict changed them. A parameter that is
+    None as constructed and means so (total_steps of a warmup kind, base_lr of CyclicLR) is left out. Once per load."""
     var kind = slot[].kind
     ref a = slot[].args
+    var p = _Params()
     if kind == SCHED_KIND_STEP:
-        _put_i64(call, "step_size", slot[].step_size)
-        _put_f64(call, "gamma", slot[].gamma)
+        p.whole("step_size", Float64(slot[].step_size))
+        p.real("gamma", slot[].gamma)
     elif kind == SCHED_KIND_EXPONENTIAL:
-        _put_f64(call, "gamma", slot[].gamma)
+        p.real("gamma", slot[].gamma)
     elif kind == SCHED_KIND_MULTI_STEP:
-        _put_f64s(call, "milestones", _milestones_of(slot))
-        _put_f64(call, "gamma", slot[].gamma)
+        p.list("milestones", _milestones_of(slot))
+        p.real("gamma", slot[].gamma)
     elif kind == SCHED_KIND_SEQUENTIAL:
-        _put_f64s(call, "milestones", _milestones_of(slot))
+        p.list("milestones", _milestones_of(slot))
     elif kind == SCHED_KIND_ONECYCLE:
-        _put_i64(call, "total_steps", slot[].total)
-        _put_f64(call, "max_lr", slot[].max_lr)
-        _put_f64(call, "pct_start", a[1])
-        _put_f64(call, "div_factor", a[2])
-        _put_f64(call, "final_div_factor", a[3])
-        _put_text(call, "anneal_strategy", String("linear") if a[4] != 0.0 else String("cos"))
-        _put_bool(call, "three_phase", slot[].three_phase)
-        _put_bool(call, "cycle_momentum", slot[].cycle)
-        _put_f64(call, "base_momentum", slot[].base_m)
-        _put_f64(call, "max_momentum", slot[].max_m)
+        p.whole("total_steps", Float64(slot[].total))
+        p.real("max_lr", slot[].max_lr)
+        p.real("pct_start", a[1])
+        p.real("div_factor", a[2])
+        p.real("final_div_factor", a[3])
+        p.choice("anneal_strategy", String("linear") if a[4] != 0.0 else String("cos"))
+        p.flag("three_phase", slot[].three_phase)
+        p.flag("cycle_momentum", slot[].cycle)
+        p.real("base_momentum", slot[].base_m)
+        p.real("max_momentum", slot[].max_m)
     elif kind == SCHED_KIND_CONSTANT:
-        _put_i64(call, "warmup_steps", Int(a[0]))
+        p.whole("warmup_steps", a[0])
     elif kind == SCHED_KIND_WARMUP_LINEAR or kind == SCHED_KIND_WARMUP_COSINE:
-        _put_i64(call, "warmup_steps", Int(a[0]))
+        p.whole("warmup_steps", a[0])
         if a[1] >= 0.0:
-            _put_i64(call, "total_steps", Int(a[1]))
-        _put_f64(call, "min_lr", a[2])
+            p.whole("total_steps", a[1])
+        p.real("min_lr", a[2])
     elif kind == SCHED_KIND_COSINE:
-        _put_whole(call, "T_max", a[0])
-        _put_f64(call, "eta_min", a[1])
+        p.whole("T_max", a[0])
+        p.real("eta_min", a[1])
     elif kind == SCHED_KIND_WARM_RESTARTS:
-        _put_whole(call, "T_0", a[0])
-        _put_whole(call, "T_mult", a[2])
-        _put_f64(call, "eta_min", a[1])
+        p.whole("T_0", a[0])
+        p.whole("T_mult", a[2])
+        p.real("eta_min", a[1])
     elif kind == SCHED_KIND_PLATEAU:
-        _put_text(call, "mode", String("max") if slot[].mode_max else String("min"))
-        _put_f64(call, "factor", a[0])
-        _put_whole(call, "patience", a[1])
-        _put_f64(call, "threshold", a[2])
-        _put_text(call, "threshold_mode", String("abs") if slot[].mode_abs else String("rel"))
-        _put_whole(call, "cooldown", a[3])
-        _put_f64(call, "min_lr", a[4])
-        _put_f64(call, "eps", a[5])
+        p.choice("mode", String("max") if slot[].mode_max else String("min"))
+        p.real("factor", a[0])
+        p.whole("patience", a[1])
+        p.real("threshold", a[2])
+        p.choice("threshold_mode", String("abs") if slot[].mode_abs else String("rel"))
+        p.whole("cooldown", a[3])
+        p.real("min_lr", a[4])
+        p.real("eps", a[5])
     elif kind == SCHED_KIND_LINEAR:
-        _put_f64(call, "start_factor", a[0])
-        _put_f64(call, "end_factor", a[1])
-        _put_whole(call, "total_iters", a[2])
+        p.real("start_factor", a[0])
+        p.real("end_factor", a[1])
+        p.whole("total_iters", a[2])
     elif kind == SCHED_KIND_POLYNOMIAL:
-        _put_whole(call, "total_iters", a[0])
-        _put_f64(call, "power", a[1])
+        p.whole("total_iters", a[0])
+        p.real("power", a[1])
     elif kind == SCHED_KIND_CONSTANT_FACTOR:
-        _put_f64(call, "factor", a[0])
-        _put_whole(call, "total_iters", a[1])
+        p.real("factor", a[0])
+        p.whole("total_iters", a[1])
     elif kind == SCHED_KIND_CYCLIC:
         if a[0] != -1.0:
-            _put_f64(call, "base_lr", a[0])
-        _put_f64(call, "max_lr", a[1])
-        _put_whole(call, "step_size_up", a[2])
-        _put_whole(call, "step_size_down", a[3])
+            p.real("base_lr", a[0])
+        p.real("max_lr", a[1])
+        p.whole("step_size_up", a[2])
+        p.whole("step_size_down", a[3])
         var mode = Int(a[4])
-        _put_text(call, "mode", String("triangular") if mode == 0 else (
+        p.choice("mode", String("triangular") if mode == 0 else (
             String("triangular2") if mode == 1 else String("exp_range")))
-        _put_f64(call, "gamma", a[5])
-        _put_bool(call, "cycle_momentum", slot[].cycle)
-        _put_f64(call, "base_momentum", slot[].base_m)
-        _put_f64(call, "max_momentum", slot[].max_m)
+        p.real("gamma", a[5])
+        p.flag("cycle_momentum", slot[].cycle)
+        p.real("base_momentum", slot[].base_m)
+        p.real("max_momentum", slot[].max_m)
+    slot[].param_names = saved_texts(p.names)
+    swap(slot[].lrs, p.words)
 
 
 def _state_out(slot: _SlotPtr, call: _CallPtr, p: String, mut nesting: ResultNesting, name: String) raises:
@@ -1564,9 +1587,6 @@ def _method(slot: _SlotPtr, call: _CallPtr) raises:
     if query == SCHED_Q_LOAD_STATE_DICT:
         _load_state_dict(slot, v, name)
         return
-    if query == SCHEDULE_Q_PARAMS:
-        _params_out(slot, call)
-        return
     member_unsupported(name, MEMBER_OP_PREDICT)
 
 
@@ -1598,8 +1618,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == SCHED_BLOCK_OPTIMIZER:
         slot[].w_i64[0] = Int64(slot[].opt.handle)
         call[].dst = MemberMatrix(Int(slot[].w_i64.unsafe_ptr()), 1, 1, MEMBER_I64)
+    elif block == SCHED_BLOCK_PARAMS:
+        _params_out(slot)
+        call[].dst = saved_row_u8(slot[].param_names)
+    elif block == SCHED_BLOCK_PARAM_WORDS:
+        call[].dst = walk_row_f64(slot[].lrs)  # (`_params_out` filled them with the names)
     elif block == MEMBER_BLOCK_SCALARS:
-        # [kind, the first group's table spec words a, b, c, f0 .. f3] (OneCycleLR's total_steps at 3)
+        # [kind,the first group's table spec words a, b, c, f0 .. f3] (OneCycleLR's total_steps at 3)
         slot[].scalars[0] = Float64(slot[].kind)
         if len(slot[].specs) > 0:
             var s = slot[].specs[0]
