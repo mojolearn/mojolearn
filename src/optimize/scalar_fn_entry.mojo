@@ -88,7 +88,8 @@ comptime _BOUNDED = 1
 comptime _GOLDEN = 2
 
 comptime _MOST = 16777216
-comptime _U = MutPointer[Float32, MutUntrackedOrigin]
+comptime _TOMS_K_MOST = 100  # scipy's TOMS748Solver._K_MAX
+comptime _U= MutPointer[Float32, MutUntrackedOrigin]
 
 
 def _on_host(plan: List[Float32], name: String) -> String:
@@ -300,8 +301,6 @@ def _solve_bracket(plan: List[Float32], method: Int, lo: Float32, hi: Float32, x
             raise Error("ValueError: a and b are not an interval [" + String(lo) + ", " + String(hi) + "]")
         if k < 1:
             raise Error("ValueError: k too small (" + String(k) + " < 1)")
-        if k > _MOST:
-            raise Error("ValueError: k too large (" + String(k) + " > 16777216)")
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var fun = _ProgramFn(_words(plan), _words(scr), _words(scr) + slots)
@@ -436,8 +435,12 @@ def _bracket_root(name: String, method: Int, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     var plan = _plan_of(q[_I_FUN], "f", where, opt_args(a, q, f, I_ARGS))
     var r = List[Float32](length=RR_LEN, fill=Float32(0))
     var maxiter = q[_I_MAXITER]
-    _solve_bracket(plan, method, Float32(f[_F_X0]), Float32(f[_F_X1]), f[_F_XTOL], f[_F_RTOL], maxiter, r,
-                   q[_I_K] if method == ROOT_TOMS748 else 1)
+    var notices = List[String]()
+    var k = q[_I_K] if method == ROOT_TOMS748 else 1
+    if k > _TOMS_K_MOST:  # scipy's warning, and its cap
+        k = _TOMS_K_MOST
+        notices.append("toms748: Overriding k: ->" + String(k))
+    _solve_bracket(plan, method, Float32(f[_F_X0]), Float32(f[_F_X1]), f[_F_XTOL], f[_F_RTOL], maxiter, r, k)
     _ = len(plan)
     if Int(r[RR_FLAG]) == RF_VALUE:
         raise Error("ValueError: " + _nan_text(r[RR_X]))
@@ -447,7 +450,7 @@ def _bracket_root(name: String, method: Int, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     fields.append(_scalar_field("root", r[RR_X]))
     if q[_I_FULL_OUTPUT] != 0:
         _root_results(r, method, False, fields)
-    _mint(fields^, List[String](), MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, name))
+    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result, _on_host(plan, name))
 
 
 def _open_checks(tol: Float64, rtol: Float64, maxiter: Int) raises:

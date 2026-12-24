@@ -89,7 +89,7 @@
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w829-toms748-k.prog"}], "as": "$uo"},
              {"function": "optimize.toms748", "digest": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "a", "kind": "float", "number": 0.0}, {"key": "b", "kind": "float", "number": 2.0}, {"key": "k", "kind": "int", "integer": 2}, {"key": "maxiter", "kind": "int", "integer": 2}, {"key": "disp", "kind": "bool", "integer": 0}, {"key": "full_output", "kind": "bool", "integer": 1}]}]},
   {"lane": "identity.fn-optimize-toms748.k-3", "old_case": "lane w829: toms748, k = 3, to the root", "profile": "identity",
-   "note": "x^3 - 2 on [0, 2] with k = 3: the cube root of 2, as SciPy 1.18.1. Its 3 iterations and 11 evaluations (10 for k = 1 and 2, in 5 and 4 iterations) are float64's, whose tolerance is finer, and count a point evaluated twice: they are not judged here",
+   "note": "x^3 - 2 on [0, 2] with k = 3: the cube root of 2, as SciPy 1.18.1. Its 3 iterations and 11 evaluations (10 for k = 1 and 2, in 5 and 4 iterations) are float64's, whose tolerance is finer, and count a point evaluated twice: they are not judged here (identity.fn-optimize-toms748.k-converges judges them at a tolerance float32 meets)",
    "expect": [{"name": "root", "values": [1.2599210498948732], "atol": 1e-6}, {"name": "converged", "values": [1], "atol": 0}],
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
