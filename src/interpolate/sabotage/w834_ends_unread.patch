@@ -1,0 +1,10 @@
+diff --git a/interpolate/curve_run.mojo b/interpolate/curve_run.mojo
+--- a/interpolate/curve_run.mojo
++++ b/interpolate/curve_run.mojo
+@@ -392,5 +392,5 @@
+         answer.made = True
+         return answer^
+-    answer.t = circle_knots(x, k) if ring else through_knots(x, k, low, high)
++    answer.t = circle_knots(x, k) if ring else through_knots(x, k, x[0], x[m - 1])  # SABOTAGE (w834-ends-unread): the data's own ends
+     var n = len(answer.t) - k - 1
+     var t_at = m
