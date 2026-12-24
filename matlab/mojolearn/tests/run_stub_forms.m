@@ -782,6 +782,12 @@ want = stub_call('stub.last').call;
 mojolearn.optimize.rosen(rule);
 head = sprintf('function optimize.rosen\n');
 check(strncmp(want, head, numel(head)) && strcmp(stub_call('stub.last').call, want), 'an object as its array');
+% lane w819: a k-d tree, which holds no fit, is the points it was made of
+points = [0 1; 2 3];
+mojolearn.optimize.rosen(points);
+want = stub_call('stub.last').call;
+mojolearn.optimize.rosen(mojolearn.spatial.KDTree(points));
+check(strcmp(stub_call('stub.last').call, want), 'a tree as its points');
 end
 
 function t_written_arrays_are_copies()

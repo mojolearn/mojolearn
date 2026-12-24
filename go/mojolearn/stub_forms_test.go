@@ -897,6 +897,22 @@ func TestStubFormsAnObjectIsItsArray(t *testing.T) {
 	if got := stubLast(t); got != want || !strings.HasPrefix(want, "function optimize.rosen\n") {
 		t.Errorf("the object made the call\n%s\nits strategy\n%s", got, want)
 	}
+	// (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+	points := Vector([]float64{0, 1, 3})
+	if _, err := OptimizeRosen(points); err != nil {
+		t.Fatal(err)
+	}
+	want = stubLast(t)
+	tree, err := NewSpatialKDTree(points)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OptimizeRosen(tree); err != nil {
+		t.Fatal(err)
+	}
+	if got := stubLast(t); got != want {
+		t.Errorf("the tree made the call\n%s\nits points\n%s", got, want)
+	}
 }
 
 // lane w785: a method that changes what the object holds (SetYi) answers the changed object, which then makes the calls of

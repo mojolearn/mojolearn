@@ -693,6 +693,12 @@ end
     want = last_call()
     ML.Optimize.rosen(rule)
     @test last_call() == want && startswith(want, "function optimize.rosen\n")
+    # (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+    points = [0.0 1.0; 2.0 3.0]
+    ML.Optimize.rosen(points)
+    want = last_call()
+    ML.Optimize.rosen(ML.Spatial.KDTree(points))
+    @test last_call() == want
     one_by_one = [1.0;;]
     a, b = (ML.Signal.StateSpace(one_by_one, one_by_one, one_by_one, one_by_one) for _ in 1:2)
     for (made, name) in ((() -> a * b, "series"), (() -> a + b, "parallel"), (() -> a - b, "difference"))

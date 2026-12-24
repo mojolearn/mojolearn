@@ -505,6 +505,12 @@ def main : IO UInt32 := do
     let _ ← Mojolearn.Optimize.rosen rule
     let given := want.startsWith "function optimize.rosen\n" && (← last) == want
     let m := NDArray.ofFloatArray ⟨#[1]⟩ #[1, 1]
+    -- (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+    let tree ← Mojolearn.Spatial.cKDTree.new m
+    let _ ← Mojolearn.Optimize.rosen m
+    let points ← last
+    let _ ← Mojolearn.Optimize.rosen tree
+    let given := given && (← last) == points
     let k := NDArray.vector #[2]
     let a ← Mojolearn.Signal.StateSpace.new (some m) (some m) (some m) (some m)
     let _ ← (a * a : IO Mojolearn.Signal.StateSpace)

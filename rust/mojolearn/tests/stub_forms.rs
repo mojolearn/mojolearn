@@ -598,7 +598,7 @@ fn stub_forms_a_nonlinear_constraint_is_sent_whole() {
 /// with another system, an array on either side, and alone.
 #[test]
 fn stub_forms_an_object_is_its_array_and_has_its_operators() {
-    use mojolearn::functions::{optimize, signal};
+    use mojolearn::functions::{optimize, signal, spatial};
     let rule = optimize::objects::BFGS::builder().build().unwrap();
     optimize::rosen(rule.held().array("strategy").unwrap().as_array_ref()).call().unwrap();
     let want = record_last();
@@ -606,6 +606,12 @@ fn stub_forms_an_object_is_its_array_and_has_its_operators() {
     optimize::rosen(&rule).call().unwrap();
     assert_eq!(record_last(), want);
     let (one, two) = ([1.0f64], [2.0f64]);
+    // (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+    optimize::rosen(ArrayRef::new(&one, &[1, 1]).unwrap()).call().unwrap();
+    let want = record_last();
+    let tree = spatial::objects::KDTree::builder(ArrayRef::new(&one, &[1, 1]).unwrap()).build().unwrap();
+    optimize::rosen(&tree).call().unwrap();
+    assert_eq!(record_last(), want);
     let m = || Some(ArrayRef::new(&one, &[1, 1]).unwrap());
     let a = signal::objects::StateSpace::builder(m(), m(), m(), m(), None).build().unwrap();
     let b = signal::objects::StateSpace::builder(m(), m(), m(), m(), None).build().unwrap();

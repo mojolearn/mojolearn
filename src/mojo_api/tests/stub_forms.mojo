@@ -42,7 +42,7 @@ from mojo_api.estimators_generated import (
 )
 from mojo_api.frozen_generated import StatsNormFrozen  # lane w705b: the frozen distributions' case
 from mojo_api.objects_generated import (  # the objects that hold a fit
-    BFGS, BarycentricInterpolator, RegularGridInterpolator, StateSpace, interp1d,
+    BFGS, BarycentricInterpolator, RegularGridInterpolator, StateSpace, cKDTree, interp1d,
 )
 from mojo_api.member import SparseInput, CSRAnswer, text_labels
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
@@ -252,6 +252,14 @@ def object_forms(mut failures: Int) raises:
     strategy[0] = rule.given()
     _ = call("optimize.rosen", none, no_values, rosen_keys, strategy)
     check(failures, want.startswith("function optimize.rosen\n") and last_member() == want, "an object as its array")
+    # lane w819: a k-d tree, which holds no fit, is the points it was made of
+    strategy[0] = _one(1.0)
+    _ = call("optimize.rosen", none, no_values, rosen_keys, strategy)
+    want = last_member()
+    var tree = cKDTree(_one(1.0))
+    strategy[0] = tree.given()
+    _ = call("optimize.rosen", none, no_values, rosen_keys, strategy)
+    check(failures, last_member() == want, "a tree as its points")
     var a = StateSpace(_one(1.0), _one(1.0), _one(1.0), _one(1.0))
     var b = StateSpace(_one(1.0), _one(1.0), _one(1.0), _one(1.0))
     _ = a * b

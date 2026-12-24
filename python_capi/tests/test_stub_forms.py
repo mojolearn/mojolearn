@@ -4410,6 +4410,34 @@ def test_a_nonlinear_constraint_is_sent_whole_and_given_by_its_handle():
     assert "kind=ESTIMATOR" in got and ("handle=%d" % rule._handle) in got, got
 
 
+def test_a_tree_and_a_rectangle_are_given_as_themselves():
+    """lane w819: a method that takes another k-d tree, or another Rectangle, takes the object: the call with its points,
+    or its bounds; count_neighbors' weights are SciPy's pair, or one array for both trees."""
+    sp = ml.spatial
+    points, others = np.eye(2, dtype=np.float32), np.ones((3, 2), dtype=np.float32)
+    tree = sp.KDTree(points)
+    for call in (lambda other: tree.query_ball_tree(other, 1.0), lambda other: tree.count_neighbors(other, 1.0),
+                 lambda other: tree.sparse_distance_matrix(other, 1.0)):
+        call(others)
+        want = last_call()
+        call(sp.cKDTree(others))
+        assert last_call() == want and "\narray other " in want
+    assert "\narray weights " not in want
+    w = np.array([2.0, 3.0])
+    tree.count_neighbors(tree, 1.0, 2.0, (w, w))
+    want = last_call()
+    assert "\narray weights " in want and "\narray other_weights " in want
+    tree.count_neighbors(tree, 1.0, weights=w)
+    assert last_call() == want
+    tree.count_neighbors(tree, 1.0, weights=(w, None))
+    assert "\narray weights " in last_call() and "\narray other_weights " not in last_call()
+    box = sp.Rectangle([1.0, 1.0], [0.0, 0.0])
+    box.min_distance_rectangle(box.bounds)
+    want = last_call()
+    box.min_distance_rectangle(box)
+    assert last_call() == want and want.startswith("function spatial.rectangle_min_distance_rectangle\n")
+
+
 def test_an_object_is_its_array_where_a_function_takes_one_and_has_its_operators():
     """lane w813: minimize's hess given a BFGS object is the call with hess_strategy, the object's strategy; StateSpace's
     operators are its methods' calls, with another system, a number on either side, and alone."""

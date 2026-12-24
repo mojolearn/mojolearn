@@ -822,6 +822,12 @@ void an_object_is_its_array_and_has_its_operators() {
     (void)mojolearn::optimize::rosen(rule);
     CHECK(last_call() == want && want.rfind("function optimize.rosen\n", 0) == 0);
     const std::vector<double> one = {1.0};
+    // (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+    (void)mojolearn::optimize::rosen(one);
+    want = last_call();
+    const mojolearn::spatial::KDTree tree(one);
+    (void)mojolearn::optimize::rosen(tree);
+    CHECK(last_call() == want);
     const mojolearn::signal::StateSpace a(one, one, one, one), b(one, one, one, one);
     (void)(a * b);
     CHECK(last_call().rfind("function signal.system_series\n", 0) == 0);
