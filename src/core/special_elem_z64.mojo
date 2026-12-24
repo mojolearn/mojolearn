@@ -2,43 +2,47 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ELEMENTWISE SPECIAL FUNCTIONS OF A COMPLEX ARGUMENT over pairs of binary64 words (lane w792, 2026-12-23), one body each
 for the host loop and every kernel. SciPy's compiled sources are not installed: these are the published definitions (DLMF) and
-standard methods. A complex number on a branch cut counts as on its upper side when its imaginary part is +0 or above.
+standard methods. A complex number on a branch cut is on the side the sign of its zero imaginary part names, +0 above and -0
+below, as in C and in SciPy.
 
   z_loggamma    the branch continuous off the negative axis: Stirling's series from |z| = 7 on; below it the upward shift, the
                 turns of the product counted; the series about 1 and 2, where the value is 0; the reflection for Re z < 0.1
   z_gamma, z_rgamma   exp(+-loggamma): their relative error is |loggamma| units in the last place
-  z_digamma     the shift to Re z >= 10 and the asymptotic series; the reflection for Re z < 0
+  z_digamma     the shift to Re z >= 10 and the asymptotic series; the reflection for Re z < 0; a series beside its two zeros
   z_erf, z_erfc, z_ndtr, z_log_ndtr   made of w (core/special_erf_d64.mojo)
   z_fresnel     the power series for |z| < 1.5, else two values of erf (DLMF 7.5.8)
   z_exp1        the ascending series near 0 and along the negative axis, the asymptotic series far along it, Lentz's fraction
                 elsewhere; z_expi, z_shichi and z_sici are made of it past |z| = 4 and their own series before
   z_spence      Li_2(1 - z) by the series in log(1 - w), |w| <= 1 and Re w <= 1/2 after at most two transformations
-  z_zeta        Euler and Maclaurin's sum from |s| + 12 terms on; the functional equation for Re s < 0
+  z_zeta        the sum of n^-s for Re s >= 20; Euler and Maclaurin's sum from |s| + 12 terms on for |Im s| <= 400, Riemann's
+                formula with sqrt(|Im s| / (2 pi)) terms and an integral past it; the functional equation for Re s < 0
   z_wrightomega Lambert's W on the branch the unwinding number names; Newton's steps where exp(z) leaves the range
-  z_rf, z_rd, z_rc, z_rg   Carlson's duplication in complex words
+  z_rf, z_rd, z_rc, z_rg, z_rj   Carlson's duplication in complex words
 
 THE ACCURACY is that of the value as a whole: some units in the last place of |value| times the size of the logarithm that is
 exponentiated; a part far smaller than the other carries the other's rounding. THE CAPS: the fractions 2000 steps, the series
-300 terms, zeta 10^6 terms (NaN past |Im s| of about that). No state, no allocation, no launch."""
+300 terms, zeta |Im s| = 10^12 (NaN past it between Re s = -19 and 20). A result past float64's range is an infinity in each of its
+parts that is not 0. No state, no allocation, no launch."""
 from std.memory import bitcast
 from core.atan_d64 import datan2_words
 from core.d64_math import D64_PI, dcosh, dcospi, dsinh, dsinpi
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dceil_int, ddiv, deq, dexp, dfloor,
-    dfrom_int, dge, dgt, disnan, dle, dlog, dlt, dmax, dmul, dneg, dsqrt, dsub,
+    dfrom_int, dge, dgt, disnan, dle, dlog, dlt, dmax, dmul, dneg, dsqrt, dsub, dto_int,
 )
 from core.dd_words import dd_add, dd_mul, dd_of
 from core.special_d64 import (
-    sd_digamma_pub, sd_erf, sd_erfc, sd_expm1, sd_gammaln_pub, sd_log1p_core, sd_ndtr, sd_zeta_riemann, _sd_is_inf,
-    _sd_is_integer,
+    sd_digamma_pub, sd_erf, sd_erfc, sd_expm1, sd_gammaln_pub, sd_log1p_core, sd_ndtr, sd_zeta, sd_zeta_riemann, _sd_is_inf,
+    _sd_is_integer, _PSI_AT_ZERO, _PSI_AT_ZERO_NEG, _PSI_ZERO, _PSI_ZERO_NEG,
 )
 from core.special_dist_d64 import sx_lambertw, sx_wrightomega, sx_zetac
 from core.special_elem_d64 import sx_cosm1, sx_expi, sx_shichi, sx_sici, sx_sincos, sx_spence
-from core.special_erf_d64 import sx_erfi_complex, sx_fresnel, sx_wofz, _exp_neg_z_square
+from core.special_ellip_d64 import sx_rj
+from core.special_erf_d64 import sx_erfi_complex, sx_exp_neg_square_times, sx_fresnel, sx_wofz, _exp_neg_z_square
 from core.special_gamma_d64 import sx_gamma, sx_rgamma
 from core.tails_d64 import d_log_ndtr
 from core.z64_words import (
-    Z64, z_add, z_div, z_exp, z_log, z_mul, z_neg, z_of, z_size, z_spread, z_sqrt, z_sub, z_times,
+    Z64, z_add, z_div, z_exp, z_is_below, z_log, z_mul, z_neg, z_of, z_size, z_spread, z_sqrt, z_sub, z_times,
 )
 
 comptime ZFour = SIMD[DType.uint64, 4]
@@ -54,10 +58,13 @@ comptime _SIX = bitcast[DType.uint64](Float64(6.0))
 comptime _SEVEN = bitcast[DType.uint64](Float64(7.0))
 comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 comptime _TWELVE = bitcast[DType.uint64](Float64(12.0))
+comptime _SIXTEEN = bitcast[DType.uint64](Float64(16.0))
 comptime _20 = bitcast[DType.uint64](Float64(20.0))
 comptime _FORTY = bitcast[DType.uint64](Float64(40.0))
 comptime _FIFTY = bitcast[DType.uint64](Float64(50.0))
-comptime _MILLION = bitcast[DType.uint64](Float64(1.0e6))
+#: from it on Riemann's formula takes fewer steps than the sum of |s| terms
+comptime _400 = bitcast[DType.uint64](Float64(400.0))
+comptime _TRILLION = bitcast[DType.uint64](Float64(1.0e12))
 comptime _1EM8 = bitcast[DType.uint64](Float64(1.0e-8))
 comptime _THIRD = bitcast[DType.uint64](Float64(1.0 / 3.0))
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
@@ -247,7 +254,8 @@ def _loggamma_right(z_in: Z64) -> Z64:
 
 
 def z_loggamma(z: Z64) -> Z64:
-    """log Gamma(z), analytic off the negative axis and real on the positive one. NaN at a pole and for NaN."""
+    """log Gamma(z), analytic off the negative axis and real on the positive one; on the negative axis the side the sign of the zero
+    imaginary part names. NaN at a pole and for NaN."""
     if z_isnan(z) or _is_pole(z):
         return z_nan()
     if z_isinf(z):
@@ -255,8 +263,8 @@ def z_loggamma(z: Z64) -> Z64:
     if z_is_real(z):
         if dgt(z[0], D64_ZERO):
             return Z64(sd_gammaln_pub(z[0]), z[1])
-        # the upper side: arg Gamma falls by pi at each pole on the way left
-        return Z64(sd_gammaln_pub(z[0]), dmul(D64_PI, dfloor(z[0])))
+        # above the axis arg Gamma falls by pi at each pole on the way left
+        return Z64(sd_gammaln_pub(z[0]), _signed(dmul(D64_PI, dfloor(z[0])), z_is_below(z)))
     var below = dlt(z[1], D64_ZERO)
     var at = Z64(z[0], dabs(z[1]))
     var value: Z64
@@ -322,12 +330,34 @@ def _digamma_term(k: Int) -> D64:
     return dmul(_stirling_term(k), dfrom_int(2 * k - 1))
 
 
+def _digamma_beside(h: Z64, root: D64, there: D64) -> Z64:
+    """psi(r + h) = psi(r) + sum_n>=1 (-1)^(n+1) zeta(n + 1, r) h^n beside a zero r of psi, |h| < 1/10, `there` = psi of the float64
+    r (core/special_d64.mojo `sd_digamma_pub`'s series)."""
+    var total = z_of(there)
+    var power = h
+    for n in range(2, 42):  # small-loop(the series' terms of one scalar: under thirty)
+        var term = z_times(power, sd_zeta(dfrom_int(n), root))
+        total = z_add(total, term)
+        if dle(z_spread(term), dmul(z_spread(total), _TERM_STOP)):
+            break
+        power = z_neg(z_mul(power, h))
+    return total
+
+
 def z_digamma(z_in: Z64) -> Z64:
-    """psi(z) = Gamma'(z) / Gamma(z): NaN at a pole and for NaN."""
-    if z_isnan(z_in) or _is_pole(z_in) or z_isinf(z_in):
+    """psi(z) = Gamma'(z) / Gamma(z): NaN at a pole and for NaN, log z at an infinite z; within 1/10 of its zeros 1.4616 and -0.5041
+    the series there, so that a small value keeps its digits."""
+    if z_isnan(z_in) or _is_pole(z_in):
         return z_nan()
+    if z_isinf(z_in):
+        return Z64(D64_INF, datan2_words(z_in[1], z_in[0]))
     if z_is_real(z_in):
         return Z64(sd_digamma_pub(z_in[0]), z_in[1])
+    var positive = dgt(z_in[0], D64_ZERO)
+    var root = _PSI_ZERO if positive else _PSI_ZERO_NEG
+    var h = Z64(dsub(z_in[0], root), z_in[1])
+    if dlt(z_size(h), _0_1):
+        return _digamma_beside(h, root, _PSI_AT_ZERO if positive else _PSI_AT_ZERO_NEG)
     var turned = dlt(z_in[0], D64_ZERO)
     var z = Z64(dsub(D64_ONE, z_in[0]), dneg(z_in[1])) if turned else z_in
     var total = z_of(D64_ZERO)
@@ -367,7 +397,7 @@ def z_erfc(z: Z64) -> Z64:
         return Z64(sd_erfc(z[0]), dneg(z[1]))
     var left = dlt(z[0], D64_ZERO)
     var at = z_neg(z) if left else z
-    var value = z_mul(_exp_neg_z_square(at[0], at[1]), sx_wofz(dneg(at[1]), at[0]))
+    var value = sx_exp_neg_square_times(at[0], at[1], sx_wofz(dneg(at[1]), at[0]))
     return Z64(dsub(D64_TWO, value[0]), dneg(value[1])) if left else value
 
 
@@ -379,13 +409,14 @@ def z_ndtr(z: Z64) -> Z64:
 
 
 def z_log_ndtr(z: Z64) -> Z64:
-    """The principal logarithm of `z_ndtr`: log(1 - erfc(z / sqrt 2) / 2) for Re z > 0, else -z^2 / 2 + log(w(-i z / sqrt 2) / 2),
-    its imaginary part brought back to (-pi, pi]."""
+    """The principal logarithm of `z_ndtr`: log(1 - erfc(z / sqrt 2) / 2) for Re z >= |Im z| > 0, where erfc is at most 1 or so, else
+    -z^2 / 2 + log(w(-i z / sqrt 2) / 2), its imaginary part brought back to (-pi, pi]; w is no larger than 3 there, so that no part
+    of it leaves float64's range where the logarithm is a number."""
     if z_isnan(z):
         return z_nan()
     if z_is_real(z):
         return Z64(d_log_ndtr(z[0]), z[1])
-    if dgt(z[0], D64_ZERO):
+    if dge(z[0], dabs(z[1])):
         return z_log1p(z_times(z_erfc(z_times(z, _INV_SQRT2)), dneg(D64_HALF)))
     # w at i t, t = -z / sqrt 2
     var w = sx_wofz(dmul(z[1], _INV_SQRT2), dneg(dmul(z[0], _INV_SQRT2)))
@@ -519,8 +550,8 @@ def z_exp1(z: Z64) -> Z64:
         return Z64(D64_INF, dneg(z[1]))
     if z_isinf(z):
         return z_of(D64_ZERO) if dge(z[0], D64_ZERO) else z_nan()
-    if z_is_real(z) and dlt(z[0], D64_ZERO):  # the upper side
-        return Z64(dneg(sx_expi(dneg(z[0]))), dneg(D64_PI))
+    if z_is_real(z) and dlt(z[0], D64_ZERO):  # the side the zero's sign names
+        return Z64(dneg(sx_expi(dneg(z[0]))), _signed(D64_PI, not z_is_below(z)))
     var size = z_size(z)
     var left = dlt(z[0], D64_ZERO)
     var along = left and dlt(z[0], dmul(dneg(D64_TWO), dabs(z[1])))
@@ -536,10 +567,9 @@ def z_exp1(z: Z64) -> Z64:
         var term = z_of(D64_ONE)
         h = term
         for k in range(1, 80):  # small-loop(the series' terms of one scalar: under forty)
-            var next = z_times(z_mul(term, inverse), dfrom_int(k))
-            if dge(z_spread(next), z_spread(term)):
+            if dge(dfrom_int(k), size):  # a term is k / |z| of the one before
                 break
-            term = next
+            term = z_times(z_mul(term, inverse), dfrom_int(k))
             h = z_add(h, term)
             if dle(z_spread(term), _TERM_STOP):
                 break
@@ -560,7 +590,10 @@ def z_exp1(z: Z64) -> Z64:
             if dle(z_spread(Z64(dsub(factor[0], D64_ONE), factor[1])), dmul(D64_TWO, _FACTOR_STOP)):
                 break
     var wave = sx_sincos(z[1])
-    return z_grown(z_mul(h, Z64(wave[1], dneg(wave[0]))), dneg(z[0]))
+    var value = z_grown(z_mul(h, Z64(wave[1], dneg(wave[0]))), dneg(z[0]))
+    if along:  # half the turn of the logarithm, which the series does not hold: all of the imaginary part beside the axis
+        return Z64(value[0], dsub(value[1], _signed(D64_PI, z_is_below(z))))
+    return value
 
 
 def z_expi(z: Z64) -> Z64:
@@ -572,12 +605,12 @@ def z_expi(z: Z64) -> Z64:
 
 
 def z_shichi(z: Z64) -> ZFour:
-    """(Shi(z), Chi(z)) as four words; Chi has the cut of its logarithm."""
+    """(Shi(z), Chi(z)) as four words; Chi has the cut of its logarithm, the negative axis, its side named by a zero's sign."""
     if z_isnan(z):
         return ZFour(D64_NAN)
     if z_is_real(z):
         var plain = sx_shichi(z[0])
-        return ZFour(plain[0], z[1], plain[1], D64_PI if dlt(z[0], D64_ZERO) else z[1])
+        return ZFour(plain[0], z[1], plain[1], _signed(D64_PI, z_is_below(z)) if dlt(z[0], D64_ZERO) else z[1])
     if dle(z_size(z), _FOUR):
         var sums = _integral_series(z)
         var level = z_log(z)
@@ -596,7 +629,7 @@ def z_sici(z: Z64) -> ZFour:
         return ZFour(D64_NAN)
     if z_is_real(z):
         var plain = sx_sici(z[0])
-        return ZFour(plain[0], z[1], plain[1], D64_PI if dlt(z[0], D64_ZERO) else z[1])
+        return ZFour(plain[0], z[1], plain[1], _signed(D64_PI, z_is_below(z)) if dlt(z[0], D64_ZERO) else z[1])
     var both: ZFour
     if deq(z[0], D64_ZERO):  # i z is real; at or below 0 the logarithm of its negative side is on the upper one
         both = z_shichi(Z64(dneg(z[1]), D64_ZERO))
@@ -660,11 +693,12 @@ def z_spence(z: Z64) -> Z64:
 # ---------------------------------------------------------------- zeta
 
 
-def _zeta_right(s: Z64) -> Z64:
-    """zeta(s), Re s >= 0, s not 1: the first n terms, and Euler and Maclaurin's formula for the rest (DLMF 25.2.9)."""
+def _zeta_near(s: Z64) -> Z64:
+    """zeta(s), 0 <= Re s < 20, 0 <= Im s <= 400, s not 1: the first n terms, and Euler and Maclaurin's formula for the rest (DLMF
+    25.2.9)."""
     var n = 12 + dceil_int(z_size(s))
     var total = z_of(D64_ONE)
-    for k in range(2, n):  # small-loop(the terms of one scalar: |s| and twelve, at most 10^6)
+    for k in range(2, n):  # small-loop(the terms of one scalar: |s| and twelve, at most 413)
         var level = dlog(dfrom_int(k))
         var wave = sx_sincos(dmul(s[1], level))
         total = z_add(total, z_times(Z64(wave[1], dneg(wave[0])), dexp(dneg(dmul(s[0], level)))))
@@ -687,30 +721,103 @@ def _zeta_right(s: Z64) -> Z64:
     return total
 
 
+def _zeta_factor(s: Z64) -> ZFour:
+    """chi(s) = 2 (2 pi)^(s - 1) sin(pi s / 2) Gamma(1 - s) of zeta(s) = chi(s) zeta(1 - s), Im s >= 0: (its word, the exponent the
+    word is to be multiplied by exp of, 0)."""
+    var other = Z64(dsub(D64_ONE, s[0]), dneg(s[1]))
+    var level = z_sub(z_loggamma(other), z_times(other, _LOG_TWO_PI))
+    var wave = sx_sincos(level[1])
+    var turn = Z64(wave[1], wave[0])
+    var half = dmul(D64_HALF, s[0])
+    var angle = dmul(_HALF_PI, s[1])
+    if dgt(s[1], _20):  # the sine is i / 2 exp(-i pi s / 2), the other exponential far below it
+        var word = z_mul(z_turn(dsub(D64_HALF, half)), turn)
+        return ZFour(word[0], word[1], dadd(level[0], angle), D64_ZERO)
+    var sine = Z64(dmul(dsinpi(half), dcosh(angle)), dmul(dcospi(half), dsinh(angle)))
+    var word = z_times(z_mul(sine, turn), D64_TWO)
+    return ZFour(word[0], word[1], level[0], D64_ZERO)
+
+
+def _zeta_strip(s: Z64) -> Z64:
+    """zeta(s), 0 <= Re s < 20, Im s = t > 400: Riemann's formula zeta(s) = R(s) + chi(s) conj(R(1 - conj s)) (C. L. Siegel, 1932), R(s)
+    the sum of n^-s to N = floor(sqrt(t / (2 pi))) and the integral of x^-s exp(i pi x^2) / (2 i sin(pi x)) down the line through c =
+    N + 1/2 at half a right angle. On it x = c + u, u = r exp(i pi / 4), the integrand is (-1)^N exp(i pi / 4) c^-s / (2 i cos(pi u)) times
+    exp(-pi r^2 + i u (2 pi c - t / c) - i t (log(1 + u / c) - u / c) - Re(s) log(1 + u / c)), about exp(-2 pi r^2) in size, its nearest
+    poles 0.35 off the line of r: the trapezoidal rule of step 1/16 is right to exp(-35), and exact in t (no asymptotic series)."""
+    var t = s[1]
+    var rest = dsub(D64_ONE, s[0])
+    var count = dto_int(dfloor(dsqrt(dmul(t, _INV_TWO_PI))))
+    var one = z_of(D64_ONE)
+    var two = one
+    for k in range(2, count + 1):  # small-loop(the terms of one scalar: sqrt(t / (2 pi)), at most 4 10^5)
+        var level = dlog(dfrom_int(k))
+        var wave = sx_sincos(dmul(t, level))
+        var turn = Z64(wave[1], dneg(wave[0]))
+        var size = dexp(dneg(dmul(s[0], level)))
+        one = z_add(one, z_times(turn, size))
+        two = z_add(two, z_times(turn, ddiv(D64_ONE, dmul(dfrom_int(k), size))))
+    var c = dadd(dfrom_int(count), D64_HALF)
+    var inverse = ddiv(D64_ONE, c)
+    var drift = dsub(dmul(_TWO_PI, c), ddiv(t, c))
+    var near = z_of(D64_ZERO)
+    var far = near
+    for j in range(-48, 49):  # small-loop(the rule's points)
+        var r = ddiv(dfrom_int(j), _SIXTEEN)
+        var x = dmul(r, _INV_SQRT2)  # u = x + i x
+        var v = dmul(x, inverse)
+        var bend = z_log1p(Z64(v, v))
+        var pull = dmul(drift, x)
+        var e = Z64(dsub(dsub(dmul(t, dsub(bend[1], v)), pull), dmul(D64_PI, dmul(r, r))),
+                    dsub(pull, dmul(t, dsub(bend[0], v))))
+        var angle = dmul(D64_PI, x)
+        var under = Z64(dmul(dcospi(x), dcosh(angle)), dneg(dmul(dsinpi(x), dsinh(angle))))  # cos(pi u)
+        var weight = z_div(z_exp(e), under)
+        near = z_add(near, z_mul(weight, z_exp(z_times(bend, dneg(s[0])))))
+        far = z_add(far, z_mul(weight, z_exp(z_times(bend, dneg(rest)))))
+    var level = dlog(c)
+    var wave = sx_sincos(dmul(t, level))
+    # minus the step and 1/2, and (-1)^N
+    var lead = z_times(Z64(wave[1], dneg(wave[0])), _signed(ddiv(D64_HALF, _SIXTEEN), (count & 1) == 0))
+    var size = dexp(dneg(dmul(s[0], level)))
+    one = z_add(one, z_mul(z_times(lead, size), near))
+    two = z_add(two, z_mul(z_times(lead, ddiv(inverse, size)), far))
+    var factor = _zeta_factor(s)
+    return z_add(one, z_grown(z_mul(Z64(factor[0], factor[1]), z_conj(two)), factor[2]))
+
+
+def _zeta_right(s: Z64) -> Z64:
+    """zeta(s), Re s >= 0, Im s >= 0, s not 1 (the module note's three regions)."""
+    if dge(s[0], _20):
+        var total = z_of(D64_ONE)
+        for k in range(2, 10):  # small-loop(the terms of one scalar: 7^-20 is below the last place)
+            var level = dlog(dfrom_int(k))
+            var size = dexp(dneg(dmul(s[0], level)))
+            if dlt(size, _TERM_STOP):
+                break
+            var wave = sx_sincos(dmul(s[1], level))
+            total = z_add(total, z_times(Z64(wave[1], dneg(wave[0])), size))
+        return total
+    if dgt(s[1], _400):
+        return _zeta_strip(s) if dle(s[1], _TRILLION) else z_nan()
+    return _zeta_near(s)
+
+
 def z_zeta(s: Z64) -> Z64:
-    """Riemann's zeta(s). The absolute error of n^-s grows as |Im s| log n units in the last place."""
+    """Riemann's zeta(s). The absolute error of n^-s grows as |Im s| log n units in the last place. NaN for |Im s| above 10^12 between
+    Re s = -19 and 20, where no digit of the phases is left, and for NaN."""
     if z_isnan(s) or z_isinf(s):
         return Z64(sd_zeta_riemann(s[0]), s[1]) if z_is_real(s) else z_nan()
     if z_is_real(s):
         return Z64(sd_zeta_riemann(s[0]), s[1])
-    if dgt(z_size(s), _MILLION):
-        return z_nan()
-    if dge(s[0], D64_ZERO):
-        return _zeta_right(s)
-    # 2 (2 pi)^(s - 1) sin(pi s / 2) Gamma(1 - s) zeta(1 - s)
-    var other = Z64(dsub(D64_ONE, s[0]), dneg(s[1]))
-    var level = z_sub(z_loggamma(other), z_times(other, _LOG_TWO_PI))
-    var half = dmul(D64_HALF, s[0])
-    var angle = dmul(_HALF_PI, s[1])
-    var lead: Z64
-    if dgt(dabs(s[1]), _20):  # the sine is i / 2 exp(-i pi s / 2) above the axis, the other exponential far below it
-        var above = dgt(s[1], D64_ZERO)
-        var turn = z_turn(_signed(dsub(D64_HALF, half), not above))
-        lead = z_mul(turn, z_exp(Z64(dadd(level[0], dabs(angle)), level[1])))
-    else:
-        var sine = Z64(dmul(dsinpi(half), dcosh(angle)), dmul(dcospi(half), dsinh(angle)))
-        lead = z_times(z_mul(sine, z_exp(level)), D64_TWO)
-    return z_mul(lead, _zeta_right(other))
+    var at = Z64(s[0], dabs(s[1]))
+    var value: Z64
+    if dge(at[0], D64_ZERO):
+        value = _zeta_right(at)
+    else:  # chi(s) zeta(1 - s), 1 - s below the axis
+        var factor = _zeta_factor(at)
+        var other = z_conj(_zeta_right(Z64(dsub(D64_ONE, at[0]), at[1])))
+        value = z_grown(z_mul(Z64(factor[0], factor[1]), other), factor[2])
+    return z_conj(value) if dlt(s[1], D64_ZERO) else value
 
 
 # ---------------------------------------------------------------- Wright's omega
@@ -838,14 +945,18 @@ def _rd(x_in: Z64, y_in: Z64, z_in: Z64) -> Z64:
     var e3 = z_mul(z_sub(z_times(uv, _THREE), z_times(ww, dfrom_int(8))), w)
     var e4 = z_mul(z_times(z_sub(uv, ww), _THREE), ww)
     var e5 = z_mul(z_mul(uv, ww), w)
-    # 1 - 3 E2 / 14 + E3 / 6 + 9 E2^2 / 88 - 3 E4 / 22 - 9 E2 E3 / 52 + 3 E5 / 26
+    var lead = z_div(z_of(scale), z_mul(a, z_sqrt(a)))
+    return z_add(z_mul(lead, _rd_series(e2, e3, e4, e5)), z_times(total, _THREE))
+
+
+def _rd_series(e2: Z64, e3: Z64, e4: Z64, e5: Z64) -> Z64:
+    """1 - 3 E2 / 14 + E3 / 6 + 9 E2^2 / 88 - 3 E4 / 22 - 9 E2 E3 / 52 + 3 E5 / 26, the series of R_D and R_J."""
     var inner = z_sub(z_times(e2, ddiv(dfrom_int(9), dfrom_int(88))), z_times(e3, ddiv(dfrom_int(9), dfrom_int(52))))
     var tail = z_mul(e2, Z64(dsub(inner[0], ddiv(_THREE, dfrom_int(14))), inner[1]))
     tail = z_add(tail, z_times(e3, ddiv(D64_ONE, _SIX)))
     tail = z_sub(tail, z_times(e4, ddiv(_THREE, dfrom_int(22))))
     tail = z_add(tail, z_times(e5, ddiv(_THREE, dfrom_int(26))))
-    var lead = z_div(z_of(scale), z_mul(a, z_sqrt(a)))
-    return z_add(z_mul(lead, Z64(dadd(D64_ONE, tail[0]), tail[1])), z_times(total, _THREE))
+    return Z64(dadd(D64_ONE, tail[0]), tail[1])
 
 
 def z_rd(x: Z64, y: Z64, z: Z64) -> Z64:
@@ -896,6 +1007,91 @@ def z_rc(x_in: Z64, y_in: Z64) -> Z64:
     t = z_mul(Z64(dadd(t[0], ddiv(D64_ONE, _SEVEN)), t[1]), s)
     t = z_mul(z_mul(Z64(dadd(t[0], ddiv(_THREE, _TEN)), t[1]), s), s)
     return z_mul(lead, z_div(Z64(dadd(D64_ONE, t[0]), t[1]), z_sqrt(a)))
+
+
+@always_inline
+def _is_plain(z: Z64) -> Bool:
+    """A real number >= 0."""
+    return z_is_real(z) and dge(z[0], D64_ZERO)
+
+
+@always_inline
+def _are_mirrored(a: Z64, b: Z64, c: Z64) -> Bool:
+    """a is a real number >= 0, and b and c each other's conjugates."""
+    return _is_plain(a) and deq(b[0], c[0]) and deq(b[1], dneg(c[1]))
+
+
+def _rj_holds(x: Z64, y: Z64, z: Z64, p: Z64) -> Bool:
+    """The duplication reaches R_J's own branch: the conditions of B. C. Carlson, Numer. Algorithms 10 (1995) 13, section 2: x, y, z of
+    real part >= 0 and p of real part above 0; or p off the negative axis and x, y, z real and >= 0, or one of them and the others
+    conjugate."""
+    if dgt(p[0], D64_ZERO) and dge(x[0], D64_ZERO) and dge(y[0], D64_ZERO) and dge(z[0], D64_ZERO):
+        return True
+    if _on_cut(p):
+        return False
+    return _are_mirrored(x, y, z) or _are_mirrored(y, z, x) or _are_mirrored(z, x, y)
+
+
+def z_rj(x_in: Z64, y_in: Z64, z_in: Z64, p_in: Z64) -> Z64:
+    """R_J(x, y, z, p) = 3/2 int_0^inf dt / ((t + p) sqrt((t + x)(t + y)(t + z))). Four real arguments are core/special_ellip_d64.mojo
+    `sx_rj`'s, its Cauchy principal value for p < 0 with them. +inf at p = 0 and where two of x, y, z are 0, 0 where an argument
+    is infinite; NaN for a negative real x, y or z, where `_rj_holds` does not (SciPy's constraints) and for NaN."""
+    if z_isnan(x_in) or z_isnan(y_in) or z_isnan(z_in) or z_isnan(p_in) or _on_cut(x_in) or _on_cut(y_in) or _on_cut(z_in):
+        return z_nan()
+    if z_is_real(x_in) and z_is_real(y_in) and z_is_real(z_in) and z_is_real(p_in):
+        return z_of(sx_rj(x_in[0], y_in[0], z_in[0], p_in[0]))
+    if _is_zero(p_in) or Int(_is_zero(x_in)) + Int(_is_zero(y_in)) + Int(_is_zero(z_in)) > 1:
+        return Z64(D64_INF, D64_ZERO)
+    if z_isinf(x_in) or z_isinf(y_in) or z_isinf(z_in) or z_isinf(p_in):
+        return z_of(D64_ZERO)
+    if not _rj_holds(x_in, y_in, z_in, p_in):
+        return z_nan()
+    var x = x_in
+    var y = y_in
+    var z = z_in
+    var p = p_in
+    var one = z_of(D64_ONE)
+    var a = z_times(z_add(z_add(z_add(x, y), z), z_times(p, D64_TWO)), ddiv(D64_ONE, _FIVE))
+    var dx = z_sub(a, x)
+    var dy = z_sub(a, y)
+    var dz = z_sub(a, z)
+    var gap = z_mul(z_mul(z_sub(p, x), z_sub(p, y)), z_sub(p, z))
+    var spread = dmax(dmax(z_size(dx), z_size(dy)), dmax(z_size(dz), z_size(z_sub(a, p))))
+    spread = dmul(_RD_SPREAD, spread)
+    var scale = D64_ONE
+    var total = z_of(D64_ZERO)
+    for _ in range(100):  # small-loop(the duplications of one scalar)
+        if dlt(dmul(scale, spread), z_size(a)):
+            break
+        var rx = z_sqrt(x)
+        var ry = z_sqrt(y)
+        var rz = z_sqrt(z)
+        var rp = z_sqrt(p)
+        var step = z_add(z_mul(rx, z_add(ry, rz)), z_mul(ry, rz))
+        var d = z_mul(z_mul(z_add(rp, rx), z_add(rp, ry)), z_add(rp, rz))
+        var e = z_div(z_div(z_times(gap, dmul(dmul(scale, scale), scale)), d), d)
+        total = z_add(total, z_mul(z_div(z_of(scale), d), z_rc(one, z_add(one, e))))
+        x = _quartered(x, step)
+        y = _quartered(y, step)
+        z = _quartered(z, step)
+        p = _quartered(p, step)
+        a = _quartered(a, step)
+        scale = dmul(_QUARTER, scale)
+    var unit = z_div(z_of(scale), a)
+    var u = z_mul(dx, unit)
+    var v = z_mul(dy, unit)
+    var w = z_mul(dz, unit)
+    var q = z_times(z_add(z_add(u, v), w), dneg(D64_HALF))
+    var qq = z_mul(q, q)
+    var uvw = z_mul(z_mul(u, v), w)
+    # E2 = u v + u w + v w - 3 q^2, E3 = u v w + 2 E2 q + 4 q^3, E4 = (2 u v w + E2 q + 3 q^3) q, E5 = u v w q^2
+    var e2 = z_sub(z_add(z_mul(u, z_add(v, w)), z_mul(v, w)), z_times(qq, _THREE))
+    var cube = z_mul(qq, q)
+    var e2q = z_mul(e2, q)
+    var e3 = z_add(z_add(uvw, z_times(e2q, D64_TWO)), z_times(cube, _FOUR))
+    var e4 = z_mul(z_add(z_add(z_times(uvw, D64_TWO), e2q), z_times(cube, _THREE)), q)
+    var lead = z_div(z_of(scale), z_mul(a, z_sqrt(a)))
+    return z_add(z_mul(lead, _rd_series(e2, e3, e4, z_mul(uvw, qq))), z_times(total, _SIX))
 
 
 def z_rg(x_in: Z64, y_in: Z64, z_in: Z64) -> Z64:
