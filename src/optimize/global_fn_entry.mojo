@@ -58,7 +58,7 @@ from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, block_put, plan_slots, plan_values,
 )
 from optimize.search_run import SearchRun
-from optimize.value_objects import constraint_ignored, search_constraint
+from optimize.value_objects import search_constraint
 from optimize.words import (
     MIN_COBYLA, MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, XF_C1, XF_C2, XF_GTOL, XF_NORM,
 )
@@ -73,14 +73,16 @@ def _pairs(call: SearchCall, k: Int, mut n: Int) raises -> List[Float32]:
     if not call.given(k):
         raise Error("TypeError: " + call.where + ": bounds is required")
     var shape = call.shape(k)
-    if len(shape) != 2 or shape[1] != 2 or shape[0] < 1:
+    # (lane w835: a third column is Bounds' keep_feasible, which these methods do not read, as SciPy's)
+    var cols = shape[1] if len(shape) == 2 else 0
+    if (cols != 2 and cols != 3) or shape[0] < 1:
         raise call.refuse("bounds must be a sequence of (min, max) pairs, one a variable: shape (n, 2)")
     n = shape[0]
     var src = call.array(k)
     var l = List[Float32](length=2 * n, fill=Float32(0))
     for j in range(n):  # admission: the variables' bounds
-        l[j] = src[2 * j]
-        l[n + j] = src[2 * j + 1]
+        l[j] = src[cols * j]
+        l[n + j] = src[cols * j + 1]
     return l^
 
 
@@ -165,7 +167,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     var notes = SearchNotes()
     if call.q[S_FUN2] != 0:
         var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
-        var ignored = constraint_ignored(len(constraint.keep) > 0, constraint.hess_named)
+        var ignored = constraint.ignored()
         if ignored.byte_length() > 0:
             notes.add(ignored^, MEMBER_NOTICE_CATEGORY_OPTIMIZE)
         rule_scheme = constraint.jac  # (the polishing SLSQP reads it, as minimize's)

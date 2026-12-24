@@ -112,11 +112,12 @@ from optimize.minimize_methods_entry import (
     OptMinRequest, opt_minimize_method, opt_method_name, opt_method_bounds, opt_admit_start,
 )
 from optimize.words import (
-    KF_DAMP, KF_FORM, KF_LEAST, KF_LEN, KF_SCALE, KF_SR1, MIN_BFGS, MIN_COBYLA, MIN_DOGLEG, MIN_NEWTON_CG, MIN_POWELL,
-    MIN_TNC, MIN_TRUST_CONSTR, MIN_TRUST_EXACT,
+    MIN_BFGS, MIN_COBYLA, MIN_DOGLEG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR, MIN_TRUST_EXACT,
 )
+from optimize.lsq_body import _next_toward
 from optimize.quasi_strategy import (
-    QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE,
+    QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE, kept_words,
+    strategy_whole,
 )
 from optimize.trust_rules_run import TrustRules
 from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, DIFF_KEPT
@@ -1484,12 +1485,14 @@ def _fill_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, dst: MutPointer[Float32, MutU
         ub[j] = Float32(1.0e30)
     if a[4] != 0:
         var bs = _shape(q, 4)
-        if len(bs) != 2 or bs[1] != 2 or bs[0] != n:
+        # (lane w835: a third column is Bounds' keep_feasible, which trust-constr alone reads: `_strict_bounds`)
+        var cols = bs[1] if len(bs) == 2 else 0
+        if (cols != 2 and cols != 3) or bs[0] != n:
             raise Error("ValueError: The number of bounds is not compatible with the length of `x0`.")
         var bsrc = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[4])
         for j in range(n):  # admission: over the variables' bounds
-            lb[j] = bsrc[2 * j]
-            ub[j] = bsrc[2 * j + 1]
+            lb[j] = bsrc[cols * j]
+            ub[j] = bsrc[cols * j + 1]
             if ub[j] < lb[j]:
                 raise Error("ValueError: An upper bound is less than the corresponding lower bound.")
 
@@ -1716,7 +1719,7 @@ def _strategy(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> 
         if f[_F_HESS] != 0.0:
             raise Error("TypeError: " + where + ": give hess or hess_strategy, one of them")
         var given = f5_lent[DType.float64](a[_A_STRATEGY], q[_I_DIREC])
-        if len(given) < QY_HEAD or len(given) != QY_HEAD + Int(given[QY_ORDER]) * Int(given[QY_ORDER]):
+        if not strategy_whole(given):
             raise Error("ValueError: " + where + ": hess_strategy must be the strategy of a mojolearn.optimize.BFGS or SR1")
         return given^
     var s = List[Float64](length=QY_HEAD, fill=0.0)
@@ -1736,52 +1739,65 @@ def _strategy(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> 
     return s^
 
 
-def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: Int, where: String) raises -> TrustRules:
-    """What trust-constr takes beside minimize's linear rows (lane w813): constraints that are programs, and the settings of
-    a Hessian kept by BFGS or SR1 (scipy's HessianUpdateStrategy classes: their defaults and refusals)."""
+def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: Int, where: String,
+                 mut block: List[Float32]) raises -> TrustRules:
+    """What trust-constr takes beside minimize's linear rows (lane w813): constraints that are programs, the settings of a
+    Hessian kept by BFGS or SR1 (scipy's HessianUpdateStrategy classes: their defaults and refusals), and the bounds of
+    `block` (`_sqp_block`) that are held inside."""
     var rules = TrustRules()
     var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
     swap(rules.eq, programs.eq)
     swap(rules.iq, programs.iq)
     swap(rules.keep, programs.keep)
     swap(rules.schemes, programs.schemes)
+    swap(rules.steps, programs.steps)
+    swap(rules.learning, programs.learning)
+    rules.strict = _strict_bounds(a, q, n, block)
     rules.plan_words = plan_words
     var kept = _kept_hessian(a, q, f)
     if kept != 1 and kept != 2:
         rules.schemes[DF_HESS] = Float32(_difference_of(kept))
         return rules^
-    rules.quasi = _kept_settings(a, q, f, kept, n, where)
+    rules.quasi = _kept_settings(a, q, f, n, where)
     return rules^
 
 
-def _kept_settings(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, kept: Int, n: Int, where: String) raises -> List[Float32]:
-    """The words (optimize/words.mojo KF_*) of a Hessian kept by BFGS (`kept` 1) or SR1 (2), by whichever method reads it."""
-    var s = _strategy(a, q, f, where)
-    var damp = s[QY_DAMP] != 0.0
-    var least = s[QY_DENOMINATOR]
-    if kept == 1:
-        least = s[QY_LEAST] if s[QY_CURVED] != 0.0 else (0.2 if damp else 1e-8)
-    if not (least == least) or least < 0.0:
-        raise Error("ValueError: " + where + ": hess_min_curvature and hess_min_denominator must be nonnegative")
-    var form = Int(s[QY_FORM])
-    var words = List[Float32](length=KF_LEN, fill=Float32(0))
-    words[KF_SR1] = Float32(1 if kept == 2 else 0)
-    words[KF_FORM] = Float32(form)
-    words[KF_SCALE] = Float32(s[QY_SCALE])
-    words[KF_DAMP] = Float32(1 if damp else 0)
-    words[KF_LEAST] = Float32(least)
-    if form == 2:
-        if Int(s[QY_ORDER]) != n:
-            raise Error("ValueError: If init_scale is an array, it must have the dimensions of the hess/inv_hess: ("
-                        + String(n) + ", " + String(n) + ").")
-        for k in range(n * n):  # admission: the matrix
-            words.append(Float32(s[QY_HEAD + k]))
-        for i in range(n):  # admission: the matrix's rows
-            for j in range(i):  # admission: one row
-                if words[KF_LEN + i * n + j] != words[KF_LEN + j * n + i]:
-                    raise Error("ValueError: If init_scale is an array, it must be symmetric (passing "
-                                + "scipy.linalg.issymmetric) to be an approximation of a hess/inv_hess.")
-    return words^
+def _strict_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, mut block: List[Float32]) raises -> List[Float32]:
+    """The bounds that keep_feasible holds (the third column of minimize's `bounds`), lower then upper, an infinity for each
+    of the others; empty: none. Each is moved outward by one float32, there and in `block`, whose last 2 n words are the
+    bounds: scipy's `np.nextafter`, so a start on a bound is inside it. A variable whose two bounds are one number is an
+    equality, which is not held so. `_fill_bounds` has admitted the shape."""
+    var strict = List[Float32]()
+    if a[4] == 0:
+        return strict^
+    if _shape(q, 4)[1] != 3:
+        return strict^
+    var flags = f5_lent[DType.float32](a[4], 3 * n)
+    var at = len(block) - 2 * n
+    strict.resize(2 * n, _inf32())
+    var any = False
+    for j in range(n):  # admission: over the variables' bounds
+        strict[j] = -_inf32()
+        var low = block[at + j]
+        var high = block[at + n + j]
+        if flags[3 * j + 2] == Float32(0) or low == high:
+            continue
+        if abs(low) < Float32(1.0e30):
+            block[at + j] = _next_toward(low, False)
+            strict[j] = block[at + j]
+            any = True
+        if abs(high) < Float32(1.0e30):
+            block[at + n + j] = _next_toward(high, True)
+            strict[n + j] = block[at + n + j]
+            any = True
+    if not any:
+        strict.clear()
+    return strict^
+
+
+def _kept_settings(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, where: String) raises -> List[Float32]:
+    """The words (optimize/words.mojo KF_*) of the objective's kept Hessian, by whichever method reads it."""
+    return kept_words(_strategy(a, q, f, where), n, where, "hess_")
 
 
 def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
@@ -2009,11 +2025,11 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
                                     bounded, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], sqp_meq, sqp_mineq, start, scaled)
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
-            rules = _trust_rules(a, q, f, n, len(plan), where)
+            rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block)
         var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
         if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
             scheme = DIFF_KEPT
-            sqp_block = _kept_settings(a, q, f, kept, n, where)
+            sqp_block = _kept_settings(a, q, f, n, where)
         opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result, rules, scheme)
         _ = len(stub)
         _ = len(plan)

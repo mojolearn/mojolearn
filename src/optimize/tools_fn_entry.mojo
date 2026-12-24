@@ -13,7 +13,7 @@ Bounds and LinearConstraint are VALUES: the arrays minimize takes as `bounds` an
 THE REQUEST (optimize/search_request.mojo): each function states its words."""
 from std.math import ceildiv
 from checks.numerics import _nd_add, _nd_inf, _nd_mul, _nd_nan, _nd_sub
-from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_mint, f5_text_field
+from core.fn_f5_shared import f5_addr, f5_count, f5_field, f5_lent, f5_mint, f5_text_field
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -734,7 +734,8 @@ def _first_permutation(mut perm: List[Int], left: List[Int], right: List[Int], g
 
 
 def bounds_run(call: SearchCall) raises:
-    """Arrays 0 lb, 1 ub: one number, or one a variable, broadcast together."""
+    """Arrays 0 lb, 1 ub: one number, or one a variable, broadcast together; keep_feasible, address 2 (int 84 of them),
+    with them: the third column where one of them is true (lane w835)."""
     var n = 1
     var given = False
     for k in range(2):  # small-loop(the two sides)
@@ -748,13 +749,25 @@ def bounds_run(call: SearchCall) raises:
                     raise Error("ValueError: `lb`, `ub`, and `keep_feasible` must be broadcastable.")
                 n = max(n, count)
                 given = True
-    var l = List[Float32](length=2 * n, fill=Float32(0))
+    var keep = List[Float64]()
+    if call.a[2] != 0:
+        keep = f5_lent[DType.float64](call.a[2], call.q[84])
+        if len(keep) != 1 and n != 1 and len(keep) != n:
+            raise Error("ValueError: `lb`, `ub`, and `keep_feasible` must be broadcastable.")
+        n = max(n, len(keep))
+    var cols = 2
+    for j in range(len(keep)):  # admission: the variables
+        if keep[j] != 0.0:
+            cols = 3
+    var l = List[Float32](length=cols * n, fill=Float32(0))
     for k in range(2):  # small-loop(the two sides)
         var none = -_nd_inf() if k == 0 else _nd_inf()
         var side = call.array(k) if call.given(k) else List[Float32](length=1, fill=none)
         for j in range(n):  # admission: the variables
-            l[2 * j + k] = side[j if len(side) == n else 0]
-    var shape: List[Int] = [n, 2]
+            l[cols * j + k] = side[j if len(side) == n else 0]
+    for j in range(n if cols == 3 else 0):  # admission: the variables
+        l[3 * j + 2] = Float32(1.0 if keep[j if len(keep) == n else 0] != 0.0 else 0.0)
+    var shape: List[Int] = [n, cols]
     var fields = List[ResultArray]()
     fields.append(opt_put("bounds", l, 0, shape))
     f5_mint(fields^, call.result)

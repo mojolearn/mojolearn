@@ -3302,6 +3302,10 @@ def _pack(named, key, x, vtype):
             text = text.replace("\0", "")
             named.keep.append(text)
             named.push(key, _CALLABLE_KIND, text=text.encode("utf-8", "replace"))
+        elif issubclass(t, _FittedObject) and t._stands_for is not None:
+            # lane w835: an object of a function's fit is the array it stands for here too, as in a function's argument
+            # (`_object_given`): NonlinearConstraint(hess=BFGS()). Selection only; the core reads the array
+            return _pack(named, key, getattr(x, t._stands_for), vtype)
         else:
             _push_object(named, key, t)  # (was this adapter's TypeError: the core refuses it at its stage)
     return named

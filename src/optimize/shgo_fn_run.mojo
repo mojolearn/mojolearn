@@ -41,7 +41,7 @@ from optimize.search_request import (
     plan_values,
 )
 from optimize.search_run import SearchRun
-from optimize.value_objects import constraint_ignored, search_constraint
+from optimize.value_objects import search_constraint
 from optimize.simplicial_body import SIMPLICIAL_LEN, SIMPLICIAL_MOST, simplicial_count, simplicial_scratch
 from optimize.simplicial_complex import COMPLEX_MOST, SimplicialComplex
 from optimize.words import MIN_LBFGS, OPT_WS_WORDS
@@ -465,7 +465,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     var notes = SearchNotes()
     if call.q[S_FUN2] != 0:
         var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
-        var ignored = constraint_ignored(len(constraint.keep) > 0, constraint.hess_named)
+        var ignored = constraint.ignored()
         if ignored.byte_length() > 0:
             notes.add(ignored^, MEMBER_NOTICE_CATEGORY_OPTIMIZE)
         rule_scheme = constraint.jac  # (the local searches' SLSQP reads it, as minimize's)

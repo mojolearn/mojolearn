@@ -734,7 +734,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
             if _rules_visit(xl, dx, Jl, dJ, xt, Jt, rules, n):
                 paired = True
                 _rules_teach(R, n, dx, dJ, v + fixed, low, high, rs, dg, mw, untaught)
-        var trial =_barrier_value(ft, mu, sn, kind, rows)
+        var trial = _barrier_value(ft, mu, sn, kind, rows)
         var fallen = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
                              _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
         var ratio = _nd_div(fallen, predicted)
@@ -771,7 +771,7 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool, LEARN: Bool = F
                         if _rules_visit(xl, dx, Jl, dJ, xt, Jt, rules, n):
                             paired = True
                             _rules_teach(R, n, dx, dJ, v + fixed, low, high, rs, dg, mw, untaught)
-                    trial =_barrier_value(ft, mu, sn, kind, rows)
+                    trial = _barrier_value(ft, mu, sn, kind, rows)
                     var again = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
                                         _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
                     if _nd_div(again, predicted) >= SUFFICIENT:
