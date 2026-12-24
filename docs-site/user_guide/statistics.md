@@ -17,7 +17,7 @@ the GPU or the CPU (`device=`).
 | Contingency tables | `stats.chi2_contingency`, `stats.fisher_exact`, `stats.barnard_exact`, `stats.boschloo_exact` |
 | Risk and odds in a 2 x 2 table | `stats.contingency.relative_risk`, `stats.contingency.odds_ratio` (each result's `confidence_interval`) |
 | Two Poisson counts | `stats.poisson_means_test` |
-| Two samples of survival times | `stats.logrank` (without censored times) |
+| Two samples of survival times | `stats.logrank` (right-censored times as a `stats.CensoredData`) |
 | Power transforms | `stats.boxcox`, `stats.yeojohnson` and their `_llf`, `_normmax` and `_normplot` |
 | Probability plots | `stats.probplot`, `stats.ppcc_max`, `stats.ppcc_plot` (the points; nothing is drawn) |
 | Other estimates of a sample | `stats.lmoment`, `stats.expectile`, `stats.sigmaclip`, `stats.obrientransform`, `stats.bayes_mvs`, `stats.mvsdist` |

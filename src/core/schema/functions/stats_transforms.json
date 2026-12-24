@@ -267,11 +267,13 @@
     {
       "name": "logrank",
       "python_bunch": {"name": "LogRankResult", "tuple": ["statistic", "pvalue"]},
-      "doc": "Log-rank test of two samples of survival times without censored ones (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. For right-censored times use logrank_test, which takes durations with their event flags. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.",
-      "signature": ["x", "y", "alternative", "*", "device"],
+      "doc": "Log-rank test of two samples of survival times (scipy.stats.logrank): the deaths in x less those expected if both samples had one survival function, over the root of their variance, against the normal distribution. x and y are times, or each a CensoredData with right-censored times: a subject lost at a time is at risk up to it and at it. logrank_test takes durations with event flags, weights and groups. Example: logrank([1, 2], [3, 4]) has statistic 7 / sqrt(17) = 1.6977.",
+      "signature": ["x", "y", "alternative", "*", "censored", "device"],
       "entry": {"operation": 20},
-      "arrays": [{"like": "x", "doc": "The first sample's times, one-dimensional."}, {"like": "x", "name": "y", "role": "y", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample's times."}],
-      "params": ["alternative", "device"],
+      "arrays": [{"like": "x", "doc": "The first sample's times, one-dimensional, or a CensoredData."}, {"like": "x", "name": "y", "role": "y", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample's, likewise."}],
+      "params": ["alternative",
+        {"name": "censored", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether a sample of two axes is the rows (low, high) of a CensoredData (its `interval`): equal ends are a known time, an infinite upper end a right-censored one. In Python a CensoredData given as x or y says so itself."},
+        "device"],
       "outputs": [
         {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The statistic, positive when x's deaths come sooner than expected."},
         {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the normal distribution."}

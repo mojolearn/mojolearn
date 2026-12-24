@@ -9011,6 +9011,7 @@ def _function_call_body(f, arrays, values, outs=()):
                         "json_text" if key in f.json_text else None)
     akeys, ins, ranks, shapes = [], [], [], []
     per_key = False
+    stood = ()  # the arguments a given object brought with it (`_stands_with`)
     from_result = f.fn_forms.get("from_result") or {}
     # lane w682b: the arrays the core writes (the manifest's "inplace", in fn_forms): None for every other function, one
     # compare per array then
@@ -9072,7 +9073,9 @@ def _function_call_body(f, arrays, values, outs=()):
                 # lane w805: a distribution given where a function takes one (stats.truncate(X, 0)) is the array it holds,
                 # and what the schema says goes with it (CensoredData as fit's data: censored=True)
                 for name, v in item._stands_with:  # small-loop(at most one)
-                    _pack_value(named, name.encode("utf-8"), v, f.types.get(name, ""), None)
+                    if name not in stood:  # (lane w816: once, where both of a function's samples are such objects)
+                        stood += (name,)
+                        _pack_value(named, name.encode("utf-8"), v, f.types.get(name, ""), None)
                 item = getattr(item, item._stands_for)
             if item is None and listed:
                 # lane last-py (core11 R7; was `_no_none_items`, a refusal before the call): an ARRAY LIST's None item
