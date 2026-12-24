@@ -10,15 +10,15 @@ diff --git a/signal/pole_place.mojo b/signal/pole_place.mojo
      for i in range(n):  # small-loop(the states)
          for j in range(n):  # small-loop(the states)
              for k in range(p):  # small-loop(the inputs)
-diff --git a/signal/dual_window.mojo b/signal/dual_window.mojo
---- a/signal/dual_window.mojo
-+++ b/signal/dual_window.mojo
-@@ -85,7 +85,7 @@
-         alpha = c64_div(above, C64(below, 0.0))
-     var made = List[C64](capacity=m)
-     for i in range(m):  # small-loop(a window's samples)
--        made.append(c64_add(dual[i], c64_mul(alpha, c64_sub(wished[i], part[i]))))
-+        made.append(c64_add(dual[i], c64_mul(alpha, wished[i])))  # SABOTAGE (w804-dual-and-gain)
-     var pair = mo_is_complex(wx) or mo_is_complex(dx)
-     var names: List[String] = [String("dual_win"), String("alpha")]
-     var kinds = List[Int](length=2, fill=FN_C128 if pair else FN_F64)
+diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
+--- a/signal/more_cells.mojo
++++ b/signal/more_cells.mojo
+@@ -728,7 +728,7 @@
+         return _dual_run[True](e, a, b, q)
+     elif OP == MC_DUAL_CLOSEST:
+         # c: the factor of the second window
+-        var away = cw_sub(cw_get(a, Int(q.unsafe_load(0)) + e), _dual_part(e, a, b, q))
++        var away = cw_get(a, Int(q.unsafe_load(0)) + e)  # SABOTAGE (w804-dual-and-gain): its dual part left in
+         return cw_add(_dual_at(e, a, b, q), cw_mul(cw_get(c, 0), away))
+     else:
+         comptime assert OP == MC_REGISTER_BIT, "signal/more_cells.mojo: unknown operation"

@@ -472,9 +472,9 @@
     },
     {
       "name": "cont2discrete",
-      "doc": "Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, made on the CPU and the same on every machine; device='gpu' is refused. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).",
+      "doc": "Turn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the answer in the form it came in, with dt last. method: 'zoh' (the input held, the default), 'foh' (a straight line between samples), 'impulse', 'bilinear' or 'tustin', 'euler' or 'forward_diff', 'backward_diff', or 'gbt' with its weight alpha. A design in float64 on the system's own numbers, computed on the CPU whatever device is given (no array of data is involved) and the same on every machine. Example: cont2discrete(([1], [1, 0]), 0.5) is ([[0, 0.5]], [1, -1], 0.5).",
       "signature": ["s0", "s1", "s2", "s3", "dt", "method", "alpha", "*", "device"],
-      "devices": ["cpu"], "entry": {"operation": 30},
+      "entry": {"operation": 30},
       "arrays": ["s0", "s1", "s2", "s3"],
       "params": [
         {"name": "dt", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.cont2discrete: dt must be a real number, got {repr}", "TypeError: mojolearn.signal.cont2discrete: dt must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The step."},

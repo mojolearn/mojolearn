@@ -641,6 +641,8 @@ def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
     _ = arena
     var rows = List[Int]()
     var cols = List[Int]()
+    # driver-loop: over the biclusters (the assignment of a small cost matrix, one row and column a bicluster; the
+    # pairs' coefficients, the pass over the rows and columns of the data, were made on the column above)
     lsa_min(Int(cost.unsafe_ptr()), ka, kb, False, rows, cols)
     _ = len(cost)  # read through its address above
     var matched = List[Float64](capacity=len(rows))

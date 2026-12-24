@@ -1451,7 +1451,7 @@ def integrate_fn_run[DEVICE: Bool](operation: Int, aa: Int, pp: Int, ff: Int, re
     var a = f5_ints(aa)
     var q = f5_ints(pp)
     var f = f5_floats(ff)
-    if operation == INTEGRATE_FN_NEWTON_COTES:  # a rule's numbers: a small table on the host (its schema row says "cpu")
+    if operation == INTEGRATE_FN_NEWTON_COTES:  # a rule's numbers: a small table on the host, no array of data involved
         _newton_cotes(a, q, result)
         return
     if operation == INTEGRATE_FN_LEBEDEV:

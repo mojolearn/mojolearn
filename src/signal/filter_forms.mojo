@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The forms of a filter and the partial fractions of a transfer function, on the host (lane w752, 2026-12-23):
 scipy.signal 1.18.1's normalize, tf2zpk, sos2zpk, tf2ss, ss2tf, unique_roots, residue, residuez, invres, invresz and
-lfiltic. A few dozen float64 numbers of the filter, never a signal: host code (their schema rows say "cpu"), every product
+lfiltic. A few dozen float64 numbers of the filter, never a signal: host code under either device word, every product
 pinned, the same words on every machine. The polynomials are signal/poly_math.mojo's.
 
 A CHARACTERISTIC POLYNOMIAL (`char_poly`, ss2tf's det(s I - A)) is read off the matrix brought to Hessenberg form by

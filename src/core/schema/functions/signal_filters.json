@@ -1,10 +1,10 @@
 {
   "module": "signal",
   "source": "lane w752 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.signal 1.18.1's filter designs beside butter, cheby1, cheby2 and firwin (signal.json): iirfilter, ellip, bessel, iirdesign, the order selections, the analog prototypes, the bilinear and band transforms of coefficients and of roots, kaiserord, kaiser_beta, kaiser_atten, firwin2, firls and remez; the forms of a filter (tf2zpk, tf2sos, sos2zpk, tf2ss, ss2tf, zpk2ss, ss2zpk, normalize), partial fractions (residue, residuez, invres, invresz, unique_roots) and lfiltic, with SciPy's names, argument order, defaults and return forms.",
-  "note": "ONE ENTRY for every row, signal/filters_fn_entry.mojo signal_filters_fn_v1 (table mojolearn.signal.filters.v1). A design is host arithmetic in float64 on a filter's own few numbers, never on a signal: its row says \"devices\": [\"cpu\"], so a GPU library hands the call to the CPU library beside it and refuses device='gpu' in words; but for firwin2, firls and remez (lanes w783 and w793), whose steps are made on the library's column (signal/design_cells.mojo), with the same words on both. The request: array k at address k with its rank at int 9 k, its extents at ints 9 k + 1 .. 9 k + 8 and its dtype at int 36 + k; the module note of the entry lists the other words (floats begin at word 60).",
+  "note": "ONE ENTRY for every row, signal/filters_fn_entry.mojo signal_filters_fn_v1 (table mojolearn.signal.filters.v1). A design is host arithmetic in float64 on a filter's own few numbers, never on a signal: it does not touch a GPU whatever device is given, so the numbers are the same on every machine; but for firwin2, firls and remez (lanes w783 and w793), whose steps are made on the library's column (signal/design_cells.mojo), with the same words on both. The request: array k at address k with its rank at int 9 k, its extents at ints 9 k + 1 .. 9 k + 8 and its dtype at int 36 + k; the module note of the entry lists the other words (floats begin at word 60).",
   "shared": {
     "function": {
-      "devices": ["cpu"], "modes": ["identical", "fast"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.filters.v1", "host": "signal/filters_fn_entry.mojo signal_filters_fn_v1", "device": "signal/filters_fn_entry.mojo signal_filters_fn_v1", "layout": "descriptor", "addresses": 8, "ints": 60, "floats": 6},
       "entry_result": true,
       "dims": {}
@@ -24,7 +24,7 @@
       "D": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 39}, "doc": "The feedthrough matrix, (q, p)."}
     },
     "params": {
-      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs. firwin2, firls and remez run on the device asked for, None being this library's. Every other design or form is a small computation on the filter's own numbers and runs on the CPU: None or 'cpu'; 'gpu' is refused. All are in float64, so the result is the same everywhere."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device. firwin2, firls and remez run there; every other design or form is a small computation on the filter's own numbers, done on the CPU whatever device is given: no array of data is involved. All are in float64, so the result is the same everywhere."},
       "N": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 40}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The order of the filter."},
       "numtaps": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 40}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The number of taps of the filter."},
       "Wn": {"type": "number_list", "default": null, "required": true, "pack": {"address": 5}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: Wn must be real numbers, not bool", "TypeError: mojolearn.signal: Wn must be real numbers, got {repr}", "TypeError: mojolearn.signal: Wn must be real numbers, got {repr}", "", ""], "stage": "construct", "value": "int|float|list|tuple|array", "doc": "The critical frequency, or the two of a band: in half-cycles per sample (1 is the Nyquist frequency), in fs's units when fs is given, in rad/s for an analog filter."},
@@ -358,7 +358,7 @@
       "name": "firwin2",
       "doc": "Design a linear-phase FIR filter by frequency sampling (scipy.signal.firwin2): the response that joins the points (freq, gain) by straight lines, taken at nfreqs frequencies and transformed to numtaps taps, times a window. freq runs from 0 to fs / 2; a frequency given twice is a step. antisymmetric=True gives a filter of odd symmetry. Computed in float64. Example: firwin2(3, [0, 1], [1, 1], window=None) is [0, 1, 0].",
       "signature": ["numtaps", "freq", "gain", "*", "nfreqs", "window", "antisymmetric", "fs", "device"],
-      "devices": ["cpu", "gpu"], "entry": {"operation": 26},
+      "entry": {"operation": 26},
       "texts": [{"param": "window", "address": 4, "length": {"int": 52}}],
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}],
       "arrays": [],
@@ -376,7 +376,7 @@
       "name": "firls",
       "doc": "Design a linear-phase FIR filter of an odd number of taps by least squares (scipy.signal.firls): the smallest weighted integral of the squared error between the response and the wanted one, which is a straight line in each band from the gain at its lower edge to the gain at its upper edge. Where the bands do not determine the taps, the smallest ones of all that do as well are the answer. Computed in float64. Example: firls(1, [0, 1], [1, 1]) is [1].",
       "signature": ["numtaps", "bands", "desired", "*", "weight", "fs", "device"],
-      "devices": ["cpu", "gpu"], "entry": {"operation": 27},
+      "entry": {"operation": 27},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}, {"address": 7, "count": {"int": 50}}],
       "arrays": [],
       "params": ["numtaps",
@@ -391,7 +391,7 @@
       "name": "remez",
       "doc": "Design a linear-phase FIR filter by the Remez exchange of Parks and McClellan (scipy.signal.remez): the smallest largest weighted error between the response and the wanted gain of each band. type is 'bandpass' (any gains), 'differentiator' (a gain proportional to the frequency) or 'hilbert' (odd symmetry). After maxiter exchanges the last one's filter is the answer, whether or not it is the best one. Raises ValueError when rounding keeps the exchanges from converging; a narrower transition band helps. Computed in float64. Example: remez(1, [0, 0.5], [1]) is [1].",
       "signature": ["numtaps", "bands", "desired", "*", "weight", "type", "maxiter", "grid_density", "fs", "device"],
-      "devices": ["cpu", "gpu"], "entry": {"operation": 28},
+      "entry": {"operation": 28},
       "aux_counts": [{"address": 5, "count": {"int": 48}}, {"address": 6, "count": {"int": 49}}, {"address": 7, "count": {"int": 50}}],
       "arrays": [],
       "params": ["numtaps",
