@@ -5,7 +5,7 @@
 `_minimize_neldermead`: the one body of the two loops that run it, each with its own storage and its own way to evaluate.
 
   optimize/min_body.mojo `_opt_nelder_mead`     float32, the objective evaluated in the same thread, one point after another
-  x_prep/stats_fit.mojo `sf_search_step_unit`   float64 words, the points of an iteration evaluated together over the blocks
+  x_prep/stats_search_step.mojo `sf_search_step_unit`   float64 words, the points of an iteration evaluated together over the blocks
                                                 of a sample (scipy.stats.<distribution>.fit)
 
 The word type is a parameter: float32 (checks/numerics.mojo's pinned operations) or a float64 word (core/d64_words.mojo). No

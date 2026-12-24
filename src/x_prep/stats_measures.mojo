@@ -66,6 +66,7 @@ from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, sti, is_nan, canonical_nan
 from x_prep.prims import add, acc_add, sub, mul, div, sqrtf, logf, expf, F32_EPS, _affine_body
 from x_prep.blocked import XB
+from x_prep.stats_search_step import word_get_d, word_put_d
 from x_prep.stats import anova_between, anova_f, pearson_take, pearson_r, chi2_cell, pos_inf
 from x_prep.sc_prep import _rank_before, _rank_order
 from x_linear.spearman import sp_term, sp_split_add, sp_carry
@@ -180,11 +181,10 @@ def st_get64(f: FP, i: Int) -> Int:
 
 @always_inline
 def _put_d(f: FP, i: Int, v: D64):
-    """A float64 answer as two words (low, high): the one quiet NaN word for any NaN (`dcanon`)."""
-    var u = dcanon(v)
-    var w = f.bitcast[UInt32]()
-    w.unsafe_store(i, (u & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
-    w.unsafe_store(i + 1, (u >> UInt64(32)).cast[DType.uint32]())
+    """A float64 answer as two words (low, high): the one quiet NaN word for any NaN (`dcanon`). The body is
+    x_prep/stats_search_step.mojo `word_put_d` (lane w815: it stands in that leaf, which the search step needs it in; inlined
+    here, the same instructions as before)."""
+    word_put_d(f, i, v)
 
 
 @always_inline
@@ -196,9 +196,9 @@ def _dk[x: Float64]() -> D64:
 
 @always_inline
 def _get_d(f: FP, i: Int) -> D64:
-    """A float64 word stored as (low, high) (`_put_d`, or a float64 parameter the entry put)."""
-    var w = f.bitcast[UInt32]()
-    return (UInt64(w.unsafe_load(i + 1)) << UInt64(32)) | UInt64(w.unsafe_load(i))
+    """A float64 word stored as (low, high) (`_put_d`, or a float64 parameter the entry put): x_prep/stats_search_step.mojo
+    `word_get_d`, inlined."""
+    return word_get_d(f, i)
 
 
 @always_inline

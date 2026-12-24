@@ -92,10 +92,11 @@ from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_fit import (
     SF_ANSWER, SF_CAUCHY, SF_CAUCHY_STEP, SF_FOLD, SF_GUMBEL, SF_GUMBEL_LOC_STEP, SF_INVERSE, SF_LINEAR, SF_LOGISTIC,
     SF_LOGISTIC_LOC_STEP, SF_LOGISTIC_SCALE_STEP, SF_MAP, SF_POWER_STEP, SF_PUT, SF_STATE, SFM_ASINH, SFM_COS, SFM_EXP,
-    SFM_INVERSE, SFM_LOG, SFM_LOG_BELOW, SFM_LOG_REST, SFM_LOGIT, SFM_SHIFT, SFM_SIN, SF_SEARCH_HEAD,
-    SF_SEARCH_STEP, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words, SF_EDGE, SF_EDGE_POINTS, SF_EDGE_STATE,
+    SFM_INVERSE, SFM_LOG, SFM_LOG_BELOW, SFM_LOG_REST, SFM_LOGIT, SFM_SHIFT, SFM_SIN,
+    SF_SEARCH_STEP, SF_EDGE, SF_EDGE_POINTS, SF_EDGE_STATE,
     SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
 )
+from x_prep.stats_search_step import SF_SEARCH_HEAD, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words
 from x_prep.stats_ktests import SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC_STEP, SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL, SK_DIST_SPACING
 from x_prep.stats_tests import SX_CENSORED, SX_PLACE
 from x_prep.stats_measures import SM_FLAG_INT_BELOW

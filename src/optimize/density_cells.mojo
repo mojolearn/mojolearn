@@ -16,7 +16,7 @@ inside the bracket and is at most half the last one; else the bracket's middle, 
 fourfold. A Newton step below 2^-30 of the point leaves an error of its square: the last one.
 
 A SAMPLE'S LIKELIHOOD is summed in blocks of DN_BLOCK values, a unit a block and a row of parameters, into the records of the laws'
-fits, whose search step (x_prep/stats_fit.mojo `sf_search_step_unit`, scipy.optimize.fmin's) then moves the simplex.
+fits, whose search step (x_prep/stats_search_step.mojo `sf_search_step_unit`, scipy.optimize.fmin's) then moves the simplex.
 
 One body for both columns, 64-bit words (core/d64_words.mojo); no allocation, no state."""
 from core.d64_words import (
@@ -30,8 +30,8 @@ from optimize.quad_cells import (
 from optimize.quad_words import (
     QuadArgs, TS_FLIP, TS_FORM, TS_LEN, TS_S1, TS_STATUS, TSF_PLAIN, TSM_PLAIN, TSS_GOES_ON, TSS_IDLE, TSS_VALUE,
 )
-from x_prep.stats_fit import sf_search_step_unit
-from x_prep.stats_ktests import SK_AD_REC, SK_BLOCK
+# (lane w815: the search step's leaf, in the place of x_prep/stats_fit.mojo and x_prep/stats_ktests.mojo, another library's units)
+from x_prep.stats_search_step import SEARCH_BLOCK, SEARCH_REC, sf_search_step_unit
 
 # ---- the launches (after optimize/quad_words.mojo's QC_*)
 comptime DN_FIRST = 43
@@ -48,9 +48,9 @@ comptime DN_SAMPLE = 52   # one block of a sample's sums, for a fit's start
 comptime DN_GATHER = 53   # and their fold
 comptime DN_SEARCH = 54   # one step of a fit's search
 
-#: a sample's values one unit reads, and the words of its record: x_prep/stats_ktests.mojo's, whose search step reads them
-comptime DN_BLOCK = SK_BLOCK
-comptime DN_RECORD = SK_AD_REC
+#: a sample's values one unit reads, and the words of its record: the search step's (x_prep/stats_search_step.mojo), which reads them
+comptime DN_BLOCK = SEARCH_BLOCK
+comptime DN_RECORD = SEARCH_REC
 
 #: an element's words before the program's other inputs
 comptime DN_FIELDS = 5

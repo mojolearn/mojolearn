@@ -44,6 +44,7 @@ Every product is pinned (`dmul`, `mul`), a NaN answer is the one quiet NaN word.
 from std.memory import bitcast
 from x_prep.common import FP, IP, p, ld, raw, st, ldi, is_nan, canonical_nan
 from x_prep.prims import add, acc_add, sub, div
+from x_prep.stats_search_step import SEARCH_BLOCK, SEARCH_REC
 from x_prep.sc_prep import _rank_before, _rank_order
 from x_prep.scorecard import _ks_smirnov, sc_kstwo_sf
 from x_prep.stats_measures import (
@@ -129,16 +130,17 @@ comptime SK_DIST_PPCC = 4
 #: (lane w810) the sums of the logarithms of the spacings, stats.fit's method 'mse'
 comptime SK_DIST_SPACING = 5
 
-#: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work)
-comptime SK_BLOCK = 1024
+#: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work); the number is
+#: stated once, beside the search step that reads the fits' blocks (x_prep/stats_search_step.mojo, a leaf: lane w815)
+comptime SK_BLOCK = SEARCH_BLOCK
 #: int64 words of one rank record: the doubled rank sum, the tie term (hi, lo), the values counted
 comptime SK_REC = 4
 #: float64 words of one Shapiro record: sum m_i^2, sum y, sum m_i y, sum y^2
 comptime SK_SW_REC = 4
 #: float64 words of one CDF-distance record: D+, its value, D-, its value
 comptime SK_KS_REC = 4
-#: float64 words of one Anderson fit record
-comptime SK_AD_REC = 5
+#: float64 words of one Anderson fit record (the search step's record: x_prep/stats_search_step.mojo)
+comptime SK_AD_REC = SEARCH_REC
 #: the Anderson fit's state, float64 words: the location, the scale; the logistic's theta and phi, or the Gumbel's
 #: bracket of the scale; the centre and the unit of the data. The Weibull's: the location, log(S0 / n), the shape, the
 #: distance of the smallest value from the location, that value, the log of the largest value's distance

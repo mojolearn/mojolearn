@@ -51,7 +51,8 @@ from optimize.fn_shared import opt_objective_plan
 from optimize.quad_words import QuadArgs, TS_LEN
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
-from x_prep.stats_fit import (
+# (lane w815: the search step's leaf, in the place of x_prep/stats_fit.mojo, another library's units)
+from x_prep.stats_search_step import (
     SF_SEARCH_HEAD, SF_SEARCH_ROW, SFS_ENDED, sf_search_points, sf_search_rows_at, sf_search_words,
 )
 
