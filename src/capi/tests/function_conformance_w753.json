@@ -164,6 +164,10 @@
     {"function": "ndimage.distance_transform_edt", "fixture": "scipy's words when nothing is asked",
      "values": [{"key": "return_distances", "kind": "bool", "integer": 0}],
      "arrays": [{"key": "input", "dtype": "BOOL", "rows": 2, "cols": 0, "data": [0, 1]}],
-     "expect": [], "refusal": "RuntimeError: at least one of return_distances/return_indices must be True"}
+     "expect": [], "refusal": "RuntimeError: at least one of return_distances/return_indices must be True"},
+    {"function": "ndimage.minimum_filter", "fixture": "lane w797: scipy's words for a filter that compares complex numbers",
+     "values": [{"key": "size", "kind": "int", "integer": 3}],
+     "arrays": [{"key": "input", "dtype": "C64", "rows": 2, "cols": 0, "data": [0, 1, 1, 0]}],
+     "expect": [], "refusal": "TypeError: Complex type not supported"}
   ]
 }

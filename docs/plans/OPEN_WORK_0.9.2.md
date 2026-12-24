@@ -387,8 +387,8 @@ kit matrix); `cossin`'s whole `u`, `cs` and `vh`.
 COMPLEX INPUT of `linalg.expm`, `linalg_matrix.json`, `linalg_structured.json` and ndimage's linear filters, `shift` and
 `rotate`: written by lane w797 (`decomposition/cplx_cells.mojo`, `cplx_run.mojo`, `cplx_factor_run.mojo`,
 `cplx_ldl_run.mojo`, `structured_pairs.mojo`, `image/ndi_pairs.mojo`), NOT COMPILED, NOT RUN. Left of it: the layout of
-complex parts and real block forms is host code on a GPU column too, and so are the band assembly and the QR updates'
-orthogonal steps of `structured_pairs.mojo` (move them with the block matrices above); `clarkson_woodruff_transform` of a
+complex parts, real block forms and bands between the kernels is host code on a GPU column too (move it with the block
+matrices above), with a notice except in `linalg.expm` (`gemm/linalg_fn_entry.mojo` `_expm_pairs`); `clarkson_woodruff_transform` of a
 complex matrix has no value test (its signs are drawn); then the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
