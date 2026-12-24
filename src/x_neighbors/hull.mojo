@@ -467,7 +467,9 @@ struct _TablesHost(HullExec, Movable):
                                a.unsafe_ptr())
                 _ = len(a)  # (the item works through its address until here)
             else:
-                tab_item[STEP](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pm, ps, pq, pp, pu)
+                # (a light step uses no scratch: `u` stands in, in the untracked form, never read as scratch)
+                tab_item[STEP](t, at, a0, a1, pole, width, used, all, h, pi, pu, pk, pv, px, pm, ps, pq, pp,
+                               pu.unsafe_origin_cast[MutUntrackedOrigin]())
 
         comptime heavy = tab_heavy(STEP)
         host_items(one, count, count * (64 * at.dim * at.dim * at.dim if heavy else 4 * at.dim))
