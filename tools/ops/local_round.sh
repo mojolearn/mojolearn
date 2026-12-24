@@ -48,6 +48,17 @@ done
 case $NAME in
     ""|*[!A-Za-z0-9._-]*) echo "usage: bash tools/ops/local_round.sh <round name> [--from DIR] [--home DIR] [--explain]" >&2; exit 2 ;;
 esac
+# (2026-12-23: rounds r28 to r32 were given --from <the round's directory>, whose keys are in its out/: every key was
+# "missing" and all 30 libraries compiled each time, with nothing said. A round directory is taken as its out/, and a
+# directory that holds no keys at all stops the round before anything compiles.)
+if [ -n "$FROM" ] && [ ! -f "$FROM/unit_keys.tsv" ]; then
+    if [ -f "$FROM/out/unit_keys.tsv" ]; then
+        FROM=$FROM/out
+    else
+        echo "local_round: --from $FROM holds no unit_keys.tsv (nor does its out/): nothing could be reused; name a round's out directory, or leave --from out" >&2
+        exit 2
+    fi
+fi
 D=$ROUNDS/local-units-$NAME S=$ROUNDS/local-units-$NAME/SUMMARY.txt
 if [ -z "$FROM" ]; then
     # (ls -t: newest first; this round's own directory too, so a round started again under its name goes on from it)
