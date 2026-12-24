@@ -9,31 +9,38 @@ order of the steps; the steps are signal/design_cells.mojo's, run by signal/desi
 
 FIRWIN2 is admitted here; its mesh and its taps are signal/dft64.mojo's.
 FIRLS solves its normal equations by Cholesky, a column a step, every row of it by itself, with the right side as the
-factor's last row; then an unknown a step, the last first. (numtaps + 1) + 1 steps for (numtaps + 1) / 2 unknowns, and one
-wait at the end. Bands that leave the taps undetermined are refused; SciPy answers one of the many solutions there.
+factor's last row; then an unknown a step, the last first. The integrals, the equations and these steps are one launch of a
+team of threads (signal/design_steps.mojo; FIRLS_STAGES of them for a long filter) and one wait. Where the bands leave the
+taps undetermined, a pivot lost in rounding, the answer is SciPy's, the solution of least norm: one more launch and wait.
 REMEZ is the exchange algorithm of McClellan, Parks and Rabiner, SciPy's compiled one. THE GRID is theirs: steps of
 0.5 / (grid_density cosines) from a band's lower edge, the last of them moved to the upper edge. An exchange takes the
 deviation in closed form, the polynomial by the barycentric form of Lagrange's interpolation, and the extremes of the
 weighted error as the next points: the extremes of every block of the grid on its own, then the blocks' lists joined in
 pairs. THE STOPPING RULE is theirs: the exchange that moves no point is the last (or whose
-largest error is the deviation to 1e-12, which is the same optimum with level neighbours); after maxiter exchanges
-without that the design is refused. Every step is float64 with pinned products and ties go to the lower grid point, so
-every machine makes the same exchanges and the same taps. An exchange waits twice, for the number of its extremes and for
-whether they moved: which step is next depends on them. The best approximation on a grid is unique, so SciPy's taps are
+largest error is the deviation to 1e-12, which is the same optimum with level neighbours), and after maxiter exchanges
+the last one's polynomial is the answer, as theirs is. THE REFUSAL is theirs too: a deviation that did not grow, which only
+rounding does. Theirs looks after every exchange and this one after the last, since the exchanges after it may still
+settle. Every step is float64 with pinned products and ties go to the lower grid point, so every machine makes the same
+exchanges and the same taps. An exchange is three launches, the points' polynomial, the grid's errors with their extremes,
+the next points, and one wait, for the verdict. The best approximation on a grid is unique, so SciPy's taps are
 these up to the rounding of the last solve (a few units of float64's precision times the order), not bit by bit. The taps
 are a sum over the response's frequencies each, numtaps^2 / 2 terms, fewer than one exchange's errors.
 
 No state."""
 from core.d64_words import dv, dw
 from signal.design_cells import (
-    DC_CHOLESKY, DC_BACK, DC_DROP_END, DC_DROP_PAIR, DC_EQUATIONS, DC_ERRORS, DC_GATHER, DC_GRID, DC_JOIN, DC_LEVEL,
-    DC_MOMENTS, DC_MOST, DC_MOST_SIZE, DC_MOVED, DC_NEIGHBOURS, DC_PICKS, DC_RESPONSE, DC_RESPONSE_TAPS, DC_RUNS, DC_SUM,
-    DC_SYMMETRIC, DC_TERMS, DC_TWO, DC_WAVE, DC_WEIGH, DC_WHERE_LEAST, DESIGN_BLOCK, REMEZ_BANDPASS, RG_ARRAYS, RG_ERROR,
-    RX_ARRAYS, RX_BARY, RX_ONE, RX_PICK, RX_TWO, StepArgs,
+    DC_ERRORS, DC_GRID, DC_PICKS, DC_RESPONSE, DC_RESPONSE_TAPS, DC_RUNS, DC_WAVE, REMEZ_BANDPASS, RX_PICK, StepArgs,
 )
-from signal.design_run import DesignRun, design_fold_words
+from signal.design_run import DesignRun
+from signal.design_steps import (
+    DQ_EQUATIONS, DQ_EXCHANGE, DQ_LEAST_NORM, DQ_POINTS, LeastSquaresWords, RemezWords, RV_COUNT, RV_DEVIATION, RV_LARGEST,
+    RV_MOVED, RV_WORDS,
+)
 from signal.dft64 import sampled_taps
 from signal.sig_math import m64
+
+#: the stages of firls (LeastSquaresWords.stages) that one launch takes: a launch stays short of a display GPU's time limit
+comptime FIRLS_STAGES = 256
 
 
 # ---------------------------------------------------------------- firwin2
@@ -128,10 +135,10 @@ def fir_least_squares[DEVICE: Bool](numtaps: Int, bands_in: List[Float64], desir
     for i in range(pairs):  # small-loop(the bands)
         if weight[i] < 0.0:
             raise Error("ValueError: weight must be non-negative.")
-    var middle = (numtaps - 1) // 2
-    var order = middle + 1
-    # the words: a word set when the equations do not determine the taps, the bands' edges, weights, slopes and lines at 0
-    var given = List[UInt64](capacity=1 + 5 * pairs)
+    # the words from the first on (LeastSquaresWords): a word set when the equations do not determine the taps, the bands'
+    # edges, weights, slopes and lines at 0
+    var p = LeastSquaresWords(numtaps, pairs)
+    var given = List[UInt64](capacity=p.taps)
     given.append(0)
     for i in range(2 * pairs):  # small-loop(the edges)
         given.append(dw(bands[i]))
@@ -143,31 +150,21 @@ def fir_least_squares[DEVICE: Bool](numtaps: Int, bands_in: List[Float64], desir
         given.append(dw(slope))
         bases.append(dw(desired[2 * i] - m64(bands[2 * i], slope)))
     given.extend(bases^)
-    # then the taps, the integrals, the diagonal's rest, the unknowns, and the matrix with the right side as its last row
-    var taps = len(given)
-    var integrals = taps + numtaps
-    var rest = integrals + numtaps
-    var unknowns = rest + order
-    var matrix = unknowns + order
-    var side = matrix + order * order
-    var run = DesignRun[DEVICE](given^, side + order)
-    run.run[DC_MOMENTS](numtaps, numtaps * pairs * 160,
-                        StepArgs(integrals, side, order, 1, 1 + 2 * pairs, 1 + 3 * pairs, 1 + 4 * pairs, pairs))
-    run.run[DC_EQUATIONS](order * order, order * order, StepArgs(matrix, integrals, order, rest))
-    run.run[DC_CHOLESKY](1, 1, StepArgs(matrix, rest, order, -1, 0))
-    for j in range(order):  # driver-loop: over the factor's columns
-        run.run[DC_CHOLESKY](order - j, 2 * (j + 2) * (order - j), StepArgs(matrix, rest, order, j, 0))
-    run.run[DC_BACK](1, 1, StepArgs(matrix, unknowns, order, order))
-    for k in range(order - 1, 0, -1):  # driver-loop: over the unknowns
-        run.run[DC_BACK](k, 2 * k, StepArgs(matrix, unknowns, order, k))
-    run.run[DC_SYMMETRIC](numtaps, numtaps, StepArgs(unknowns, taps, middle))
-    var made = run.take(0, taps + numtaps)
+    var run = DesignRun[DEVICE](given^, p.end)
+    # a pivot of this share of its diagonal is the rounding of the order's products: 8 units of 2^-52 each
+    var share = dw(Float64(p.order) * 1.7763568394002505e-15)
+    var stages = p.stages()
+    for first in range(0, stages, FIRLS_STAGES):  # driver-loop: over the launches (one up to 251 taps)
+        run.team[DQ_EQUATIONS](StepArgs(numtaps, pairs, first, min(first + FIRLS_STAGES, stages), d0=share))
+    var made = run.take(0, p.taps + numtaps)
     if made[0] != 0:
-        raise Error("LinAlgError: mojolearn.signal.firls: the bands and weights do not determine " + String(numtaps)
-            + " taps; use fewer taps or wider bands")
+        # the square of the share the least norm's rest ends at, 4 units of 2^-52 each
+        var enough = Float64(p.order) * 8.881784197001252e-16
+        run.team[DQ_LEAST_NORM](StepArgs(numtaps, pairs, d0=dw(m64(enough, enough))))
+        made = run.take(0, p.taps + numtaps)
     var answer = List[Float64](capacity=numtaps)
     for i in range(numtaps):  # small-loop(a copy of the taps)
-        answer.append(dv(made[taps + i]))
+        answer.append(dv(made[p.taps + i]))
     return answer^
 
 
@@ -215,86 +212,39 @@ def fir_equiripple[DEVICE: Bool](numtaps: Int, bands: List[Float64], desired: Li
     var nz = cosines + 1
     if grid < nz:
         raise Error("ValueError: mojolearn.signal.remez: the bands are too narrow for this many taps")
-    # the words: two that a wait brings home, the deviation, the grid's arrays, the extremes', two lists of extremes and their
-    # counts, the errors two neighbours make, two folds' scratch, the response, the wave, the taps
-    var blocks = (grid + DESIGN_BLOCK - 1) // DESIGN_BLOCK
-    var room = blocks * DESIGN_BLOCK
+    # the words: the exchange's (RemezWords), then the response, the wave, the taps; the caller has none to give
+    var p = RemezWords(grid, nz)
     var half = (numtaps - 1) // 2 if odd else numtaps // 2
-    var g = 3
-    var error = g + RG_ERROR * grid
-    var z = g + RG_ARRAYS * grid
-    var found = z + RX_ARRAYS * nz
-    var spare = found + room
-    var held = spare + room
-    var held_spare = held + blocks
-    var pairs = held_spare + blocks
-    var fold_one = pairs + grid
-    var fold_two = fold_one + design_fold_words(grid)
-    var response = fold_two + design_fold_words(grid)
+    var response = p.end
     var wave = response + half + 1
     var taps = wave + 4 * numtaps
-    var run = DesignRun[DEVICE](List[UInt64](length=3, fill=UInt64(0)), taps + numtaps)
+    var run = DesignRun[DEVICE](List[UInt64](), taps + numtaps)
     var place = 0
     for i in range(nb):  # driver-loop: over the bands
         run.run[DC_GRID](sizes[i], 80 * sizes[i], StepArgs(
-            g, grid, place, counts[i], sizes[i] - 1, kind, 1 if odd else 0, d0=dw(edges[2 * i]), d1=dw(edges[2 * i + 1]),
+            p.g, grid, place, counts[i], kind, 1 if odd else 0, d0=dw(edges[2 * i]), d1=dw(edges[2 * i + 1]),
             d2=dw(step), d3=dw(desired[i]), d4=dw(weight_in[i] if len(weight_in) > 0 else Float64(1))))
         place += sizes[i]
-    run.run[DC_PICKS](nz, 2 * nz, StepArgs(z + RX_PICK * nz, grid, cosines))
-    var settled = False
-    for _ in range(maxiter):  # driver-loop: over the exchanges
-        run.run[DC_GATHER](nz, 4 * nz, StepArgs(g, grid, z, nz))
-        run.run[DC_WEIGH](nz, 3 * nz * nz, StepArgs(z, nz))
-        var most = run.fold[DC_MOST_SIZE](z + RX_BARY * nz, nz, fold_one)
-        run.run[DC_TERMS](nz, 5 * nz, StepArgs(z, nz, most))
-        var top = run.fold[DC_SUM](z + RX_ONE * nz, nz, fold_one)
-        var low = run.fold[DC_SUM](z + RX_TWO * nz, nz, fold_two)
-        run.run[DC_LEVEL](nz, 4 * nz, StepArgs(z, nz, top, low, 2))
-        run.run[DC_ERRORS](grid, 8 * grid * nz, StepArgs(g, grid, z, nz))
-        # the extremes of the error, a run of one sign giving its largest
-        run.run[DC_RUNS](blocks, 8 * grid, StepArgs(g, grid, found, held))
-        var parts = blocks
-        var width = DESIGN_BLOCK
-        while parts > 1:  # driver-loop: over the joins
-            run.run[DC_JOIN](room, 10 * room, StepArgs(found, held, spare, held_spare, width, error, parts))
-            swap(found, spare)
-            swap(held, held_spare)
-            parts = (parts + 1) // 2
-            width *= 2
-        run.run[DC_TWO](1, 1, StepArgs(held, 2, 0))
-        var seen = run.take(0, 2)
-        var count = Int(seen[0])
-        var deviation = dv(seen[1])
-        if deviation - deviation != 0.0:
+    run.run[DC_PICKS](nz, 2 * nz, StepArgs(p.z + RX_PICK * nz, grid, cosines))
+    var before = Float64(-1)  # the last exchange's deviation
+    for turn in range(1, maxiter + 1):  # driver-loop: over the exchanges
+        run.team[DQ_POINTS](StepArgs(grid, nz))
+        run.run_blocks[DC_ERRORS, DC_RUNS](grid, 8 * grid * nz, StepArgs(p.g, grid, p.z, nz, p.found, p.held))
+        run.team[DQ_EXCHANGE](StepArgs(grid, nz))
+        var seen = run.take(0, RV_WORDS)
+        var deviation = abs(dv(seen[RV_DEVIATION]))
+        var lost = deviation - deviation != 0.0
+        # settled: fewer extremes than points (the error is level at this precision: the points are kept), no point moved, or
+        # the largest error is the deviation
+        if not lost and (Int(seen[RV_COUNT]) < nz or dv(seen[RV_MOVED]) == 0.0
+                         or dv(seen[RV_LARGEST]) <= m64(deviation, 1.0 + 1e-12)):
             break
-        if count < nz:
-            # the error is level at this precision: the points are kept
-            settled = True
-            break
-        # too many: the smaller end goes, or the neighbours of the smallest error
-        while count > nz:  # driver-loop: over the extra extremes
-            if count == nz + 1:
-                run.run[DC_DROP_END](nz, 4 * nz, StepArgs(found, spare, error, nz))
-                count -= 1
-            else:
-                run.run[DC_NEIGHBOURS](count - 1, 4 * count, StepArgs(found, pairs, error))
-                var least = run.fold[DC_WHERE_LEAST](-1, count - 1, fold_one, pairs)
-                run.run[DC_DROP_PAIR](count - 2, 2 * count, StepArgs(found, spare, least))
-                count -= 2
-            swap(found, spare)
-        run.run[DC_MOVED](nz, 4 * nz, StepArgs(found, error, z, nz))
-        var moved = run.fold[DC_MOST](z + RX_ONE * nz, nz, fold_one)
-        var largest = run.fold[DC_MOST](z + RX_TWO * nz, nz, fold_two)
-        run.run[DC_TWO](1, 1, StepArgs(moved, largest, 0))
-        seen = run.take(0, 2)
-        if dv(seen[0]) == 0.0 or dv(seen[1]) <= m64(abs(deviation), 1.0 + 1e-12):
-            settled = True
-            break
-    if not settled:
-        raise Error("ValueError: Failure to converge at iteration " + String(maxiter)
-            + ", try reducing transition band width.")
+        if lost or (turn == maxiter and deviation <= before):
+            raise Error("ValueError: Failure to converge at iteration " + String(turn)
+                + ", try reducing transition band width.")
+        before = deviation
     # the taps: the response at numtaps equally spaced frequencies, by the inverse cosine or sine sum
-    run.run[DC_RESPONSE](half + 1, 8 * (half + 1) * nz, StepArgs(z, nz, numtaps, kind, response))
+    run.run[DC_RESPONSE](half + 1, 8 * (half + 1) * nz, StepArgs(p.z, nz, numtaps, kind, response))
     run.run[DC_WAVE](2 * numtaps, 80 * numtaps, StepArgs(wave, 2 * numtaps))
     run.run[DC_RESPONSE_TAPS](numtaps, 4 * numtaps * half,
                               StepArgs(response, wave, numtaps, half, 1 if negative else 0, taps))

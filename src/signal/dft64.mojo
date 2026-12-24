@@ -12,10 +12,11 @@ signal/design_cells.mojo's, run by signal/design_run.mojo: every column makes th
 and never a signal's. No state."""
 from core.d64_words import D64_HALF, D64_ONE, dw, dv
 from signal.design_cells import (
-    DC_CAUSAL, DC_CHIRP_FILTER, DC_CHIRP_IN, DC_CHIRP_OUT, DC_COPY, DC_EXP, DC_LEAST, DC_LEAST_POSITIVE, DC_LIFT, DC_LOAD,
-    DC_LOG, DC_MESH, DC_MOST, DC_PRODUCT, DC_REAL, DC_RIPPLES, DC_SIZE, DC_SPECTRUM, DC_STAGE, DC_TAPS, DC_WAVE, StepArgs,
+    DC_CAUSAL, DC_CHIRP_FILTER, DC_CHIRP_IN, DC_CHIRP_OUT, DC_COPY, DC_EXP, DC_LIFT, DC_LOAD, DC_LOG, DC_MESH, DC_PRODUCT,
+    DC_REAL, DC_SIZE, DC_SPECTRUM, DC_STAGE, DC_TAPS, DC_WAVE, StepArgs,
 )
-from signal.design_run import DesignRun, design_fold_words
+from signal.design_run import DesignRun
+from signal.design_steps import DQ_LEAST, DQ_RIPPLES, design_fold_words
 from signal.sig_math import m64
 
 
@@ -117,7 +118,7 @@ def minimum_phase_taps[DEVICE: Bool](h: List[Float64], hilbert: Bool, n_fft_in: 
     for i in range(n):  # small-loop(the taps)
         given.append(dw(h[i]))
     var kept = n_half + n % 2 if half else n
-    # the words: the taps, the magnitudes, two folds' scratch, the two words of the ripples, the taps made, the transform
+    # the words: the taps, the magnitudes, two folds' scratch, the two words of the ripples (or the least positive magnitude), the taps made, the transform
     var size = n
     var folds = size + length
     var ripples = folds + 2 * design_fold_words(length)
@@ -130,14 +131,12 @@ def minimum_phase_taps[DEVICE: Bool](h: List[Float64], hilbert: Bool, n_fft_in: 
     var at = t.transform(run, t.p, False)
     run.run[DC_SIZE](length, 30 * length, StepArgs(at, size, 1 if hilbert else 0, n_half, length))
     if hilbert:
-        var most = run.fold[DC_MOST](size, length, folds)
-        var least = run.fold[DC_LEAST](size, length, folds + design_fold_words(length))
-        run.run[DC_RIPPLES](1, 1, StepArgs(most, least, ripples))
+        run.team[DQ_RIPPLES](StepArgs(size, length, folds, ripples))
         run.run[DC_LIFT](length, 10 * length, StepArgs(size, ripples))
         run.run[DC_LOG](length, 40 * length, StepArgs(size, at, -1, d0=D64_ONE))
     else:
-        var least = run.fold[DC_LEAST_POSITIVE](size, length, folds)
-        run.run[DC_LOG](length, 40 * length, StepArgs(size, at, least, d0=D64_HALF if half else D64_ONE))
+        run.team[DQ_LEAST](StepArgs(size, length, folds, ripples))
+        run.run[DC_LOG](length, 40 * length, StepArgs(size, at, ripples, d0=D64_HALF if half else D64_ONE))
     at = t.transform(run, at, True)
     run.run[DC_CAUSAL](length, 4 * length, StepArgs(at, length, 1 if hilbert else 0, d0=by))
     at = t.transform(run, at, False)
