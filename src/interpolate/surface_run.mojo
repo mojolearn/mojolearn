@@ -623,9 +623,10 @@ struct GridFit[DEVICE: Bool](Movable):
             self.run.run[IC_JUMP](self.ny - ky - 1, 12 * (ky + 1) * (ky + 1),
                                   InterpArgs(self.across.t_at, 0, self.across.jumps_at, 0, self.ny, ky))
 
-    def solve(mut self, weight: Float64) raises -> Bool:
+    def solve(mut self, weight: Float64, last: Bool = False) raises -> Bool:
         """The coefficients (nx, ny) at c_at, the jumps of both axes weighed with `weight`, and the data's squared distances at
-        miss_at. False: the equations are singular."""
+        miss_at. last: each axis's fit is refined (interpolate/spline_run.mojo `LeastSquares.refine`), `lay` before another
+        solve. False: the equations are singular."""
         var kx = self.over.k
         var ky = self.across.k
         var mx = self.over.m
@@ -634,12 +635,16 @@ struct GridFit[DEVICE: Bool](Movable):
         self.run.put(self.across.weight_at, List[Float64](length=1, fill=dv(dmul(dw(weight), dw(self.scale_y)))))
         if not self.over.solve(self.run, self.nx, self.nx - kx - 1 if weight > 0.0 else 0):
             return False
+        if last:
+            self.over.refine(self.run, self.nx, self.nx - kx - 1 if weight > 0.0 else 0)
         # the solutions, a line a column of the data, as the rows (nx, my) that the second fit reads
         self.run.run[IC_LINES](my * self.nx, 2,
                                InterpArgs(0, 0, 0, self.across.y_at, 0, self.nx, 0, 0, 0, my, my, 1))
         self.across.table(self.run, self.ny)
         if not self.across.solve(self.run, self.ny, self.ny - ky - 1 if weight > 0.0 else 0):
             return False
+        if last:
+            self.across.refine(self.run, self.ny, self.ny - ky - 1 if weight > 0.0 else 0)
         self.run.run[IC_LINES](self.nx * self.ny, 2,
                                InterpArgs(0, 0, 0, self.c_at, 0, self.ny, 0, 0, 0, 1, self.nx, 1))
         self.run.run[IC_GRID_MISS](mx * my, 4 * (kx + 1) * (ky + 1),
@@ -738,17 +743,23 @@ def smooth_grid[DEVICE: Bool](x: List[Float64], y: List[Float64], z: List[Float6
         if not grown:
             made.flag = 5
             break
+    var weight = 0.0
     if made.flag == 0 and made.fp < s - acc and (fit.nx > kx + 1 or fit.ny > ky + 1):
         fit.lay(made.tx, made.ty, True)
         var search = WeightSearch(most)
         var going = True
         while going:  # driver-loop: over the weights tried
-            if not fit.solve(search.weight):
+            weight = search.weight
+            if not fit.solve(weight):
                 made.flag = -1
                 return made^
             made.fp = _all(fit.sums(True))
             going = search.goes_on(made.fp, s)
         if abs(made.fp - s) > acc:
             made.flag = 3
+    if not fit.solve(weight, True):  # (the answer's own solve, refined)
+        made.flag = -1
+        return made^
+    made.fp = _all(fit.sums(True))
     made.c = fit.run.values(fit.c_at, fit.nx * fit.ny)
     return made^

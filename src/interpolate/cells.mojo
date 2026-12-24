@@ -34,7 +34,7 @@ from interpolate.triangle_cells import (
 from interpolate.aaa_cells import (
     ic_aaa_at, ic_aaa_error, ic_aaa_lay, ic_aaa_length, ic_aaa_residue, ic_aaa_root, ic_aaa_turn, ic_aaa_worst,
 )
-from interpolate.curve_cells import ic_ring_row, ic_ring_small, ic_site_miss
+from interpolate.curve_cells import ic_ring_row, ic_ring_small, ic_site_miss, ic_site_rest
 from interpolate.norm_cells import ic_lay, ic_norm_at, ic_norm_dot, ic_norm_flag, ic_norm_log, ic_norm_row, ic_norm_sum
 from interpolate.surface_cells import (
     ic_ball_add, ic_ball_band, ic_ball_half, ic_ball_side, ic_grid_miss, ic_patch_add, ic_patch_band, ic_patch_miss,
@@ -46,7 +46,7 @@ from interpolate.words import (
     IC_BALL_BAND, IC_BALL_HALF, IC_BALL_SIDE, IC_FOLD, IC_GRID_MISS, IC_LAY, IC_MASS, IC_MASS_ROW, IC_NORM_AT, IC_NORM_DOT,
     IC_NORM_FLAG, IC_NORM_LOG, IC_NORM_ROW, IC_NORM_SUM, IC_PATCH_ADD, IC_PATCH_BAND, IC_PATCH_MISS, IC_PATCH_REST,
     IC_PATCH_RUN, IC_PATCH_SIDE, IC_PATCH_SPREAD, IC_PATCH_TABLE, IC_RING_ROW, IC_RING_SMALL, IC_SITE_MISS, IC_TENSOR,
-    IC_TENSOR_PIECE, IC_TENSOR_ROW,
+    IC_SITE_REST, IC_TENSOR_PIECE, IC_TENSOR_ROW,
     IC_BARY_ALL, IC_BARY_MORE, IC_BLOSSOM, IC_EXTEND, IC_HERMITE_ENDS, IC_JOIN, IC_MISS, IC_NEWTON_ALL, IC_RATIONAL, IC_WITHIN,
     IC_AXIS, IC_BERNSTEIN_SHIFT, IC_BESIDE, IC_CLOUGH, IC_FACE, IC_FACET, IC_FAN, IC_MIX, IC_PLACE, IC_RING, IC_SAME,
     IC_BOXES, IC_CURVE, IC_GRAPH, IC_KEPT, IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP, IC_SPREAD, IC_STACK,
@@ -302,6 +302,8 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
         ic_aaa_root(u, a, w)
     elif CELL == IC_AAA_RESIDUE:
         ic_aaa_residue(u, a, w)
+    elif CELL == IC_SITE_REST:
+        ic_site_rest(u, a, w)
     elif CELL >= IC_RBF_AT:
         ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
     else:

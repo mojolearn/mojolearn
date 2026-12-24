@@ -227,19 +227,20 @@ def ic_wrap_small(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
 @always_inline
 def ic_wrap_join(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     """IC_WRAP_JOIN. Unit j V + v: coefficient j of the N + k of curve v, at i3 + u, from the solutions i2 (as above) and
-    the unknowns taken out, line v of y. i4 N, i5 k, i6 M, i10 V."""
+    the unknowns taken out, line v of y. i4 N, i5 k, i6 M, i10 V; i7 above 0: added to the word that is there."""
     var j = u // a.i10
     var v = u - j * a.i10
     var taken = a.i4 - a.i6
     var col = (j - a.i5 // 2) % a.i4
+    var held = w[a.i3 + u] if a.i7 > 0 else D64_ZERO
     if col >= a.i6:
-        w[a.i3 + u] = dcanon(y[v * taken + col - a.i6])
+        w[a.i3 + u] = dcanon(dadd(held, y[v * taken + col - a.i6]))
         return
     var row = w + a.i2 + col * (a.i10 + taken)
     var sum = row[v]
     for e in range(taken):  # the unknowns taken out
         sum = dsub(sum, dmul(row[a.i10 + e], y[v * taken + e]))
-    w[a.i3 + u] = dcanon(sum)
+    w[a.i3 + u] = dcanon(dadd(held, sum))
 
 
 # ---------------------------------------------------------------- the design matrix

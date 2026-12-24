@@ -21,9 +21,11 @@ from core.d64_words import ddiv, dexp, dlog, dmul, dv, dw
 from interpolate.run import InterpRun
 from interpolate.words import (
     IC_BASIS, IC_COLLOCATION, IC_JUMP, IC_LINES, IC_NORMAL, IC_NORMAL_JOIN, IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE,
-    IC_QR_TURN, IC_RESIDUAL, IC_WRAP_JOIN, IC_WRAP_ROW, IC_WRAP_SMALL, IP_RUN, InterpArgs,
+    IC_PATCH_ADD, IC_QR_TURN, IC_RESIDUAL, IC_SITE_REST, IC_WRAP_JOIN, IC_WRAP_ROW, IC_WRAP_SMALL, IP_RUN, InterpArgs,
 )
 
+#: The steps of `LeastSquares.refine`: each leaves of an error the part eps times the squared condition number.
+comptime _REFINED = 2
 #: The rounds of knots, and the widenings and halvings of the search for p: each ends the search where it stands.
 comptime _KNOT_ROUNDS = 64
 comptime _P_WIDENINGS = 40
@@ -98,10 +100,13 @@ struct LeastSquares(Copyable, Movable):
     var jumps_at: Int
     var weight_at: Int
     var runs_at: Int
+    #: `refine`'s: what the splines leave of the data, laid as they are, and the coefficients, a line a curve
+    var rest_at: Int
+    var coefs_at: Int
     var end: Int
 
-    def __init__(out self, m: Int, k: Int, before: Int, after: Int, most: Int):
-        """Room for fits of up to `most` coefficients."""
+    def __init__(out self, m: Int, k: Int, before: Int, after: Int, most: Int, refines: Bool = True):
+        """Room for fits of up to `most` coefficients, and (refines) for `refine`."""
         var curves = before * after
         self.m = m
         self.k = k
@@ -116,7 +121,9 @@ struct LeastSquares(Copyable, Movable):
         self.weight_at = self.jumps_at + most * (k + 2)
         self.runs_at = self.weight_at + 1
         # (n R <= n + m (k + 1) / IP_RUN + 1 for every n; then the residuals' runs, intervals + m / IP_RUN + 1 at most)
-        self.end = self.runs_at + (k + 1 + curves) * (most + m * (k + 1) // IP_RUN + 1) + most + m // IP_RUN + 1
+        self.rest_at = self.runs_at + (k + 1 + curves) * (most + m * (k + 1) // IP_RUN + 1) + most + m // IP_RUN + 1
+        self.coefs_at = self.rest_at + (m * curves if refines else 0)
+        self.end = self.coefs_at + (most * curves if refines else 0)
 
     def shift(mut self, by: Int):
         """All its words `by` places on: behind another fit's in one run."""
@@ -128,6 +135,8 @@ struct LeastSquares(Copyable, Movable):
         self.jumps_at += by
         self.weight_at += by
         self.runs_at += by
+        self.rest_at += by
+        self.coefs_at += by
         self.end += by
 
     def table[DEVICE: Bool](self, run: InterpRun[DEVICE], n: Int) raises:
@@ -150,6 +159,30 @@ struct LeastSquares(Copyable, Movable):
                                 InterpArgs(0, 0, self.runs_at, self.jumps_at, n, self.k, wide,
                                            _runs(self.m * (self.k + 1), n), knots, self.weight_at))
         return run.solve_definite(1, n, wide, curves)
+
+    def refine[DEVICE: Bool](self, mut run: InterpRun[DEVICE], n: Int, knots: Int) raises:
+        """The lines of y that `solve`, with the same n and knots, has just made, right to the digits a QR of the observation
+        matrix would keep (Bjorck's corrected equations): the normal equations square its condition number, so sites in
+        clumps, or a heavy weight of the jumps, cost the coefficients twice the digits. _REFINED steps, each the same factor
+        on what the coefficients leave of the data themselves. The data's products are not the data's own any more after
+        it: `table` before another `solve`. Lane w831."""
+        var curves = self.before * self.after
+        var wide = self.k + 1 if knots > 0 else self.k
+        var parts = _runs(self.m * (self.k + 1), n)
+        for _ in range(_REFINED):  # driver-loop: over the steps
+            run.run[IC_LINES](curves * n, 2, InterpArgs(0, 0, 0, self.coefs_at, 0, n, 0, 0, 0, 1, 1, 1))
+            run.run[IC_SITE_REST](self.m * curves, 4 * (self.k + 1),
+                                  InterpArgs(0, self.y_at, self.table_at, self.w_at, n, self.k, self.m, 1, self.rest_at,
+                                             self.after, self.coefs_at, n))
+            run.run[IC_NORMAL](curves * n * parts, 4 * IP_RUN,
+                               InterpArgs(0, self.rest_at, self.table_at, self.w_at, n, self.k, self.m, parts, self.runs_at,
+                                          self.after, self.k + 1))
+            run.run[IC_NORMAL_JOIN](curves * n, 8 + 2 * (self.k + 2) * (self.k + 2),
+                                    InterpArgs(self.coefs_at, 0, self.runs_at, self.jumps_at, n, self.k, wide, parts, knots,
+                                               self.weight_at, wide + 1))
+            run.solve_again(n, wide, curves)
+            run.run[IC_PATCH_ADD](curves * n, 2, InterpArgs(0, 0, 0, 0, 0, self.coefs_at))
+            run.run[IC_LINES](curves * n, 2, InterpArgs(0, self.coefs_at, 0, 0, n, n, 0, 0, 0, 1, 1, 0))
 
     def residuals[DEVICE: Bool](self, mut run: InterpRun[DEVICE], n: Int) raises -> List[Float64]:
         """The part of fp of each interval between two knots (one curve). Waits."""
@@ -431,6 +464,8 @@ def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares,
     var n = len(done.t) - k - 1
     var knots = n - k - 1
     if knots == 0 or abs(fp - s) <= close_to(s):
+        fit.refine(run, n, 0)
+        done.residual = _sum(fit.residuals(run, n))
         return done^
     run.run[IC_JUMP](knots, 12 * (k + 1) * (k + 1), InterpArgs(fit.t_at, 0, fit.jumps_at, 0, n, k))
     var search = WeightSearch()
@@ -442,4 +477,6 @@ def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares,
             return done^
         done.residual = _sum(fit.residuals(run, n))
         going = search.goes_on(done.residual, s)
+    fit.refine(run, n, knots)
+    done.residual = _sum(fit.residuals(run, n))
     return done^

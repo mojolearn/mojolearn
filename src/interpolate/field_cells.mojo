@@ -68,11 +68,32 @@ def _factorial(m: Int) -> D64:
     return f
 
 
+# DERIVATIVES BESIDE A NODE (lane w831). Schneider and Werner's formula divides p(x) - f_j by x - x_j: at a point 1e-8 from a
+# node that lost eight digits of the first derivative and sixteen of the second. The nearest node z is taken out first:
+# p(t) = f_z + (t - z) r(t), r the polynomial through (f_j - f_z) / (x_j - z) at the other nodes, whose weights are
+# w_j (x_j - z), and x is near none of those. Order m over its factorial is r's order m - 1 and x - z times its order m.
+
+
+@always_inline
+def _nearest_node(x: D64, nodes: StPtr, n: Int) -> Int:
+    var near = 0
+    for j in range(1, n):  # the nodes
+        if dlt(dabs(dsub(x, nodes[j])), dabs(dsub(x, nodes[near]))):
+            near = j
+    return near
+
+
+@always_inline
+def _rest_share(x: D64, z: D64, node: D64, weight: D64) -> D64:
+    """The share of a node of r's formula at x."""
+    return ddiv(dmul(weight, dsub(node, z)), dsub(x, node))
+
+
 @always_inline
 def ic_bary(u: Int, a: InterpArgs, w: StPtr):
     """IC_BARY. The derivative of order i6 < POLY_ORDERS at point q of the polynomials through the values (A, n, B) at i1, by
-    the barycentric formula and Schneider and Werner's for its derivatives: the divided differences over the point
-    repeated and one node, each from the one before. i0 the nodes, i5 their weights, i2 the points, i3 the answers (A, Q,
+    the barycentric formula and Schneider and Werner's for the derivatives (of r, the note above): the divided differences over
+    the point repeated and one node, each from the one before. i0 the nodes, i5 their weights, i2 the points, i3 the answers (A, Q,
     B), i4 n, i8 A, i9 B, i10 Q. Unit q blocks + b as IC_BSPLINE's."""
     var curves = a.i8 * a.i9
     var blocks = ip_blocks(curves)
@@ -82,34 +103,56 @@ def ic_bary(u: Int, a: InterpArgs, w: StPtr):
     var x = w[a.i2 + q]
     var nodes = w + a.i0
     var weights = w + a.i5
-    var hit = -1
     var total = D64_ZERO
-    for j in range(n):  # the node the point stands on, else the sum of the formula's shares
-        if deq(x, nodes[j]):
-            hit = j
-        else:
-            total = dadd(total, ddiv(weights[j], dsub(x, nodes[j])))
+    if a.i6 == 0:
+        var hit = -1
+        for j in range(n):  # the node the point stands on, else the sum of the formula's shares
+            if deq(x, nodes[j]):
+                hit = j
+            else:
+                total = dadd(total, ddiv(weights[j], dsub(x, nodes[j])))
+        for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
+            var before = v // a.i9
+            var after = v - before * a.i9
+            var c = w + a.i1 + before * n * a.i9 + after
+            var value = c[max(hit, 0) * a.i9]
+            if hit < 0:
+                var sum = D64_ZERO
+                for j in range(n):  # the nodes, in order
+                    sum = dadd(sum, dmul(ddiv(weights[j], dsub(x, nodes[j])), c[j * a.i9]))
+                value = ddiv(sum, total)
+            w[a.i3 + (before * a.i10 + q) * a.i9 + after] = dcanon(value)
+        return
+    # an order from 1 on: r's orders in p (the note above)
+    var near = _nearest_node(x, nodes, n)
+    var z = nodes[near]
+    var off = dsub(x, z)
+    for j in range(n):  # the other nodes
+        if j != near:
+            total = dadd(total, _rest_share(x, z, nodes[j], weights[j]))
+    var most = a.i6 if a.i6 < n - 1 and not deq(off, D64_ZERO) else a.i6 - 1
     var last = _factorial(a.i6)
     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves
         var before = v // a.i9
         var after = v - before * a.i9
         var c = w + a.i1 + before * n * a.i9 + after
+        var held = c[near * a.i9]
         var p = Array[UInt64, POLY_ORDERS](fill=D64_ZERO)
-        for m in range(a.i6 + 1):  # the orders
-            if m == 0 and hit >= 0:
-                p[0] = c[hit * a.i9]
-                continue
+        for m in range(most + 1):  # r's orders
             var sum = D64_ZERO
-            for j in range(n):  # the nodes, in order
-                if j == hit:
+            for j in range(n):  # the other nodes, in order
+                if j == near:
                     continue
                 var gap = dsub(x, nodes[j])
-                var d = c[j * a.i9]
-                for l in range(1, m + 1):
-                    d = ddiv(dsub(p[l - 1], d), gap)
-                sum = dadd(sum, dmul(weights[j] if hit >= 0 else ddiv(weights[j], gap), d))
-            p[m] = dneg(ddiv(sum, weights[hit])) if hit >= 0 else ddiv(sum, total)
-        w[a.i3 + (before * a.i10 + q) * a.i9 + after] = dcanon(dmul(last, p[a.i6]))
+                var d = ddiv(dsub(c[j * a.i9], held), dsub(nodes[j], z))
+                for l in range(m):
+                    d = ddiv(dsub(p[l], d), gap)
+                sum = dadd(sum, dmul(_rest_share(x, z, nodes[j], weights[j]), d))
+            p[m] = ddiv(sum, total)
+        var made = p[a.i6 - 1]
+        if most == a.i6:
+            made = dadd(made, dmul(off, p[a.i6]))
+        w[a.i3 + (before * a.i10 + q) * a.i9 + after] = dcanon(dmul(last, made))
 
 
 @always_inline
@@ -214,20 +257,40 @@ def ic_bary_all(u: Int, a: InterpArgs, w: StPtr):
             hit = j
         else:
             total = dadd(total, ddiv(weights[j], dsub(x, nodes[j])))
-    for m in range(orders):
-        if m == 0 and hit >= 0:
-            p[0] = c[hit * a.i9]
-            continue
+    if hit >= 0:
+        p[0] = c[hit * a.i9]
+    else:
         var sum = D64_ZERO
         for j in range(n):  # the nodes, in order
-            if j == hit:
-                continue
-            var gap = dsub(x, nodes[j])
-            var d = c[j * a.i9]
-            for l in range(m):
-                d = ddiv(dsub(p[l * step], d), gap)
-            sum = dadd(sum, dmul(weights[j] if hit >= 0 else ddiv(weights[j], gap), d))
-        p[m * step] = dneg(ddiv(sum, weights[hit])) if hit >= 0 else ddiv(sum, total)
+            sum = dadd(sum, dmul(ddiv(weights[j], dsub(x, nodes[j])), c[j * a.i9]))
+        p[0] = ddiv(sum, total)
+    if orders > 1:  # (`ic_bary`'s note: r's order m stands at the word of order m + 1 until all are made)
+        var near = _nearest_node(x, nodes, n)
+        var z = nodes[near]
+        var off = dsub(x, z)
+        var held = c[near * a.i9]
+        var shares = D64_ZERO
+        for j in range(n):  # the other nodes
+            if j != near:
+                shares = dadd(shares, _rest_share(x, z, nodes[j], weights[j]))
+        var highest = D64_ZERO  # r's order orders - 1, 0 where r has none
+        for m in range(orders if orders < n else orders - 1):  # r's orders
+            var sum = D64_ZERO
+            for j in range(n):  # the other nodes, in order
+                if j == near:
+                    continue
+                var gap = dsub(x, nodes[j])
+                var d = ddiv(dsub(c[j * a.i9], held), dsub(nodes[j], z))
+                for l in range(m):
+                    d = ddiv(dsub(p[(l + 1) * step], d), gap)
+                sum = dadd(sum, dmul(_rest_share(x, z, nodes[j], weights[j]), d))
+            if m == orders - 1:
+                highest = ddiv(sum, shares)
+            else:
+                p[(m + 1) * step] = ddiv(sum, shares)
+        for m in range(1, orders):
+            var above = highest if m == orders - 1 else p[(m + 1) * step]
+            p[m * step] = dadd(p[m * step], dmul(off, above))
     _over_factorials(orders, p, step)
     for m in range(orders, a.i6):
         p[m * step] = D64_ZERO

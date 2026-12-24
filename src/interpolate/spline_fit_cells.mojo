@@ -149,10 +149,11 @@ def ic_normal(u: Int, a: InterpArgs, w: StPtr):
     """IC_NORMAL. Run r of entry (e, j) of the normal equations, unit (e n + j) R + r, at i8 + u: for e <= k the product
     of columns j and j + e of the weighted table, for e = k + 1 + v that of column j and curve v's weighted data. i1 the
     values (A, m, B), i2 the table, i3 the weights, i4 n, i5 k, i6 m, i7 R, i9 B. A column's sites are cut into R runs of
-    one length, each ascending."""
+    one length, each ascending. i10: the units begin with that e (k + 1: the data's products alone)."""
     var runs = a.i7
     var entry = u // runs
     var run = u - entry * runs
+    entry += a.i10 * a.i4
     var e = entry // a.i4
     var j = entry - e * a.i4
     var k = a.i5
@@ -175,7 +176,7 @@ def ic_normal(u: Int, a: InterpArgs, w: StPtr):
             sum = dadd(sum, dmul(row[1 + place], datum))
         elif place + e <= k:
             sum = dadd(sum, dmul(row[1 + place], row[1 + place + e]))
-    w[a.i8 + u] = sum
+    w[a.i8 + entry * runs + run] = sum
 
 
 @always_inline
@@ -183,18 +184,30 @@ def ic_normal_join(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
     """IC_NORMAL_JOIN. Unit e n + j: for e <= U = i6 the entry (j + e, j) of the matrix, into its lower band s (row e), the
     runs added in order and the penalty's part with them; for e = U + 1 + v word j of line v of y. i2 the runs, i4 n, i5
     k, i7 R, i3 the jumps (g = i8 rows of k + 2 words, row q over the B-splines q on), i9 the word that multiplies their
-    products (g 0: none)."""
+    products (g 0: none). i10 above 0, a step of the solve (`LeastSquares.refine`): the units begin with that e, U + 1, and
+    word j is less the jumps' part of the equations at the coefficients, line v of n words at i0."""
     var n = a.i4
     var k = a.i5
     var e = u // n
     var j = u - e * n
+    e += a.i10
     var sum = D64_ZERO
     var part = e if e <= a.i6 else e - a.i6 + k
     if part != k + 1 or e > a.i6:
         for r in range(a.i7):  # the runs, in order
             sum = dadd(sum, w[a.i2 + (part * n + j) * a.i7 + r])
     if e > a.i6:
-        y[(e - a.i6 - 1) * n + j] = sum
+        var line = (e - a.i6 - 1) * n
+        if a.i10 > 0 and a.i8 > 0:
+            var pull = D64_ZERO
+            for q in range(max(j - k - 1, 0), min(j, a.i8 - 1) + 1):  # the knots whose jumps hold it
+                var row = w + a.i3 + q * (k + 2)
+                var jump = D64_ZERO
+                for l in range(k + 2):
+                    jump = dadd(jump, dmul(row[l], w[a.i0 + line + q + l]))
+                pull = dadd(pull, dmul(row[j - q], jump))
+            sum = dsub(sum, dmul(w[a.i9], pull))
+        y[line + j] = sum
         return
     if a.i8 > 0:
         var jumps = D64_ZERO

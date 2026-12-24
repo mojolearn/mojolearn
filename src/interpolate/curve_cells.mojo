@@ -14,7 +14,7 @@ what is left is a full system of k + 1 (interpolate/spline_solve_cells.mojo THE 
 through data; IC_WRAP_JOIN puts the coefficients together for both).
 
 Float64 words in one fixed order; no allocation, no state."""
-from core.d64_words import D64, D64_ZERO, dadd, dgt, dmul, dsub
+from core.d64_words import D64, D64_ZERO, dadd, ddiv, dgt, dmul, dsub
 from decomposition.structured_cells import StPtr
 from interpolate.words import InterpArgs
 
@@ -33,6 +33,26 @@ def ic_site_miss(j: Int, a: InterpArgs, w: StPtr):
             rest = dsub(rest, dmul(row[1 + e], c[e * curves + v]))
         sum = dadd(sum, dmul(rest, rest))
     w[a.i8 + j] = sum
+
+
+@always_inline
+def ic_site_rest(u: Int, a: InterpArgs, w: StPtr):
+    """IC_SITE_REST. Word u of the values (A, m, B) at i1 less the splines there, at i8 + u; 0 at a site of weight 0. i2 the
+    weighted table (IC_BASIS), i3 the weights, i5 k, i6 m, i9 B; coefficient p of curve v is the word i10 + p i7 + v i11."""
+    var row = u // a.i9
+    var after = u - row * a.i9
+    var before = row // a.i6
+    var j = row - before * a.i6
+    var weight = w[a.i3 + j]
+    if not dgt(weight, D64_ZERO):
+        w[a.i8 + u] = D64_ZERO
+        return
+    var held = w + a.i2 + j * (a.i5 + 2)
+    var c = w + a.i10 + Int(held[0]) * a.i7 + (before * a.i9 + after) * a.i11
+    var rest = dmul(weight, w[a.i1 + u])
+    for e in range(a.i5 + 1):
+        rest = dsub(rest, dmul(held[1 + e], c[e * a.i7]))
+    w[a.i8 + u] = ddiv(rest, weight)
 
 
 @always_inline
@@ -66,13 +86,26 @@ def _ring_entry(i: Int, j: Int, a: InterpArgs, w: StPtr) -> D64:
 
 @always_inline
 def _ring_side(i: Int, v: Int, a: InterpArgs, w: StPtr) -> D64:
-    """Word i of curve v's right-hand side."""
+    """Word i of curve v's right-hand side; i3 above 0 (a step of the solve, `CurveFit._ring`): less the jumps' part of the
+    equations at the coefficients (n, V) at i1."""
     var n = a.i4 + a.i5
     var sum = D64_ZERO
     for p in range(i, n, a.i4):
         var at = w + a.i8 + ((a.i5 + 1 + v) * n + p) * a.i7
         for r in range(a.i7):  # the runs, in order
             sum = dadd(sum, at[r])
+    if a.i3 > 0 and dgt(w[a.i9], D64_ZERO):
+        var pull = D64_ZERO
+        for b in range(a.i5 + 2):  # the knots whose jumps hold unknown i, `_ring_entry`'s
+            var q = (i - b) % a.i4
+            if q == a.i4 - 1:
+                continue
+            var row = w + a.i0 + q * (a.i5 + 2)
+            var jump = D64_ZERO
+            for c in range(a.i5 + 2):
+                jump = dadd(jump, dmul(row[c], w[a.i1 + ((q + c) % a.i4) * a.i10 + v]))
+            pull = dadd(pull, dmul(row[b], jump))
+        sum = dsub(sum, dmul(w[a.i9], pull))
     return sum
 
 

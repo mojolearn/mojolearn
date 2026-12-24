@@ -156,6 +156,8 @@ comptime IC_AAA_AT = 126    # the approximation at a point
 comptime IC_AAA_ROOT = 127  # one step of one zero of a sum of fractions
 comptime IC_AAA_RESIDUE = 128  # the residue at a pole, and how near the pole is to the data
 
+comptime IC_SITE_REST = 129  # what a spline leaves of one datum (interpolate/curve_cells.mojo)
+
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
 comptime GRID_BITS = 24
 #: What is added to a grid place, so that a point asked for beyond the data has one too.
