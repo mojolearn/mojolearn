@@ -2329,6 +2329,8 @@ def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: 
             return dneg(dmul(D64_TWO, dlog(dneg(sd_ndtri(dmul(D64_HALF, q))))))
     elif DIST == LAW_RDIST or DIST == LAW_SEMICIRCULAR:
         var a = dmul(D64_HALF, s1) if DIST == LAW_RDIST else _THREE_HALVES
+        if deq(q, D64_HALF):
+            return D64_ZERO
         var low = dle(q, D64_HALF)
         var u = d_betaincinv(a, a, q if low else dsub(D64_ONE, q))
         var x = dsub(D64_ONE, dmul(D64_TWO, u))

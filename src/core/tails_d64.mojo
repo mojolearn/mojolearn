@@ -958,7 +958,10 @@ def _d_beta_low_odds(a: D64, b: D64, p: D64, q: D64) -> D64:
 
 
 def d_beta_odds_inv(a: D64, b: D64, p: D64, q: D64) -> D64:
-    """The log odds of the x with I_x(a, b) = p, 0 < p, q < 1, p + q = 1, solved on the smaller of the two."""
+    """The log odds of the x with I_x(a, b) = p, 0 < p, q < 1, p + q = 1, solved on the smaller of the two; the centre of a
+    symmetric law exactly."""
+    if deq(p, q) and deq(a, b):
+        return D64_ZERO
     return _d_beta_low_odds(a, b, p, q) if dle(p, q) else dneg(_d_beta_low_odds(b, a, q, p))
 
 
