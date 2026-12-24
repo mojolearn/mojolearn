@@ -29,6 +29,7 @@ from core.result_store import ResultArray, result_mint, result_shaped
 
 comptime F5IntPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime F5FloatPtr = MutPointer[Float64, MutUntrackedOrigin]
+comptime F5SinglePtr = MutPointer[Float32, MutUntrackedOrigin]
 #: A TEXT result field's dtype (W1C-CORE decision (a): core/result_store.mojo RESULT_DTYPE_TEXT, capi
 #: MOJOLEARN_DTYPE_TEXT), restated here so this file needs no schema module.
 comptime F5_DTYPE_TEXT = 5
@@ -73,6 +74,12 @@ def f5_ints(address: Int) -> F5IntPtr:
 @always_inline
 def f5_floats(address: Int) -> F5FloatPtr:
     return F5FloatPtr(unsafe_from_address=address)
+
+
+@always_inline
+def f5_singles(address: Int) -> F5SinglePtr:
+    """The float32 elements the call lends at `address`."""
+    return F5SinglePtr(unsafe_from_address=address)
 
 
 def f5_rank_shape(q: F5IntPtr, rank_slot: Int, extents_slot: Int) raises -> List[Int]:

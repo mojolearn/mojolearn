@@ -171,7 +171,8 @@ comptime TP_C1 = TP_C0 + 1
 comptime TP_FLAG = TP_C0 + 2
 comptime TP_SEED = TP_C0 + 3
 #: (lane w808) the plan words of a fourth shape parameter, and how many words stand after the plan: that parameter's elements,
-#: widened to float64 words by the entry, or poisson_binom's probabilities. They travel in the plan's own array, so no kernel and no
+#: widened to float64 words by the entry, or poisson_binom's probabilities, list after list (the first words then those of the
+#: batch of lists: `plan_list`). They travel in the plan's own array, so no kernel and no
 #: other distribution's call has one more argument.
 comptime TP_FOURTH = TP_C0 + 4
 comptime TP_BEYOND = TP_FOURTH + TP_OP_WORDS
@@ -551,6 +552,15 @@ def plan_fourth(plan: TailsP, i: Int) -> D64:
 
 
 @always_inline
+def plan_list(plan: TailsP, i: Int) -> SIMD[DType.int64, 2]:
+    """poisson_binom's list of probabilities for element i: its place after the plan, and its length (the trials). The lists stand one after
+    another, one a member of the batch whose plan words are at TP_FOURTH (lane w810)."""
+    var trials = Int(plan[TP_BEYOND]) // Int(plan[TP_FOURTH + TP_COUNT])
+    var which = _operand_offset(plan, TP_FOURTH, Int(plan[TP_FOURTH + TP_MODE]), i)
+    return SIMD[DType.int64, 2](Int64(which * trials), Int64(trials))
+
+
+@always_inline
 def _operand_at(plan: TailsP, base: Int, i: Int, src: TailsP) -> D64:
     """The word for element i of the operand whose plan words start at `base`."""
     var mode = Int(plan[base + TP_MODE])
@@ -624,7 +634,8 @@ def dist_method_element[DIST: Int, METHOD: Int](plan: TailsP, i: Int, o0: TailsP
     var r: D64
     comptime if DIST == ST_POISSON_BINOM:
         # (lane w808) its one parameter, a list of probabilities, stands after the plan
-        r = pbinom_eval[METHOD](_operand(plan, 0, i, o0), plan + TAILS_PLAN_WORDS, Int(plan[TP_BEYOND]), loc)
+        var list_ = plan_list(plan, i)
+        r = pbinom_eval[METHOD](_operand(plan, 0, i, o0), plan + TAILS_PLAN_WORDS + Int(list_[0]), Int(list_[1]), loc)
     elif DIST == ST_NCH_FISHER or DIST == ST_NCH_WALLENIUS:
         r = nch_eval[DIST == ST_NCH_WALLENIUS, METHOD](_operand(plan, 0, i, o0), s1, s2, scale, s4, loc,
                                                               plan + TAILS_PLAN_WORDS)

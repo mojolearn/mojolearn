@@ -1,6 +1,6 @@
 {
   "module": "stats.poisson_binom", "template": "stats_discrete",
-  "row": {"name": "poisson_binom", "title": "Poisson binomial", "code": 22, "shapes": [{"name": "p", "doc": "The success probability of each trial, one list of numbers in [0, 1]: its length is the number of trials."}],
+  "row": {"name": "poisson_binom", "title": "Poisson binomial", "code": 22, "shapes": [{"name": "p", "doc": "The success probability of each trial, in [0, 1], along the last axis: its length is the number of trials. The axes before it are a batch of such lists, broadcast against the other arguments."}],
     "mass": "the probability of k successes in independent trials with the probabilities p, 0 <= k <= len(p)", "law": "the sum of the mass up to k", "upper": ", summed on its own side, so a small upper tail keeps its digits", "domain": "p is empty or holds a number outside [0, 1]"},
   "functions": [{"name": "pmf", "example": "stats.poisson_binom.pmf(1, [0.5, 0.5]) is 0.5 (to rounding)."}, {"name": "logpmf"}, {"name": "cdf"}, {"name": "sf"}, {"name": "ppf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "stats"}]
 }

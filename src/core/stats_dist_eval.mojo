@@ -59,8 +59,8 @@ from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1p
 from core.tails_d64 import _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
 from core.special_tails_eval import (
     TailsP, _operand, put_word, _dist_ok, _dist_lower, _dist_upper, _std_cdf, _std_sf, _std_ppf, _std_isf, disc_row,
-    dist_discrete, dist_fourth, dist_loc, dist_third, law_row, plan_fourth, ST_NORM, ST_T, ST_CHI2, ST_BETA, ST_GAMMA, ST_MORE,
-    ST_DISC_LAST, ST_NCH_WALLENIUS, ST_POISSON_BINOM, TAILS_PLAN_WORDS, TP_BEYOND, TP_FLAG,
+    dist_discrete, dist_fourth, dist_loc, dist_third, law_row, plan_fourth, plan_list, ST_NORM, ST_T, ST_CHI2, ST_BETA, ST_GAMMA,
+    ST_MORE, ST_DISC_LAST, ST_NCH_WALLENIUS, ST_POISSON_BINOM, TAILS_PLAN_WORDS, TP_FLAG,
 )
 from core.discrete_further_d64 import nch_ok, nch_stat, pbinom_stat  # lane w808
 from core.discrete_d64 import disc_ok, disc_mean, disc_var, disc_skew, disc_kurt  # lane w731
@@ -624,7 +624,8 @@ def _later_disc_summary[DIST: Int, KIND: Int](plan: TailsP, i: Int, s1: D64, s2:
     if disnan(loc):
         return D64_NAN
     comptime if DIST == ST_POISSON_BINOM:
-        r = pbinom_stat(WHICH, plan + TAILS_PLAN_WORDS, Int(plan[TP_BEYOND]))
+        var list_ = plan_list(plan, i)
+        r = pbinom_stat(WHICH, plan + TAILS_PLAN_WORDS + Int(list_[0]), Int(list_[1]))
     else:
         var w = plan_fourth(plan, i)
         if not nch_ok(s1, s2, s3, w):

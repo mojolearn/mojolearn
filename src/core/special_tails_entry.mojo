@@ -51,7 +51,9 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
 from core.result_store import ResultArray
-from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_addr, f5_mint
+from std.memory import bitcast
+from core.d64_words import dw
+from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_addr, f5_floats, f5_mint, f5_singles
 from core.cast_in import f64_to_f32_bits, f32_to_f64_bits
 from core.special_tails_eval import (
     tails_op_known, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TP_N, TP_RANK, TP_EXT, TP_OUT_F32, TP_OPS,
@@ -338,13 +340,13 @@ def put_words_beyond(mut plan: List[UInt64], address: Int, dtype: Int, count: In
     plan[TP_BEYOND] = UInt64(count)
     plan.reserve(TAILS_PLAN_WORDS + count)
     if dtype == MEMBER_F32:
-        var narrow = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address)
+        var narrow = f5_singles(address)
         for i in range(count):  # small-loop(the parameter's elements)
-            plan.append(f32_to_f64_bits(UInt64(narrow[i])))
+            plan.append(f32_to_f64_bits(UInt64(bitcast[DType.uint32](narrow[i]))))
         return
-    var words = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address)
+    var words = f5_floats(address)
     for i in range(count):  # small-loop(the parameter's elements)
-        plan.append(words[i])
+        plan.append(dw(words[i]))
 
 
 def put_fourth(mut plan: List[UInt64], address: Int, dtype: Int, shape: List[Int], result_shape: List[Int]):
@@ -353,12 +355,20 @@ def put_fourth(mut plan: List[UInt64], address: Int, dtype: Int, shape: List[Int
     put_words_beyond(plan, address, dtype, f5_count(shape))
 
 
-def put_probabilities(mut plan: List[UInt64], address: Int, dtype: Int, shape: List[Int], where: String) raises:
-    """poisson_binom's p, one list of probabilities, after the plan's words."""
-    if len(shape) != 1:
-        raise Error("ValueError: " + where + ": p must be a one-dimensional list of probabilities, got an array of rank "
-                    + String(len(shape)) + "; call it once for each list")
-    put_words_beyond(plan, address, dtype, shape[0])
+def put_probabilities(mut plan: List[UInt64], address: Int, dtype: Int, shape: List[Int], where: String) raises -> List[Int]:
+    """poisson_binom's p, its trials along the last axis, after the plan's words; the axes before it, which broadcast with the other
+    operands (`put_batch` writes their plan words once the result's shape is known)."""
+    if len(shape) == 0:
+        raise Error("ValueError: " + where + ": p must hold the trials' probabilities along its last axis, got a number")
+    put_words_beyond(plan, address, dtype, f5_count(shape))
+    var batch = shape.copy()
+    _ = batch.pop()
+    return batch^
+
+
+def put_batch(mut plan: List[UInt64], batch: List[Int], result_shape: List[Int]):
+    """The plan words of poisson_binom's batch of lists (core/special_tails_eval.mojo `plan_list`)."""
+    _put_operand_at(plan, TP_FOURTH, batch, MEMBER_F64, result_shape)
 
 
 def _put_operand_at(mut plan: List[UInt64], base: Int, shape: List[Int], dtype: Int, result_shape: List[Int]):
@@ -396,6 +406,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     var third = op >= ST_DIST_BASE and _third_shape(op)
     var dist = (op - ST_DIST_BASE) // 8  # (below 0 for a special function)
     var fourth = dist >= 0 and dist_fourth(dist)
+    var batch = List[Int]()  # (poisson_binom's lists)
     for k in range(_SLOTS):  # driver-loop: over this table's six operand slots
         var base = TP_OPS + k * TP_OP_WORDS
         if not _slot_used(op, k):
@@ -421,7 +432,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
                      else f5_rank_shape(q, _I_RANK + k, _I_EXTENTS + 8 * k))
         if k == 1 and dist == ST_POISSON_BINOM:
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
-            put_probabilities(plan, a[1], dtype, shape, where)
+            batch = put_probabilities(plan, a[1], dtype, shape, where)
             continue
         if len(shape) == 0:
             if dtype != MEMBER_F32:
@@ -438,6 +449,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             raise Error("TypeError: ufunc '" + where + "' not supported for the input types (dtype code "
                         + String(dtype) + ")")
         shapes.append(f5_rank_shape(q, _I_FOURTH_RANK, _I_FOURTH_EXTENTS))
+    elif dist == ST_POISSON_BINOM:
+        shapes.append(batch.copy())
     var result_shape = _broadcast(shapes)
     var out_at = 0 if third else a[_A_OUT]  # the caller's out (ncf's words there are its third shape parameter's)
     var dst = out_at
@@ -479,6 +492,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         _put_operand(plan, slot, shapes[j], q[_dtype_at(slot)], result_shape)
     if fourth:
         put_fourth(plan, a[_A_FOURTH], q[_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
+    elif dist == ST_POISSON_BINOM:
+        put_batch(plan, batch, result_shape)
     var n = f5_count(result_shape)
     plan[TP_N] = UInt64(n)
     plan[TP_RANK] = UInt64(len(result_shape))

@@ -48,7 +48,7 @@ from core.fn_f5_shared import F5IntPtr, f5_rank_shape, f5_count, f5_field, f5_ad
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import (
     _broadcast, _dist_name, _np_shape, _put_operand, _shape_count, _shape_in_scale, _third_shape,
-    put_fourth, put_probabilities,
+    put_batch, put_fourth, put_probabilities,
 )
 from core.special_tails_eval import (
     TailsP, _dist_ok, _operand, dist_discrete, dist_third, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TP_N, TP_RANK,
@@ -397,6 +397,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     var shapes = List[List[Int]]()
     var present = List[Int]()
     var counts = List[Int](length=TAILS_OPERANDS, fill=0)
+    var batch = List[Int]()  # (poisson_binom's lists)
     for k in range(TAILS_OPERANDS):  # driver-loop: over the seven operand slots
         var base = TP_OPS + k * TP_OP_WORDS
         var used = _operand_used(op, k)
@@ -424,7 +425,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         var shape = _operand_shape(q, k)
         if k == 1 and d == ST_POISSON_BINOM:
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
-            put_probabilities(plan, a[1], dtype, shape, where)
+            batch = put_probabilities(plan, a[1], dtype, shape, where)
             continue
         counts[k] = f5_count(shape)
         shapes.append(shape^)
@@ -436,6 +437,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             raise Error("TypeError: " + where + ": an argument is not a real numeric array (dtype code "
                         + String(dtype) + ")")
         shapes.append(f5_rank_shape(q, _I_FOURTH_RANK, _I_FOURTH_EXTENTS))
+    elif d == ST_POISSON_BINOM:
+        shapes.append(batch.copy())
     if m == DM_MOMENT:
         _order_check(where, a[0], q[_I_DTYPE], q[0])
     elif m == DM_INTERVAL and _count_bad[_CHECK_CONFIDENCE](a[0], q[_I_DTYPE], counts[0]) > 0:
@@ -461,6 +464,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         _put_operand(plan, present[j], shapes[j], _operand_dtype(q, present[j]), result_shape)
     if fourth:
         put_fourth(plan, a[_A_FOURTH], q[_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
+    elif d == ST_POISSON_BINOM:
+        put_batch(plan, batch, result_shape)
     plan[TP_N] = UInt64(n)
     plan[TP_RANK] = UInt64(len(result_shape))
     for k in range(len(result_shape)):  # driver-loop: over the result's axes
