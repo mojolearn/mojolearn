@@ -1,0 +1,218 @@
+{
+  "module": "signal",
+  "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's system classes (_ltisys.py): StateSpace, TransferFunction, ZerosPolesGain, lti and dlti.",
+  "note": "signal/systems_fn_entry.mojo (its module note states the request): each function takes a system by the names its class holds and calls the body of lsim, impulse, step, freqresp, bode and their discrete relatives, or of a change of form. A dt of None or 0 is a continuous system. SciPy's operators between two StateSpace systems are not methods here, and zeros and poles are attributes of ZerosPolesGain only (to_zpk() gives them).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.signal.systems.v1", "host": "signal/systems_fn_entry.mojo signal_systems_fn_v1", "device": "signal/systems_fn_entry.mojo signal_systems_fn_v1", "layout": "descriptor", "addresses": 13, "ints": 120, "floats": 4},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "num": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 99}, "doc": "The numerator, the highest power first, or one a row for several outputs."},
+      "den": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 100}, "doc": "The denominator."},
+      "zeros": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 101}, "dtype_text": "TypeError: mojolearn.signal.{fn}: zeros of dtype code {dtype} is not a number array", "doc": "The zeros, real or complex."},
+      "poles": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 102}, "dtype_text": "TypeError: mojolearn.signal.{fn}: poles of dtype code {dtype} is not a number array", "doc": "The poles, real or complex."},
+      "gain": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 103}, "doc": "The gain, one number."},
+      "A": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "dtype_pack": {"int": 104}, "doc": "The state matrix, (n, n)."},
+      "B": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "dtype_pack": {"int": 105}, "doc": "The input matrix, (n, p)."},
+      "C": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "dtype_pack": {"int": 106}, "doc": "The output matrix, (q, n)."},
+      "D": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "rank_pack": {"int": 72}, "extents_pack": {"int": 73}, "dtype_pack": {"int": 107}, "doc": "The feedthrough matrix, (q, p)."},
+      "dt": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "BOOL"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 81}, "extents_pack": {"int": 82}, "dtype_pack": {"int": 108}, "doc": "The step of a discrete system, one number; None (or 0) is a continuous one, and True a step of 1."},
+      "U": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 90}, "extents_pack": {"int": 91}, "dtype_pack": {"int": 109}, "doc": "The input, one row a time (one number a time for one input)."}
+    },
+    "params": {
+      "X0": {"type": "number_list", "default": null, "pack": {"address": 11}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: X0 must be real numbers, not bool", "TypeError: mojolearn.signal: X0 must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The first state; None is zeros."},
+      "T": {"type": "number_list", "default": null, "pack": {"address": 12}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: T must be real numbers, not bool", "TypeError: mojolearn.signal: T must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The times."},
+      "w": {"type": "number_list", "default": null, "pack": {"address": 12}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal: w must be real numbers, not bool", "TypeError: mojolearn.signal: w must be real numbers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The angular frequencies (radians a sample for a discrete system); None chooses n of them."},
+      "N": {"type": "union", "default": null, "pack": {"int": 115}, "none": 0, "none_flag_word": 114, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal: N must be an integer, got {repr}", "TypeError: mojolearn.signal: N must be an integer, not bool", "TypeError: mojolearn.signal: N must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "How many times when T is not given; None is 100."},
+      "method": {"type": "enum", "default": "zoh", "pack": {"int": 117}, "spellings": {"gbt": 0, "zoh": 1, "foh": 2, "impulse": 3, "bilinear": 4, "tustin": 4, "euler": 5, "forward_diff": 5, "backward_diff": 6}, "enum_text": "ValueError: Unknown transformation method '{str}'", "kind_texts": ["TypeError: mojolearn.signal: method must be a string, got {repr}", "TypeError: mojolearn.signal: method must be a string, got {repr}", "TypeError: mojolearn.signal: method must be a string, got {repr}", "", "TypeError: mojolearn.signal: method must be a string, got {repr}"], "stage": "construct", "value": "str", "doc": "cont2discrete's rule."},
+      "alpha": {"type": "union", "default": null, "pack": {"float": 1}, "none": 0, "none_flag_word": 118, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.signal: alpha must be a real number, got {repr}", "TypeError: mojolearn.signal: alpha must be a real number, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The weight of method='gbt', in [0, 1]."},
+      "new_dt": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: dt must be a real number, got {repr}", "TypeError: mojolearn.signal: dt must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The step of the discrete system."},
+      "input": {"type": "number", "truncate": true, "integral_only": true, "default": 0, "pack": {"int": 119}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The input that is kept of a state-space system of several."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "system_states",
+      "doc": "The state-space matrices of a continuous system given by its items in SciPy's order, what lti(*system) holds here: (num, den), (zeros, poles, gain) or (A, B, C, D). dt is answered as 0. Example: system_states([1], [1, 1]) is ([[-1]], [[1]], [[1]], [[0]], 0).",
+      "signature": ["first", "second", "third", "fourth", "*", "device"],
+      "entry": {"operation": 0}, "fixed": [{"int": 119, "value": 0}],
+      "arrays": [
+        {"name": "first", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 99}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of dtype code {dtype} is not a number array", "doc": "The numerator, the zeros or A."},
+        {"name": "second", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 100}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of dtype code {dtype} is not a number array", "doc": "The denominator, the poles or B."},
+        {"name": "third", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 101}, "doc": "The gain or C."},
+        {"name": "fourth", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 102}, "doc": "D."}],
+      "params": ["device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, n)."}, {"name": "B", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, p)."}, {"name": "C", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, n)."}, {"name": "D", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, p)."}, {"name": "dt", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "0."}]
+    },
+    {
+      "name": "system_discrete_states",
+      "doc": "system_states of a discrete system, what dlti(*system, dt=) holds here: dt is the step, 1 when it is not named. Example: system_discrete_states([1], [1, -0.5]) is ([[0.5]], [[1]], [[1]], [[0]], 1).",
+      "signature": ["first", "second", "third", "fourth", "*", "dt", "device"],
+      "entry": {"operation": 0}, "fixed": [{"int": 119, "value": 1}],
+      "arrays": [
+        {"name": "first", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 99}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of dtype code {dtype} is not a number array", "doc": "The numerator, the zeros or A."},
+        {"name": "second", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 100}, "dtype_text": "TypeError: mojolearn.signal.{fn}: an item of dtype code {dtype} is not a number array", "doc": "The denominator, the poles or B."},
+        {"name": "third", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 101}, "doc": "The gain or C."},
+        {"name": "fourth", "role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 102}, "doc": "D."},
+        "dt"],
+      "params": ["device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, n)."}, {"name": "B", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, p)."}, {"name": "C", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, n)."}, {"name": "D", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, p)."}, {"name": "dt", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The step."}]
+    },
+    {
+      "name": "system_tf",
+      "doc": "A transfer function as TransferFunction holds it: normalize's, the denominator's first coefficient 1, one numerator a vector and several one a row. Example: system_tf([2, 4], [2, 6]) is ([1, 2], [1, 3]).",
+      "signature": ["num", "den", "*", "dt", "device"],
+      "entry": {"operation": 1}, "arrays": [{"like": "num", "optional": false}, {"like": "den", "optional": false}, "dt"], "params": ["device"],
+      "outputs": [{"name": "num", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "den", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}]
+    },
+    {
+      "name": "system_output",
+      "doc": "The output of a system for an input, what the output() of SciPy's system classes answers: lsim's for a continuous system and dlsim's for one with a dt. The system is (num, den), (zeros, poles, gain) or (A, B, C, D) by name. Example: system_output([1, 1, 1], num=[1], den=[1, -0.5], dt=1)'s output is [[0], [1], [1.5]].",
+      "signature": ["U", "T", "X0", "*", "num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 2}, "fixed": [{"int": 112, "value": 1}],
+      "aux_counts": [{"address": 11, "count": {"int": 110}}, {"address": 12, "count": {"int": 111}}],
+      "arrays": ["U", "num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt"], "params": ["T", "X0", "device"],
+      "outputs": [{"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The times."}, {"name": "yout", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The outputs."}, {"name": "xout", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The states, of a continuous system and of a discrete one of four matrices."}]
+    },
+    {
+      "name": "system_impulse",
+      "doc": "The impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's for a continuous system and dimpulse's for one with a dt (there (inputs, steps, outputs)). Example: system_impulse(T=[0, 1], num=[1], den=[1, 1]) is ([0, 1], [1, 0.368]).",
+      "signature": ["X0", "T", "N", "*", "num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 3},
+      "aux_counts": [{"address": 11, "count": {"int": 110}}, {"address": 12, "count": {"int": 111}}],
+      "arrays": ["num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt"], "params": ["X0", "T", "N", "device"],
+      "outputs": [{"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The times."}, {"name": "yout", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The response."}]
+    },
+    {
+      "name": "system_step",
+      "doc": "The step response of a system given by name, what the step() of SciPy's system classes answers: step's for a continuous system and dstep's for one with a dt. Example: system_step(T=[0, 1], num=[1], den=[1, 1]) is ([0, 1], [0, 0.632]).",
+      "signature": ["X0", "T", "N", "*", "num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 4},
+      "aux_counts": [{"address": 11, "count": {"int": 110}}, {"address": 12, "count": {"int": 111}}],
+      "arrays": ["num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt"], "params": ["X0", "T", "N", "device"],
+      "outputs": [{"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The times."}, {"name": "yout", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The response."}]
+    },
+    {
+      "name": "system_freqresp",
+      "doc": "The frequency response of a system given by name, what the freqresp() of SciPy's system classes answers: freqresp's for a continuous system and dfreqresp's for one with a dt. Example: system_freqresp([0, 1], num=[1], den=[1, 1]) is ([0, 1], [1, 0.5 - 0.5j]).",
+      "signature": ["w", "n", "whole", "*", "num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 5},
+      "aux_counts": [{"address": 12, "count": {"int": 111}}],
+      "arrays": ["num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt"],
+      "params": ["w",
+        {"name": "n", "type": "number", "truncate": true, "integral_only": true, "default": 10000, "pack": {"int": 115}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The frequencies when w is not given."},
+        {"name": "whole", "type": "truthy", "default": false, "pack": {"int": 116}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Of a discrete system: go around the whole circle."}, "device"],
+      "outputs": [{"name": "w", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies."}, {"name": "H", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The response."}]
+    },
+    {
+      "name": "system_bode",
+      "doc": "The magnitude in decibels and the phase in degrees of a system given by name, what the bode() of SciPy's system classes answers: bode's for a continuous system and dbode's for one with a dt. Example: system_bode([1], num=[1], den=[1, 1]) is ([1], [-3.01], [-45]).",
+      "signature": ["w", "n", "*", "num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 6},
+      "aux_counts": [{"address": 12, "count": {"int": 111}}],
+      "arrays": ["num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "dt"],
+      "params": ["w",
+        {"name": "n", "type": "number", "truncate": true, "integral_only": true, "default": 100, "pack": {"int": 115}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The frequencies when w is not given."}, "device"],
+      "outputs": [{"name": "w", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The frequencies."}, {"name": "mag", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The magnitude, in dB."}, {"name": "phase", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The phase, in degrees."}]
+    },
+    {
+      "name": "system_to_tf",
+      "doc": "A system given by name as a transfer function, to_tf() of SciPy's system classes. Example: system_to_tf(zeros=[-2], poles=[-3], gain=2) is ([2, 4], [1, 3]).",
+      "signature": ["input", "*", "num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "device"],
+      "entry": {"operation": 7}, "arrays": ["num", "den", "zeros", "poles", "gain", "A", "B", "C", "D"], "params": ["input", "device"],
+      "outputs": [{"name": "num", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "den", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}]
+    },
+    {
+      "name": "system_to_zpk",
+      "doc": "A system of one output given by name as zeros, poles and gain, to_zpk() of SciPy's system classes. Example: system_to_zpk(num=[2, 4], den=[1, 3]) is ([-2], [-3], 2).",
+      "signature": ["input", "*", "num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "device"],
+      "entry": {"operation": 8}, "arrays": ["num", "den", "zeros", "poles", "gain", "A", "B", "C", "D"], "params": ["input", "device"],
+      "outputs": [{"name": "zeros", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The zeros."}, {"name": "poles", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The poles."}, {"name": "gain", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gain."}]
+    },
+    {
+      "name": "system_to_ss",
+      "doc": "A system given by name as state-space matrices, to_ss() of SciPy's system classes. Example: system_to_ss(num=[1], den=[1, 1]) is ([[-1]], [[1]], [[1]], [[0]]).",
+      "signature": ["*", "num", "den", "zeros", "poles", "gain", "A", "B", "C", "D", "device"],
+      "entry": {"operation": 9}, "arrays": ["num", "den", "zeros", "poles", "gain", "A", "B", "C", "D"], "params": ["device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, n)."}, {"name": "B", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, p)."}, {"name": "C", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, n)."}, {"name": "D", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, p)."}]
+    },
+    {
+      "name": "system_tf_to_discrete",
+      "doc": "A continuous transfer function as a discrete one, TransferFunction's to_discrete(dt, method, alpha): cont2discrete's answer, one numerator a vector. Example: system_tf_to_discrete(0.5, 'euler', num=[1], den=[1, 1]) is ([0, 0.5], [1, -0.5], 0.5).",
+      "signature": ["new_dt", "method", "alpha", "*", "num", "den", "dt", "device"],
+      "entry": {"operation": 10}, "arrays": ["num", "den", "dt"], "params": ["new_dt", "method", "alpha", "device"],
+      "outputs": [{"name": "num", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator."}, {"name": "den", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator."}, {"name": "dt", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The step."}]
+    },
+    {
+      "name": "system_zpk_to_discrete",
+      "doc": "A continuous system of zeros, poles and gain as a discrete one, ZerosPolesGain's to_discrete(dt, method, alpha): cont2discrete's answer. Example: system_zpk_to_discrete(0.5, 'euler', zeros=[], poles=[-1], gain=1) is ([], [0.5], 0.5, 0.5).",
+      "signature": ["new_dt", "method", "alpha", "*", "zeros", "poles", "gain", "dt", "device"],
+      "entry": {"operation": 11}, "arrays": ["zeros", "poles", "gain", "dt"], "params": ["new_dt", "method", "alpha", "device"],
+      "outputs": [{"name": "zeros", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The zeros."}, {"name": "poles", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The poles."}, {"name": "gain", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The gain."}, {"name": "dt", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The step."}]
+    },
+    {
+      "name": "system_ss_to_discrete",
+      "doc": "A continuous state-space system as a discrete one, StateSpace's to_discrete(dt, method, alpha): cont2discrete's answer. Example: system_ss_to_discrete(0.5, 'euler', A=[[-1]], B=[[1]], C=[[1]], D=[[0]]) is ([[0.5]], [[0.5]], [[1]], [[0]], 0.5).",
+      "signature": ["new_dt", "method", "alpha", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 12}, "arrays": ["A", "B", "C", "D", "dt"], "params": ["new_dt", "method", "alpha", "device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, n)."}, {"name": "B", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, p)."}, {"name": "C", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, n)."}, {"name": "D", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, p)."}, {"name": "dt", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The step."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "StateSpace", "signature": ["A", "B", "C", "D", "*", "dt", "device"], "fit": "abcd_normalize", "keeps": ["A", "B", "C", "D"],
+      "doc": "A linear system x' = A x + B u, y = C x + D u, SciPy's StateSpace(A, B, C, D, dt=): continuous without a dt, discrete with one. Its responses take SciPy's arguments in SciPy's order (a discrete system's x0, t, n are X0, T, N here).",
+      "methods": [
+        {"name": "output", "function": "system_output", "signature": ["U", "T", "X0"]},
+        {"name": "impulse", "function": "system_impulse", "signature": ["X0", "T", "N"]},
+        {"name": "step", "function": "system_step", "signature": ["X0", "T", "N"]},
+        {"name": "freqresp", "function": "system_freqresp", "signature": ["w", "n", "whole"]},
+        {"name": "bode", "function": "system_bode", "signature": ["w", "n"]},
+        {"name": "to_tf", "function": "system_to_tf", "signature": ["input"], "answers": "TransferFunction"},
+        {"name": "to_zpk", "function": "system_to_zpk", "signature": ["input"], "answers": "ZerosPolesGain"},
+        {"name": "to_ss", "function": "system_to_ss", "signature": [], "answers": "StateSpace"},
+        {"name": "to_discrete", "function": "system_ss_to_discrete", "signature": ["dt", "method", "alpha"], "names": {"dt": "new_dt"}, "answers": "StateSpace"}]
+    },
+    {
+      "name": "TransferFunction", "signature": ["num", "den", "*", "dt", "device"], "fit": "system_tf", "keeps": ["num", "den"],
+      "doc": "A linear system by its transfer function num / den, SciPy's TransferFunction(num, den, dt=): in s without a dt, in z with one. The methods are StateSpace's.",
+      "methods": [
+        {"name": "output", "function": "system_output", "signature": ["U", "T", "X0"]},
+        {"name": "impulse", "function": "system_impulse", "signature": ["X0", "T", "N"]},
+        {"name": "step", "function": "system_step", "signature": ["X0", "T", "N"]},
+        {"name": "freqresp", "function": "system_freqresp", "signature": ["w", "n", "whole"]},
+        {"name": "bode", "function": "system_bode", "signature": ["w", "n"]},
+        {"name": "to_tf", "function": "system_to_tf", "signature": [], "answers": "TransferFunction"},
+        {"name": "to_zpk", "function": "system_to_zpk", "signature": [], "answers": "ZerosPolesGain"},
+        {"name": "to_ss", "function": "system_to_ss", "signature": [], "answers": "StateSpace"},
+        {"name": "to_discrete", "function": "system_tf_to_discrete", "signature": ["dt", "method", "alpha"], "names": {"dt": "new_dt"}, "answers": "TransferFunction"}]
+    },
+    {
+      "name": "ZerosPolesGain", "signature": ["zeros", "poles", "gain", "*", "dt", "device"],
+      "doc": "A linear system by its zeros, poles and gain, SciPy's ZerosPolesGain(zeros, poles, gain, dt=). The methods are StateSpace's.",
+      "methods": [
+        {"name": "output", "function": "system_output", "signature": ["U", "T", "X0"]},
+        {"name": "impulse", "function": "system_impulse", "signature": ["X0", "T", "N"]},
+        {"name": "step", "function": "system_step", "signature": ["X0", "T", "N"]},
+        {"name": "freqresp", "function": "system_freqresp", "signature": ["w", "n", "whole"]},
+        {"name": "bode", "function": "system_bode", "signature": ["w", "n"]},
+        {"name": "to_tf", "function": "system_to_tf", "signature": [], "answers": "TransferFunction"},
+        {"name": "to_zpk", "function": "system_to_zpk", "signature": [], "answers": "ZerosPolesGain"},
+        {"name": "to_ss", "function": "system_to_ss", "signature": [], "answers": "StateSpace"},
+        {"name": "to_discrete", "function": "system_zpk_to_discrete", "signature": ["dt", "method", "alpha"], "names": {"dt": "new_dt"}, "answers": "ZerosPolesGain"}]
+    },
+    {
+      "name": "lti", "makes": "StateSpace", "signature": ["first", "second", "third", "fourth", "*", "device"], "fit": "system_states", "keeps": ["A", "B", "C", "D", "dt"],
+      "doc": "A continuous linear system by its items, SciPy's lti(*system): lti(num, den), lti(zeros, poles, gain) or lti(A, B, C, D). It holds the state-space form of any of them (SciPy the form given); to_tf() and to_zpk() answer the others."
+    },
+    {
+      "name": "dlti", "makes": "StateSpace", "signature": ["first", "second", "third", "fourth", "*", "dt", "device"], "fit": "system_discrete_states", "keeps": ["A", "B", "C", "D", "dt"],
+      "doc": "A discrete linear system by its items, SciPy's dlti(*system, dt=): as lti, with its step dt, 1 when it is not named."
+    }
+  ]
+}
