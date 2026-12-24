@@ -3706,6 +3706,27 @@ def static_lines(o, s, def_names, answers):
     return out + ["        return %s" % call]
 
 
+def object_operators_py(o):
+    """lane w813: what an object's class has of the reference's operators, each one of its methods (runtime `_operate`), and
+    the array it is where a function takes one (`_given`)."""
+    out = []
+    for symbol, forms in (o["kind"].get("operators") or {}).items():
+        dunder = {"*": "mul", "+": "add", "-": "sub", "/": "truediv"}[symbol]
+        if forms.get("object") or forms.get("value"):
+            out += ["", "    def __%s__(self, other):" % dunder, "        return self._operate(other, %r, %r, %r)" % (
+                forms.get("object"), forms.get("value"), dict(o["kind"].get("operand") or {}))]
+        if forms.get("reflected"):
+            out += ["", "    def __r%s__(self, other):" % dunder, "        return self._operate(other, None, %r, {})" % (
+                forms["reflected"],)]
+        if forms.get("alone"):
+            out += ["", "    def __neg__(self):", "        return self.%s()" % forms["alone"]]
+    if o["kind"].get("operators"):
+        out += ["", "    __array_ufunc__ = None  # (an array on the left leaves the operator to this object, as SciPy's)"]
+    if o["kind"].get("given"):
+        out += ["", "    _given = %r" % o["kind"]["given"]]
+    return out
+
+
 def object_lines(functions, def_names):
     """lane w779 (plan.objects): the objects that hold a fit, scipy.interpolate's classes in SciPy's own form:
     `CubicSpline(x, y, bc_type='natural')(t)`. ONE class per object with methods, over _runtime.py `_FittedObject`: its
@@ -3825,21 +3846,7 @@ def object_lines(functions, def_names):
                     out.append("        return self" if m["returns"] == "self" else "        return self.%s" % m["returns"])
             else:
                 out.append("        return %s" % call)
-        for symbol, forms in (o["kind"].get("operators") or {}).items():
-            # lane w813: the reference's operators, each one of the methods above (runtime `_operate`)
-            dunder = {"*": "mul", "+": "add", "-": "sub", "/": "truediv"}[symbol]
-            if forms.get("object") or forms.get("value"):
-                out += ["", "    def __%s__(self, other):" % dunder, "        return self._operate(other, %r, %r, %r)" % (
-                    forms.get("object"), forms.get("value"), dict(o["kind"].get("operand") or {}))]
-            if forms.get("reflected"):
-                out += ["", "    def __r%s__(self, other):" % dunder, "        return self._operate(other, None, %r, {})" % (
-                    forms["reflected"],)]
-            if forms.get("alone"):
-                out += ["", "    def __neg__(self):", "        return self.%s()" % forms["alone"]]
-        if o["kind"].get("operators"):
-            out += ["", "    __array_ufunc__ = None  # (an array on the left leaves the operator to this object, as SciPy's)"]
-        if o["kind"].get("given"):
-            out += ["", "    _given = %r" % o["kind"]["given"]]
+        out += object_operators_py(o)
         for name, held_names in o["kind"]["tuples"].items():
             out += ["", "    @property", "    def %s(self):" % name, '        """(%s)."""' % ", ".join(held_names),
                     "        return (%s)" % ", ".join("self.%s" % n for n in held_names)]

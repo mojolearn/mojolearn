@@ -14,7 +14,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 OPS = ROOT / "tools" / "ops"
 sys.path.insert(0, str(OPS))
-from adapter_templates import cpp_template, lean_template, mojo_template, plan  # noqa: E402
+from adapter_templates import (cpp_template, go_template, julia_template, lean_template, matlab_template,  # noqa: E402
+                               mojo_template, plan, python_template, r_template, rust_template)
 
 
 def _load(name):

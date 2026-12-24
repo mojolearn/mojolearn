@@ -487,6 +487,25 @@ def main : IO UInt32 := do
       (grid.call #[x, y])
     let both := ((← last).splitOn "\narray xi ").length == 3
     return one && two && three && four && five && both
+  -- lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls
+  case "an object is its array and has its operators" do
+    let last : IO String := do return textOf (output (← stub "stub.last") "call")
+    let rule ← Mojolearn.Optimize.BFGS.new
+    let _ ← Mojolearn.Optimize.rosen rule.strategy
+    let want ← last
+    let _ ← Mojolearn.Optimize.rosen rule
+    let given := want.startsWith "function optimize.rosen\n" && (← last) == want
+    let m := NDArray.ofFloatArray ⟨#[1]⟩ #[1, 1]
+    let k := NDArray.vector #[2]
+    let a ← Mojolearn.Signal.StateSpace.new (some m) (some m) (some m) (some m)
+    let _ ← (a * a : IO Mojolearn.Signal.StateSpace)
+    let product ← last
+    let joined := product.startsWith "function signal.system_series\n" && (product.splitOn "\narray other_A ").length == 2
+    let _ ← a.scaled k
+    let want ← last
+    let _ ← (a * k : IO Mojolearn.Signal.StateSpace)
+    let scaled := want.startsWith "function signal.system_scaled\n" && (← last) == want
+    return given && joined && scaled
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1

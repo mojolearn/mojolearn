@@ -1476,6 +1476,40 @@ test_that("an interpolator object is changed into another (lane w785)", {
   expect_identical(last(), old)
 })
 
+test_that("an object is its array and has its operators (lane w813)", {
+  # a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls, with
+  # another system, a number on either side, and alone
+  opt <- mojolearn:::optimize_fns
+  last <- function() stub_call("stub.last")$call
+  rule <- opt$BFGS()
+  opt$rosen(rule$strategy)
+  want <- last()
+  opt$rosen(rule)
+  expect_identical(last(), want)
+  expect_true(startsWith(want, "function optimize.rosen\n"))
+  one <- matrix(1, 1, 1)
+  a <- mojolearn:::signal$StateSpace(one, one, one, one)
+  b <- mojolearn:::signal$StateSpace(one, one, one, one)
+  joined <- list(series = function() a * b, parallel = function() a + b, difference = function() a - b)
+  for (name in names(joined)) {
+    joined[[name]]()
+    expect_true(startsWith(last(), sprintf("function signal.system_%s\n", name)))
+    expect_true(grepl("\narray other_A ", last(), fixed = TRUE))
+  }
+  pairs <- list(scaled = list(function() a * 2, function() a$scaled(2)),
+                scaled_output = list(function() 2 * a, function() a$scaled_output(2)),
+                divided = list(function() a / 2, function() a$divided(2)),
+                offset_from = list(function() 2 - a, function() a$offset_from(2)),
+                negated = list(function() -a, function() a$negated()))
+  for (name in names(pairs)) {
+    pairs[[name]][[2L]]()
+    want <- last()
+    pairs[[name]][[1L]]()
+    expect_identical(last(), want)
+    expect_true(startsWith(want, sprintf("function signal.system_%s\n", name)))
+  }
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
 # does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)

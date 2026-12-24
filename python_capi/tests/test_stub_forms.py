@@ -4397,6 +4397,34 @@ def test_an_interpolator_object_s_own_method_changes_it():
     assert last_call() == want
 
 
+def test_an_object_is_its_array_where_a_function_takes_one_and_has_its_operators():
+    """lane w813: minimize's hess given a BFGS object is the call with hess_strategy, the object's strategy; StateSpace's
+    operators are its methods' calls, with another system, a number on either side, and alone."""
+    opt, x0 = ml.optimize, np.array([1.5, 0.5])
+    rule = opt.BFGS(init_scale=2.0)
+    opt.minimize("rosenbrock", x0, method="trust-constr", hess_strategy=rule.strategy)
+    want = last_call()
+    assert want.startswith("function optimize.minimize\n") and "\narray hess_strategy " in want
+    opt.minimize("rosenbrock", x0, method="trust-constr", hess=rule)
+    assert last_call() == want
+    one = np.array([[1.0]])
+    a, b = ml.signal.StateSpace(one, one, one, one), ml.signal.StateSpace(one, one, one, one)
+    for symbol, made in (("series", lambda: a * b), ("parallel", lambda: a + b), ("difference", lambda: a - b)):
+        assert type(made()) is ml.signal.StateSpace
+        assert last_call().startswith("function signal.system_%s\n" % symbol) and "\narray other_A " in last_call()
+    k = np.array(2.0)
+    for method, made in (("scaled", lambda: a * k), ("scaled_output", lambda: k * a), ("divided", lambda: a / k),
+                         ("offset", lambda: a + k), ("offset_less", lambda: a - k), ("offset_from", lambda: k - a)):
+        getattr(a, method)(k)
+        want = last_call()
+        made()
+        assert last_call() == want and want.startswith("function signal.system_%s\n" % method), method
+    a.negated()
+    want = last_call()
+    -a
+    assert last_call() == want
+
+
 def test_a_frozen_distribution_makes_its_function_forms_call():
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): scipy.stats' frozen form. stats.norm(loc, scale).cdf(x) makes
     exactly the C call stats.norm.cdf(x, loc, scale) makes (the same record: function, arrays, values), so its answer

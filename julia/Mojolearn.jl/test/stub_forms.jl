@@ -675,3 +675,29 @@ end
     first_one(t)
     @test last_call() == old
 end
+
+# lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls,
+# with another system, a number on either side, and alone
+@testset "an object is its array and has its operators" begin
+    rule = ML.Optimize.BFGS()
+    ML.Optimize.rosen(rule.strategy)
+    want = last_call()
+    ML.Optimize.rosen(rule)
+    @test last_call() == want && startswith(want, "function optimize.rosen\n")
+    one_by_one = [1.0;;]
+    a, b = (ML.Signal.StateSpace(one_by_one, one_by_one, one_by_one, one_by_one) for _ in 1:2)
+    for (made, name) in ((() -> a * b, "series"), (() -> a + b, "parallel"), (() -> a - b, "difference"))
+        made()
+        @test startswith(last_call(), "function signal.system_$name\n") && occursin("\narray other_A ", last_call())
+    end
+    for (made, plain, name) in ((() -> a * 2.0, () -> a.scaled(2.0), "scaled"),
+                                (() -> 2.0 * a, () -> a.scaled_output(2.0), "scaled_output"),
+                                (() -> a / 2.0, () -> a.divided(2.0), "divided"),
+                                (() -> 2.0 - a, () -> a.offset_from(2.0), "offset_from"),
+                                (() -> -a, () -> a.negated(), "negated"))
+        plain()
+        want = last_call()
+        made()
+        @test last_call() == want && startswith(want, "function signal.system_$name\n")
+    end
+end

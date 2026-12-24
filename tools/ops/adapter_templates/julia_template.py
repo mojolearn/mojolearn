@@ -1940,8 +1940,15 @@ def object_tables(rows):
                 jl_strings([k for k, _ in m["keeps"]]), jl_strings([k for k, value in m["keeps"] if value]),
                 jl_strings([a["argument"] for a in m["own"] if a["replaces"]]), jl_strings(m["drops"])))
         out.append("    ),")
-    # lane w813: an object's operators, (kind, operator, form) => its method, and what a method is given of the other object
-    out += [")", "const _OBJECT_OPERATORS = Dict{Tuple{String,Symbol,Symbol},String}("]
+    return out + [")"] + object_operators_jl(rows) + [""]
+
+
+def object_operators_jl(rows):
+    """lane w813: the objects' operators, (kind, operator, form) => its method, what a method is given of the other object,
+    and the array an object is where a function takes one."""
+    def key(o, name):
+        return jl_string("%s.%s" % (o["module"], name))
+    out = ["const _OBJECT_OPERATORS = Dict{Tuple{String,Symbol,Symbol},String}("]
     out += ["    (%s, Symbol(%s), :%s) => %s," % (key(o, o["name"]), jl_string(symbol), form, jl_string(method))
             for o in rows if o["makes"] == o["name"] for symbol, forms in sorted((o["kind"].get("operators") or {}).items())
             for form, method in sorted(forms.items())]
@@ -1952,7 +1959,7 @@ def object_tables(rows):
     out += [")", "# the held array that is the object where a function takes one", "const _OBJECT_GIVEN = Dict{String,String}("]
     out += ["    %s => %s," % (key(o, o["name"]), jl_string(o["kind"]["given"]))
             for o in rows if o["makes"] == o["name"] and o["kind"].get("given")]
-    return out + [")", ""]
+    return out + [")"]
 
 
 def object_text(o):

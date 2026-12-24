@@ -1515,8 +1515,18 @@ def objects_text(functions):
                                    texts([a["argument"] for a in m["own"] if a["replaces"]]), texts(m["drops"]))
                                if m["answers"] else ""))
         lines.append("  %s = list(\n%s)" % (json.dumps("%s.%s" % (o["module"], o["name"])), ",\n".join(methods)))
-    out += [",\n".join(lines), ")", ".ml_object_operators <- list("]  # (lane w813; R/model.R Ops.mojolearn_object)
-    out += [",\n".join("  %s = list(operand = c(%s), forms = list(%s))" % (
+    out += [",\n".join(lines), ")"] + object_operators_r(rows) + [""]
+    for o in rows:
+        out += ["# %s" % object_doc(o), "%s$%s <- function(%s) .ml_object_new(%s, %s, ...)" % (
+            module_env(o["module"]), r_function_name(o["name"], o["module"]), object_formals(o),
+            json.dumps("%s.%s" % (o["module"], o["name"])),
+            given_list([(s["name"], r_sym(s["name"])) for s in o["signature"]])), ""]
+    return out
+
+
+def object_operators_r(rows):
+    """lane w813: the objects' operators (R/model.R Ops.mojolearn_object) and the array each is where a function takes one."""
+    return [".ml_object_operators <- list(", ",\n".join("  %s = list(operand = c(%s), forms = list(%s))" % (
         json.dumps("%s.%s" % (o["module"], o["name"])),
         ", ".join("%s = %s" % (r_key(a), json.dumps(b)) for a, b in o["kind"]["operand"].items()),
         ", ".join("%s = list(%s)" % (json.dumps(symbol), ", ".join("%s = %s" % (k, json.dumps(v)) for k, v in sorted(
@@ -1524,13 +1534,7 @@ def objects_text(functions):
         for o in rows if o["makes"] == o["name"] and o["kind"].get("operators")), ")",
         ".ml_object_given <- list(%s)" % ", ".join("%s = %s" % (
             json.dumps("%s.%s" % (o["module"], o["name"])), json.dumps(o["kind"]["given"]))
-            for o in rows if o["makes"] == o["name"] and o["kind"].get("given")), ""]
-    for o in rows:
-        out += ["# %s" % object_doc(o), "%s$%s <- function(%s) .ml_object_new(%s, %s, ...)" % (
-            module_env(o["module"]), r_function_name(o["name"], o["module"]), object_formals(o),
-            json.dumps("%s.%s" % (o["module"], o["name"])),
-            given_list([(s["name"], r_sym(s["name"])) for s in o["signature"]])), ""]
-    return out
+            for o in rows if o["makes"] == o["name"] and o["kind"].get("given"))]
 
 
 def object_formals(o):
