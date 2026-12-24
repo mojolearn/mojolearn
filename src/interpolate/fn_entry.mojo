@@ -13,7 +13,9 @@ from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from interpolate.admit import INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_P
-from interpolate.alias_entry import fn_make_splrep, fn_rbf_legacy
+from interpolate.aaa_entry import fn_aaa_clean_up, fn_aaa_evaluate, fn_aaa_fit, fn_aaa_residues, fn_aaa_zeros
+from interpolate.alias_entry import fn_rbf_legacy
+from interpolate.curve_entry import fn_curve, fn_generate_knots, fn_make_splrep
 from interpolate.field_entry import (
     fn_barycentric_add_xi, fn_barycentric_weights, fn_griddata, fn_interpn, fn_lagrange, fn_pade, fn_polynomial, fn_rbf,
 )
@@ -27,10 +29,19 @@ from interpolate.spline_entry import (
     fn_spline_residual, fn_design_matrix, fn_insert, fn_make_interp_spline, fn_make_lsq_spline, fn_make_smoothing_spline,
     fn_ppoly_from_spline, fn_smooth, fn_spalde, fn_spline_coefficients, fn_spline_shift, fn_splev, fn_splint, fn_sproot,
 )
+from interpolate.surface_entry import (
+    fn_bisplev, fn_bisplrep, fn_lsq_bivariate, fn_lsq_sphere, fn_rect_bivariate, fn_rect_sphere, fn_smooth_bivariate,
+    fn_smooth_sphere, fn_surface_coeffs, fn_surface_derivative, fn_surface_integral, fn_surface_knots, fn_surface_residual,
+    fn_surface_values,
+)
+from interpolate.tensor_entry import (
+    fn_ndbspline, fn_ndbspline_derivative, fn_ndbspline_design_matrix, fn_ndbspline_fit, fn_ndppoly, fn_ndppoly_fit,
+    fn_ndppoly_integrate, fn_ndppoly_integrate_1d, fn_ndppoly_shift,
+)
 from interpolate.triangle_entry import fn_scattered, fn_scattered_fit
 
-comptime INTERPOLATE_FN_OPERATION_COUNT = 63
-comptime INTERPOLATE_FN_OPERATIONS = "0 interp1d_values -;1 interp -;2 cubic_spline -;3 pchip_interpolator -;4 akima1d_interpolator -;5 cubic_hermite_spline -;6 pchip_interpolate -;7 bpoly -;8 ppoly_derivative -;9 ppoly_antiderivative -;10 ppoly_integrate -;11 ppoly_roots -;12 ppoly_from_bernstein_basis -;13 bpoly_from_power_basis -;14 ppoly_from_spline -;15 bspline -;16 splev -;17 splder -;18 splantider -;19 splint -;20 sproot -;21 spalde -;22 insert -;23 bspline_design_matrix -;24 make_interp_spline -;25 make_lsq_spline -;26 make_smoothing_spline -;27 splrep -;28 univariate_spline_fit -;29 interpolated_univariate_spline_fit -;30 lsq_univariate_spline_fit -;31 barycentric_interpolate -;32 krogh_interpolate -;33 lagrange -;34 pade -;35 interpn -;36 griddata -;37 nearest_nd_interpolator -;38 rbf_interpolator -;39 bpoly_derivative -;40 bpoly_antiderivative -;41 bpoly_integrate -;42 piece_coefficients -;43 spline_coefficients -;44 linear_nd_interpolator -;45 clough_tocher_2d_interpolator -;46 linear_nd_fit -;47 clough_tocher_2d_fit -;48 barycentric_weights -;49 barycentric_derivatives -;50 krogh_derivatives -;51 barycentric_add_xi -;52 ppoly_extend -;53 bpoly_extend -;54 bpoly_from_derivatives -;55 bspline_basis_element -;56 bspline_from_power_basis -;57 spline_knots -;58 spline_coeffs -;59 spline_residual -;60 floater_hormann_weights -;61 make_splrep -;62 rbf -"
+comptime INTERPOLATE_FN_OPERATION_COUNT = 98
+comptime INTERPOLATE_FN_OPERATIONS = "0 interp1d_values -;1 interp -;2 cubic_spline -;3 pchip_interpolator -;4 akima1d_interpolator -;5 cubic_hermite_spline -;6 pchip_interpolate -;7 bpoly -;8 ppoly_derivative -;9 ppoly_antiderivative -;10 ppoly_integrate -;11 ppoly_roots -;12 ppoly_from_bernstein_basis -;13 bpoly_from_power_basis -;14 ppoly_from_spline -;15 bspline -;16 splev -;17 splder -;18 splantider -;19 splint -;20 sproot -;21 spalde -;22 insert -;23 bspline_design_matrix -;24 make_interp_spline -;25 make_lsq_spline -;26 make_smoothing_spline -;27 splrep -;28 univariate_spline_fit -;29 interpolated_univariate_spline_fit -;30 lsq_univariate_spline_fit -;31 barycentric_interpolate -;32 krogh_interpolate -;33 lagrange -;34 pade -;35 interpn -;36 griddata -;37 nearest_nd_interpolator -;38 rbf_interpolator -;39 bpoly_derivative -;40 bpoly_antiderivative -;41 bpoly_integrate -;42 piece_coefficients -;43 spline_coefficients -;44 linear_nd_interpolator -;45 clough_tocher_2d_interpolator -;46 linear_nd_fit -;47 clough_tocher_2d_fit -;48 barycentric_weights -;49 barycentric_derivatives -;50 krogh_derivatives -;51 barycentric_add_xi -;52 ppoly_extend -;53 bpoly_extend -;54 bpoly_from_derivatives -;55 bspline_basis_element -;56 bspline_from_power_basis -;57 spline_knots -;58 spline_coeffs -;59 spline_residual -;60 floater_hormann_weights -;61 make_splrep -;62 rbf -;63 generate_knots -;64 make_splprep -;65 splprep -;66 bisplrep -;67 bisplev -;68 smooth_bivariate_spline_fit -;69 lsq_bivariate_spline_fit -;70 rect_bivariate_spline_fit -;71 bivariate_spline_evaluate -;72 bivariate_spline_derivative -;73 bivariate_spline_integral -;74 bivariate_spline_residual -;75 bivariate_spline_knots -;76 bivariate_spline_coeffs -;77 smooth_sphere_bivariate_spline_fit -;78 lsq_sphere_bivariate_spline_fit -;79 rect_sphere_bivariate_spline_fit -;80 sphere_bivariate_spline_evaluate -;81 sphere_bivariate_spline_residual -;82 ndbspline_fit -;83 ndbspline -;84 ndbspline_derivative -;85 ndbspline_design_matrix -;86 ndppoly_fit -;87 ndppoly -;88 ndppoly_derivative -;89 ndppoly_antiderivative -;90 ndppoly_integrate -;91 ndppoly_integrate_1d -;92 aaa_fit -;93 aaa_evaluate -;94 aaa_poles -;95 aaa_residues -;96 aaa_roots -;97 aaa_clean_up -"
 
 
 def _pieces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -149,6 +160,72 @@ def _objects[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
     return fn_spline_residual[DEVICE](a, q)
 
 
+def _curves_and_surfaces[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """Smoothing on knots found one by one, and the bivariate splines (lane w806)."""
+    if operation == 63:
+        return fn_generate_knots[DEVICE](a, q, f)
+    if operation == 64 or operation == 65:
+        return fn_curve[DEVICE](operation == 65, a, q, f)
+    if operation == 66:
+        return fn_bisplrep[DEVICE](a, q, f)
+    if operation == 67:
+        return fn_bisplev[DEVICE](a, q)
+    if operation == 68:
+        return fn_smooth_bivariate[DEVICE](a, q, f)
+    if operation == 69:
+        return fn_lsq_bivariate[DEVICE](a, q, f)
+    if operation == 70:
+        return fn_rect_bivariate[DEVICE](a, q, f)
+    if operation == 71 or operation == 80:
+        return fn_surface_values[DEVICE](operation == 80, a, q)
+    if operation == 72:
+        return fn_surface_derivative[DEVICE](a, q)
+    if operation == 73:
+        return fn_surface_integral[DEVICE](a, q, f)
+    if operation == 74 or operation == 81:
+        return fn_surface_residual[DEVICE](operation == 81, a, q)
+    if operation == 75:
+        return fn_surface_knots(a, q)
+    if operation == 76:
+        return fn_surface_coeffs(a, q)
+    if operation == 77:
+        return fn_smooth_sphere[DEVICE](a, q, f)
+    if operation == 78:
+        return fn_lsq_sphere[DEVICE](a, q, f)
+    return fn_rect_sphere[DEVICE](a, q, f)
+
+
+def _several_axes[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """Tensor products in several dimensions, and the AAA approximation (lane w806)."""
+    if operation == 82:
+        return fn_ndbspline_fit[DEVICE](a, q)
+    if operation == 83:
+        return fn_ndbspline[DEVICE](a, q)
+    if operation == 84:
+        return fn_ndbspline_derivative[DEVICE](a, q)
+    if operation == 85:
+        return fn_ndbspline_design_matrix[DEVICE](a, q)
+    if operation == 86:
+        return fn_ndppoly_fit[DEVICE](a, q)
+    if operation == 87:
+        return fn_ndppoly[DEVICE](a, q)
+    if operation == 88 or operation == 89:
+        return fn_ndppoly_shift[DEVICE](a, q, operation == 89)
+    if operation == 90:
+        return fn_ndppoly_integrate[DEVICE](a, q)
+    if operation == 91:
+        return fn_ndppoly_integrate_1d[DEVICE](a, q, f)
+    if operation == 92:
+        return fn_aaa_fit[DEVICE](a, q, f)
+    if operation == 93:
+        return fn_aaa_evaluate[DEVICE](a, q)
+    if operation == 94 or operation == 96:
+        return fn_aaa_zeros[DEVICE](operation == 96, a, q)
+    if operation == 95:
+        return fn_aaa_residues[DEVICE](a, q)
+    return fn_aaa_clean_up[DEVICE](a, q, f)
+
+
 def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                                           result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.interpolate.functions.v1" on the column DEVICE names (module note)."""
@@ -173,8 +250,12 @@ def interpolate_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: 
             fields = _splines[DEVICE](operation, a, q, f)
         elif operation < 39:
             fields = _fields[DEVICE](operation, a, q, f)
-        else:
+        elif operation < 63:
             fields = _objects[DEVICE](operation, a, q, f)
+        elif operation < 82:
+            fields = _curves_and_surfaces[DEVICE](operation, a, q, f)
+        else:
+            fields = _several_axes[DEVICE](operation, a, q, f)
         _ = len(words)  # read through q above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0

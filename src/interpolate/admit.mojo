@@ -7,7 +7,7 @@ THE REQUEST ("mojolearn.interpolate.functions.v1", core/schema/functions/interpo
   addresses 0 .. 6   the arrays, float64 (a row's "arrays" name them in order; 0: absent or empty); 7 the grid's list
   ints 9 k           array k's rank, 9 k + 1 .. 9 k + 8 its extents
   ints 64 .. 79      the function's own words (each function names them)
-  floats 0 .. 3      its numbers
+  floats 0 .. 7      its numbers
 
 ON THE HOST, on every column: these checks (one pass over the places of the data, one over the points asked for where a
 point outside is an error), and the coordinates a neighbour search takes, which a GPU library reports
@@ -28,7 +28,7 @@ from interpolate.words import IC_STACK, InterpArgs
 comptime INTERPOLATE_FN_ABI = "mojolearn.interpolate.functions.v1"
 comptime INTERPOLATE_FN_ADDRESSES = 8
 comptime INTERPOLATE_FN_INTS = 80
-comptime INTERPOLATE_FN_FLOATS = 4
+comptime INTERPOLATE_FN_FLOATS = 8
 #: the function's first own int
 comptime IP_P = 64
 #: the address of the grid's list

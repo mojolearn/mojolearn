@@ -4,8 +4,11 @@
 """THE ONE FUNCTION A LAUNCH RUNS (lane w764): `interp_cell`, unit u of the launch CELL (interpolate/words.mojo IC_*), called
 by the kernel and by the host's tasks of interpolate/run.mojo. The bodies are interpolate/piece_cells.mojo (lines, cubic
 slopes, pieces), interpolate/spline_fit_cells.mojo (B-splines), interpolate/field_cells.mojo (one polynomial, grids,
-radial basis functions), interpolate/triangle_cells.mojo (triangles of scattered points) and interpolate/facet_cells.mojo
-(scattered points in any dimension). No allocation, no state."""
+radial basis functions), interpolate/triangle_cells.mojo (triangles of scattered points), interpolate/facet_cells.mojo
+(scattered points in any dimension), interpolate/tensor_cells.mojo (tensor products in several dimensions),
+interpolate/curve_cells.mojo (smoothing on knots), interpolate/surface_cells.mojo (least-squares surfaces),
+interpolate/norm_cells.mojo (the older Rbf's distances) and interpolate/aaa_cells.mojo (the AAA approximation). No
+allocation, no state."""
 from decomposition.structured_cells import StPtr
 from interpolate.field_cells import (
     ic_bary, ic_bary_all, ic_bary_more, ic_bary_weight, ic_grid, ic_grid_pchip, ic_grid_spline, ic_newton, ic_newton_all,
@@ -28,7 +31,22 @@ from interpolate.triangle_cells import (
     ic_beside, ic_clough, ic_face, ic_fan, ic_graph, ic_kept, ic_mix, ic_place, ic_ring, ic_same, ic_slope_move, ic_slope_row,
     ic_slope_sum, ic_slope_times, ic_snap,
 )
+from interpolate.aaa_cells import (
+    ic_aaa_at, ic_aaa_error, ic_aaa_lay, ic_aaa_length, ic_aaa_residue, ic_aaa_root, ic_aaa_turn, ic_aaa_worst,
+)
+from interpolate.curve_cells import ic_ring_row, ic_ring_small, ic_site_miss
+from interpolate.norm_cells import ic_lay, ic_norm_at, ic_norm_dot, ic_norm_flag, ic_norm_log, ic_norm_row, ic_norm_sum
+from interpolate.surface_cells import (
+    ic_ball_add, ic_ball_band, ic_ball_half, ic_ball_side, ic_grid_miss, ic_patch_add, ic_patch_band, ic_patch_miss,
+    ic_patch_rest, ic_patch_run, ic_patch_side, ic_patch_spread, ic_patch_table,
+)
+from interpolate.tensor_cells import ic_fold, ic_mass, ic_mass_row, ic_tensor, ic_tensor_piece, ic_tensor_row
 from interpolate.words import (
+    IC_AAA_AT, IC_AAA_ERROR, IC_AAA_LAY, IC_AAA_LENGTH, IC_AAA_RESIDUE, IC_AAA_ROOT, IC_AAA_TURN, IC_AAA_WORST, IC_BALL_ADD,
+    IC_BALL_BAND, IC_BALL_HALF, IC_BALL_SIDE, IC_FOLD, IC_GRID_MISS, IC_LAY, IC_MASS, IC_MASS_ROW, IC_NORM_AT, IC_NORM_DOT,
+    IC_NORM_FLAG, IC_NORM_LOG, IC_NORM_ROW, IC_NORM_SUM, IC_PATCH_ADD, IC_PATCH_BAND, IC_PATCH_MISS, IC_PATCH_REST,
+    IC_PATCH_RUN, IC_PATCH_SIDE, IC_PATCH_SPREAD, IC_PATCH_TABLE, IC_RING_ROW, IC_RING_SMALL, IC_SITE_MISS, IC_TENSOR,
+    IC_TENSOR_PIECE, IC_TENSOR_ROW,
     IC_BARY_ALL, IC_BARY_MORE, IC_BLOSSOM, IC_EXTEND, IC_HERMITE_ENDS, IC_JOIN, IC_MISS, IC_NEWTON_ALL, IC_RATIONAL, IC_WITHIN,
     IC_AXIS, IC_BERNSTEIN_SHIFT, IC_BESIDE, IC_CLOUGH, IC_FACE, IC_FACET, IC_FAN, IC_MIX, IC_PLACE, IC_RING, IC_SAME,
     IC_BOXES, IC_CURVE, IC_GRAPH, IC_KEPT, IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP, IC_SPREAD, IC_STACK,
@@ -210,6 +228,80 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
         ic_rational(u, a, w)
     elif CELL == IC_WITHIN:
         ic_within(u, a, w, mp)
+    elif CELL == IC_TENSOR:
+        ic_tensor(u, a, w)
+    elif CELL == IC_TENSOR_PIECE:
+        ic_tensor_piece(u, a, w)
+    elif CELL == IC_TENSOR_ROW:
+        ic_tensor_row(u, a, w)
+    elif CELL == IC_MASS:
+        ic_mass(u, a, w)
+    elif CELL == IC_MASS_ROW:
+        ic_mass_row(u, a, w)
+    elif CELL == IC_FOLD:
+        ic_fold(u, a, w)
+    elif CELL == IC_SITE_MISS:
+        ic_site_miss(u, a, w)
+    elif CELL == IC_RING_ROW:
+        ic_ring_row(u, a, w, s, y)
+    elif CELL == IC_RING_SMALL:
+        ic_ring_small(u, a, w, s, y)
+    elif CELL == IC_NORM_SUM:
+        ic_norm_sum(u, a, w)
+    elif CELL == IC_NORM_DOT:
+        ic_norm_dot(u, a, w)
+    elif CELL == IC_NORM_LOG:
+        ic_norm_log(u, a, w)
+    elif CELL == IC_NORM_FLAG:
+        ic_norm_flag(u, a, w)
+    elif CELL >= IC_NORM_ROW and CELL < IC_NORM_AT:
+        ic_norm_row[CELL - IC_NORM_ROW](u, a, w, s)
+    elif CELL >= IC_NORM_AT and CELL < IC_LAY:
+        ic_norm_at[CELL - IC_NORM_AT](u, a, w, y)
+    elif CELL == IC_LAY:
+        ic_lay(u, a, w, s)
+    elif CELL == IC_PATCH_TABLE:
+        ic_patch_table(u, a, w)
+    elif CELL == IC_PATCH_RUN:
+        ic_patch_run(u, a, w, mp)
+    elif CELL == IC_PATCH_SIDE:
+        ic_patch_side(u, a, w, mp)
+    elif CELL == IC_PATCH_BAND:
+        ic_patch_band(u, a, w, s)
+    elif CELL == IC_PATCH_REST:
+        ic_patch_rest(u, a, w)
+    elif CELL == IC_PATCH_MISS:
+        ic_patch_miss(u, a, w)
+    elif CELL == IC_PATCH_ADD:
+        ic_patch_add(u, a, w, y)
+    elif CELL == IC_PATCH_SPREAD:
+        ic_patch_spread(u, a, w, mp)
+    elif CELL == IC_BALL_HALF:
+        ic_ball_half(u, a, w)
+    elif CELL == IC_BALL_BAND:
+        ic_ball_band(u, a, w, s)
+    elif CELL == IC_BALL_SIDE:
+        ic_ball_side(u, a, w, y)
+    elif CELL == IC_BALL_ADD:
+        ic_ball_add(u, a, w, y)
+    elif CELL == IC_GRID_MISS:
+        ic_grid_miss(u, a, w)
+    elif CELL == IC_AAA_LAY:
+        ic_aaa_lay(u, a, w)
+    elif CELL == IC_AAA_TURN:
+        ic_aaa_turn(u, a, w)
+    elif CELL == IC_AAA_LENGTH:
+        ic_aaa_length(u, a, w)
+    elif CELL == IC_AAA_ERROR:
+        ic_aaa_error(u, a, w)
+    elif CELL == IC_AAA_WORST:
+        ic_aaa_worst(u, a, w)
+    elif CELL == IC_AAA_AT:
+        ic_aaa_at(u, a, w)
+    elif CELL == IC_AAA_ROOT:
+        ic_aaa_root(u, a, w)
+    elif CELL == IC_AAA_RESIDUE:
+        ic_aaa_residue(u, a, w)
     elif CELL >= IC_RBF_AT:
         ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
     else:

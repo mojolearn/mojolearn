@@ -1,11 +1,11 @@
 {
   "module": "interpolate",
   "source": "lane w764 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E, capability task C23 of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.interpolate 1.18.1's functions, and its classes as one call each: a class fitted to data is a function that answers what the object holds (cubic_spline the c and x of a PPoly, make_interp_spline the t, c and k of a BSpline), a class that is only evaluated takes the points with the data (interp1d_values, bspline); the classes themselves are interpolate_objects.json's \"objects\". Names, argument order and mathematical meaning are SciPy's; numpy's interp stands beside interp1d. interpolate.ppoly, which evaluates the pieces, is interpolate.json's.",
-  "note": "ONE ENTRY for every row, interpolate/fn_entry.mojo interpolate_fn_entry_v1 (table mojolearn.interpolate.functions.v1), one instance a column: one body for both (interpolate/cells.mojo), the fits' equations solved by linalg.solve_banded's and solveh_banded's launches. The request (interpolate/admit.mojo): array k at address k, its rank at int 9 k, its extents at 9 k + 1 .. 9 k + 8 (k = 0 .. 6), the grid's ARRAY LIST at address 7, the function's own words from int 64 on, four floats (words 80 .. 83).",
+  "note": "ONE ENTRY for every row, interpolate/fn_entry.mojo interpolate_fn_entry_v1 (table mojolearn.interpolate.functions.v1), one instance a column: one body for both (interpolate/cells.mojo), the fits' equations solved by linalg.solve_banded's and solveh_banded's launches. The request (interpolate/admit.mojo): array k at address k, its rank at int 9 k, its extents at 9 k + 1 .. 9 k + 8 (k = 0 .. 6), the grid's ARRAY LIST at address 7, the function's own words from int 64 on, eight floats (words 80 .. 87).",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 4},
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 8},
       "entry_result": true,
       "dims": {}
     },
