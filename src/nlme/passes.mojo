@@ -115,13 +115,16 @@ comptime POLISH = 3
 
 
 @always_inline
-def pas_spec(sp: NI, fs: NF) -> Spec[KS]:
-    var s = spec_read[KS](sp, fs)
+def pas_spec[X: Bool](sp: NI, fs: NF) -> Spec[KS]:
+    """The spec at the passes' width. `X` (lane w802; nlme/pk.mojo `HdWords`): the X variant's `f_k` is the dose
+    word of F1, R1 and D1 (nlme/spec.mojo `spec_read`), 0 for none."""
+    var s = spec_read[KS, X](sp, fs)
     if sp[SP_EXT] == Int32(0):
         s.alag_k = -1
-        s.f_k = -1
-        s.r_k = -1
-        s.d_k = -1
+        comptime if X:
+            s.f_k = 0
+        else:
+            s.f_k = -1
     return s
 
 
@@ -221,17 +224,18 @@ def pas_seed[K: Int, //, A: Int](s: Spec[K], par: SubjectParams[K], eta: Vec8, l
 
 
 @always_inline
-def pas_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-                         ar: NlmeArena, want_resid: Bool, mut rs: SIMD[DType.float32, 2]) -> Float32:
+def pas_data[K: Int, //, X: Bool](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                                  ar: NlmeArena, want_resid: Bool, mut rs: SIMD[DType.float32, 2]) -> Float32:
     """nlme/saem.mojo `saem_data` (and, `want_resid`, `saem_resid` into `rs`) over the value-only number:
-    D(eta) = sum_j (r_j^2 / V_j + log V_j); NaN where the model is not defined."""
+    D(eta) = sum_j (r_j^2 / V_j + log V_j); NaN where the model is not defined. `X`: the pass's variant
+    (nlme/pk.mojo `HdWords`; `s` read by `spec_read[K, X]`)."""
     var z8 = Vec8(0.0)
     rs = SIMD[DType.float32, 2](0.0)
     if not pas_seed[0](s, par, eta, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED, False, -1):
         rs[0] = nan32()
         rs[1] = nan32()
         return nan32()
-    var dose = HdDose[0](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, False, s.r_k, s.d_k)
+    var dose = HdDose[0, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
     var fj = hconst[0](Float32(0.0))
     var l = Float32(0.0)
     for r in range(r0, r1):
@@ -247,27 +251,34 @@ def pas_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, r
         else:
             var v = resid_var(s, par, f)
             l = ad(l, ad(dv(sqr(rr), v), lg(v)))
-    if want_resid:
-        # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`): SAEM's residual sums of a subject whose dosing
-        # queue overflowed, once per call of the sums (their caller's own word: nlme/saem_driver.mojo `_check_stats`)
-        if dose.overflowed():
-            rs[0] = over32()
-            rs[1] = over32()
+    comptime if X:
+        if want_resid:
+            # lane w802, THE OVERFLOW WORD (nlme/arith.mojo `over32`; the X variant alone: an X False fit's queues
+            # are the data's, refused at admission): SAEM's residual sums of a subject whose dosing queue
+            # overflowed, once per call of the sums (their caller's own word: nlme/saem_driver.mojo `_check_stats`)
+            if dose.overflowed():
+                rs[0] = over32()
+                rs[1] = over32()
     if not is_finite32(l):
         return nan32()
     return l
 
 
 @always_inline
-def pas_fail(l: Float32) -> Float32:
-    """A failed subject's objective word from its failed evaluation's l (lane w802): the overflow word where the
-    evaluation failed by the dosing queue (`pas_eval` puts it in l), NaN for every other cause, as before."""
-    return over32() if is_over32(l) else nan32()
+def pas_fail[X: Bool](l: Float32) -> Float32:
+    """A failed subject's objective word from its failed evaluation's l (lane w802). The X variant: the overflow
+    word where the evaluation failed by the dosing queue (`pas_eval` puts it in l), NaN for every other cause.
+    X False: NaN, the one store it was before the lane (its l is not read)."""
+    comptime if X:
+        return over32() if is_over32(l) else nan32()
+    else:
+        return nan32()
 
 
 @always_inline
-def pas_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int, es: Vec8, residuals: Bool, rf: NF,
-             ri: NI, r0: Int, r1: Int, rec: NF, dg: NF, ar: NlmeArena, mut lsum: CSum) -> Inner:
+def pas_eval[X: Bool](s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int, es: Vec8,
+                      residuals: Bool, rf: NF, ri: NI, r0: Int, r1: Int, rec: NF, dg: NF, ar: NlmeArena,
+                      mut lsum: CSum) -> Inner:
     """The subject stage's one pass of the gradient algebra over the records, by `mode` (EV_*): l, dl/deta and the
     matrix M at `eta` (nlme/subject.mojo `inner_eval`), l also as a compensated sum in `lsum`; or the per-record
     words of the population pass, of PRED, of IPRED and the residuals."""
@@ -288,7 +299,7 @@ def pas_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int,
                     dg[r * DG_STRIDE + DG_CWRES] = nan32()
         return res^
     var interaction = s.method == METHOD_FOCEI or s.method == METHOD_LAPLACE
-    var dose = HdDose[1](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, every, s.r_k, s.d_k)
+    var dose = HdDose[1, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, every)
     var fj = hconst[1](Float32(0.0))
     for r in range(r0, r1):
         var obs = _is_obs(ri, r)
@@ -358,11 +369,12 @@ def pas_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int,
             for j in range(s.q):
                 res.m[i * MQ + j] = ad(res.m[i * MQ + j], ml(w, ml(fj.w[1 + i], fj.w[1 + j])))
     if every or mode == EV_F0:
-        # lane w802: FOCE's population pass stores its predictions per record and returned ok whatever they were;
-        # a queue overflow there is this evaluation's failure, with its cause (one compare per such pass)
-        if mode == EV_F0 and dose.overflowed():
-            res.ok = False
-            res.l = over32()
+        comptime if X:
+            # lane w802, the X variant: FOCE's population pass stores its predictions per record and returned ok
+            # whatever they were; a queue overflow there is this evaluation's failure, with its cause
+            if mode == EV_F0 and dose.overflowed():
+                res.ok = False
+                res.l = over32()
         return res^
     var le = matvec5(par.lam, s.q, eta)
     var pr = dot5(eta, le, s.q)
@@ -374,9 +386,10 @@ def pas_eval(s: Spec[KS], par: SubjectParams[KS], eta: Vec8, mode: Int, k0: Int,
             res.m[i * MQ + j] = ad(res.m[i * MQ + j], par.lam[i * MQ + j])
     if not is_finite32(res.l):
         res.ok = False
-        # lane w802: the failed evaluation's l is its cause: the overflow word for the dosing queue, NaN otherwise
-        # (read only by `pas_fail`; a failed l was never compared)
-        res.l = over32() if dose.overflowed() else nan32()
+        comptime if X:
+            # lane w802, the X variant: the failed evaluation's l is its cause: the overflow word for the dosing
+            # queue, NaN otherwise (read only by `pas_fail`; a failed l was never compared)
+            res.l = over32() if dose.overflowed() else nan32()
     return res^
 
 
@@ -409,13 +422,13 @@ def _cwres_tail(s: Spec[KS], ri: NI, r0: Int, r1: Int, rec: NF, dg: NF):
 
 
 @always_inline
-def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta_in: NF,
+def pas_stage_subject[X: Bool](task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta_in: NF,
                       eta_out: NF, rec: NF, carry: NF, y_out: NF, dg: NF, st: NF, posthoc: Bool, residuals: Bool,
                       t: Int, ar: NlmeArena):
     """Stage 1 of subject t (module note), by `task`: the objective's subject stage (eta-hat to eta_out, the OFV to
     y_out, the carry words; for Laplace eta-hat alone: its own stages follow), the diagnostics (dg; the etas read
     and, after a posthoc search, written at eta_in) or the EBV variances (st)."""
-    var s = pas_spec(sp, fs)
+    var s = pas_spec[X](sp, fs)
     var par = subject_params(s, phi, cov + t * ncov)
     var r0 = Int(off[t])
     var r1 = Int(off[t + 1])
@@ -476,7 +489,6 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
     var m0 = mat5_zero()
     var polish_left = POLISH
     var merit = Float32(0.0)
-    var why = nan32()
     while ph != PH_DONE:  # driver-loop: over one subject's evaluations (bounded: 4 + POLISH + maxinner x 30)
         var em = smode
         var ee = trial
@@ -498,11 +510,11 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
         elif ph == PH_ONE:
             ee = eta
         var nl = CSum(Float32(0.0), Float32(0.0))
-        var nxt = pas_eval(s, par, ee, em, k0, es, residuals, rf, ri, r0, r1, rec, dg, ar, nl)
+        var nxt = pas_eval[X](s, par, ee, em, k0, es, residuals, rf, ri, r0, r1, rec, dg, ar, nl)
         if ph == PH_F0:
             if not nxt.ok:
                 if task == TASK_OBJ:
-                    y[0] = pas_fail(nxt.l)
+                    y[0] = pas_fail[X](nxt.l)
                 ph = PH_DONE
                 continue
             k0 += 7
@@ -512,7 +524,7 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
         if ph == PH_FO1:
             ph = PH_DONE
             if not nxt.ok:
-                y[0] = pas_fail(nxt.l)
+                y[0] = pas_fail[X](nxt.l)
                 continue
             var lm = nxt.m.copy()
             if not chol5(lm, s.q):
@@ -527,7 +539,7 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
         if ph == PH_FO2:
             ph = PH_DONE
             if not nxt.ok:
-                y[0] = pas_fail(nxt.l)
+                y[0] = pas_fail[X](nxt.l)
                 continue
             var lm = m0.copy()
             _ = chol5(lm, s.q)
@@ -600,9 +612,11 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
                 have = True
                 newton = True
             else:
-                # the start and the restart at 0 both failed: the subject has no objective; its cause is the
-                # restart's (lane w802, `pas_fail`)
-                why = nxt.l
+                comptime if X:
+                    # lane w802, the X variant: the start and the restart at 0 both failed, the subject has no
+                    # objective; its cause is the restart's (`pas_fail`), kept in `merit`, which nothing else reads
+                    # without an accepted evaluation (`have`)
+                    merit = nxt.l
                 fin = True
         else:
             if nxt.ok and nxt.l <= ad(cur.l, ml(Float32(1.0e-4), ml(tt, slope))):
@@ -668,7 +682,7 @@ def pas_stage_subject(task: Int, sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: N
         if laplace:
             continue
         if not have:
-            y[0] = pas_fail(why)
+            y[0] = pas_fail[X](merit)
             continue
         var lm = cur.m.copy()
         if not chol5(lm, s.q):
@@ -703,11 +717,11 @@ def _row8(m: Mat5, c: Int, q: Int) -> Vec8:
 
 
 @always_inline
-def pas_stage_pass(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta_p: NF, rec: NF,
+def pas_stage_pass[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, eta_p: NF, rec: NF,
                    carry: NF, rp: NF, g: Int, ar: NlmeArena):
     """Stage 2, unit g = t np + c ng + group: one pass of subject t along s = w_c (FO: c = q is eta*) and the three
     t of `group`, its sums into rp[PW g ..] (module note)."""
-    var s = pas_spec(sp, fs)
+    var s = pas_spec[X](sp, fs)
     var np = pas_np(s.method, s.q, s.k)
     if np == 0:
         return
@@ -757,7 +771,7 @@ def pas_stage_pass(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, nc
         return
     var interaction = s.method != METHOD_FOCE
     var foce = s.method == METHOD_FOCE
-    var dose = HdDose[4](s.model, ar, rf, ri, Int(off[t]), Int(off[t + 1]), s.alag_k, s.f_k, False, s.r_k, s.d_k)
+    var dose = HdDose[4, X](s.model, ar, rf, ri, Int(off[t]), Int(off[t + 1]), s.alag_k, s.f_k)
     var fj = hconst[4](Float32(0.0))
     var l = CSum(Float32(0.0), Float32(0.0))
     var acc = Array[Float32, PW](fill=Float32(0.0))
@@ -831,10 +845,10 @@ def pas_stage_pass(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, nc
 
 
 @always_inline
-def pas_stage_final(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carry: NF, rp: NF, y_out: NF, t: Int):
+def pas_stage_final[X: Bool](sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carry: NF, rp: NF, y_out: NF, t: Int):
     """Stage 3: dOFV_i / dphi of subject t into y_out[1 ..] from its passes (module note). A pass that could not
     be evaluated makes the subject's objective NaN (the line search rejects the point)."""
-    var s = pas_spec(sp, fs)
+    var s = pas_spec[X](sp, fs)
     var cw = carry + t * PCW
     if cw[C_OK] == Float32(0.0):
         return
@@ -936,12 +950,12 @@ def pas_stage_final(sp: NI, fs: NF, phi: NF, cov: NF, ncov: Int, eta_p: NF, carr
 
 
 @always_inline
-def pas_stage_simulate(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, seed: UInt64,
+def pas_stage_simulate[X: Bool](sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF, ncov: Int, seed: UInt64,
                        n_sub: Int, n_rec: Int, eta: NF, eta_more: NF, sim: NF, u: Int, su: Int, ar: NlmeArena):
     """The simulation over the value-only number: unit u = replicate n_sub + subject (replicate 0's etas to the
     accepted table, the others' to eta_more; its DV to sim[r n_rec ..]); `su`, the unit's stream index, is u
     (eta stream 2 su, residual stream 2 su + 1: no replicate depends on the launch shape or the replicate count)."""
-    var s = pas_spec(sp, fs)
+    var s = pas_spec[X](sp, fs)
     var rpl = u // n_sub
     var t = u % n_sub
     var par = subject_params(s, phi, cov + t * ncov)
@@ -961,7 +975,7 @@ def pas_stage_simulate(sp: NI, fs: NF, phi: NF, rf: NF, ri: NI, off: NI, cov: NF
     var r1 = Int(off[t + 1])
     var z8 = Vec8(0.0)
     var ok = pas_seed[0](s, par, et, False, 0, z8, z8, z8, z8, -1, -1, -1, ar.jw() + HdLayout.SEED, False, -1) and par.ok
-    var dose = HdDose[0](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, False, s.r_k, s.d_k)
+    var dose = HdDose[0, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
     var fj = hconst[0](Float32(0.0))
     for r in range(r0, r1):
         y_out[r] = nan32()
