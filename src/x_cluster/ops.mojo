@@ -577,6 +577,16 @@ trait ClusterOps(KmeansPlusPlusOps):
         (1 ..), numbered in SciPy's order."""
         ...
 
+    def tree_leaders(
+        mut self, children: Int, parent: Int, sizes: Int, start: Int, order: Int, numbers: Int, n: Int, nodes: Int,
+        clusters: Int,
+    ) raises -> Int:
+        """SciPy's `leaders` (lane w809) for the flat cluster numbers of the
+        int slot `numbers` (n): the count of leading nodes, and in the int
+        slots nodes and clusters (n) each one and its number, in the order of
+        SciPy's walk; `start` and `order` are `tree_order`'s."""
+        ...
+
     def tree_cut(mut self, parent: Int, rank: Int, low: Int, applied: Int, n: Int, cols: Int, labels: Int) raises:
         """SciPy's `cut_tree` (lane w780): int slot labels (cols x n), column
         c's row the clusters after the first applied[c] merges (int slot

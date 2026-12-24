@@ -3,8 +3,8 @@
 """THE TYPED ENTRY OF THE REST OF `cluster.hierarchy` (lane w804, 2026-12-23): the functions of
 scipy.cluster.hierarchy that read a linkage matrix and answer about it, and `fclusterdata`. Table
 mojolearn.hierarchy.trees.v1, routed by hierarchy/function_rows_hierarchy.mojo, beside hierarchy/linkage_fn_entry.mojo
-(whose bodies fclusterdata, maxdists, maxinconsts and maxRstat run on this library's column). The other operations are
-one walk over the merges on the host (hierarchy/tree_fn.mojo says why); a GPU library reports that in a notice.
+(whose bodies they run on this library's column) and hierarchy/row_steps.mojo. One operation, `dendrogram`, is a walk on
+the CPU in every library (hierarchy/tree_fn.mojo says why); a GPU library reports that in a notice.
 
   addresses  0 Z / X / T1 (float64; X float32), 1 R (float32) / T (int32) / T2 / Y, 2 labels (text), 3 the palette (text),
              4 name / above_threshold_color (text)
@@ -19,7 +19,7 @@ CARE: once per call: each array read once into host words, one body, its answer 
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.hostptr import read_f32
+from core.hostptr import read_f32, read_i32
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_mint
@@ -32,12 +32,12 @@ from x_cluster.device_ops import DeviceOps
 from x_cluster.bodies import link_squared
 from x_cluster.tree_bodies import TREE_WALK_MAX
 from hierarchy.linkage_fn import (
-    linkage_run, linkage_admit, fcluster_run, inconsistency_admit, observed_distances, condensed_count, leaves_list_run,
-    LinkageTree, LINKAGE_METRIC_EUCLIDEAN, _tree_slots,
+    linkage_run, linkage_admit, fcluster_run, inconsistency_admit, observed_distances, condensed_count, leaders_run,
+    sizes_and_leaves_run, LinkageTree, LINKAGE_METRIC_EUCLIDEAN, _tree_slots,
 )
+from hierarchy.row_steps import any_twice, isomorphic, monotonic
 from hierarchy.tree_fn import (
-    linkage_faults, inconsistency_faults, monotonic, isomorphic, merge_sizes, from_mlab, to_mlab, leaders_of,
-    dendrogram_of, COLOR_ABOVE,
+    linkage_faults, inconsistency_faults, from_mlab, to_mlab, led_twice, dendrogram_of, COLOR_ABOVE,
 )
 
 comptime TREE_FN_ABI = "mojolearn.hierarchy.trees.v1"
@@ -61,7 +61,7 @@ comptime TREE_FN_ADDRESSES = 5
 comptime TREE_FN_INTS = 32
 comptime TREE_FN_FLOATS = 1
 #: The operation list a later tool reads (code, public name, the body it runs).
-comptime TREE_FN_OPERATIONS = "0 fclusterdata linkage_run;1 leaders leaders_of;2 maxdists tree_walk;3 maxinconsts tree_walk;4 maxRstat tree_walk;5 is_valid_linkage linkage_faults;6 is_valid_im inconsistency_faults;7 is_monotonic monotonic;8 is_isomorphic isomorphic;9 correspond condensed_count;10 num_obs_linkage linkage_admit;11 from_mlab_linkage from_mlab;12 to_mlab_linkage to_mlab;13 to_tree merge_sizes;14 dendrogram dendrogram_of"
+comptime TREE_FN_OPERATIONS = "0 fclusterdata linkage_run;1 leaders leaders_run;2 maxdists tree_walk;3 maxinconsts tree_walk;4 maxRstat tree_walk;5 is_valid_linkage linkage_faults;6 is_valid_im inconsistency_faults;7 is_monotonic monotonic;8 is_isomorphic isomorphic;9 correspond condensed_count;10 num_obs_linkage linkage_admit;11 from_mlab_linkage from_mlab;12 to_mlab_linkage to_mlab;13 to_tree sizes_and_leaves_run;14 dendrogram dendrogram_of"
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -197,7 +197,7 @@ def _valid(operation: Int, a: _IntP, q: _IntP, mut fields: List[ResultArray], mu
     _structure_answer(String("valid"), faults^, q[15] != 0, q[16] != 0, fields, notices)
 
 
-def _mlab(a: _IntP, q: _IntP, mut fields: List[ResultArray]) raises:
+def _mlab[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, mut fields: List[ResultArray]) raises:
     """from_mlab_linkage: an empty array comes back as it is."""
     var rank = q[6]
     if rank == 1 and q[7] == 0:
@@ -211,7 +211,7 @@ def _mlab(a: _IntP, q: _IntP, mut fields: List[ResultArray]) raises:
     if q[8] < 3:
         raise Error("ValueError: mojolearn from_mlab_linkage: Z has " + String(q[8])
                     + " columns; MATLAB's form has three (two clusters and their distance)")
-    fields.append(result_words(String("Z"), from_mlab(fn_numbers(a[0], q[7] * q[8]), q[7], q[8]), 2, q[8] + 1))
+    fields.append(result_words(String("Z"), from_mlab(ops, fn_numbers(a[0], q[7] * q[8]), q[7], q[8]), 2, q[8] + 1))
 
 
 def _to_tree[O: ClusterOps](
@@ -219,7 +219,8 @@ def _to_tree[O: ClusterOps](
 ) raises:
     """to_tree's nodes 0 .. 2n - 2 (n leaves, then one per merge; the last is the root) as four columns."""
     var n = m + 1
-    var size = merge_sizes(z, m, 4)
+    var size = List[Int32]()
+    var leaves = sizes_and_leaves_run(ops, tree, size)
     var left = List[Int32](length=2 * n - 1, fill=Int32(-1))
     var right = List[Int32](length=2 * n - 1, fill=Int32(-1))
     var dist = List[Float64](length=2 * n - 1, fill=0.0)
@@ -236,7 +237,7 @@ def _to_tree[O: ClusterOps](
     fields.append(result_words(String("right"), right))
     fields.append(result_words(String("dist"), dist))
     fields.append(result_words(String("count"), count))
-    fields.append(result_words(String("pre_order"), leaves_list_run(ops, tree)))
+    fields.append(result_words(String("pre_order"), leaves))
 
 
 def _dendrogram(a: _IntP, q: _IntP, t: Float64, z: List[Float64], m: Int, mut fields: List[ResultArray]) raises:
@@ -283,21 +284,6 @@ def _dendrogram(a: _IntP, q: _IntP, t: Float64, z: List[Float64], m: Int, mut fi
     fields.append(field_text(String("leaves_color_list"), leaf_colors))
 
 
-def _host_name(operation: Int) -> String:
-    """The public name of an operation that is a walk on the host ("": the column's own work, or no work on the data)."""
-    if operation == TREE_FN_LEADERS:
-        return String("leaders")
-    if operation == TREE_FN_ISOMORPHIC:
-        return String("is_isomorphic")
-    if operation == TREE_FN_TO_TREE:
-        return String("to_tree")
-    if operation == TREE_FN_DENDROGRAM:
-        return String("dendrogram")
-    if operation == TREE_FN_FROM_MLAB:
-        return String("from_mlab_linkage")
-    return String("")
-
-
 def _run[O: ClusterOps](
     mut ops: O, operation: Int, a: _IntP, q: _IntP, t: Float64, mut fields: List[ResultArray], mut notices: List[String]
 ) raises:
@@ -309,7 +295,7 @@ def _run[O: ClusterOps](
         _valid(operation, a, q, fields, notices)
         return
     if operation == TREE_FN_FROM_MLAB:
-        _mlab(a, q, fields)
+        _mlab(ops, a, q, fields)
         return
     if operation == TREE_FN_ISOMORPHIC:
         if q[0] != q[2]:
@@ -326,11 +312,10 @@ def _run[O: ClusterOps](
     elif operation == TREE_FN_LEADERS:
         if q[2] != m + 1:
             raise Error("ValueError: Mismatch: len(T)!=Z.shape[0] + 1.")
-        var labels = List[Int32](capacity=m + 1)
-        var given = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[1])
-        for i in range(m + 1):  # small-loop(one word per observation, once per call)
-            labels.append(given[i])
-        var found = leaders_of(z, m, labels)
+        var found = leaders_run(ops, tree, read_i32(a[1], m + 1))
+        if any_twice(found.clusters):  # a number led twice is no flat cluster of this tree
+            raise Error("ValueError: T is not a valid assignment vector. Error found when examining linkage node "
+                        + String(led_twice(found.nodes, found.clusters)) + " (< 2n-1).")
         fields.append(result_words(String("L"), found.nodes))
         fields.append(result_words(String("M"), found.clusters))
     elif operation == TREE_FN_MONOTONIC:
@@ -369,10 +354,9 @@ def hierarchy_tree_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: In
             _run(ops, operation, a, q, t, fields, notices)
             _ = ops^
         comptime if HOST_RAN_REPORTS:
-            var name = _host_name(operation)
-            if name.byte_length() > 0:
-                notices.append(host_ran_text("cluster.hierarchy." + name, "the walk over the merges",
-                                             "each merge follows the merges below it"))
+            if operation == TREE_FN_DENDROGRAM:
+                notices.append(host_ran_text("cluster.hierarchy.dendrogram", "the walk over the merges",
+                                             "a link's place and colour follow the links drawn before it"))
         if len(notices) > 0:
             result_notices_append(fields, notices, List[Int](length=len(notices), fill=1))
         _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)

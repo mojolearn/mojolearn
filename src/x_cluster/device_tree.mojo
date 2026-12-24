@@ -15,6 +15,7 @@ from x_cluster.bodies import FPtr, IPtr
 from x_cluster.tree_bodies import (
     tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell, tree_flat_key_cell, tree_flat_label_cell,
     tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell, olo_end_cell, olo_trace,
+    tree_change_cell, tree_leader_key_cell, tree_leader_cell,
 )
 
 
@@ -166,6 +167,34 @@ def tree_flat_label_kernel(keys: IPtr, rank: IPtr, n: Int32, labels: IPtr):
     var t = _tid()
     if t < Int(n):
         tree_flat_label_cell(t, keys, rank, labels)
+
+
+# ---- leaders (lane w809): one thread per leaf or node
+
+
+def tree_change_kernel(order: IPtr, numbers: IPtr, n: Int32, changes: IPtr):
+    """Place t's change of number (`tree_change_cell`)."""
+    var t = _tid()
+    if t < Int(n):
+        tree_change_cell(t, order, numbers, changes)
+
+
+def tree_leader_key_kernel(
+    ch: IPtr, par: IPtr, sizes: IPtr, start: IPtr, ext: IPtr, changed: IPtr, n: Int32, keys: IPtr, flags: IPtr,
+):
+    """Node t's place among the leaders (`tree_leader_key_cell`)."""
+    var t = _tid()
+    if t < 2 * Int(n) - 1:
+        tree_leader_key_cell(t, Int(n), ch, par, sizes, start, ext, changed, keys, flags)
+
+
+def tree_leader_kernel(
+    start: IPtr, order: IPtr, numbers: IPtr, keys: IPtr, rank: IPtr, n: Int32, nodes: IPtr, clusters: IPtr,
+):
+    """Node t written when it leads (`tree_leader_cell`)."""
+    var t = _tid()
+    if t < 2 * Int(n) - 1:
+        tree_leader_cell(t, Int(n), start, order, numbers, keys, rank, nodes, clusters)
 
 
 # ---- cut_tree and optimal_leaf_ordering (lane w780): one thread per cell

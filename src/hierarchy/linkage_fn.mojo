@@ -395,13 +395,55 @@ def fcluster_run[O: ClusterOps](
 
 def leaves_list_run[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> List[Int32]:
     """SciPy's `leaves_list(Z)`: the observations as the tree orders them left to right."""
+    var s = _tree_slots(ops, tree)
+    return _leaves_of(ops, s, tree.n)
+
+
+def _leaves_of[O: ClusterOps](mut ops: O, s: _TreeSlots, n: Int) raises -> List[Int32]:
+    var pos = ops.zeros_i(n)
+    var start = ops.zeros_i(n - 1)
+    var order = ops.zeros_i(n)
+    ops.tree_order(s.children, s.parent, s.sizes, n, pos, start, order)
+    return ops.get_i(order, n)
+
+
+def merge_sizes_run[O: ClusterOps](mut ops: O, tree: LinkageTree) raises -> List[Int32]:
+    """The number of leaves below each merge."""
+    var s = _tree_slots(ops, tree)
+    return ops.get_i(s.sizes, tree.n - 1)
+
+
+def sizes_and_leaves_run[O: ClusterOps](mut ops: O, tree: LinkageTree, mut sizes: List[Int32]) raises -> List[Int32]:
+    """`leaves_list_run`, and `merge_sizes_run`'s answer in `sizes`, of one tree on the column."""
+    var s = _tree_slots(ops, tree)
+    sizes = ops.get_i(s.sizes, tree.n - 1)
+    return _leaves_of(ops, s, tree.n)
+
+
+struct Leaders(Movable):
+    """SciPy's `leaders`: the root node of each flat cluster and the cluster's number."""
+    var nodes: List[Int32]
+    var clusters: List[Int32]
+
+    def __init__(out self, var nodes: List[Int32], var clusters: List[Int32]):
+        self.nodes = nodes^
+        self.clusters = clusters^
+
+
+def leaders_run[O: ClusterOps](mut ops: O, tree: LinkageTree, numbers: List[Int32]) raises -> Leaders:
+    """SciPy's `leaders(Z, T)`: the nodes whose leaves carry one number of T and whose parent's do not, a merge's after
+    those below it, its left child first (x_cluster/tree_bodies.mojo `tree_leader_key_cell`)."""
     var n = tree.n
     var s = _tree_slots(ops, tree)
     var pos = ops.zeros_i(n)
     var start = ops.zeros_i(n - 1)
     var order = ops.zeros_i(n)
     ops.tree_order(s.children, s.parent, s.sizes, n, pos, start, order)
-    return ops.get_i(order, n)
+    var given = ops.put_i(numbers)
+    var nodes = ops.zeros_i(n)
+    var clusters = ops.zeros_i(n)
+    var count = ops.tree_leaders(s.children, s.parent, s.sizes, start, order, given, n, nodes, clusters)
+    return Leaders(ops.get_i(nodes, count), ops.get_i(clusters, count))
 
 
 # ---------------------------------------------------------------- optimal_leaf_ordering, cut_tree (lane w780)

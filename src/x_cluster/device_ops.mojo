@@ -135,6 +135,9 @@ from x_cluster.device_tree import (
     tree_tour_kernel,
     tree_flat_key_kernel,
     tree_flat_label_kernel,
+    tree_change_kernel,
+    tree_leader_key_kernel,
+    tree_leader_kernel,
     tree_cut_key_kernel,
     tree_cut_label_kernel,
     olo_reach_kernel,
@@ -3293,6 +3296,38 @@ struct DeviceOps(ClusterOps):
             )
         var c = self._int1(sc[1])
         self._ph1("tree_flat")
+        return c
+
+    def tree_leaders(
+        mut self, children: Int, parent: Int, sizes: Int, start: Int, order: Int, numbers: Int, n: Int, nodes: Int,
+        clusters: Int,
+    ) raises -> Int:
+        self._ph0()
+        var m = n - 1
+        var ent = self.zeros_i(m)
+        var ext = self.zeros_i(m)
+        var keys = self.zeros_i(2 * n - 1)
+        var flags = self.zeros_i(4 * m)
+        var changes = self.zeros_i(n + 1)
+        self.ctx.enqueue_function[tree_tour_kernel](
+            self._ip(children), self._ip(parent), self._ip(sizes), Int32(n), Int32(m), self._ip(ent), self._ip(ext),
+            grid_dim=pgrid(m), block_dim=PTPB,
+        )
+        self.ctx.enqueue_function[tree_change_kernel](
+            self._ip(order), self._ip(numbers), Int32(n), self._ip(changes), grid_dim=pgrid(n), block_dim=PTPB,
+        )
+        var changed = self._scan(self._ip(changes), n + 1)
+        self.ctx.enqueue_function[tree_leader_key_kernel](
+            self._ip(children), self._ip(parent), self._ip(sizes), self._ip(start), self._ip(ext), self._ip(changed[0]),
+            Int32(n), self._ip(keys), self._ip(flags), grid_dim=pgrid(2 * n - 1), block_dim=PTPB,
+        )
+        var rank = self._scan(self._ip(flags), 4 * m)
+        self.ctx.enqueue_function[tree_leader_kernel](
+            self._ip(start), self._ip(order), self._ip(numbers), self._ip(keys), self._ip(rank[0]), Int32(n),
+            self._ip(nodes), self._ip(clusters), grid_dim=pgrid(2 * n - 1), block_dim=PTPB,
+        )
+        var c = self._int1(rank[1])
+        self._ph1("tree_leaders")
         return c
 
     def vq_means(mut self, sums: Int, k: Int, d: Int, codes: Int) raises:

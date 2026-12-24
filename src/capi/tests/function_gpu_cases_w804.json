@@ -1,8 +1,8 @@
 {
   "source": "lane w804 (2026-12-23; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; the form of capi/tests/function_gpu_cases_w780.json): what of cluster.hierarchy's functions over a given linkage matrix is a walk on the CPU of a GPU library. The case expects an answer worked by hand and the notice of core/host_ran.mojo. A CPU library skips it.",
   "cases": [
-    {"function": "cluster.hierarchy.to_tree", "column": "gpu", "fixture": "worked by hand: two observations and their merge",
+    {"function": "cluster.hierarchy.dendrogram", "column": "gpu", "fixture": "worked by hand: two leaves at 5 and 15, their link at 1",
      "values": [], "arrays": [{"key": "Z", "dtype": "F64", "rows": 1, "cols": 4, "data": [0.0, 1.0, 1.0, 2.0]}],
-     "expect": [{"name": "left", "values": [-1, -1, 0], "tolerance": 0}, {"name": "notices", "contains": "mojolearn cluster.hierarchy.to_tree: the walk over the merges ran on the CPU for this GPU request"}], "refusal": null}
+     "expect": [{"name": "icoord", "values": [5, 5, 15, 15], "tolerance": 0}, {"name": "notices", "contains": "mojolearn cluster.hierarchy.dendrogram: the walk over the merges ran on the CPU for this GPU request"}], "refusal": null}
   ]
 }
