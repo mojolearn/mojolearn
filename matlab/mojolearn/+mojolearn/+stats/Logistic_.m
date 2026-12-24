@@ -1,6 +1,6 @@
-function o = Logistic(varargin)
-%LOGISTIC  The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution.
-%   s = mojolearn.stats.Logistic(device, Name, Value, ...)
+function o = Logistic_(varargin)
+%LOGISTIC_  The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Its core name is `stats.Logistic`.
+%   s = mojolearn.stats.Logistic_(device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.pdf(x, method)
 %   s.logpdf(x, method)

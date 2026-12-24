@@ -258,6 +258,31 @@ def def_name(name, what):
     return name_rule.ident(LANG, name, DEF_KINDS.get(what, "function"))
 
 
+_OBJECT_NAMES = {}
+
+
+def object_names_set(functions):
+    """An object's Lean type name where a namespace of its own namespace has the same name (stats.Uniform beside the
+    namespace Mojolearn.Stats.Uniform of the module stats.uniform): the name with "_" after it, the one escape
+    (`taken_name`); every other object keeps `ident` of its name. Set once per render and per identifiers walk."""
+    spaces = set()
+    for f in functions:
+        parts = [x for x in (f.get("lean_namespace") or "").split(".") if x]
+        for k in range(len(parts)):
+            spaces.add((".".join(parts[:k]), parts[k]))
+    _OBJECT_NAMES.clear()
+    for o in plan.objects(functions):
+        space = o["kind"]["methods"][0]["function"]["lean_namespace"] or ""
+        name = ident(o["name"])
+        if (space, name) in spaces:
+            _OBJECT_NAMES[o["name"]] = taken_name(name, {name})
+
+
+def object_ident(name):
+    """`ident` of an object's name, or its escaped name (`object_names_set`)."""
+    return _OBJECT_NAMES.get(name, ident(name))
+
+
 def taken_name(lname, taken):
     """Lane w660 (method parity): THE LEAN NAME OF A METHOD OR ATTRIBUTE WHOSE NAME IS TAKEN in its class's namespace
     (a generated helper or the structure's field: ESTIMATOR_RESERVED, `model`, `loadState`; a protocol's name; an
@@ -1790,6 +1815,7 @@ def objects_text(functions, parts):
     part, for it answers the object. "" when the schema has no object."""
     rows = plan.objects(functions)
     slots = {f["path"]: k for k, f in enumerate(functions)}  # (`function_parts`' numbers)
+    object_names_set(functions)
     if not rows:
         return ""
     out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
@@ -1897,7 +1923,7 @@ def objects_text(functions, parts):
             current = ns
             # (every structure of a namespace before the defs: a method may answer a class whose row comes later)
             behind_structures = len(out)
-        cls, made, shapes = ident(o["name"]), ident(o["makes"]), kinds(o)
+        cls, made, shapes = object_ident(o["name"]), object_ident(o["makes"]), kinds(o)
         numbers = {k for k, number in o["keeps"] if number}
         # (an array that some method's answer does not have, a derivative's data, may lack in the structure)
         lacking = {n for n in {n for m in o["kind"]["methods"] for n in m["drops"]} if shapes.get(n) == ("array", "required")}
@@ -1974,7 +2000,7 @@ def objects_text(functions, parts):
             out += [doc("`%s` (Python's `%s`) with what the object holds%s." % (
                         f["lean_name"], f["path"], ": the changed object" if m["in_place"] else "")),
                     "def %s.%s (%s : %s)%s : IO %s :=%s" % (cls, name, me, cls, "".join(own),
-                                                            ident(m["answers"]) if m["answers"] else "Value",
+                                                            object_ident(m["answers"]) if m["answers"] else "Value",
                                                             " do" if m["answers"] or any("←" in v for v in given.values())
                                                             else "")]
             if not m["answers"]:
@@ -2004,7 +2030,7 @@ def objects_text(functions, parts):
         out += ["namespace %s" % spaces[1], "",
                 doc("Python's `%s.%s` of this distribution: the object with its parameters, shift and scale." % (
                     o["module"], o["name"])),
-                "def Frozen.law (d : Frozen) : IO _root_.%s.%s :=" % (spaces[0], ident(o["makes"])),
+                "def Frozen.law (d : Frozen) : IO _root_.%s.%s :=" % (spaces[0], object_ident(o["makes"])),
                 "  _root_.%s.%s %s (kwargs := d.kwargs)" % (spaces[0], o["fit"]["lean_name"], " ".join(given)), "",
                 "end %s" % spaces[1], ""]
     return "\n".join(out)
@@ -2271,17 +2297,18 @@ def identifiers(plans):
         for f in fs:
             yield "namespace:%s.Frozen" % fns, "method", f["path"], f["lean_name"]
     # lane w779: each object that holds a fit, its fields and methods (`objects_text`)
+    object_names_set(functions)
     for o in plan.objects(functions):
         if o["same_name"]:
             continue
         space = o["kind"]["methods"][0]["function"]["lean_namespace"]
         fns = "Mojolearn" + ("." + space if space else "")
-        yield "namespace:" + fns, "type", "%s.%s" % (o["module"], o["name"]), ident(o["name"])
+        yield "namespace:" + fns, "type", "%s.%s" % (o["module"], o["name"]), object_ident(o["name"])
         if o["makes"] == o["name"]:
             for name in dict.fromkeys(list(o["holds"]) + [k for k, _ in o["keeps"]]):
-                yield "structure:%s.%s" % (fns, ident(o["name"])), "field", name, ident(camel(name))
+                yield "structure:%s.%s" % (fns, object_ident(o["name"])), "field", name, ident(camel(name))
             for m in o["kind"]["methods"]:
-                yield "namespace:%s.%s" % (fns, ident(o["name"])), "method", m["name"], (
+                yield "namespace:%s.%s" % (fns, object_ident(o["name"])), "method", m["name"], (
                     "call" if m["name"] == "__call__" else ident(camel(m["name"])))
     # the constants (constants_text's offer: a refused one is not written)
     taken = {}

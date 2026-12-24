@@ -1382,6 +1382,9 @@ def object_names(functions):
             out.append((o, o["fit"]["matlab_name"]))
             continue
         taken = {f["matlab_name"].lower() for f in functions if f["module"] == o["module"]}
+        # (stats.Uniform beside the package folder +uniform of stats.uniform: a folder is a name of its folder too)
+        below = o["module"] + "."
+        taken |= {f["module"][len(below):].split(".")[0].lower() for f in functions if f["module"].startswith(below)}
         name = identifier(o["name"], "function")
         while name.lower() in taken:
             name += "_"

@@ -1992,7 +1992,7 @@ def covarianceFromPrecision (precision : NDArray) (covariance : Option NDArray :
   return { device := device, parts := ← Held.array "stats.covariance_from_precision" "parts" answer }
 
 /-- The uniform distribution from a to b, scipy.stats.Uniform(a=, b=), used as any UnivariateDistribution. Python's `stats.Uniform`. -/
-def Uniform.new (a : NDArray) (b : NDArray) (device : Arg := .unset) : IO UnivariateDistribution := do
+def Uniform_.new (a : NDArray) (b : NDArray) (device : Arg := .unset) : IO UnivariateDistribution := do
   let answer ← _root_.Mojolearn.Stats.uniformDistribution (a := a) (b := b) (device := device)
   return { device := device, law := ← Held.array "stats.Uniform" "law" answer }
 
@@ -2002,7 +2002,7 @@ def covarianceFromCholesky (cholesky : NDArray) (device : Arg := .unset) (kwargs
   return { device := device, parts := ← Held.array "stats.covariance_from_cholesky" "parts" answer }
 
 /-- The standard logistic distribution, scipy.stats.Logistic(), used as any UnivariateDistribution. Python's `stats.Logistic`. -/
-def Logistic.new (device : Arg := .unset) : IO UnivariateDistribution := do
+def Logistic_.new (device : Arg := .unset) : IO UnivariateDistribution := do
   let answer ← _root_.Mojolearn.Stats.logisticDistribution (device := device)
   return { device := device, law := ← Held.array "stats.Logistic" "law" answer }
 

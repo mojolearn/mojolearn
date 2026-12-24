@@ -1,6 +1,6 @@
-function o = Uniform(varargin)
-%UNIFORM  The uniform distribution from a to b, scipy.stats.Uniform(a=, b=), used as any UnivariateDistribution.
-%   s = mojolearn.stats.Uniform(a, b, device, Name, Value, ...)
+function o = Uniform_(varargin)
+%UNIFORM_  The uniform distribution from a to b, scipy.stats.Uniform(a=, b=), used as any UnivariateDistribution. Its core name is `stats.Uniform`.
+%   s = mojolearn.stats.Uniform_(a, b, device, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   s.pdf(x, method)
 %   s.logpdf(x, method)
