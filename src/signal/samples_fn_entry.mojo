@@ -32,6 +32,7 @@ from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.tails64 import log1p64
 from image.host.ndi_host import ndi_rank_host64, ndi_run_host
 from image.ndi_admit import NDI_MAX_ELEMENTS
 from image.ndi_body import ndi_rank_few
@@ -675,7 +676,9 @@ def _chirp_run[WORDS: Int, DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P, dst:
         else:
             _waveform[SA_CHIRP_QUADRATIC_END, WORDS, DEVICE](x, none, c, dst)
     elif method == 2:
-        c[4] = t1 / log64(f1 / f0)
+        # (log1p where the two frequencies are near: the quotient's last place was the rate's fourth digit at f1 = f0 (1 + 1e-12))
+        var gain = (f1 - f0) / f0
+        c[4] = t1 / (log1p64(gain) if gain > -0.5 and gain < 1.0 else log64(f1 / f0))
         _waveform[SA_CHIRP_LOGARITHMIC, WORDS, DEVICE](x, none, c, dst)
     else:
         c[4] = -m64(f1, t1) / (f0 - f1)

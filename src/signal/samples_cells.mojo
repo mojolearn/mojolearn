@@ -18,11 +18,12 @@ says what they hold. A cell answers a pair of words: a complex number, or a numb
 
 Nothing here allocates, launches or keeps state."""
 from std.memory import bitcast
-from core.d64_math import D64_PI, dcospi, dpow, dsinpi
+from core.d64_math import D64_PI, dcospi, dsinpi
 from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, dexp, dfloor, dfma, dfrom_int, dge, dgt,
     dle, dlog, dlt, dmul, dneg, dsub,
 )
+from core.special_d64 import sd_expm1, sd_log1p_core
 from core.special_elem_d64 import sx_sincos
 from signal.design_words import CW, DW, cw_abs, cw_add, cw_div, cw_get, cw_mul, cw_scale, cw_sub
 
@@ -314,15 +315,17 @@ def sample_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
             cycles = dadd(dmul(f0, t), ddiv(dmul(rate, dmul(dmul(t, t), t)), _THREE))
         elif OP == SA_CHIRP_QUADRATIC_END:
             var t1 = c.unsafe_load(2)
-            var left = dsub(t1, t)
-            var cubes = dsub(dmul(dmul(left, left), left), dmul(dmul(t1, t1), t1))
+            # (t1 - t)^3 - t1^3 = -t (3 t1 (t1 - t) + t^2)
+            var cubes = dneg(dmul(t, dadd(dmul(_THREE, dmul(t1, dsub(t1, t))), dmul(t, t))))
             cycles = dadd(dmul(c.unsafe_load(3), t), ddiv(dmul(rate, cubes), _THREE))
         elif OP == SA_CHIRP_LOGARITHMIC:
-            # rate: t1 / log(f1 / f0)
-            var grown = dpow(ddiv(c.unsafe_load(3), f0), ddiv(t, c.unsafe_load(2)))
-            cycles = dmul(dmul(rate, f0), dsub(grown, D64_ONE))
+            # rate: t1 / log(f1 / f0), so (f1 / f0)^(t / t1) - 1 is expm1(t / rate): nothing cancels at f1 beside f0
+            cycles = dmul(dmul(rate, f0), sd_expm1(ddiv(t, rate)))
         else:
             comptime assert OP == SA_CHIRP_HYPERBOLIC, "signal/samples_cells.mojo: unknown operation"
             # rate: the time at which the frequency is infinite
-            cycles = dmul(dneg(dmul(rate, f0)), dlog(dabs(dsub(D64_ONE, ddiv(t, rate)))))
+            var part = ddiv(t, rate)
+            var level = (sd_log1p_core(dneg(part)) if dlt(dabs(part), D64_HALF)
+                         else dlog(dabs(dsub(D64_ONE, part))))
+            cycles = dmul(dneg(dmul(rate, f0)), level)
         return _turned(cycles, c.unsafe_load(0))
