@@ -1737,9 +1737,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `hilbert2`, `envelope`, `decimate`, `resample`, `czt`, `zoom_fft`, `unit_impulse`, `max_len_seq`; and, on a system
   given as `(num, den)`, `(zeros, poles, gain)` or `(A, B, C, D)`, `lsim`, `impulse`, `step`, `dlsim`, `dimpulse`,
   `dstep`, `freqresp`, `bode`, `cont2discrete`. What goes over a signal's samples runs on the call's device, the same
-  bits on every one. The transforms answer in float32; the peaks, the systems and the windows in float64. A simulated
-  system has at most 64 states and `deconvolve`'s divisor at most 65 terms; `argrelextrema` takes its comparison by
-  name.
+  bits on every one. The transforms answer in float32; the peaks, the systems and the windows in float64. A system
+  has any number of states, and the frequency response of `(A, B, C, D)` is solved at each frequency, not taken from the
+  transfer function's coefficients; `argrelextrema` takes its comparison by name.
 - **`signal` follows SciPy 1.18.** Window names may end in `'_periodic'` or `'_symmetric'` (`'hann_periodic'`),
   which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
   `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and

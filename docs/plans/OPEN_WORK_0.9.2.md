@@ -602,8 +602,8 @@ scipy.signal and scipy.fft (lane w752, 2026-12-23; written, NOT compiled or run)
 not reached (`signal_more.json`, `signal_window_functions.json`, `decimate` and `coherence` in `signal.json`).
 Narrower than SciPy in what is written: the coefficients of the filter forms (`tf2zpk`, `tf2ss`, `normalize`) are real
 (`freqz`, `freqs`, `group_delay`, `residue` take complex ones), the 2-D convolutions and the smoothers take real
-arrays, `gausspulse` takes no `t='cutoff'`, `sawtooth`'s width and `square`'s duty are one number, a simulated system
-has at most 64 states and `deconvolve`'s divisor at most 65 terms (`more_cells.mojo` LTI_MAX_STATES: a cell's frame),
+arrays, `gausspulse` takes no `t='cutoff'`, `sawtooth`'s width and `square`'s duty are one number (a simulated system's
+bound of 64 states and `deconvolve`'s of 65 terms were removed by lane w838),
 `decimate` takes no system object as `ftype`, `resample` no function as `window`, `argrelextrema` takes its comparison by
 name (lane w762: `max_len_seq` answers int8, as SciPy). On the host for a GPU request, each said in a notice or in its doc:
 `find_peaks`' distance rule (one peak after another, a notice) and the closed-form filter designs (a filter's own few
