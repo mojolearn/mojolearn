@@ -26,6 +26,7 @@ from spectral.krylov_cells import (
 from spectral.krylov_small import krylov_eigen, krylov_schur
 from spectral.spmv_order import IDN_SPMV_LANES
 from x_decomp.cells import F32Ptr, I32Ptr
+from x_decomp.device import DevExec
 from x_decomp.lanczos_step import lz_break_word
 
 
@@ -251,6 +252,30 @@ struct KrylovDeviceOps(KrylovOps):
 
     def eigen(mut self, n: Int, t: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises:
         krylov_eigen[True](n, t, w, v)
+
+    def symmetric(mut self, n: Int, a: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises -> Bool:
+        # the solve of linalg.eigh and PCA (x_decomp/device.mojo `eigh_into`), as spectral/impl/sparse/solver/detail/
+        # lobpcg_device.mojo asks it for SpectralEmbedding's Rayleigh-Ritz problems
+        var da = self.ctx.enqueue_create_buffer[DType.float32](n * n)
+        var dw = self.ctx.enqueue_create_buffer[DType.float32](n)
+        var dv = self.ctx.enqueue_create_buffer[DType.float32](n * n)
+        self.ctx.enqueue_copy(dst_buf=da, src_ptr=a.unsafe_ptr())
+        try:
+            var tail = DevExec.eigh_into(self.ctx, da, dw, dv, n)
+            self.ctx.enqueue_copy(dst_ptr=w.unsafe_ptr(), src_buf=dw)
+            self.ctx.enqueue_copy(dst_ptr=v.unsafe_ptr(), src_buf=dv)
+            self.ctx.synchronize()
+            _ = tail^  # read by the queue the wait ended, as the buffers below
+        except error:
+            self.ctx.synchronize()
+            if String(error).find("did not converge") < 0:
+                raise error^
+            return False
+        _ = da^
+        _ = dw^
+        _ = dv^
+        _ = len(a)
+        return True
 
     def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:
         var slices = (n + KRY_PEAK_BLOCK - 1) // KRY_PEAK_BLOCK

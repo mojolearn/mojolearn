@@ -28,7 +28,8 @@ and does the rest on a handful of words (spectral/small_sym.mojo says why it is 
 test, the "best so far" and restart bookkeeping, the active mask (soft locking: a column whose residual passed tol is
 left out of W and P from then on), the Cholesky factors that B-orthonormalize the active W and P (applied to the Gram
 matrices, which is the same algebra as applying them to the vectors), the Rayleigh-Ritz problem on span[X, W, P] by the
-generalized symmetric eigensolver, and the coefficients of the next X and P in S, which go back in one upload. The
+generalized symmetric eigensolver (its symmetric solve runs on the ops' column, `KrylovOps.symmetric`: on a device one
+more wait), and the coefficients of the next X and P in S, which go back in one upload. The
 device then forms [X'; P'] = C S, A and B of them by the same C, and the next residuals.
   (On NVIDIA the matrix product's own entry waits for a sum over many elements, gemm/checks/gemm_identical.mojo
   DEVIATION 2595, as it does for every solver of spectral/krylov.mojo.)
@@ -354,9 +355,10 @@ def _assemble(mut g: List[Float32], d: Int, k: Int, c: Int, average: Bool):
                 g[j * d + i] = g[i * d + j]
 
 
-def _ritz(st: _Block, pack: List[Float32], use_p: Bool, forced: Bool, mut restart: Bool, mut coef: List[Float32],
-          mut values: List[Float32], mut why: String) raises -> Int:
-    """The host's part of one iteration (module note) from the two Gram matrices in `pack`: the B-orthonormalization of
+def _ritz[O: KrylovOps](mut ops: O, st: _Block, pack: List[Float32], use_p: Bool, forced: Bool, mut restart: Bool,
+                        mut coef: List[Float32], mut values: List[Float32], mut why: String) raises -> Int:
+    """The host's part of one iteration (module note; its symmetric eigenproblem is solved on `ops`' column) from the two
+    Gram matrices in `pack`: the B-orthonormalization of
     the active W and P by Cholesky with SciPy's fallbacks (a P that fails restarts without it; a W that fails ends the
     iteration), the Rayleigh-Ritz problem (which restarts without P when it fails with it), the k wanted Ritz values and
     the coefficients of the next X and P in the rows of S."""
@@ -400,7 +402,7 @@ def _ritz(st: _Block, pack: List[Float32], use_p: Bool, forced: Bool, mut restar
         _assemble(b, d, k, c, False)
         var w = List[Float32]()
         var v = List[Float32]()
-        var status = ss_generalized(a, b, d, w, v)
+        var status = ss_generalized(ops, a, b, d, w, v)
         if status != SS_OK:
             if status == SS_NO_CONVERGENCE:
                 why = String("the symmetric eigensolver did not converge")
@@ -486,7 +488,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     ss_from_lower(gram_a, k)
     var w0 = List[Float32]()
     var v0 = List[Float32]()
-    if ss_eigh(gram_a, k, w0, v0) != SS_OK:
+    if ss_eigh(ops, gram_a, k, w0, v0) != SS_OK:
         raise Error("ValueError: mojolearn.sparse.linalg.lobpcg: X^T A X of the initial approximations is not finite "
             + "in float32, or its eigensolver did not converge; scale A, or pass X in a smaller range")
     var values = List[Float32](length=k, fill=Float32(0.0))
@@ -534,7 +536,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
         if left == 0:
             ended = True
             break
-        var status = _ritz(st, pack, it > 0, forced, restart, coef, values, why)
+        var status = _ritz(ops, st, pack, it > 0, forced, restart, coef, values, why)
         if status == _RITZ_FACTOR:
             answer.notices.append("Failed at iteration " + String(it) + " with accuracies " + _numbers(norms)
                 + "\n not reaching the requested tolerance " + String(tol) + ".")
@@ -584,7 +586,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     ss_symmetric_part(xbx, k)
     var w = List[Float32]()
     var v = List[Float32]()
-    if ss_generalized(xax, xbx, k, w, v) != SS_OK:
+    if ss_generalized(ops, xax, xbx, k, w, v) != SS_OK:
         raise Error("ValueError: eigh has failed in lobpcg postprocessing")
     var turn = List[Float32](length=2 * k * k, fill=Float32(0.0))
     for t in range(k):  # small-loop(the wanted pairs)
