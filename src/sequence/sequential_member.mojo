@@ -275,6 +275,14 @@ from autograd.sequential_compile_words import seq_compile_amp_at  # lane mixed-p
 from autograd.sequential_compile_words import seq_compile_tail_end, seq_compile_cw_words, SEQ_CW_MARK
 from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT  # lane split-build: the block word in a model-free module
+# lane w800: THE DECLARED MODEL
+from core.sequential_blocks import SEQ_BLOCK_DECLARED, SEQ_BLOCK_DECLARED_TEXTS
+from core.saved_parts import (
+    MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_texts, saved_take_texts, saved_row_u8, saved_damaged,
+)
+from core.member_walk import walk_row_f64, walk_take_f64
+from core.member_abi import MEMBER_IMPORT_DONE
+from autograd.sequential_describe import SEQ_LAYOUT_BATCH
 
 comptime _NAME = "Sequential"
 comptime _CHUNK = 256
@@ -450,6 +458,10 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
     var amp_out: List[Float64]
     # rt4r2-walk: the fit_form_ block's words (filled at its export)
     var fit_form: List[Float64]
+    # THE DECLARED MODEL's blocks (lane w800): the words and names last exported, or the words a load has brought and not
+    # yet taken (empty in every other state)
+    var declared_words: List[Float64]
+    var declared_texts: List[UInt8]
     # the resident weight block (module note): `token` names the current params; `named` a predict named it
     var token: Int
     var named: Bool
@@ -548,6 +560,8 @@ struct SeqMemberSlot(Copyable, Movable, Defaultable):
         self.layer_words = List[Float64]()
         self.amp_out = List[Float64]()
         self.fit_form = List[Float64]()
+        self.declared_words = List[Float64]()
+        self.declared_texts = List[UInt8]()
         self.token = 0
         self.named = False
         self.session_token = 0
@@ -4744,9 +4758,218 @@ def _layers_words(slot: _SlotP):
     slot[].layer_words = acc^
 
 
+# ---------------------------------------------------------------- THE DECLARED MODEL (lane w800)
+#
+# A model whose parameters nothing has made yet (no fit, step or load), or that has none (nn.Sequential(nn.ReLU())), is its
+# layers and what configure was given: no model file holds it (MLCKPT01 is a trained model's), and its saved state held the
+# construction's settings alone, so the layers added with the layer methods and the configuration were gone after a load
+# and nothing said so. Two blocks (core/sequential_blocks.mojo): the words [version, the layer count, the shape's length,
+# input_shape given, the unchecked declared sizes, the layout, the compile words' count, the parameter groups' layer lists,
+# their name lists, the no_decay names, the group words' count, the module mode, the dtype, the language model dims' count],
+# then those lists in that order (a layer: its ten description words and its module; a list of lists: each list's count
+# before its items), then the texts (each layer's path and suffix, each declared size's layer name, the layer that set the
+# layout, the groups' names, the no_decay names). Once per save or load of such a model.
+
+comptime _DECLARED_VERSION = 1.0
+comptime _DECLARED_HEAD = 14
+
+
+def _declared_export(slot: _SlotP, call: _CallP) raises:
+    if (call[].flags & (MEMBER_SAVED_ASK | MEMBER_SAVED_RELEASE)) != 0:
+        call[].out_cols = 0 if slot[].has_params or (
+            len(slot[].desc.layers) == 0 and len(slot[].compiled) == 0) else 2
+        return
+    if slot[].has_params:
+        raise Error("member ABI: a Sequential with parameters is saved as its model file")
+    ref d = slot[].desc
+    if call[].block == SEQ_BLOCK_DECLARED_TEXTS:
+        var texts = List[String]()
+        for k in range(len(d.layers)):  # driver-loop: over the layers (model structure)
+            texts.append(d.layers[k].path.copy())
+            texts.append(d.layers[k].suffix.copy())
+        for k in range(len(d.declared)):  # small-loop(the declared sizes still to check)
+            texts.append(d.declared[k].name.copy())
+        texts.append(d.layout_by.copy())
+        for g in range(len(slot[].pg_names)):  # small-loop(the parameter groups)
+            texts.extend(slot[].pg_names[g].copy())
+        texts.extend(slot[].pg_no_decay.copy())
+        slot[].declared_texts = saved_texts(texts)
+        call[].dst = saved_row_u8(slot[].declared_texts)
+        call[].out_cols = 2
+        return
+    var w: List[Float64] = [_DECLARED_VERSION, Float64(len(d.layers)), Float64(len(d.shape)),
+                            Float64(1.0 if d.has_shape else 0.0), Float64(len(d.declared)), Float64(d.layout),
+                            Float64(len(slot[].compiled)), Float64(len(slot[].pg_layers)), Float64(len(slot[].pg_names)),
+                            Float64(len(slot[].pg_no_decay)), Float64(len(slot[].pg_words)),
+                            Float64(1.0 if slot[].training else 0.0), Float64(slot[].wide), Float64(len(slot[].lm_dims))]
+    _layers_words(slot)
+    for k in range(len(d.layers)):  # driver-loop: over the layers (model structure)
+        for j in range(10):  # small-loop(one layer's description words)
+            w.append(slot[].layer_words[10 * k + j])
+        w.append(Float64(d.layers[k].module))
+    for k in range(len(d.shape)):  # small-loop(input_shape)
+        w.append(Float64(d.shape[k]))
+    for k in range(len(d.declared)):  # small-loop(the declared sizes still to check)
+        w.append(Float64(d.declared[k].layer))
+        w.append(Float64(d.declared[k].size))
+        w.append(Float64(d.declared[k].code))
+    w.extend(slot[].compiled.copy())
+    for g in range(len(slot[].pg_layers)):  # small-loop(the parameter groups)
+        w.append(Float64(len(slot[].pg_layers[g])))
+        for k in range(len(slot[].pg_layers[g])):  # small-loop(one group's layers)
+            w.append(Float64(slot[].pg_layers[g][k]))
+    for g in range(len(slot[].pg_names)):  # small-loop(the parameter groups)
+        w.append(Float64(len(slot[].pg_names[g])))
+    w.extend(slot[].pg_words.copy())
+    for k in range(len(slot[].lm_dims)):  # small-loop(9 config dimensions)
+        w.append(Float64(slot[].lm_dims[k]))
+    swap(slot[].declared_words, w)
+    call[].dst = walk_row_f64(slot[].declared_words)
+    call[].out_cols = 2
+
+
+struct _DeclaredReader(Movable):
+    """The words and texts of a saved declared model, read in order; every count, whole number and text is checked
+    against what the file holds."""
+    var words: List[Float64]
+    var texts: List[String]
+    var at: Int
+    var text_at: Int
+
+    def __init__(out self, var words: List[Float64], var texts: List[String]):
+        self.words = words^
+        self.texts = texts^
+        self.at = 0
+        self.text_at = 0
+
+    def real(mut self) raises -> Float64:
+        if self.at >= len(self.words):
+            raise saved_damaged(String(_NAME), "its words end early")
+        self.at += 1
+        return self.words[self.at - 1]
+
+    def whole(mut self) raises -> Int:
+        var x = self.real()
+        if not (abs(x) <= 9007199254740992.0) or Float64(Int(x)) != x:
+            raise saved_damaged(String(_NAME), "a layer word is not a whole number")
+        return Int(x)
+
+    def count(mut self) raises -> Int:
+        """A list's length: never more than the words and texts of the file, so a number alone sizes nothing."""
+        var n = self.whole()
+        if n < 0 or n > len(self.words) + len(self.texts):
+            raise saved_damaged(String(_NAME), "it states a list longer than its words")
+        return n
+
+    def text(mut self) raises -> String:
+        if self.text_at >= len(self.texts):
+            raise saved_damaged(String(_NAME), "its names end early")
+        self.text_at += 1
+        return self.texts[self.text_at - 1].copy()
+
+
+def _declared_import(slot: _SlotP, call: _CallP) raises:
+    """The two blocks of a saved declared model into a state made from its settings: the words are kept until the texts
+    (the last block) arrive, then the whole is read, checked and taken at once."""
+    if call[].block == SEQ_BLOCK_DECLARED:
+        if (call[].flags & MEMBER_IMPORT_DONE) != 0:
+            raise saved_damaged(String(_NAME), "its names are missing")
+        slot[].declared_words = walk_take_f64(call[].x, String(_NAME), "layers")
+        return
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0 or slot[].has_params:
+        raise saved_damaged(String(_NAME), "its names are not its last block")
+    var words = List[Float64]()
+    swap(words, slot[].declared_words)
+    var r = _DeclaredReader(words^, saved_take_texts(call[].x, String(_NAME), "names"))
+    if r.real() != _DECLARED_VERSION:
+        raise saved_damaged(String(_NAME), "its layers are of another version")
+    var layers = r.count()
+    var dims = r.count()
+    var desc = SeqDesc()
+    desc.has_shape = r.whole() != 0
+    var sizes = r.count()
+    desc.layout = r.whole()
+    if desc.layout != SEQ_LAYOUT_NONE and desc.layout != SEQ_LAYOUT_BATCH and desc.layout != SEQ_LAYOUT_TIME:
+        raise saved_damaged(String(_NAME), "its layout is none this library has")
+    var compiled_count = r.count()
+    var group_layers = r.count()
+    var group_names = r.count()
+    var no_decay = r.count()
+    var group_words = r.count()
+    var training = r.whole() != 0
+    var wide = r.whole()
+    if wide != MEMBER_F32 and wide != MEMBER_F64 and wide != SEQ_DTYPE_F16:
+        raise saved_damaged(String(_NAME), "its dtype is none this library has")
+    var lm = r.count()
+    if compiled_count != 0 and compiled_count < SEQ_COMPILE_WORDS:
+        raise saved_damaged(String(_NAME), "its configuration is incomplete")
+    for k in range(layers):  # driver-loop: over the saved layers (model structure, once per load)
+        var code = r.whole()
+        var a0 = r.whole()
+        var a1 = r.whole()
+        var f = r.real()
+        var args = List[Int](length=6, fill=0)
+        for j in range(6):  # small-loop(six layer argument words)
+            args[j] = r.whole()
+        _ = seq_append(desc, code, a0, a1, f, args)
+        desc.layers[k].module = r.whole()
+        desc.layers[k].path = r.text()
+        desc.layers[k].suffix = r.text()
+    for _ in range(dims):  # small-loop(input_shape)
+        desc.shape.append(r.whole())
+    for _ in range(sizes):  # small-loop(the declared sizes still to check)
+        var layer = r.whole()
+        if layer < 0 or layer >= layers:
+            raise saved_damaged(String(_NAME), "a declared size names no layer")
+        var size = r.whole()
+        var code = r.whole()
+        desc.declared.append(SeqDeclared(layer, size, code, r.text()))
+    desc.layout_by = r.text()
+    var compiled = List[Float64](capacity=compiled_count)
+    for _ in range(compiled_count):  # small-loop(the compile words)
+        compiled.append(r.real())
+    var pg_layers = List[List[Int]](capacity=group_layers)
+    for _ in range(group_layers):  # small-loop(the parameter groups)
+        var one = List[Int]()
+        for _ in range(r.count()):  # small-loop(one group's layers)
+            one.append(r.whole())
+        pg_layers.append(one^)
+    var pg_names = List[List[String]](capacity=group_names)
+    for _ in range(group_names):  # small-loop(the parameter groups)
+        var one = List[String]()
+        for _ in range(r.count()):  # small-loop(one group's names)
+            one.append(r.text())
+        pg_names.append(one^)
+    var pg_no_decay = List[String](capacity=no_decay)
+    for _ in range(no_decay):  # small-loop(the no_decay names)
+        pg_no_decay.append(r.text())
+    var pg_words = List[Float64](capacity=group_words)
+    for _ in range(group_words):  # small-loop(the groups' words)
+        pg_words.append(r.real())
+    var lm_dims = List[Int](capacity=lm)
+    for _ in range(lm):  # small-loop(9 config dimensions)
+        lm_dims.append(r.whole())
+    if r.at != len(r.words) or r.text_at != len(r.texts):
+        raise saved_damaged(String(_NAME), "it holds more than its layers and configuration")
+    slot[].desc = desc^
+    slot[].compiled = compiled^
+    slot[].pg_layers = pg_layers^
+    slot[].pg_names = pg_names^
+    slot[].pg_no_decay = pg_no_decay^
+    slot[].pg_words = pg_words^
+    slot[].groups = List[Float64]()
+    slot[].lm_dims = lm_dims^
+    slot[].training = training
+    slot[].wide = wide
+    _changed(slot)
+
+
 def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one block (module note); the slot owns the words until its next fit, method or free."""
     var block = call[].block
+    if block == SEQ_BLOCK_DECLARED or block == SEQ_BLOCK_DECLARED_TEXTS:
+        _declared_export(slot, call)
+        return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         if block < 0 or block >= _BLOCKS:
             raise Error("member ABI: a Sequential member has " + String(_BLOCKS) + " blocks")
@@ -4813,6 +5036,9 @@ def _export(slot: _SlotP, call: _CallP) raises:
 def _import(slot: _SlotP, call: _CallP) raises:
     """IMPORT of a model file's bytes (core/archive_member_entry.mojo: mojolearn_model_load of an MLCKPT01 file):
     read by the core's one reader, every refusal in its words ("mojolearn: the model bytes" in a path's place)."""
+    if call[].block == SEQ_BLOCK_DECLARED or call[].block == SEQ_BLOCK_DECLARED_TEXTS:
+        _declared_import(slot, call)
+        return
     if call[].block != SEQ_BLOCK_CHECKPOINT:
         raise Error("member ABI: a Sequential member imports only its checkpoint block")
     var n = call[].x.rows * call[].x.cols
