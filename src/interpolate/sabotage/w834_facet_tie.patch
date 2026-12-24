@@ -1,0 +1,10 @@
+diff --git a/interpolate/facet_cells.mojo b/interpolate/facet_cells.mojo
+--- a/interpolate/facet_cells.mojo
++++ b/interpolate/facet_cells.mojo
+@@ -280,5 +280,5 @@
+             slope = dadd(slope, dabs(high[e]))
+         var reach = dadd(dsqrt(centre), dsqrt(dabs(dadd(plane[d], centre))))
+-        var tie = dmul(reach, dadd(dmul(_TIE, reach), _LAST_PLACE))
++        var tie = dadd(_TIE, dmul(D64_ZERO, reach))  # SABOTAGE (w834-facet-tie): 2^-40 whatever the plane's size
+         var over_tie = dmul(_TIE, slope)
+         var found = -1

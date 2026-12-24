@@ -1,19 +1,19 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -855,7 +855,7 @@
+@@ -1118,7 +1118,7 @@
      analytic for |Im v| < pi / 4: the trapezoid rule at a fifth of the peak's width, at most 1/8. Every term is positive, so
-     the smallest tail keeps its digits."""
+     the smallest tail keeps its digits. LOG: the logarithm, below the float64 range too (lane w834)."""
      if deq(t, D64_ZERO):
--        return sd_ndtr(nc)
-+        return sd_ndtr(dneg(nc))  # SABOTAGE w745-nct-upper: the lower tail at 0, both columns
+-        return d_log_ndtr(nc) if LOG else sd_ndtr(nc)
++        return d_log_ndtr(nc) if LOG else sd_ndtr(dneg(nc))  # SABOTAGE w745-nct-upper: the lower tail at 0, both columns
      var a = dmul(D64_HALF, df)
      var hi = D64_ZERO
      var lo = dneg(D64_ONE)
-@@ -887,5 +887,5 @@
-             total = dadd(total, term)
-             if dle(term, dmul(CONT_STOP, total)):
-                 break
--    return dmin(D64_ONE, dmul(dexp(dsub(top, chi_log_norm(a))), dmul(step, total)))
-+    return dmin(D64_ONE, dmul(dexp(dsub(top, chi_log_norm(a))), dmul(dadd(step, step), total)))  # SABOTAGE w745-nct-upper: the rule's step twice
+@@ -1155,5 +1155,5 @@
+     comptime if LOG:
+         return dadd(dsub(top, chi_log_norm(a)), dlog(dmul(step, total)))
+     else:
+-        return dmin(D64_ONE, dmul(dexp(dsub(top, chi_log_norm(a))), dmul(step, total)))
++        return dmin(D64_ONE, dmul(dexp(dsub(top, chi_log_norm(a))), dmul(dadd(step, step), total)))  # SABOTAGE w745-nct-upper: the rule's step twice
 

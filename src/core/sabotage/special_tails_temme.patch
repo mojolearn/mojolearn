@@ -1,9 +1,9 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -246,5 +246,5 @@
-         old = mag
-         afac = dmul(afac, inv_a)
+@@ -280,5 +280,5 @@
+     var head = dmul(D64_HALF, sd_erfc(u if upper else dneg(u)))
+     var total = _d_temme_sum(a, eta)
 -    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
 +    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(_PI, a)))  # SABOTAGE special-tails-temme (lane w530-t2a): Temme's remainder divided by sqrt(pi a) for sqrt(2 pi a), both columns
      var v = dadd(head, r) if upper else dsub(head, r)

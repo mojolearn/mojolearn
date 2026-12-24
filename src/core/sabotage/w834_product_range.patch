@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -340,5 +340,5 @@
+     """log(1 + c x), c and x finite: log |c| + log |x| where the product is above the float64 range (lane w834)."""
+     var p = dmul(c, x)
+-    if deq(p, D64_INF):
++    if deq(c, D64_INF):  # SABOTAGE w834-product-range: a product above the float64 range stays inf, both columns
+         return dadd(dlog(dabs(c)), dlog(dabs(x)))
+     return sd_log1p(p)

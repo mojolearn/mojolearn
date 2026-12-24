@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1352,5 +1352,5 @@
+     """The logarithm of a tail of nct, ncx2 or ncf that `_own_tail` answers below 1e-300."""
+     comptime if DIST == CONT_NCT:
+-        return _nct_far_log[UPPER](x, s1, s2)
++        return D64_NEG_INF  # SABOTAGE w834-nct-far: nct's tail below the float64 range is 0, both columns
+     elif DIST == CONT_NCX2:
+         var h = dmul(D64_HALF, s1)

@@ -35,7 +35,9 @@ struct Normal(Movable):
     var den: List[Float64]
     var bad: Bool
 
-    def __init__(out self, b: List[Float64], rows: Int, cols: Int, a: List[Float64]) raises:
+    def __init__(out self, b: List[Float64], rows: Int, cols: Int, a: List[Float64], own: Bool = False) raises:
+        """own: a numerator that a change of form made, whose leading coefficients are 0 to 1e-14 of its largest where that is
+        below 1 (lane w834): a fast sampling's lies below SciPy's 1e-14 whole, and all of it but its last number was dropped."""
         self.num = List[Float64]()
         self.rows = rows
         self.cols = cols
@@ -52,9 +54,15 @@ struct Normal(Movable):
         # the numerator's leading columns that are zero to 1e-14, all but the last one
         var drop = 0
         var small = True
+        var least = Float64(1e-14)
+        if own:
+            var most = Float64(0)
+            for i in range(len(b)):  # small-loop(the numerator's coefficients)
+                most = max(most, abs(b[i] / lead))
+            least = m64(least, min(most, Float64(1)))
         while drop < cols and small:  # small-loop(the numerator's columns)
             for r in range(rows):  # small-loop(the outputs)
-                if not (abs(b[r * cols + drop] / lead) <= 1e-14):
+                if not (abs(b[r * cols + drop] / lead) <= least):
                     small = False
             if small:
                 drop += 1
@@ -87,9 +95,9 @@ struct RootForm(Movable):
         self.bad = False
 
 
-def tf_roots(b: List[Float64], a: List[Float64]) raises -> RootForm:
-    """tf2zpk of one numerator."""
-    var n = Normal(b, 1, len(b), a)
+def tf_roots(b: List[Float64], a: List[Float64], own: Bool = False) raises -> RootForm:
+    """tf2zpk of one numerator (own: `Normal`'s)."""
+    var n = Normal(b, 1, len(b), a, own)
     var f = RootForm()
     f.bad = n.bad
     f.k = n.num[0] if len(n.num) > 0 else Float64(0)
@@ -203,34 +211,54 @@ def tf_states(b: List[Float64], rows: Int, cols: Int, a: List[Float64]) raises -
     return s^
 
 
-def char_poly(given: List[Float64], n: Int) -> List[Float64]:
-    """The coefficients of det(s I - A), highest power first (module note)."""
-    var h = given.copy()
+def hessenberg_states(mut s: StateForm):
+    """The same system in states in which A is upper Hessenberg, by elimination with the largest pivot (module note): each step's
+    change of states is taken from A, B and C alike. An A that is Hessenberg already stays as it is."""
+    var n = s.n
     for m in range(1, n - 1):  # small-loop(the states)
         var best = m
         for i in range(m, n):  # small-loop(the rows below)
-            if abs(h[i * n + m - 1]) > abs(h[best * n + m - 1]):
+            if abs(s.a[i * n + m - 1]) > abs(s.a[best * n + m - 1]):
                 best = i
-        var pivot = h[best * n + m - 1]
+        var pivot = s.a[best * n + m - 1]
         if pivot == 0.0:
             continue
         if best != m:
-            for j in range(n):  # small-loop(a row)
-                var t = h[best * n + j]
-                h[best * n + j] = h[m * n + j]
-                h[m * n + j] = t
-            for i in range(n):  # small-loop(a column)
-                var t = h[i * n + best]
-                h[i * n + best] = h[i * n + m]
-                h[i * n + m] = t
+            _swap_lines(s.a, best * n, m * n, 1, n)
+            _swap_lines(s.a, best, m, n, n)
+            _swap_lines(s.b, best * s.inputs, m * s.inputs, 1, s.inputs)
+            _swap_lines(s.c, best, m, n, s.outputs)
         for i in range(m + 1, n):  # small-loop(the rows below)
-            var y = h[i * n + m - 1] / pivot
+            var y = s.a[i * n + m - 1] / pivot
             if y == 0.0:
                 continue
-            for j in range(n):  # small-loop(a row)
-                h[i * n + j] = h[i * n + j] - m64(y, h[m * n + j])
-            for r in range(n):  # small-loop(a column)
-                h[r * n + m] = h[r * n + m] + m64(y, h[r * n + i])
+            _add_line(s.a, i * n, m * n, 1, n, -y)
+            _add_line(s.a, m, i, n, n, y)
+            _add_line(s.b, i * s.inputs, m * s.inputs, 1, s.inputs, -y)
+            _add_line(s.c, m, i, n, s.outputs, y)
+
+
+def _swap_lines(mut v: List[Float64], one: Int, other: Int, step: Int, count: Int):
+    """`count` numbers `step` apart from `one` on and from `other` on change places."""
+    for k in range(count):  # small-loop(a row or a column)
+        var held = v[one + k * step]
+        v[one + k * step] = v[other + k * step]
+        v[other + k * step] = held
+
+
+def _add_line(mut v: List[Float64], to: Int, src: Int, step: Int, count: Int, by: Float64):
+    """`by` times the numbers from `src` on are added to those from `to` on."""
+    for k in range(count):  # small-loop(a row or a column)
+        v[to + k * step] = v[to + k * step] + m64(by, v[src + k * step])
+
+
+def char_poly(given: List[Float64], n: Int) -> List[Float64]:
+    """The coefficients of det(s I - A), highest power first (module note)."""
+    var s = StateForm(0, 0, 0)
+    s.n = n
+    s.a = given.copy()
+    hessenberg_states(s)
+    ref h = s.a
     # polys[k]: the polynomial of the leading k x k block, highest power first
     var polys = List[List[Float64]]()
     var one: List[Float64] = [1.0]

@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -815,5 +815,5 @@
+         var rest = _past_nodes(b, a, w, a.i6, high_at)
+         above = disnan(rest)
+         if not above:
+-            total = dadd(total, rest)
++            total = dadd(total, dmul(D64_ZERO, rest))  # SABOTAGE w834-object-rest: what lies past the outermost node is left out, both columns
+     var mean = ddiv(total, w[a.i4])

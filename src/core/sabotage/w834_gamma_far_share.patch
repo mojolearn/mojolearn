@@ -1,0 +1,10 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -297,5 +297,5 @@
+     var level = d_log_ndtr(dneg(z))
+     var share = dmul(ddiv(total, root), dexp(dsub(d_norm_logpdf(z), level)))
+-    return dadd(level, sd_log1p_core(share if upper else dneg(share)))
++    return dadd(level, dmul(D64_ZERO, share))  # SABOTAGE w834-gamma-far-share: Temme's remainder left out of the far tail, both columns
+
+

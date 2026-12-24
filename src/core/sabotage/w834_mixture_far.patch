@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1358,5 +1358,5 @@
+         if deq(s2, D64_ZERO):
+             return d_log_gamma_tail[UPPER](h, y)
+-        return _mixture_far_log[UPPER, False](dmul(D64_HALF, s2), h, D64_ZERO, y, D64_ZERO, D64_ZERO)
++        return D64_NEG_INF  # SABOTAGE w834-mixture-far: ncx2's tail below the float64 range is 0, both columns
+     else:
+         return f_far_log_tail[UPPER](x, s1, s2, s3)

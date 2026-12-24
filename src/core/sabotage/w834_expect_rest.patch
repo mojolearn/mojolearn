@@ -1,0 +1,10 @@
+diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
+--- a/core/stats_dist_eval.mojo
++++ b/core/stats_dist_eval.mojo
+@@ -492,5 +492,5 @@
+         var at = dlog(outer[0])
+         var slope = rest_slope(lead, value, dsub(dlog(inner[0]), at))
+-        if dlt(slope, REST_ENDLESS):
++        if dlt(slope, D64_ZERO):  # SABOTAGE w834-expect-rest: what lies past the outermost node is left out, both columns
+             total = dadd(total, dmul(lead, power_rest(slope, at, first)))
+             mass = dadd(mass, power_rest(D64_ZERO, at, first))

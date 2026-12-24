@@ -42,9 +42,9 @@ from core.contin_d64 import (
     gamma_low_log_tail, gamma_low_quantile, gamma_low_tail, quantile_solve, SolvedLaw,
 )
 from core.contin_laws_integral import (
-    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_upper, gig_logpdf,
-    irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, log_two_ke, mix_log_norm, mix_log_upper,
-    mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
+    LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_shape, gig_log_upper,
+    gig_logpdf, irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, mix_log_norm, mix_log_shape,
+    mix_log_upper, mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
@@ -57,7 +57,7 @@ from core.special_dist_d64 import gl16_node, sx_kolmogorov
 from core.tails_d64 import (
     _d_gamma_log_front, _d_log1pmx, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_beta_odds_inv, d_betainc, d_betaincc,
     d_betaincinv, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
-    d_log_gamma_ratio, d_log_gamma_tail, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2,
+    d_log_gamma_ratio, d_log_gamma_tail, d_log_gamma_temme_at, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2,
 )
 
 #: the rows after core/contin_d64.mojo's (scipy.stats' name, its shape parameters in SciPy's order)
@@ -159,10 +159,10 @@ comptime _E_3 = bitcast[DType.uint64](Float64(1.0e-3))
 #: pi^2 / 8, the exponent of the Kolmogorov law's theta series
 comptime _THETA = bitcast[DType.uint64](Float64(1.2337005501361697))
 comptime _E_300 = bitcast[DType.uint64](Float64(1.0e-300))
+comptime _E_150 = bitcast[DType.uint64](Float64(1.0e-150))
 #: pearson3's skew below which it is the normal law to rounding and 4 / skew^2 nears the end of the float64 range. (SciPy takes the
 #: normal law below 0.000016, where a tail z deviations out is still skew z^3 / 6 of itself away from it: lane w831)
 comptime _PEARSON_NORMAL = bitcast[DType.uint64](Float64(1.0e-100))
-comptime _E_5 = bitcast[DType.uint64](Float64(1.0e-5))
 #: the skew below which its quantile is solved from its tails: (y - a) / beta of the gamma law's has lost the digits of a / sqrt a
 comptime _PEARSON_SOLVED = bitcast[DType.uint64](Float64(0.001))
 comptime _TWENTY = bitcast[DType.uint64](Float64(20.0))
@@ -755,11 +755,13 @@ def _gamma_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64) -> D64:
             return sd_log1p(dneg(_gamma_tail[DIST, not UPPER](x, s1, s2)))
         if dgt(own, _E_300):
             return dlog(own)
-        if dlt(dabs(s1), _E_5):
-            # the normal law's tail and what the density has more: the rest is of the order skew |x|
-            var z = dneg(x) if UPPER else x
-            return dadd(d_log_ndtr(z), dsub(_law_density[DIST](x, s1, s2, D64_ZERO, D64_ZERO), d_norm_logpdf(x)))
+        if dlt(dabs(s1), _PEARSON_NORMAL):
+            return d_log_ndtr(dneg(x) if UPPER else x)
     var a = _law_gamma_shape[DIST](s1)
+    comptime if DIST == LAW_PEARSON3:
+        var off = dmul(D64_HALF, dmul(s1, x))
+        if dgt(a, _TWENTY) and dlt(dabs(off), _THREE_TENTHS):  # `_gamma_tail`'s own expansion, in logarithms (lane w834)
+            return d_log_gamma_temme_at(a, off, high)
     var y = _gamma_value[DIST](x, s1, s2)
     comptime if _is_gamma_power(DIST):
         if dlt(y, _E_300):
@@ -1505,6 +1507,11 @@ def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64) ->
             var m1 = dsub(s2, D64_ONE)
             var mass = dsub(dlog(ddiv(ddiv(s2, s1), m1)), dmul(D64_HALF, dmul(s1, s1)))
             return dsub(dsub(mass, whole), dmul(m1, sd_log1p(u)))
+    elif DIST == LAW_RICE:
+        # ncx2's at x^2, from x where the square is below the float64 range: x^2 / 2 e^(-b^2 / 2)
+        if not UPPER and dlt(x, _E_150):
+            return dsub(dsub(dmul(D64_TWO, dlog(x)), _LN2), dmul(D64_HALF, dmul(s1, s1)))
+        return cont_log_tail[CONT_NCX2, UPPER](dmul(x, x), D64_TWO, dmul(s1, s1), D64_ZERO)
     elif DIST == LAW_DGAMMA:
         return dsub(d_log_gamma_tail[True](s1, dabs(x)), _LN2)
     elif DIST == LAW_GENNORM:
@@ -1524,9 +1531,9 @@ def law_log_shape[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D
     elif DIST == LAW_NORMINVGAUSS:
         return mix_log_norm(dneg(D64_HALF), s1, s2)
     elif DIST == LAW_GENHYPERBOLIC:
-        return mix_log_norm(s1, s2, s3)
+        return mix_log_shape(s1, s2, s3)
     elif DIST == LAW_GENINVGAUSS:
-        return dneg(log_two_ke(s1, s2))
+        return gig_log_shape(s1, s2)
     elif DIST == LAW_GAUSSHYPER:
         return dneg(gauss_log_lower(D64_ONE, s1, s2, s3, s4))
     elif DIST == LAW_ALPHA:

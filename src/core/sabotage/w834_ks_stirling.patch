@@ -1,0 +1,9 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1390,4 +1390,4 @@
+         total = dadd(total, dmul(part, dexp(dsub(first, fall))))
+-    var head = dsub(dadd(dmul(D64_HALF, dlog(dmul(_TWO_PI, n))), _d_stirling_tail(n)), first)
++    var head = dsub(dmul(D64_HALF, dlog(dmul(_TWO_PI, n))), first)  # SABOTAGE w834-ks-stirling: 1 / (12 n) left out, both columns
+     var value = dmul(total, dexp(head))
+     return dmul(n, value) if slope else value

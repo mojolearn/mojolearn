@@ -58,7 +58,7 @@ from core.philox import philox4x32_10
 from core.tails_d64 import (
     d_betainc_pub, d_betaincc_pub, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammaincinv,
     d_gammainccinv, d_stdtr, d_stdtrit, d_chdtr, d_chdtrc, d_chdtri, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gdtr,
-    d_gdtrc, d_log_ndtr, d_norm_logpdf, d_t_logpdf, d_chi2_logpdf, d_f_logpdf, d_beta_logpdf,
+    d_gdtrc, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_t_logpdf, d_chi2_logpdf, d_f_logpdf, d_beta_logpdf,
     d_gamma_logpdf,
 )
 from core.special_d64 import sd_ndtr, sd_ndtri  # lane w530-t1's normal CDF and quantile (stats.norm)
@@ -67,7 +67,7 @@ from core.discrete_d64 import (  # lane w731: the discrete distributions' one bo
     disc_eval, DISC_COUNT, DISC_FIRST, DISC_BINOM, DISC_BERNOULLI, DISC_POISSON, DISC_GEOM, DISC_NBINOM, DISC_HYPERGEOM,
     DISC_RANDINT,
 )
-from core.contin_d64 import CONT_VONMISES
+from core.contin_d64 import CONT_VONMISES, f_far_log_tail, t_far_log_tail
 from core.contin_laws import (  # lanes w745, w803: the further continuous distributions by their row number
     LAW_COUNT, LAW_INTEGRAL_FIRST, LAW_LEVY_STABLE, LAW_STUDENTIZED_RANGE, law_fourth, law_ok, law_lower, law_upper, law_tail,
     law_log_tail, law_logpdf, law_quantile, law_third, range_log_tail, range_logpdf, range_quantile, range_tail,
@@ -386,6 +386,37 @@ def _std_logpdf[DIST: Int](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64
         return d_gamma_logpdf(s1, z)
 
 
+#: a tail below this is read from its own logarithm (`_far_log_tail`)
+comptime _FAR_LEAST = bitcast[DType.uint64](Float64(1.0e-300))
+
+
+def _far_log_tail[DIST: Int, UPPER: Bool](z: D64, s1: D64, s2: D64) -> D64:
+    """The logarithm of the lower or UPPER tail of t, chi2, f, beta or gamma at z where the tail is below 1e-300 (lane w834: -inf from
+    1e-324 on before); -inf at and past the support's end."""
+    comptime if UPPER:
+        if deq(z, D64_INF):
+            return D64_NEG_INF
+    else:
+        if deq(z, D64_NEG_INF):
+            return D64_NEG_INF
+    comptime if DIST == ST_T:
+        return t_far_log_tail(z, s1)
+    else:
+        if not dgt(z, D64_ZERO):
+            return D64_NEG_INF
+        comptime if DIST == ST_CHI2:
+            return d_log_gamma_tail[UPPER](dmul(D64_HALF, s1), dmul(D64_HALF, z))
+        elif DIST == ST_F:
+            return f_far_log_tail[UPPER](z, s1, s2, D64_ZERO)
+        elif DIST == ST_BETA:
+            var rest = dsub(D64_ONE, z)
+            if not dgt(rest, D64_ZERO):
+                return D64_NEG_INF
+            return d_log_beta_lower(s2, s1, rest, z) if UPPER else d_log_beta_lower(s1, s2, z, rest)
+        else:
+            return d_log_gamma_tail[UPPER](s1, z)
+
+
 def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO, s4: D64 = D64_ZERO) -> D64:
     """The standardized log CDF (LOWER) or log survival function, as SciPy 1.18 forms them (audit w656a): the normal's
     is scipy.special.log_ndtr of z (of -z for the survival function: _continuous_distns.py `_norm_logcdf` /
@@ -406,11 +437,13 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
         var other: D64
         comptime if LOWER:
             if dlt(z, median):
-                return dlog(_std_cdf[DIST](z, s1, s2))
+                var low = _std_cdf[DIST](z, s1, s2)
+                return _far_log_tail[DIST, False](z, s1, s2) if dlt(low, _FAR_LEAST) else dlog(low)
             other = _std_sf[DIST](z, s1, s2)
         else:
             if dgt(z, median):
-                return dlog(_std_sf[DIST](z, s1, s2))
+                var high = _std_sf[DIST](z, s1, s2)
+                return _far_log_tail[DIST, True](z, s1, s2) if dlt(high, _FAR_LEAST) else dlog(high)
             other = _std_cdf[DIST](z, s1, s2)
         if deq(other, D64_ZERO):
             # outside the support on this side: SciPy's wrapper places 0.0 there (log1p(-0.0) would be -0.0)

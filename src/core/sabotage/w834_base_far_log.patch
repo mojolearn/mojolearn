@@ -1,0 +1,10 @@
+diff --git a/core/special_tails_eval.mojo b/core/special_tails_eval.mojo
+--- a/core/special_tails_eval.mojo
++++ b/core/special_tails_eval.mojo
+@@ -406,5 +406,5 @@
+             return D64_NEG_INF
+         comptime if DIST == ST_CHI2:
+-            return d_log_gamma_tail[UPPER](dmul(D64_HALF, s1), dmul(D64_HALF, z))
++            return D64_NEG_INF  # SABOTAGE w834-base-far-log: chi2's tail below the float64 range is 0, both columns
+         elif DIST == ST_F:
+             return f_far_log_tail[UPPER](z, s1, s2, D64_ZERO)
