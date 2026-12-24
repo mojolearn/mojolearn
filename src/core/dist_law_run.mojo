@@ -36,7 +36,7 @@ from core.dist_law_cells import (
 )
 from core.dist_law_words import (
     Law, LawPart, CW_S1, CW_WEIGHT, DLO_ABS, DLO_AFFINE, DLO_EXP, DLO_LOG, DLO_ORDER, DLO_POWER, DLO_RECIP, DLO_TRUNC,
-    DLO_TRUNC_FAR, DLR_ANSWERS, DLR_ARRAYS, DLS_BASE, DLS_CELL, DLS_REPEAT, DLS_SUMMARY, DLS_WORDS, DL_HIST, DL_POINTS,
+    DLO_TRUNC_FAR, DLR_ANSWERS, DLR_ARRAYS, DLS_BASE, DLS_CELL, DLS_REPEAT, DLS_SUMMARY, DLS_WORDS, DL_HIST,
 )
 from core.fn_f5_shared import f5_count
 from core.member_abi import MEMBER_F64

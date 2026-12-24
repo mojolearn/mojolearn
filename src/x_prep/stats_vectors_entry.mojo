@@ -15,8 +15,8 @@ THE OPERATIONS: 8 distribution + method: distribution 0 multivariate_normal, 1 m
 4 dirichlet_multinomial, 5 multivariate_hypergeom, 6 vonmises_fisher; method 0 pdf or pmf, 1 its logarithm, 2 cdf, 3 rvs,
 4 entropy, 5 mean (vonmises_fisher: fit), 6 var, 7 cov.
 THE REQUEST (descriptor; every array float64, borrowed for the call):
-  addresses (SH_FN_ADDRESSES): 0 x, 1 the mean, loc, alpha, p or m, 2 the covariance or shape, 3 the size (elements), 4 the
-    cdf's lower corner
+  addresses (SH_FN_ADDRESSES): 0 x, 1 the mean, loc, alpha, p or m, 2 the covariance or shape (multivariate_normal: of three
+    axes, the parts of a scipy.stats.Covariance, x_prep/stats_covariance.mojo), 3 the size (elements), 4 the cdf's lower corner
   ints (SH_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 .. 17 the second array's, 18 .. 26 the third's, 27 .. 35 the lower
     corner's, 36 the count of the size's elements (0: one draw, no axis), 37 the seed, 38 the seed given, 39 allow_singular, 40 the cdf's
     maxpts (0: none given)

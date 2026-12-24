@@ -23,7 +23,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import disnan
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64
+from core.fn_entry_kit import FnArray, FnIntPtr, FnResult, FN_F64, FN_I64
 from x_prep.axis_plan import _count
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
