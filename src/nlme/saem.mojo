@@ -130,21 +130,22 @@ def saem_z[K: Int, //](s: Spec[K], w: SaemSpec, par: SubjectParams[K], eta: Vec8
 
 
 @always_inline
-def saem_data[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-                          ar: NlmeArena) -> Float32:
+def saem_data[K: Int, //, X: Bool](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                                   ar: NlmeArena) -> Float32:
     """D(eta) = sum_j (r_j^2 / V_j + log V_j); NaN where the model is not defined. `ar`: the thread's workspace
-    (nlme/pk.mojo `HdLayout`). The value-only number of nlme/hd.mojo through the one catalogue (lane nlme-passes-1)."""
+    (nlme/pk.mojo `HdWords[X]`; `X` the pass's variant, lane w802). The value-only number of nlme/hd.mojo through
+    the one catalogue (lane nlme-passes-1)."""
     var unused = SIMD[DType.float32, 2](0.0)
-    return pas_data(s, par, eta, rf, ri, r0, r1, ar, False, unused)
+    return pas_data[X](s, par, eta, rf, ri, r0, r1, ar, False, unused)
 
 
 @always_inline
-def saem_resid[K: Int, //](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
-                           ar: NlmeArena) -> SIMD[DType.float32, 2]:
+def saem_resid[K: Int, //, X: Bool](s: Spec[K], par: SubjectParams[K], eta: Vec8, rf: NF, ri: NI, r0: Int, r1: Int,
+                                    ar: NlmeArena) -> SIMD[DType.float32, 2]:
     """(sum (y - f)^2, sum ((y - f) / f)^2): the residual statistics of the
     additive and proportional error models' closed-form M-step."""
     var res = SIMD[DType.float32, 2](0.0)
-    _ = pas_data(s, par, eta, rf, ri, r0, r1, ar, True, res)
+    _ = pas_data[X](s, par, eta, rf, ri, r0, r1, ar, True, res)
     return res
 
 
@@ -229,7 +230,7 @@ def saem_subject_design[K: Int, //](s: Spec[K], w: SaemSpec, phi: NF, cov: NF, d
             dst[DS_XX + c * MC + d] = ml(x[c], x[d])
 
 
-def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
+def saem_subject_mcmc[K: Int, //, X: Bool](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, seed: UInt64,
                       it: Int, unit: Int, z: NF, ue: NF, st: NF, ar: NlmeArena):
     """One unit's simulation step at iteration `it` (module note) from its
     state z (updated in place), then its eta into ue and its statistics into
@@ -245,7 +246,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
     for a in range(s.q):
         zc[a] = z[a]
     var eta = saem_eta(s, w, par, zc)
-    var ly = saem_data(s, par, eta, rf, ri, r0, r1, ar)
+    var ly = saem_data[X](s, par, eta, rf, ri, r0, r1, ar)
     var lp = quad5(par.lam, s.q, eta)
     var stream = (UInt64(it) << 32) | UInt64(unit)
     var c = UInt64(0)
@@ -267,7 +268,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
             for b in range(a + 1):
                 acc = ad(acc, ml(par.lchol[a * MQ + b], xi[b]))
             en[a] = acc
-        var lyn = saem_data(s, par, en, rf, ri, r0, r1, ar)
+        var lyn = saem_data[X](s, par, en, rf, ri, r0, r1, ar)
         var u = _uniform(seed, stream, c * UInt64(2))
         c += 1
         try1 = ad(try1, Float32(1.0))
@@ -282,7 +283,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
             var en = eta
             en[a] = ad(eta[a], ml(rw[a * MQ], nlme_normal(seed, stream, c)))
             c += 1
-            var lyn = saem_data(s, par, en, rf, ri, r0, r1, ar)
+            var lyn = saem_data[X](s, par, en, rf, ri, r0, r1, ar)
             var lpn = quad5(par.lam, s.q, en)
             var u = _uniform(seed, stream, c * UInt64(2))
             c += 1
@@ -302,7 +303,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
                     var comp = (Int(blk.vk[j]) + k2) % s.q
                     en[comp] = ad(eta[comp], ml(rw[comp * MQ + blk.m - 1], nlme_normal(seed, stream, c)))
                     c += 1
-                var lyn = saem_data(s, par, en, rf, ri, r0, r1, ar)
+                var lyn = saem_data[X](s, par, en, rf, ri, r0, r1, ar)
                 var lpn = quad5(par.lam, s.q, en)
                 var u = _uniform(seed, stream, c * UInt64(2))
                 c += 1
@@ -343,7 +344,7 @@ def saem_subject_mcmc[K: Int, //](s: Spec[K], w: SaemSpec, spar: NF, rf: NF, ri:
             for b in range(s.q):
                 st[SA_XW + e * MQ + b] = ml(x, wv[b])
     if s.error != ERROR_COMBINED:
-        var rs = saem_resid(s, par, eta, rf, ri, r0, r1, ar)
+        var rs = saem_resid[X](s, par, eta, rf, ri, r0, r1, ar)
         st[SA_RADD] = rs[0]
         st[SA_RPROP] = rs[1]
     st[SA_ACC1] = acc1
@@ -383,7 +384,7 @@ def _acc(p: NF, i: Int, x: Float32):
     p[i] = ad(p[i], x)
 
 
-def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, z: NF,
+def saem_subject_derivs[K: Int, //, H: Bool, X: Bool](s: Spec[K], w: SaemSpec, phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, z: NF,
                                  row: NF, hess: NF, p: Int, ar: NlmeArena):
     """The unit's complete-data -2 log likelihood L = D + R + log|OMEGA| at
     its state z into row[0], dL/dphi into row[1 .. 1 + p), and (H) the
@@ -467,7 +468,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
             var k0 = 0
             while k0 < s.k:  # driver-loop: over the turns of seven lanes (two at eight parameters)
                 _ = pas_seed[1](s, par, eta, False, k0, z8, z8, z8, z8, -1, -1, -1, sd, True, -1)
-                var dose = HdDose[1](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, False, s.r_k, s.d_k)
+                var dose = HdDose[1, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
                 var fj = hconst[1](Float32(0.0))
                 for r in range(r0, r1):
                     var obs = _is_obs(ri, r)
@@ -494,7 +495,7 @@ def saem_subject_derivs[K: Int, //, H: Bool](s: Spec[K], w: SaemSpec, phi: NF, r
                             tk[i] = Int32(ks + 3 * grp + i)
                     _ = pas_seed[4](s, par, eta, False, 0, z8, z8, z8, z8, Int(tk[0]), Int(tk[1]), Int(tk[2]), sd,
                                     True, ks)
-                    var dose = HdDose[4](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k, False, s.r_k, s.d_k)
+                    var dose = HdDose[4, X](s.model, ar, rf, ri, r0, r1, s.alag_k, s.f_k)
                     var fj = hconst[4](Float32(0.0))
                     for r in range(r0, r1):
                         var obs = _is_obs(ri, r)
@@ -687,7 +688,7 @@ def saem_subject_combine(sidx: Int, n_sub: Int, n_chain: Int, q: Int, p: Int, ga
         gsub[sidx * pp + i] = ml(acc, inv)
 
 
-def saem_subject_is[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, cm: NF, cv: NF, seed: UInt64,
+def saem_subject_is[K: Int, //, X: Bool](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1: Int, cov: NF, cm: NF, cv: NF, seed: UInt64,
                     subject: Int, block: Int, n_is: Int, nu: Int, ct: Float32, dst: NF, ar: NlmeArena):
     """One block of importance samples of one subject (samples
     [block IS_BLOCK, ...) of n_is): eta = m + sd T, T_a Student t with nu
@@ -732,7 +733,7 @@ def saem_subject_is[K: Int, //](s: Spec[K], phi: NF, rf: NF, ri: NI, r0: Int, r1
             eta[a] = ad(cm[a], ml(sd[a], tt))
             lq = ad(lq, sb(ct, ml(half, lg(ad(Float32(1.0), dv(sqr(tt), nuf))))))
         lq = sb(lq, lsd)
-        var d = saem_data(s, par, eta, rf, ri, r0, r1, ar)
+        var d = saem_data[X](s, par, eta, rf, ri, r0, r1, ar)
         var rr = ad(quad5(par.lam, s.q, eta), par.logdet_om)
         var lw = sb(ml(Float32(-0.5), ad(d, rr)), lq)
         if not is_finite32(lw):
