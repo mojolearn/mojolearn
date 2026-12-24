@@ -13,7 +13,7 @@ diff --git a/core/censored_rows.mojo b/core/censored_rows.mojo
 +                low = flags[i]  # SABOTAGE w805-censored-rows: the two ends exchanged
 +                high = values[i]
              else:
-@@ -102,12 +102,12 @@
+@@ -102,11 +102,11 @@
                  comptime if KIND == ROW_BELOW:
 -                    low = -most
 +                    high = most  # SABOTAGE w805-censored-rows: below and above exchanged
