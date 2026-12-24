@@ -320,8 +320,6 @@ def nmf_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             it = X.nmf_solve(kit.ptr(m), kit.ptr(ws), kit.ptr(hs), n, d, nc, solver, a, loop)
         if loop_word != 0:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=loop_word)[] = loop.loop_ns
-        if it < 0:
-            raise Error("ZeroDivisionError: float division by zero")
         var err = Float64(0.0)
         if init != NMF_TRANSFORM:
             err = _err(kit, m, ws, hs, a.beta)
