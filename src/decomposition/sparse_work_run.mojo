@@ -14,6 +14,15 @@ a unit on the linalg functions' process context, or one split of its units acros
 HOST READS: a fold's one number, an estimator's few integers, once an iteration, each for the test that ends it. The rows'
 levels are found on the host on every column: a row's level reads the levels before it, and never a value.
 
+THE LEVELS OF A TRIANGLE ARE RIGHT (lane w798's reading). Row r of a lower triangle reads the solved words of the rows j
+< r it holds an entry of, stored zeros among them; its level is one more than the largest of theirs, 0 with none (an
+upper triangle the same from the last row, with j > r). So every row a row reads is in an earlier level: the rows of
+one level read none of each other and are one launch; the levels in order are a valid order of the substitution. The
+diagonal entry is no dependency: it divides at the end, and with `unit` it is not read at all, whatever it holds. A
+bidiagonal triangle is the worst case, n levels of one row: narrow levels are walked in order by one unit a right side
+(TR_CHAIN), so a chain costs one launch a TR_WALK entries and not one a row. A row's steps are in its stored order,
+ascending columns, whichever way its level is run, so both ways and every column of the library make the same words.
+
 LIFETIMES. A list a queued copy reads is named after the wait that follows it. No state: a second binary compiling this
 file holds nothing."""
 from std.math import ceil, inf

@@ -15,9 +15,29 @@ front, and the pivot is chosen among all of them, as in SuperLU: the largest mag
 least diag_pivot_thresh times it. A tie of magnitudes goes to the lower row of A. The rows a front did not use, with what
 is left of them, are copied into its parent; nothing is ever added, so the order of the copies is no matter.
 
-THE ORDER OF THE ARITHMETIC. Entry (i, j) of a front takes its steps for k = 0, 1, .. in that order, whatever the block of
-columns eliminated together and whether one thread takes the whole front (LU_SMALL) or a launch splits it: a small and a
-large front, any panel size and every column make the same words.
+THE PIVOT, EXACTLY (SuperLU's rule, its dpivotL; lane w798 read it against the cells). Among the rows of the front not
+yet pivots, `best` is the one of largest magnitude in the column, of equal ones the lower row of A (`_ahead` is a strict
+order, so chunks, threads and devices find the same row). The diagonal's row is the row of A with the column's own
+number in A, whatever the column ordering; it is the pivot when it is still a candidate, its entry is not zero and its
+magnitude is at least diag_pivot_thresh times best's (`lu_own`): 1 is partial pivoting with a tie to the diagonal, 0
+the diagonal whenever it is not zero. SINGULAR means a pivot that is exactly zero, +0 or -0: every candidate of a column
+is zero (Z_SINGULAR; the factorization goes on over zeros and is thrown away). A tiny pivot is a pivot, as in SuperLU:
+nothing here calls a matrix singular for being badly conditioned.
+
+THE ORDER OF THE ARITHMETIC, THE SAME ON EVERY COLUMN OF THE LIBRARY. Entry (i, j) of a front takes its steps for k = 0,
+1, .. in that order, whatever the block of columns eliminated together and whether one thread takes the whole front
+(LU_SMALL) or a launch splits it: a small and a large front, any panel size and every column make the same words. A
+step is one fused t - l u (`trsm_term_d64`), a quotient one correctly rounded division; a float64 is its word, in
+core/d64_words.mojo's integer arithmetic where the device has no float64 (no cell holds a Float64). Units of one launch
+write disjoint words (a row, a column, a tile, a front), so no order among threads enters a word; the fronts of a level
+share no row and no column of pivots. The pivot columns' order (the postorder of the elimination tree) changes no word
+against the ordering as given: a column is changed by the columns of its own subtree alone.
+
+THE SOLVES ON THE FRONTS. Forward, level by level from the leaves: a front's pivot rows in order (SV_DOWN_TRI), then
+its other rows (SV_DOWN_RECT), each row taking the front's multipliers in ascending pivot order; a row lies in one front
+a level, so the launches of a level write disjoint words, and a row has taken every earlier front's multipliers when
+its own front begins. Backward from the roots: a pivot row first takes the later columns, all of ancestor fronts and so
+solved (SV_UP_RECT), then the front's own columns from the last (SV_UP_TRI). L's diagonal is one and is not stored.
 
 THE WORDS a cell reads: t the table (int64), x the lists (int32), z the state (int32), v the fronts, w the threshold and
 A's values, y and s the right sides and the solution. No launch, no allocation and no state in this file."""

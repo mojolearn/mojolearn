@@ -18,6 +18,14 @@ for fronts (`plan.wide`) makes no factorization here: decomposition/sparse_squar
 THE SOLVES go up the levels with L and down them with U, every right side at once, on the fronts where they lie: spsolve
 and inv never bring a factor to the host.
 
+THE PERMUTATIONS ARE SciPy's (its SuperLU object, scipy/sparse/linalg/_dsolve/_add_newdocs.py: Pr = csc((ones, (perm_r,
+arange))), Pc = csc((ones, (arange, perm_c))), Pr A Pc = L U): row i of A is row perm_r[i] of L U and column j of A its
+column perm_c[j]. So A x = b is L U w = (b by perm_r), x[j] = w[perm_c[j]]; and A^T x = b ('T', and 'H' of a real
+matrix) is U^T L^T w = (b by perm_c), x[i] = w[perm_r[i]] (decomposition/sparse_square_run.mojo `factor_solve`). With
+permc_spec='NATURAL' perm_c is the identity, as SciPy's is (it sets SuperLU's SymmetricMode for it, which leaves the
+columns unpostordered). `_packed` names a row by the pivot column it was the pivot of; a multiplier's row and an entry
+of U's column are of ancestors of the pivot's column, whose names ascend, so L is lower and U upper triangular.
+
 LIFETIMES. A list or a word a queued copy or launch reads is a field of the run, or is named after the wait that follows.
 No state: a second binary compiling this file holds nothing."""
 from core.d64_words import D64_ONE, D64_ZERO, dabs, dw
