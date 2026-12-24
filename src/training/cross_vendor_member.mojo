@@ -1022,7 +1022,7 @@ def _import_saved(slot: CrossSlotPtr, call: _CallPtr) raises:
         return
     var whole = len(slot[].ints) == 4
     for k in range(4 if whole else 0):  # small-loop(the four words)
-        whole = whole and slot[].ints[k] >= (-1 if k == 0 else 0) and slot[].ints[k] <= 2147483647
+        whole = whole and Int(slot[].ints[k]) >= (-1 if k == 0 else 0) and Int(slot[].ints[k]) <= 2147483647
     if whole:
         var count = Int(slot[].ints[1])
         # (lane w784: the texts too, as a Worker's: one row a step, one name a worker, one key a timing)

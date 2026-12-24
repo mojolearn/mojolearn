@@ -2855,7 +2855,12 @@ def _import_saved(slot: _SlotP, call: _CallP) raises:
     elif kind == NN_GRAPH_KIND_MOE:
         var held = _moe_shape(slot[], which % 3)
         if which < 3:
-            held = _held_rows_cols(slot[].r_dims if which == 0 else (slot[].gu_dims if which == 1 else slot[].dn_dims))
+            if which == 0:  # (each list read where it lies: a conditional expression would copy it)
+                held = _held_rows_cols(slot[].r_dims)
+            elif which == 1:
+                held = _held_rows_cols(slot[].gu_dims)
+            else:
+                held = _held_rows_cols(slot[].dn_dims)
         var need = held[0] * held[1]
         if (which < 3 and len(values) < need) or (which >= 3 and slot[].has_grad and len(values) < need):
             raise saved_damaged(owner, "tensor " + String(which) + " is not of its shape")
