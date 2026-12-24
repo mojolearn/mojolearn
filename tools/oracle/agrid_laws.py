@@ -13,9 +13,16 @@ documentation. A row is
   corners  points where the density is not analytic (the integrals are cut there)
   pdf_end  the density at the distance d from a finite end of the support, for a law whose mass sits closer to an
            end than a difference from it can tell (beta's (1 - x)^(b - 1) at b = 0.001)
+  tail_end the tails at the distance d from a finite end of the support, (which, side, d, shapes) -> the value or None
+           (None: this end has no form of its own). A quantile is the root of a tail in the logarithm of that
+           distance; x = end -+ d has lost d long before a tail of 1e-300 is reached (genpareto at c = -1000: d is
+           1e-300003), and a form in x then raises a negative rounding to a fractional power (lane w832b)
   sym      the standardized law is symmetric about 0 (its median, mean and skewness are 0 exactly)
   open     SciPy masks the support's ends (its _open_support_mask): density 0 at an end
   direct   the forms are sums or integrals of one sign and are worked once, not at rising precision
+  raw      the closed raw moments E X^n, n = 1 .. 4 (RAW below); entropy: the closed differential entropy (ENTROPY)
+  moderate the shape values at which `raw` and `entropy` are held against an integral (by default each shape's size
+           brought into [1/2, 6])
 
 `Frozen` turns a row and its shape values into the methods the grid reads. Every closed tail is checked against the
 density (its numerical derivative) before it is used; a tail that fails the check is integrated instead and the
@@ -23,6 +30,7 @@ row's note says so. Nothing here is run by a lane."""
 from fractions import Fraction
 
 from mpmath import mp, mpf, mpc
+from mpmath.libmp import NoConvergence
 
 from agrid_core import F, NotReached, Piece, agree, auto_quad, solve_up, stable, to_fraction
 
@@ -31,9 +39,23 @@ LAWS = {}
 _ALL = (mp.inf, mp.inf)
 
 
+def _moderate(**shapes):
+    """The shape values with each size brought into [1/2, 6]: where a closed moment is held against its integral."""
+    out = {}
+    for key, value in shapes.items():
+        size = abs(value)
+        if size > 6:
+            value = 6 * mp.sign(value)
+        elif 0 < size < mpf(1) / 2:
+            value = mp.sign(value) / 2
+        out[key] = value
+    return out
+
+
 class Law:
     def __init__(self, doc, pdf, support=None, cdf=None, sf=None, tails=None, corners=None, pdf_end=None, sym=None,
-                 open=False, direct=False, hints=None, scan=True, slow=None, raw=None, note=""):
+                 open=False, direct=False, hints=None, scan=True, slow=None, raw=None, note="", tail_end=None,
+                 entropy=None, moderate=None):
         self.doc, self.pdf, self.cdf, self.sf, self.pdf_end = doc, pdf, cdf, sf, pdf_end
         self.support = support or (lambda **s: (mpf(0), mp.inf))
         self.tails = tails or (lambda **s: _ALL)
@@ -41,6 +63,7 @@ class Law:
         self.hints = hints or (lambda **s: [])
         self.sym = sym or (lambda **s: False)
         self.open, self.direct, self.scan, self.slow, self.raw, self.note = open, direct, scan, slow or {}, raw, note
+        self.tail_end, self.entropy, self.moderate = tail_end, entropy, moderate or _moderate
 
 
 def law(name, **row):
@@ -75,9 +98,27 @@ def expm1(t):
     return mp.expm1(t)
 
 
+def erfc_far(t, scaled=False):
+    """erfc(t) at t >= 2^500, or with `scaled` erfc(t) e^(t^2): (1 - 1/(2 t^2) + 3/(4 t^4) - ..) / (t sqrt(pi)), the
+    asymptotic series, whose error is below the first term left out. At such a t the second term is below 2^-1000
+    and the sum is ended at a term below 2^-(prec + 8). (mpmath's own erfc forms int(t)^2 * 1.44 as a float there:
+    OverflowError from t = 2^512 on; lane w832b.)"""
+    total = term = mpf(1)
+    floor_ = mpf(2) ** -(mp.prec + 8)
+    k = 1
+    while abs(term) > floor_ and k < 64:
+        term = -term * (2 * k - 1) / (2 * t * t)
+        total += term
+        k += 1
+    lead = total / (t * sqrt(mp.pi))
+    return lead if scaled else exp(-t * t) * lead
+
+
 def erfc(t):
     if _big(t):
         return mpf(0) if t > 0 else mpf(2)
+    if isinstance(t, mpf) and t > 0 and mp.mag(t) > 500:
+        return erfc_far(t)
     return mp.erfc(t)
 
 
@@ -117,20 +158,113 @@ def nmass(lo, hi):
     return (erf(hi / sqrt(2)) + erf(-lo / sqrt(2))) / 2
 
 
+def log_upper(z):
+    """log(1 - Phi(z)), each side by the tail that is small there: at z = 40 the form log1p(-Phi(z)) has an argument
+    that is -1 to any working precision, and two workings of it agree on a wrong number."""
+    return log(Phi(-z)) if z > 0 else log1p(-Phi(z))
+
+
+# ---- the incomplete gamma and beta functions ------------------------------------------------------------------------
+#: A shape past this is not given to mpmath's hypergeometric series (some thousands of terms at most; at a = 1e6 it
+#: answers NoConvergence, at a huge argument it multiplies integers of millions of bits and does not come back):
+#: the tail is then the integral of the law's own density over its own side, which is the tail's definition.
+BIG_SHAPE = mpf(10) ** 4
+
+
+def _held(form, other):
+    """`form()`, or `other()` where mpmath's series gives up."""
+    try:
+        return form()
+    except (NoConvergence, ValueError):
+        return other()
+
+
+def _own_tail(dens, lo, hi, x, upper, hints=(), h_end=None):
+    return auto_quad(dens, lo, hi, hints=hints, split=LEVEL["split"], h_end=h_end,
+                     start=x if upper else None, stop=None if upper else x)
+
+
+def _gamma_tail(a, x, upper):
+    """P(a, x), or Q(a, x) with `upper`, as the integral of t^(a-1) e^-t / Gamma(a) over that tail's own side. The
+    exponent's terms are of the size a log a, so the working is that many digits wider."""
+    with mp.workdps(mp.dps + 12 + int(max(mp.mag(a), 0) * mpf("0.30103"))):
+        const = loggamma(a)
+        return +_own_tail(lambda t: exp((a - 1) * log(t) - t - const), 0, mp.inf, x, upper,
+                          hints=[a - 1] if a > 1 else [])
+
+
+def _gamma_far(a, x):
+    """Q(a, x) at x > 1e4 >= a: x^(a-1) e^-x / Gamma(a) (1 + (a-1)/x + (a-1)(a-2)/x^2 + ..). While k < a the terms
+    are positive and each is below a/x of the one before; past k > a they alternate and fall while k < a + x. The sum
+    is ended at a term below 2^-(prec + 8) of it (at a whole a it ends by itself); what is left out is below that
+    term times x / (x - a) (the stated bound). No series in x is summed up to x terms."""
+    total = term = mpf(1)
+    floor_ = mpf(2) ** -(mp.prec + 8)
+    for k in range(1, 200001):
+        term = term * (a - k) / x
+        if term == 0:
+            break
+        total += term
+        if abs(term) <= floor_ * abs(total):
+            break
+    else:
+        raise NotReached("the upper incomplete gamma function's descending sum did not end")
+    return exp((a - 1) * log(x) - x - loggamma(a)) * total
+
+
 def P(a, x):
     if _big(x):
         return mpf(1)
-    return mp.gammainc(a, 0, x, regularized=True)
+    if a > BIG_SHAPE:
+        return _gamma_tail(a, x, False)
+    if x > BIG_SHAPE:
+        return 1 - _gamma_far(a, x)
+    return _held(lambda: mp.gammainc(a, 0, x, regularized=True), lambda: _gamma_tail(a, x, False))
 
 
 def Q(a, x):
     if _big(x):
         return mpf(0)
-    return mp.gammainc(a, x, mp.inf, regularized=True)
+    if a > BIG_SHAPE:
+        return _gamma_tail(a, x, True)
+    if x > BIG_SHAPE:
+        return _gamma_far(a, x)
+    return _held(lambda: mp.gammainc(a, x, mp.inf, regularized=True), lambda: _gamma_tail(a, x, True))
+
+
+def _beta_tail(a, b, x):
+    """I_x(a, b) as the integral of t^(a-1) (1-t)^(b-1) / B(a, b) over (0, x), the density written in the distance
+    to the nearer end."""
+    if x <= 0:
+        return mpf(0)
+    if x >= 1:
+        return mpf(1)
+    with mp.workdps(mp.dps + 12 + int(max(mp.mag(a), mp.mag(b), 0) * mpf("0.30103"))):
+        const = loggamma(a) + loggamma(b) - loggamma(a + b)
+
+        def h_end(piece, side, d):
+            if side == 0:
+                return exp((a - 1) * log(d) + (b - 1) * log1p(-d) - const)
+            return exp((a - 1) * log1p(-d) + (b - 1) * log(d) - const)
+
+        return +_own_tail(lambda t: mpf(0), 0, 1, x, False, h_end=h_end,
+                          hints=[(a - 1) / (a + b - 2)] if (a > 1 and b > 1) else [])
 
 
 def I(a, b, x):  # noqa: E743
-    return mp.betainc(a, b, 0, x, regularized=True)
+    if max(a, b) > BIG_SHAPE:
+        return _beta_tail(a, b, x)
+    return _held(lambda: mp.betainc(a, b, 0, x, regularized=True), lambda: _beta_tail(a, b, x))
+
+
+def I2(a, b, z, zc):
+    """I_z(a, b) for a caller that has z and zc = 1 - z each in a form of its own (neither made from the other by a
+    difference): the incomplete beta function is taken on the side whose argument is below 1/2, the other side is 1
+    less it. With one argument only, a z that is 1 to the working precision (beta's 1 - x at x = 1e-300, F's
+    d2 / (d1 x + d2) at x = 1e-600) answers 1 at every precision the tool tries and two workings agree on it."""
+    if z <= zc:
+        return I(a, b, z)
+    return 1 - I(b, a, zc)
 
 
 def acot(x):
@@ -170,11 +304,30 @@ def _gev_t(x, c):
     return exp(-x) if c == 0 else (1 - c * x) ** (1 / c)
 
 
+def _gev_end(which, side, d, c):
+    """genextreme at the distance d from its finite end 1 / c, where 1 - c x = |c| d: pdf, cdf or sf."""
+    if c == 0 or (side == 1) != (c > 0):
+        return None
+    t = (abs(c) * d) ** (1 / c)
+    if which == "pdf":
+        return exp(-t) * (abs(c) * d) ** (1 / c - 1)
+    return exp(-t) if which == "cdf" else om(t)
+
+
+def _gev_raw(n, c):
+    """X = (1 - T^c) / c with T a standard exponential: E X^n = c^-n sum_k C(n, k) (-1)^k Gamma(1 + k c)."""
+    if c == 0:
+        raise NotReached("genextreme at c = 0: the moments are the Gumbel law's, integrated")
+    return mp.fsum(mp.binomial(n, k) * (-1) ** k * gamma(1 + k * c) for k in range(n + 1)) / c ** n
+
+
 law("genextreme", doc="f(x, c) = exp(-(1 - c x)^(1/c)) (1 - c x)^(1/c - 1); c = 0: exp(-exp(-x)) exp(-x); "
     "x <= 1/c if c > 0, x >= 1/c if c < 0",
     support=lambda c: LINE() if c == 0 else ((-mp.inf, 1 / c) if c > 0 else (1 / c, mp.inf)),
     tails=lambda c: (mp.inf, -1 / c if c < 0 else mp.inf),
     pdf=lambda x, c: exp(-x - exp(-x)) if c == 0 else exp(-_gev_t(x, c)) * (1 - c * x) ** (1 / c - 1),
+    pdf_end=lambda side, d, c: _gev_end("pdf", side, d, c), tail_end=_gev_end, raw=_gev_raw,
+    moderate=lambda c: {"c": max(c, mpf(-1) / 5) if c < 0 else min(c, mpf(2))},
     cdf=lambda x, c: exp(-_gev_t(x, c)), sf=lambda x, c: om(_gev_t(x, c)))
 law("pareto", doc="f(x, b) = b / x^(b+1), x >= 1", support=lambda **s: (mpf(1), mp.inf),
     tails=lambda b: (mp.inf, b), pdf=lambda x, b: b * x ** (-b - 1), cdf=lambda x, b: om(b * log(x)),
@@ -183,6 +336,8 @@ law("genpareto", doc="f(x, c) = (1 + c x)^(-1 - 1/c); c = 0: exp(-x); x >= 0 if 
     support=lambda c: (mpf(0), mp.inf if c >= 0 else -1 / c), tails=lambda c: (mp.inf, 1 / c if c > 0 else mp.inf),
     pdf=lambda x, c: exp(-x) if c == 0 else (1 + c * x) ** (-1 - 1 / c),
     pdf_end=lambda side, d, c: None if side == 0 else (-c * d) ** (-1 - 1 / c),
+    tail_end=lambda which, side, d, c: None if (side == 0 or not c < 0) else (
+        om(log(-c * d) / c) if which == "cdf" else (-c * d) ** (-1 / c)),
     cdf=lambda x, c: om(x) if c == 0 else om(log1p(c * x) / c),
     sf=lambda x, c: exp(-x) if c == 0 else (1 + c * x) ** (-1 / c))
 law("rayleigh", doc="f(x) = x exp(-x^2/2), x >= 0", open=True, pdf=lambda x: x * exp(-x * x / 2),
@@ -276,21 +431,27 @@ law("beta", doc="f(x, a, b) = Gamma(a+b) x^(a-1) (1-x)^(b-1) / (Gamma(a) Gamma(b
     pdf=lambda x, a, b: x ** (a - 1) * (1 - x) ** (b - 1) / beta_fn(a, b),
     pdf_end=lambda side, d, a, b: (d ** (a - 1) * (1 - d) ** (b - 1) if side == 0
                                    else (1 - d) ** (a - 1) * d ** (b - 1)) / beta_fn(a, b),
-    cdf=lambda x, a, b: I(a, b, x), sf=lambda x, a, b: I(b, a, 1 - x))
+    tail_end=lambda which, side, d, a, b: None if side == 0 else (
+        I2(a, b, 1 - d, d) if which == "cdf" else I2(b, a, d, 1 - d)),
+    cdf=lambda x, a, b: I2(a, b, x, 1 - x), sf=lambda x, a, b: I2(b, a, 1 - x, x),
+    note="each tail is the incomplete beta function on the side whose argument is below 1/2 (I2)")
 law("betaprime", doc="f(x, a, b) = x^(a-1) (1+x)^(-a-b) / beta(a, b)", open=True, tails=lambda a, b: (mp.inf, b),
     pdf=lambda x, a, b: x ** (a - 1) * (1 + x) ** (-a - b) / beta_fn(a, b),
-    cdf=lambda x, a, b: I(a, b, x / (1 + x)), sf=lambda x, a, b: I(b, a, 1 / (1 + x)))
+    cdf=lambda x, a, b: I2(a, b, x / (1 + x), 1 / (1 + x)), sf=lambda x, a, b: I2(b, a, 1 / (1 + x), x / (1 + x)))
 law("f", doc="f(x, d1, d2) = d2^(d2/2) d1^(d1/2) x^(d1/2-1) / ((d2 + d1 x)^((d1+d2)/2) B(d1/2, d2/2))",
     tails=lambda dfn, dfd: (mp.inf, dfd / 2),
     pdf=lambda x, dfn, dfd: exp(dfd / 2 * log(dfd) + dfn / 2 * log(dfn) + (dfn / 2 - 1) * log(x)
                                 - (dfn + dfd) / 2 * log(dfd + dfn * x) - mp.log(beta_fn(dfn / 2, dfd / 2))),
-    cdf=lambda x, dfn, dfd: I(dfn / 2, dfd / 2, dfn * x / (dfn * x + dfd)),
-    sf=lambda x, dfn, dfd: I(dfd / 2, dfn / 2, dfd / (dfn * x + dfd)))
+    cdf=lambda x, dfn, dfd: I2(dfn / 2, dfd / 2, dfn * x / (dfn * x + dfd), dfd / (dfn * x + dfd)),
+    sf=lambda x, dfn, dfd: I2(dfd / 2, dfn / 2, dfd / (dfn * x + dfd), dfn * x / (dfn * x + dfd)))
 law("alpha", doc="f(x, a) = exp(-(a - 1/x)^2 / 2) / (x^2 Phi(a) sqrt(2 pi))", open=True, tails=lambda a: (mp.inf, 1),
     pdf=lambda x, a: phi(a - 1 / x) / (x * x * Phi(a)), cdf=lambda x, a: Phi(a - 1 / x) / Phi(a),
     sf=lambda x, a: nmass(a - 1 / x, a) / Phi(a))
 law("anglit", doc="f(x) = cos(2x), -pi/4 <= x <= pi/4", support=lambda **s: (-mp.pi / 4, mp.pi / 4), sym=YES,
-    pdf=lambda x: mp.cos(2 * x), cdf=lambda x: mp.sin(x + mp.pi / 4) ** 2, sf=lambda x: mp.sin(mp.pi / 4 - x) ** 2)
+    pdf=lambda x: mp.cos(2 * x), cdf=lambda x: mp.sin(x + mp.pi / 4) ** 2, sf=lambda x: mp.sin(mp.pi / 4 - x) ** 2,
+    pdf_end=lambda side, d: mp.sin(2 * d),
+    tail_end=lambda which, side, d: mp.sin(d) ** 2 if (which == "cdf") == (side == 0) else mp.cos(d) ** 2,
+    note="at the distance d from an end the density is sin(2d) and the tail on that side sin(d)^2")
 law("arcsine", doc="f(x) = 1 / (pi sqrt(x (1-x))), 0 < x < 1", support=UNIT,
     pdf=lambda x: 1 / (mp.pi * sqrt(x * (1 - x))), cdf=lambda x: 2 * mp.asin(sqrt(x)) / mp.pi,
     sf=lambda x: 2 * mp.asin(sqrt(1 - x)) / mp.pi)
@@ -318,7 +479,11 @@ law("burr12", doc="f(x; c, d) = c d x^(c-1) / (1 + x^c)^(d+1)", tails=lambda c, 
     sf=lambda x, c, d: (1 + x ** c) ** -d)
 law("cosine", doc="f(x) = (1 + cos(x)) / (2 pi), -pi <= x <= pi", support=lambda **s: (-mp.pi, +mp.pi), sym=YES,
     pdf=lambda x: (1 + mp.cos(x)) / (2 * mp.pi), cdf=lambda x: (mp.pi + x + mp.sin(x)) / (2 * mp.pi),
-    sf=lambda x: (mp.pi - x - mp.sin(x)) / (2 * mp.pi))
+    sf=lambda x: (mp.pi - x - mp.sin(x)) / (2 * mp.pi),
+    pdf_end=lambda side, d: mp.sin(d / 2) ** 2 / mp.pi,
+    tail_end=lambda which, side, d: (d - mp.sin(d)) / (2 * mp.pi) if (which == "cdf") == (side == 0)
+    else (2 * mp.pi - d + mp.sin(d)) / (2 * mp.pi),
+    note="at the distance d from an end the density is sin(d/2)^2 / pi and the tail on that side (d - sin d) / (2 pi)")
 
 
 def _cb(beta, m):
@@ -398,6 +563,9 @@ law("genhalflogistic", doc="f(x, c) = 2 (1 - c x)^(1/c - 1) / [1 + (1 - c x)^(1/
     "(the exponent as _pdf's own comment has it: the docstring prints 1/(c-1), which is no density)",
     support=lambda c: (mpf(0), 1 / c), pdf=lambda x, c: _ghl_pdf(1 - c * x, c),
     pdf_end=lambda side, d, c: _ghl_pdf(1 - c * d if side == 0 else c * d, c),
+    tail_end=lambda which, side, d, c: None if side == 0 else (
+        (1 - (c * d) ** (1 / c)) / (1 + (c * d) ** (1 / c)) if which == "cdf"
+        else 2 * (c * d) ** (1 / c) / (1 + (c * d) ** (1 / c))),
     cdf=lambda x, c: (1 - (1 - c * x) ** (1 / c)) / (1 + (1 - c * x) ** (1 / c)),
     sf=lambda x, c: 2 * (1 - c * x) ** (1 / c) / (1 + (1 - c * x) ** (1 / c)))
 law("genlogistic", doc="f(x, c) = c exp(-x) / (1 + exp(-x))^(c+1)", support=LINE,
@@ -434,6 +602,8 @@ law("jf_skew_t", doc="f(x; a, b) = (1 + x/r)^(a+1/2) (1 - x/r)^(b+1/2) / C, r = 
 law("johnsonsb", doc="f(x, a, b) = b / (x (1-x)) phi(a + b log(x / (1-x))), 0 < x < 1", support=UNIT, open=True,
     pdf=lambda x, a, b: b / (x * (1 - x)) * phi(a + b * log(x / (1 - x))),
     pdf_end=lambda side, d, a, b: b / (d * (1 - d)) * phi(a + (b if side == 0 else -b) * log(d / (1 - d))),
+    tail_end=lambda which, side, d, a, b: None if side == 0 else (
+        Phi(a + b * log((1 - d) / d)) if which == "cdf" else Phi(-a - b * log((1 - d) / d))),
     cdf=lambda x, a, b: Phi(a + b * log(x / (1 - x))), sf=lambda x, a, b: Phi(-a - b * log(x / (1 - x))))
 law("johnsonsu", doc="f(x, a, b) = b / sqrt(x^2+1) phi(a + b log(x + sqrt(x^2+1)))", support=LINE,
     pdf=lambda x, a, b: b / sqrt(x * x + 1) * phi(a + b * mp.asinh(x)), cdf=lambda x, a, b: Phi(a + b * mp.asinh(x)),
@@ -460,9 +630,41 @@ def _k4_pdf(x, h, k):
     return lead * (exp(-t) if h == 0 else (1 - h * t) ** (1 / h - 1))
 
 
+def _k4_end(which, side, d, h, k):
+    """kappa4 at the distance d from a finite end of its support, 1 - k x and 1 - h t written in d: pdf, cdf or sf.
+    The upper end 1/k (k > 0): 1 - k x = k d. The lower end (1 - h^-k)/k (h > 0, k != 0): 1 - k x = h^-k - k d and
+    1 - h t = 1 - (1 - k d h^k)^(1/k); at k = 0 the end is log h and 1 - h t = 1 - e^-d. The lower end 1/k (h <= 0,
+    k < 0): 1 - k x = -k d."""
+    if side == 1:
+        if not k > 0:
+            return None
+        base = k * d
+        t = base ** (1 / k)
+        lead = base ** (1 / k - 1)
+        log_w = -t if h == 0 else log1p(-h * t)  # log(1 - h t); at h = 0 the factor is exp(-t)
+    elif h > 0 and k != 0:
+        lead = (h ** -k - k * d) ** (1 / k - 1)
+        log_w = log(-expm1(log1p(-k * d * h ** k) / k))
+    elif h > 0:
+        lead = exp(-d) / h
+        log_w = log(om(d))
+    elif k < 0:
+        base = -k * d
+        t = base ** (1 / k)
+        lead = base ** (1 / k - 1)
+        log_w = -t if h == 0 else log1p(-h * t)
+    else:
+        return None
+    if which == "pdf":
+        return lead * (exp(log_w) if h == 0 else exp((1 / h - 1) * log_w))
+    log_cdf = log_w if h == 0 else log_w / h
+    return exp(log_cdf) if which == "cdf" else -expm1(log_cdf)
+
+
 law("kappa4", doc="f(x, h, k) = (1 - k x)^(1/k - 1) (1 - h (1 - k x)^(1/k))^(1/h - 1), with the docstring's forms "
     "at h = 0 and at k = 0", support=_k4_support,
     tails=lambda h, k: (-1 / (h * k) if (h < 0 < k) else mp.inf, -1 / k if k < 0 else mp.inf),
+    pdf_end=lambda side, d, h, k: _k4_end("pdf", side, d, h, k), tail_end=_k4_end,
     pdf=_k4_pdf, cdf=lambda x, h, k: exp(_k4_logcdf(x, h, k)), sf=lambda x, h, k: -expm1(_k4_logcdf(x, h, k)))
 law("kappa3", doc="f(x, a) = a (a + x^a)^(-(a+1)/a), x > 0", tails=lambda a: (mp.inf, a),
     pdf=lambda x, a: a * (a + x ** a) ** (-(a + 1) / a), cdf=lambda x, a: exp(-log1p(a * x ** -a) / a),
@@ -504,18 +706,39 @@ def _p3(x, skew):
     return b * b, b * (x + b)
 
 
+def _p3_end(which, side, d, skew):
+    """pearson3 at the distance d from its finite end -2 / kappa, where beta (x - zeta) = |beta| d."""
+    if (side == 0) != (skew > 0):
+        return None
+    b = 2 / skew
+    alpha, y = b * b, abs(b) * d
+    if which == "pdf":
+        return abs(b) * exp((alpha - 1) * log(y) - y - loggamma(alpha))
+    return (P if (which == "cdf") == (skew > 0) else Q)(alpha, y)
+
+
+def _p3_entropy(skew):
+    """X = G / beta - beta, G a gamma variable of shape alpha: the gamma law's entropy less log |beta|."""
+    b = 2 / skew
+    alpha = b * b
+    return alpha + loggamma(alpha) + (1 - alpha) * mp.digamma(alpha) - log(abs(b))
+
+
 law("pearson3", doc="f(x, kappa) = |beta| / Gamma(alpha) (beta (x - zeta))^(alpha-1) exp(-beta (x - zeta)), "
     "beta = 2/kappa, alpha = beta^2, zeta = -alpha/beta", sym=lambda skew: skew == 0,
+    pdf_end=lambda side, d, skew: _p3_end("pdf", side, d, skew), tail_end=_p3_end, entropy=_p3_entropy,
+    raw=lambda n, skew: (mpf(0), mpf(1), skew, 3 + mpf(3) / 2 * skew * skew)[n - 1],
     support=lambda skew: (-2 / skew, mp.inf) if skew > 0 else (-mp.inf, -2 / skew),
     pdf=lambda x, skew: abs(2 / skew) * exp((_p3(x, skew)[0] - 1) * log(_p3(x, skew)[1]) - _p3(x, skew)[1]
                                            - loggamma(_p3(x, skew)[0])),
     cdf=lambda x, skew: (P if skew > 0 else Q)(*_p3(x, skew)), sf=lambda x, skew: (Q if skew > 0 else P)(*_p3(x, skew)))
 law("powerlognorm", doc="f(x, c, s) = c / (x s) phi(log(x)/s) (Phi(-log(x)/s))^(c-1)", open=True,
-    pdf=lambda x, c, s: c / (x * s) * phi(log(x) / s) * exp((c - 1) * log1p(-Phi(log(x) / s))),
-    cdf=lambda x, c, s: om(-c * log1p(-Phi(log(x) / s))), sf=lambda x, c, s: exp(c * log(Phi(-log(x) / s))))
+    pdf=lambda x, c, s: c / (x * s) * phi(log(x) / s) * exp((c - 1) * log_upper(log(x) / s)),
+    cdf=lambda x, c, s: om(-c * log_upper(log(x) / s)), sf=lambda x, c, s: exp(c * log_upper(log(x) / s)),
+    note="Phi(-z)^c through log(1 - Phi(z)) taken on z's own side (log_upper): at c = 0.001 the median is at z = 37")
 law("powernorm", doc="f(x, c) = c phi(x) (Phi(-x))^(c-1)", support=LINE,
-    pdf=lambda x, c: c * phi(x) * exp((c - 1) * log(Phi(-x))), cdf=lambda x, c: om(-c * log1p(-Phi(x))),
-    sf=lambda x, c: exp(c * log(Phi(-x))))
+    pdf=lambda x, c: c * phi(x) * exp((c - 1) * log_upper(x)), cdf=lambda x, c: om(-c * log_upper(x)),
+    sf=lambda x, c: exp(c * log_upper(x)))
 law("rdist", doc="f(x, c) = (1 - x^2)^(c/2 - 1) / B(1/2, c/2), -1 <= x <= 1", support=lambda **s: (mpf(-1), mpf(1)),
     sym=YES, pdf=lambda x, c: (1 - x * x) ** (c / 2 - 1) / beta_fn(mpf(1) / 2, c / 2),
     pdf_end=lambda side, d, c: (d * (2 - d)) ** (c / 2 - 1) / beta_fn(mpf(1) / 2, c / 2),
@@ -567,6 +790,9 @@ law("wrapcauchy", doc="f(x, c) = (1 - c^2) / (2 pi (1 + c^2 - 2c cos(x))), 0 <= 
     pdf=lambda x, c: (1 - c) * (1 + c) / (2 * mp.pi * ((1 - c) ** 2 + 4 * c * mp.sin(x / 2) ** 2)),
     cdf=lambda x, c: _wc_half(x, c) if x < mp.pi else 1 - _wc_half(2 * mp.pi - x, c),
     sf=lambda x, c: _wc_half(2 * mp.pi - x, c) if x > mp.pi else 1 - _wc_half(x, c),
+    pdf_end=lambda side, d, c: (1 - c) * (1 + c) / (2 * mp.pi * ((1 - c) ** 2 + 4 * c * mp.sin(d / 2) ** 2)),
+    tail_end=lambda which, side, d, c: (_wc_half(d, c) if (which == "cdf") == (side == 0)
+                                        else 1 - _wc_half(d, c)),
     note="1 + c^2 - 2c cos x is (1 - c)^2 + 4c sin^2(x/2)")
 
 
@@ -671,6 +897,7 @@ def _dpl(x, u, s, a, b, which):
 law("dpareto_lognorm", doc="f = alpha beta / ((alpha+beta) x) phi(w) (R(y1) + R(y2)), w = (log x - mu)/sigma, "
     "R(t) = (1 - Phi(t)) / phi(t), y1 = alpha sigma - w, y2 = beta sigma + w",
     tails=lambda u, s, a, b: (mp.inf, a), pdf=lambda x, u, s, a, b: _dpl(x, u, s, a, b, 0),
+    hints=lambda u, s, a, b: [exp(u)] + [exp(u + sign * j * s) for j in (1, 4, 12, 40) for sign in (1, -1)],
     cdf=lambda x, u, s, a, b: _dpl(x, u, s, a, b, 1), sf=lambda x, u, s, a, b: _dpl(x, u, s, a, b, 2),
     note="tails: Reed and Jorgensen's Phi(w) -+ phi(w) (beta R(y1) - alpha R(y2)) / (alpha + beta), checked against "
     "the density")
@@ -1057,8 +1284,87 @@ for _name, _form in RAW.items():
     LAWS[_name].raw = _form
 
 
+# ---- closed differential entropies of the standardized law (each is held against an integral before use) -----------
+digamma = mp.digamma
+
+
+def lbeta(a, b):
+    return loggamma(a) + loggamma(b) - loggamma(a + b)
+
+
+def _gamma_entropy(a):
+    return a + loggamma(a) + (1 - a) * digamma(a)
+
+
+def _weibull_entropy(c):
+    return mp.euler * (1 - 1 / c) - log(c) + 1
+
+
+def _chi_entropy(df):
+    """X = sqrt(2 G), G a gamma variable of shape df / 2."""
+    return loggamma(df / 2) + (df - log(2) - (df - 1) * digamma(df / 2)) / 2
+
+
+def _beta_entropy(a, b):
+    return lbeta(a, b) - (a - 1) * digamma(a) - (b - 1) * digamma(b) + (a + b - 2) * digamma(a + b)
+
+
+def _betaprime_entropy(a, b):
+    """X = G1 / G2: E log X = psi(a) - psi(b), E log(1 + X) = psi(a + b) - psi(b)."""
+    return lbeta(a, b) - (a - 1) * digamma(a) - (b + 1) * digamma(b) + (a + b) * digamma(a + b)
+
+
+def _halfgennorm_entropy(beta):
+    return 1 / beta + loggamma(1 / beta) - log(beta)
+
+
+ENTROPY = {
+    "norm": lambda: log(2 * mp.pi * mp.e) / 2,
+    "expon": lambda: mpf(1),
+    "uniform": lambda: mpf(0),
+    "laplace": lambda: 1 + log(2),
+    "logistic": lambda: mpf(2),
+    "cauchy": lambda: log(4 * mp.pi),
+    "halfcauchy": lambda: log(2 * mp.pi),
+    "gumbel_r": lambda: 1 + mp.euler,
+    "gumbel_l": lambda: 1 + mp.euler,
+    "genextreme": lambda c: 1 + mp.euler * (1 - c),
+    "lognorm": lambda s: (1 + log(2 * mp.pi)) / 2 + log(s),
+    "gibrat": lambda: (1 + log(2 * mp.pi)) / 2,
+    "gamma": _gamma_entropy,
+    "dgamma": lambda a: _gamma_entropy(a) + log(2),
+    "chi2": lambda df: _gamma_entropy(df / 2) + log(2),
+    "chi": _chi_entropy,
+    "rayleigh": lambda: _chi_entropy(mpf(2)),
+    "maxwell": lambda: _chi_entropy(mpf(3)),
+    "halfnorm": lambda: _chi_entropy(mpf(1)),
+    "weibull_min": _weibull_entropy,
+    "weibull_max": _weibull_entropy,
+    "dweibull": lambda c: _weibull_entropy(c) + log(2),
+    "gengamma": lambda a, c: a + loggamma(a) - log(abs(c)) + (1 / c - a) * digamma(a),
+    "halfgennorm": _halfgennorm_entropy,
+    "gennorm": lambda beta: _halfgennorm_entropy(beta) + log(2),
+    "loggamma": lambda c: c + loggamma(c) - c * digamma(c),
+    "nakagami": lambda nu: nu + loggamma(nu) + (_HALF - nu) * digamma(nu) - log(2) - log(nu) / 2,
+    "invgamma": lambda a: a + loggamma(a) - (1 + a) * digamma(a),
+    "beta": _beta_entropy,
+    "rdist": lambda c: _beta_entropy(c / 2, c / 2) + log(2),
+    "betaprime": _betaprime_entropy,
+    "f": lambda dfn, dfd: _betaprime_entropy(dfn / 2, dfd / 2) + log(dfd / dfn),
+    "t": lambda df: (df + 1) / 2 * (digamma((df + 1) / 2) - digamma(df / 2)) + log(df) / 2 + lbeta(df / 2, _HALF),
+    "pareto": lambda b: 1 + 1 / b - log(b),
+    "lomax": lambda c: 1 + 1 / c - log(c),
+    "powerlaw": lambda a: 1 - 1 / a - log(a),
+}
+for _name, _form in ENTROPY.items():
+    LAWS[_name].entropy = _form
+
+
 # ---- a row with its shape values ------------------------------------------------------------------------------------
 QUANTILE_CUTS = (1e-12, 1e-3, 0.5)
+#: a closed moment and its integral at the moderate shapes agree to this (a wrong formula misses by far more)
+HELD_TOL = 1e-14
+_HELD = {}
 
 
 class Frozen:
@@ -1072,20 +1378,17 @@ class Frozen:
         self.lo, self.hi = (mpf(v) for v in self.law.support(**self.shapes))
         self.notes = []
         self._closed = {"cdf": self.law.cdf is not None, "sf": self.law.sf is not None}
-        self._checked = set()
+        self._cut_points = None
 
     # -- the density and the tails at one point inside the support
     def _pdf_raw(self, x):
         return self.law.pdf(x, **self.shapes)
 
     def _pdf_end(self, piece, side, d):
-        if self.law.pdf_end is not None:
-            if side == 0 and piece.lo == self.lo:
-                value = self.law.pdf_end(0, d, **self.shapes)
-                if value is not None:
-                    return value
-            if side == 1 and piece.hi == self.hi:
-                return self.law.pdf_end(1, d, **self.shapes)
+        if self.law.pdf_end is not None and ((side == 0 and piece.lo == self.lo) or (side == 1 and piece.hi == self.hi)):
+            value = self.law.pdf_end(side, d, **self.shapes)
+            if value is not None:
+                return value
         return self._pdf_raw(piece.lo + d if side == 0 else piece.hi - d)
 
     def pdf(self, x):
@@ -1110,8 +1413,23 @@ class Frozen:
         with mp.workdps(mp.dps + 8):
             return +self._integral(self._pdf_raw, h_end=self._pdf_end if self.law.pdf_end else None, **span)
 
+    def _tail_u(self, which, piece, u):
+        """cdf or sf at the piece's point u: by the law's `tail_end` (a form in the distance to the support's end)
+        where it has one for the end u is nearer, else at x."""
+        x, _, side, d = piece.at(u)
+        end = self.law.tail_end
+        if end is not None and side is not None and self._closed[which]:
+            form = lambda: end(which, side, d, **self.shapes)  # noqa: E731
+            if form() is not None:
+                return form() if self.law.direct else stable(form)
+        return self.tail(which, x)
+
     def _check_closed(self, x, pdf):
-        """A closed tail must have the density as its slope: a five-point difference of the smaller tail."""
+        """A closed tail must have the density as its slope: a five-point difference of the smaller tail, each of
+        its values worked as the tail itself is (at rising precision: at a fixed 40 digits more, a tail of 1e-300
+        beside 1 came out 0, the check failed a correct form and the tail was integrated in one working and not in
+        the other, lane w832b). The step stays a thousandth of the way to the nearest corner or end; a slope too
+        flat to be told (below 1e-25 of the tail over the step) is not judged. Both workings make the check."""
         if self.law.direct or not (self._closed["cdf"] or self._closed["sf"]) or not pdf or mp.isinf(pdf):
             return
         near = [abs(x - c) for c in list(self.law.corners(**self.shapes)) + [self.lo, self.hi] if mp.isfinite(c)]
@@ -1123,10 +1441,12 @@ class Frozen:
             value = self.tail(which, x)
             if not value or value > mpf(3) / 4:
                 continue
-            step = min([value / pdf / 1000] + [gap / 4 for gap in near] + ([abs(x) / 10 ** 6] if x else []))
+            step = min([value / pdf / 1000] + [gap / 1000 for gap in near] + ([abs(x) / 10 ** 6] if x else []))
+            if pdf * step < value * mpf(10) ** -25:
+                continue
             form = getattr(self.law, which)
-            with mp.workdps(mp.dps + 40):
-                f = lambda t: form(t, **self.shapes)  # noqa: E731
+            with mp.workdps(mp.dps + 10):
+                f = lambda t: stable(lambda: form(t, **self.shapes))  # noqa: E731
                 slope = (f(x - 2 * step) - 8 * f(x - step) + 8 * f(x + step) - f(x + 2 * step)) / (12 * step)
             slope = slope if which == "cdf" else -slope
             if abs(slope - pdf) > mpf(10) ** -7 * abs(pdf):
@@ -1146,8 +1466,7 @@ class Frozen:
             if at_end:
                 cdf, sf = (zero, one) if x == self.lo else (one, zero)
             else:
-                if LEVEL["split"] == 1:
-                    self._check_closed(x, pdf)
+                self._check_closed(x, pdf)
                 cdf, sf = self.tail("cdf", x), self.tail("sf", x)
         lg = lambda v: -mp.inf if v == 0 else log(v)  # noqa: E731
         # the logarithm of a tail above 1/2 is log1p of minus the other tail: it keeps the digits 1 - tiny has lost
@@ -1156,8 +1475,8 @@ class Frozen:
         return {"pdf": pdf, "logpdf": lg(pdf), "cdf": cdf, "logcdf": logcdf, "sf": sf, "logsf": logsf}
 
     # -- quantiles: the root of the logarithm of the tail on q's side
-    def quantile(self, q, upper=False):
-        """ppf(q), or isf(q) with upper."""
+    def quantile(self, q, upper=False, rough=False):
+        """ppf(q), or isf(q) with upper. `rough`: to eight digits in 25, not verified (a cut point of an integral)."""
         q = mpf(q)
         if self.law.sym(**self.shapes) and 2 * q == 1:
             return mpf(0)
@@ -1169,15 +1488,106 @@ class Frozen:
         piece = Piece(self.lo, self.hi)
 
         def g(u):
-            value = self.tail(which, piece.at(u)[0])
+            value = self._tail_u(which, piece, u)
             gap = (-mp.inf if value <= 0 else log(value)) - level
             return gap if which == "cdf" else -gap
 
+        if rough:
+            with mp.workdps(25):
+                return +piece.at(solve_up(g, tol_digits=8))[0]
         u = solve_up(g, tol_digits=26)
         nudge = mpf(10) ** -18 * max(abs(u), mpf(10) ** -30)
         if abs(u) < mpf(2) ** 69 and not (g(u - nudge) <= 0 <= g(u + nudge)):
             raise NotReached("the quantile of %s did not verify when put back into its tail" % mp.nstr(q, 12))
         return piece.at(u)[0]
+
+    def _cuts(self):
+        """Rough quantiles (1e-12, 1e-3 and 1/2 from each end): cut points of the moments' integrals, found once."""
+        if self._cut_points is None:
+            cuts = []
+            for q in QUANTILE_CUTS:
+                for upper in (False, True):
+                    try:
+                        cuts.append(self.quantile(q, upper, rough=True))
+                    except Exception:  # a cut point is a convenience: the integral is judged by its two workings
+                        pass
+            self._cut_points = [c for c in cuts if mp.isfinite(c)]
+        return self._cut_points
+
+    def _width(self):
+        cuts = self._cuts()
+        return max(cuts) - min(cuts) if len(cuts) > 1 and max(cuts) > min(cuts) else mpf(1)
+
+    def _mean_of(self, fun, hints=()):
+        """The integral of fun(x) f(x) over the support."""
+        h_end = None
+        if self.law.pdf_end is not None:
+            h_end = lambda piece, side, d: fun(piece.lo + d if side == 0 else piece.hi - d) * self._pdf_end(  # noqa: E731
+                piece, side, d)
+        return self._integral(lambda x: fun(x) * self._pdf_raw(x), h_end=h_end, hints=self._cuts() + list(hints))
+
+    def _entropy_integral(self):
+        def ent(x):
+            f = self._pdf_raw(x)
+            return -f * log(f) if f else mpf(0)
+
+        h_end = None
+        if self.law.pdf_end is not None:
+            def h_end(piece, side, d):
+                f = self._pdf_end(piece, side, d)
+                return -f * log(f) if f else mpf(0)
+        return self._integral(ent, h_end=h_end, hints=self._cuts())
+
+    def _closed_held(self):
+        """(the closed raw moments may be used, the closed entropy may be used). Each closed form of the row is held
+        against ONE integral at 30 digits, taken at the row's shape values brought into a moderate range
+        (`Law.moderate`): the form is one expression in the shapes, so what is held there is the formula, and the
+        integral there is of a tame density. At the row's own values (a = 1e6, beta = 1000, c = 0.001) no
+        quadrature of a moment is attempted: those were the units that ran for hours (lane w832b). A closed form
+        that misses its integral, or whose integral cannot be formed, is not used; the note says so and the moments
+        are integrated. A `direct` law (its density is itself an integral) uses its raw moments as they stand."""
+        law = self.law
+        if law.raw is None and law.entropy is None:
+            return False, False
+        if law.direct:
+            return law.raw is not None, False
+        with mp.workdps(30):
+            shapes = law.moderate(**self.shapes)
+            key = (self.name, tuple(sorted((name, mp.nstr(value, 25)) for name, value in shapes.items())))
+            if key not in _HELD:
+                raw_ok, ent_ok, notes = law.raw is not None, law.entropy is not None, []
+                mod = Frozen(self.name, shapes)
+                try:
+                    down, up = (mpf(b) for b in law.tails(**shapes))
+                    for order in range(1, 5):
+                        if not raw_ok or order >= down or order >= up:
+                            break
+                        by_quad = mod._mean_of(lambda x, order=order: x ** order)
+                        closed = law.raw(order, **shapes)
+                        if not agree(by_quad, closed, HELD_TOL, scale=mod._width() ** order):
+                            raw_ok = False
+                            notes.append("the closed raw moment of order %d (%s) misses its integral (%s) at %s: "
+                                         "the moments are integrated" % (order, mp.nstr(closed, 15),
+                                                                         mp.nstr(by_quad, 15), key[1]))
+                except Exception as problem:
+                    raw_ok = False
+                    notes.append("the closed raw moments could not be held against an integral at %s (%s: %s): the "
+                                 "moments are integrated" % (key[1], type(problem).__name__, str(problem)[:120]))
+                try:
+                    if ent_ok:
+                        by_quad, closed = mod._entropy_integral(), law.entropy(**shapes)
+                        if not agree(by_quad, closed, HELD_TOL, scale=1):
+                            ent_ok = False
+                            notes.append("the closed entropy (%s) misses its integral (%s) at %s: the entropy is "
+                                         "integrated" % (mp.nstr(closed, 15), mp.nstr(by_quad, 15), key[1]))
+                except Exception as problem:
+                    ent_ok = False
+                    notes.append("the closed entropy could not be held against an integral at %s (%s: %s): the "
+                                 "entropy is integrated" % (key[1], type(problem).__name__, str(problem)[:120]))
+                _HELD[key] = (raw_ok, ent_ok, notes)
+        raw_ok, ent_ok, notes = _HELD[key]
+        self.notes += [note for note in notes if note not in self.notes]
+        return raw_ok, ent_ok
 
     # -- moments and entropy
     def moments(self, want):
@@ -1185,49 +1595,29 @@ class Frozen:
         word for a moment that does not exist; "_scale": the width a value beside 0 is held against."""
         down, up = (mpf(b) for b in self.law.tails(**self.shapes))
         gone = lambda n: (n >= down, n >= up)  # noqa: E731
-        out, cuts = {}, []
-        for q in QUANTILE_CUTS:
-            for upper in (False, True):
-                try:
-                    cuts.append(self.quantile(q, upper))
-                except Exception:  # a cut point is a convenience: the integral is judged by its two workings
-                    pass
-        cuts = [c for c in cuts if mp.isfinite(c)]
-        scale = max(cuts) - min(cuts) if len(cuts) > 1 and max(cuts) > min(cuts) else mpf(1)
-        out["_scale"] = scale
-        memo = {}
-
-        def dens(x):
-            if x not in memo:
-                memo[x] = self._pdf_raw(x)
-            return memo[x]
-
-        def mean_of(fun, hints=()):
-            h_end = None
-            if self.law.pdf_end is not None:
-                h_end = lambda piece, side, d: fun(piece.lo + d if side == 0 else piece.hi - d) * self._pdf_end(  # noqa: E731
-                    piece, side, d)
-            return self._integral(lambda x: fun(x) * dens(x), h_end=h_end, hints=cuts + list(hints))
-
+        out = {}
+        mean_of = self._mean_of
         sym = self.law.sym(**self.shapes)
-        # A law with closed raw moments (RAW below) takes its moments from them: no integral at 50 and 80 digits. Each
-        # order that exists is first held against ONE integral at 30 digits (about 264 probes and a few thousand
-        # nodes of a density that costs microseconds); a closed form that misses it is not used and the note says so.
-        use_raw = bool(self.law.raw)
-        if use_raw and not self.law.direct:
-            for order in range(1, 5):
-                if any(gone(order)):
-                    break
-                with mp.workdps(30):
-                    by_quad = mean_of(lambda x, order=order: x ** order)
-                    closed = self.law.raw(order, **self.shapes)
-                    same = agree(by_quad, closed, 1e-18, scale=scale ** order)
-                if not same:
-                    use_raw = False
-                    self.notes.append("the closed raw moment of order %d (%s) misses its integral (%s): the moments "
-                                      "are integrated" % (order, mp.nstr(closed, 15), mp.nstr(by_quad, 15)))
-                    break
-            memo.clear()
+        # A law with closed raw moments (RAW above) takes its moments from them, and one with a closed entropy
+        # (ENTROPY) its entropy: no integral at 50 and 80 digits. `_closed_held` says whether each may be used.
+        use_raw, use_entropy = self._closed_held()
+
+        def from_raw(order):
+            raws = [mpf(1)] + [self.law.raw(j, **self.shapes) for j in range(1, order + 1)]
+            return mp.fsum(mp.binomial(order, j) * raws[j] * (-raws[1]) ** (order - j) for j in range(order + 1))
+
+        # the width a mean beside 0 is held against: the standard deviation where the closed moments give one, else
+        # the distance between the 1e-12 quantiles (found only when an integral or this width needs them)
+        integrated = (not use_raw and any(m in want for m in ("mean", "var", "sk"))) or (
+            "entropy" in want and not use_entropy)
+        if use_raw and not any(gone(2)):
+            spread = stable(lambda: from_raw(2))
+            scale = sqrt(spread) if spread > 0 else mpf(1)
+        elif integrated or "mean" in want:
+            scale = self._width()
+        else:
+            scale = mpf(1)
+        out["_scale"] = scale
         first = gone(1)
         if any(first):
             mean = mp.nan if all(first) else (mp.inf if first[1] else -mp.inf)
@@ -1242,11 +1632,7 @@ class Frozen:
 
         def central(order):
             if use_raw:
-                def from_raw():
-                    raws = [mpf(1)] + [self.law.raw(j, **self.shapes) for j in range(1, order + 1)]
-                    return mp.fsum(mp.binomial(order, j) * raws[j] * (-raws[1]) ** (order - j)
-                                   for j in range(order + 1))
-                return stable(from_raw)
+                return stable(lambda: from_raw(order))
             return mean_of(lambda x: (x - mean) ** order, hints=[mean])
 
         need_var = "var" in want or "sk" in want
@@ -1263,14 +1649,8 @@ class Frozen:
             kurt = mp.nan if (any(gone(4)) or not mp.isfinite(var)) else central(4) / var ** 2 - 3
             out["sk"] = [skew, kurt]
         if "entropy" in want:
-            def ent(x):
-                f = dens(x)
-                return -f * log(f) if f else mpf(0)
-
-            h_end = None
-            if self.law.pdf_end is not None:
-                def h_end(piece, side, d):
-                    f = self._pdf_end(piece, side, d)
-                    return -f * log(f) if f else mpf(0)
-            out["entropy"] = self._integral(ent, h_end=h_end, hints=cuts)
+            if use_entropy:
+                out["entropy"] = stable(lambda: self.law.entropy(**self.shapes))
+            else:
+                out["entropy"] = self._entropy_integral()
         return out
