@@ -12,7 +12,7 @@ THE REQUEST (descriptor): addresses 0 .. 10 the arrays num, den, zeros, poles, g
 3 the system's items in their order), 11 X0 and 12 T or w as lists; ints 9 k array k's rank, 9 k + 1 .. its extents, 99 + k
 its dtype, 110 and 111 the lists' counts, 112 .. the words (SY_W_*); floats 0 the step to_discrete is asked for, 1 alpha.
 CARE: once per call. No state."""
-from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_numbers
+from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_floats, fn_ints, fn_numbers
 from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -24,10 +24,11 @@ from signal.lti_fn import (
 )
 from signal.more_request import MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_numbers
 from signal.result_put import put_complex, put_f64, put_number, put_vector
+from signal.system_sums import SA_LAST, SA_SERIES, system_sum
 
 comptime SY_ABI = "mojolearn.signal.systems.v1"
-comptime SY_OPERATION_COUNT = 13
-comptime SY_OPERATIONS = "0 system_states -;1 system_tf -;2 system_output -;3 system_impulse -;4 system_step -;5 system_freqresp -;6 system_bode -;7 system_to_tf -;8 system_to_zpk -;9 system_to_ss -;10 system_tf_to_discrete -;11 system_zpk_to_discrete -;12 system_ss_to_discrete -"
+comptime SY_OPERATION_COUNT = SA_LAST + 1
+comptime SY_OPERATIONS = "0 system_states -;1 system_tf -;2 system_output -;3 system_impulse -;4 system_step -;5 system_freqresp -;6 system_bode -;7 system_to_tf -;8 system_to_zpk -;9 system_to_ss -;10 system_tf_to_discrete -;11 system_zpk_to_discrete -;12 system_ss_to_discrete -;13 system_series -;14 system_parallel -;15 system_scale -;16 system_offset -;17 system_negated -"
 comptime SY_ADDRESSES = 13
 comptime SY_INTS = 120
 comptime SY_FLOATS = 4
@@ -241,6 +242,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
         return _responded[DEVICE](operation, a, q, f)
     if operation >= SY_TO_TF and operation <= SY_TO_SS:
         return _changed(operation, a, q, f)
+    if operation >= SA_SERIES:
+        return system_sum(operation, a, q)
     if operation >= SY_TF_TO_DISCRETE:
         return _stepped(a, q, f)
     if operation == SY_TF:
@@ -280,9 +283,8 @@ def signal_systems_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int
             raise Error("RuntimeError: mojolearn.signal systems entry: the request layout differs")
         if operation < 0 or operation >= SY_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal systems entry: unknown operation " + String(operation))
-        var fields = _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
-                                  FnF64Ptr(unsafe_from_address=ff))
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+        var fields = _run[DEVICE](operation, fn_ints(aa), fn_ints(pp), fn_floats(ff))
+        fn_ints(result)[0] = fields.mint()
         return 0
     except error:
         native_descriptor_report(error, context, sink)

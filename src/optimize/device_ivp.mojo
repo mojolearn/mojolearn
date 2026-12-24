@@ -13,7 +13,8 @@ from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
 from optimize.linalg_body import PF, PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
-    IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA,
+    IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
+    IVP_METHOD_VODE, IV_CONTROL,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
@@ -21,8 +22,8 @@ comptime _INT_POOL = ("MojolearnOptimizeIntStagesIdenticalV1" if TRANSFER_TIER_I
                       else "MojolearnOptimizeIntStagesFastV1")
 
 
-def ivp_kernel[M: Int](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev: PF, rec: PF, count: Int32, start: Int32,
-                       fresh: Int32):
+def ivp_kernel[M: Int, OWN: Bool](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev: PF, rec: PF, count: Int32, start: Int32,
+                                  fresh: Int32):
     """State t on thread t, its slices t of the workspace, the ints, the states at t_eval and the record."""
     var t = _gid()
     if t >= Int(count):
@@ -30,13 +31,14 @@ def ivp_kernel[M: Int](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev: PF, rec: 
     var n = Int(spec[IV_N])
     var ne = Int(spec[IV_NE])
     var words = ivp_words(M, n, ne, Int(spec[IV_FUN_SLOTS]), Int(spec[IV_JAC_SLOTS]), Int(spec[IV_EVENT_SLOTS]))
-    var row = ivp_record_words(n, ne, spec[IV_RECORD] != Int32(0), Int(spec[IV_STEPS]), Int(spec[IV_ROOM]))
-    ivp_problem[M](y0 + t * n, prm, spec, ws + t * words, iw + t * ivp_ints(M, n, ne),
-                   yev + t * Int(spec[IV_NT]) * (n + Int(spec[IV_NOTES])), rec + t * row, start != Int32(0),
-                   fresh != Int32(0))
+    var row = ivp_record_words(n, ne, spec[IV_RECORD] != Int32(0), Int(spec[IV_STEPS]), Int(spec[IV_ROOM]),
+                               Int(spec[IV_DENSE]))
+    ivp_problem[M, OWN](y0 + t * n, prm, spec, ws + t * words, iw + t * ivp_ints(M, n, ne),
+                        yev + t * Int(spec[IV_NT]) * (n + Int(spec[IV_NOTES])), rec + t * row, start != Int32(0),
+                        fresh != Int32(0))
 
 
-def _run[M: Int](a: List[Int], p: List[Int]) raises:
+def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     var n = p[IV_N]
     var ne = p[IV_NE]
     var count = p[IV_COUNT]
@@ -46,7 +48,7 @@ def _run[M: Int](a: List[Int], p: List[Int]) raises:
     var own = ivp_ints(M, n, ne)  # one state's
     var ints = count * own
     var states = count * p[IV_NT] * (n + p[IV_NOTES])
-    var rows = count * ivp_record_words(n, ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM])
+    var rows = count * ivp_record_words(n, ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
     var host_ints = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=a[5])
     var plan = opt_words32(p)
     var dspec = _up_i32(ctx, plan)
@@ -71,7 +73,7 @@ def _run[M: Int](a: List[Int], p: List[Int]) raises:
     var full = False
     var running = True
     while running:  # driver-loop: over the launches of at most IV_STEPS steps a state
-        ctx.enqueue_function[ivp_kernel[M]](
+        ctx.enqueue_function[ivp_kernel[M, OWN]](
             dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
             dyev.unsafe_ptr(), drec.unsafe_ptr(), Int32(count), Int32(1 if start else 0), Int32(1 if fresh else 0),
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
@@ -83,7 +85,7 @@ def _run[M: Int](a: List[Int], p: List[Int]) raises:
             var state = Int(host_ints[t * own + IN_STATE])
             running = running or state == IVP_RUNNING
             full = full or state == IVP_FULL
-    if full:
+    if full or p[IV_PAST] != 0:
         _download(ctx, ws, words, a[4])
     if states > 0:
         _download(ctx, dyev, states, a[2])
@@ -102,7 +104,12 @@ def _run[M: Int](a: List[Int], p: List[Int]) raises:
 def optimize_ivp_device(a: List[Int], p: List[Int]) raises:
     """Operation 6: the integrations by p[IV_METHOD]."""
     var method = p[IV_METHOD]
-    if method == PK_METHOD_RK45:
+    if p[IV_CONTROL] != 0:  # ode's 'dopri5' and 'dop853'
+        if method == PK_METHOD_RK45:
+            _run[PK_METHOD_RK45, True](a, p)
+        else:
+            _run[PK_METHOD_DOP853, True](a, p)
+    elif method == PK_METHOD_RK45:
         _run[PK_METHOD_RK45](a, p)
     elif method == PK_METHOD_RK23:
         _run[PK_METHOD_RK23](a, p)
@@ -112,5 +119,7 @@ def optimize_ivp_device(a: List[Int], p: List[Int]) raises:
         _run[PK_METHOD_RADAU](a, p)
     elif method == IVP_METHOD_LSODA:
         _run[IVP_METHOD_LSODA](a, p)
+    elif method == IVP_METHOD_VODE:
+        _run[IVP_METHOD_VODE](a, p)
     else:
         _run[PK_METHOD_BDF](a, p)

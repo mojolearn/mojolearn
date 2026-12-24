@@ -19,6 +19,7 @@ stops there (IVP_FULL) until the caller has taken the record.
 
 float32 throughout, on the seams of the ODE bodies, the program evaluator and the root finder. No allocation, no module
 state."""
+from optimize.dense_steps import ds_keep
 from optimize.lsoda_body import (
     ivs_eval, ivs_implicit, ivs_layout, ivs_pivots, ivs_start, ivs_step, ivs_words, lsoda_answered,
 )
@@ -30,6 +31,7 @@ from optimize.words import (
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_EQUAL, IN_LU, IN_LEN,
     IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS,
     IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES, IVP_METHOD_LSODA, LT_OPTIONS, LO_LBAND, LO_UBAND,
+    IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE,
 )
 from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m
 from pkpd.ode_bodies import OdeField, PkOde, PK_ODE_OK, ode_prepare
@@ -41,6 +43,8 @@ from usermodel.words import UH_OUT
 #: smallest, 4 spacings of a float32), and brentq's own maxiter
 comptime _EVENT_XTOL = Float32(8.881784197001252e-16)
 comptime _EVENT_MAXITER = 100
+#: the end a step is held to where it is held to none (IV_PAST)
+comptime _FAR = Float32(1e30)
 
 # ---- the head of a state's workspace: the solver's scalars between launches
 comptime _FS_T = 0
@@ -95,13 +99,15 @@ def _stored_jacobian(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int
             ws[j_at + k * n + i] = pk_m(along, given[first + i * by_i + k * by_k])
 
 
-struct ProgramField[LSODA: Bool](OdeField):
+struct ProgramField[LSODA: Bool, OWN: Bool](OdeField):
     """f a saved program of (t, y, *args): prm the call's float block, spec its ints, ws[r_at ..] the evaluation's
-    scratch (`ivp_fun_scratch`). LSODA: that method's, whose caller's Jacobian has more forms (`_stored_jacobian`)."""
+    scratch (`ivp_fun_scratch`). LSODA: that method's, whose caller's Jacobian has more forms (`_stored_jacobian`).
+    OWN: an explicit pair whose step-size control is the caller's (IV_CONTROL)."""
 
     comptime TIMED = True
     comptime VECTOR_TOL = True
     comptime RETRY = True
+    comptime CONTROLLED = Self.OWN
 
     @staticmethod
     def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
@@ -171,9 +177,10 @@ def ivp_ints(method: Int, n: Int, ne: Int) -> Int:
 
 
 @always_inline
-def ivp_record_words(n: Int, ne: Int, record: Bool, steps: Int, room: Int) -> Int:
-    """Float32 words of one state's record: `steps` rows [time, y], then `room` rows [event, time, y]."""
-    return (steps * (1 + n) if record else 0) + (room * (2 + n) if ne > 0 else 0)
+def ivp_record_words(n: Int, ne: Int, record: Bool, steps: Int, room: Int, dense: Int) -> Int:
+    """Float32 words of one state's record: `steps` rows [time, y, the step's interpolant (`dense` words)], then `room` rows
+    [event, time, y]."""
+    return (steps * (1 + n + dense) if record else 0) + (room * (2 + n) if ne > 0 else 0)
 
 
 def _event_values(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, e_at: Int, y_at: Int, t: Float32, dst: Int):
@@ -266,12 +273,27 @@ def _until_terminal(ws: FPtr, root_at: Int, iw: IPtr, hit_at: Int, count_at: Int
     return active
 
 
-def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr, start: Bool,
-                        fresh: Bool):
+@always_inline
+def _args[M: Int](prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e_at: Int):
+    """args' numbers into the programs' own input words."""
+    var args = prm + Int(spec[IV_ARGS])
+    for k in range(Int(spec[IV_NARGS])):
+        ws[r_at + 1 + n + k] = args[k]
+        if ne > 0:
+            ws[e_at + 1 + n + k] = args[k]
+    comptime if ivs_implicit(M):
+        if Int(spec[IV_JAC_FORM]) == IVJ_PROGRAM or Int(spec[IV_JAC_FORM]) == IVJ_COLUMNS:
+            var own = prm + Int(spec[IV_JAC_ARGS])
+            for k in range(Int(spec[IV_JAC_NARGS])):
+                ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = own[k]
+
+
+def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,
+                                   start: Bool, fresh: Bool):
     """One state's next steps by the method M: at most IV_STEPS of them. Every pointer but `prm` and `spec`, the call's
     own words, is this state's: y0 (n), its workspace (`ivp_words`, `ivp_ints`), the states at t_eval (nt x n) and its
-    record. `start`: begin at (t0, y0); `fresh`: the caller has taken the record of the last call."""
-    comptime Field = ProgramField[M == IVP_METHOD_LSODA]
+    record. `start`: begin at (t0, y0); `fresh`: the caller has taken the record of the last call. OWN: IV_CONTROL."""
+    comptime Field = ProgramField[M == IVP_METHOD_LSODA or M == IVP_METHOD_VODE, OWN]
     var n = Int(spec[IV_N])
     var nt = Int(spec[IV_NT])
     var ne = Int(spec[IV_NE])
@@ -292,15 +314,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
     if start:
         for k in range(ivp_ints(M, n, ne)):
             iw[k] = Int32(0)  # IVP_RUNNING, nothing recorded, no event seen
-        var args = prm + Int(spec[IV_ARGS])
-        for k in range(Int(spec[IV_NARGS])):
-            ws[r_at + 1 + n + k] = args[k]
-            if ne > 0:
-                ws[e_at + 1 + n + k] = args[k]
-        comptime if ivs_implicit(M):
-            if Int(spec[IV_JAC_FORM]) == IVJ_PROGRAM or Int(spec[IV_JAC_FORM]) == IVJ_COLUMNS:
-                for k in range(Int(spec[IV_NARGS])):
-                    ws[r_at + Int(spec[IV_FUN_SLOTS]) + 1 + n + k] = args[k]
+        _args[M](prm, spec, n, ne, ws, r_at, e_at)
         for i in range(n):
             ws[o.y + i] = y0[i]
         ivs_start[Field, M](o, ws, prm, pb, spec, r_at, span)
@@ -326,13 +340,18 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
         o.nfev = Int(iw[IN_NFEV])
         o.njev = Int(iw[IN_NJEV])
         o.nlu = Int(iw[IN_NLU])
+        if spec[IV_PAST] != Int32(0):  # an ode object's numbers may be others than at its last call
+            _args[M](prm, spec, n, ne, ws, r_at, e_at)
+    var bound = _FAR if spec[IV_PAST] != Int32(0) else span
+    var dense = Int(spec[IV_DENSE])
     var record = spec[IV_RECORD] != Int32(0)
     var cap = Int(spec[IV_STEPS])
     var room = Int(spec[IV_ROOM])
     var times = prm + Int(spec[IV_TIMES])
     var signs = prm + Int(spec[IV_SIGNS])
     var limits = prm + Int(spec[IV_LIMITS])
-    var hits_at = cap * (1 + n) if record else 0
+    var wide = 1 + n + dense
+    var hits_at = cap * wide if record else 0
     var rows = Int(iw[IN_STEPS])
     var hits = Int(iw[IN_HITS])
     var reached = Int(iw[IN_TIMES])
@@ -345,7 +364,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
         left -= 1
         var moved = o.t < span  # else t0 == tf: scipy's one step of length zero
         if moved:
-            var status = ivs_step[Field, M](o, ws, iw, prm, pb, spec, r_at, span)
+            var status = ivs_step[Field, M](o, ws, iw, prm, pb, spec, r_at, bound)
             if status != PK_ODE_OK:
                 state = IVP_FAILED
                 iw[IN_FAIL] = Int32(status)
@@ -392,10 +411,16 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
             for e in range(ne):
                 ws[g_at + e] = ws[new_at + e]
         if record:
-            var row = rows * (1 + n)
+            var row = rows * wide
             rec[row] = tl
             for i in range(n):
                 rec[row + 1 + i] = ws[y_at + i]
+            comptime if M != IVP_METHOD_VODE:  # (solve_ivp has no VODE)
+                if dense > 0:
+                    if moved and not ready:
+                        ode_prepare[Field, M](o, ws, prm, pb, spec, r_at)
+                        ready = True
+                    ds_keep[M](o, ws, prm, pb, moved, tl, y_at, rec + (row + 1 + n))
             rows += 1
         while reached < nt and times[reached] <= tl:  # driver-loop: over the times of t_eval inside the step
             if moved and not ready:

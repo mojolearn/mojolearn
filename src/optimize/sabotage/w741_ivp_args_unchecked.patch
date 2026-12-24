@@ -1,12 +1,12 @@
 diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
 --- a/optimize/ivp_fn_entry.mojo
 +++ b/optimize/ivp_fn_entry.mojo
-@@ -108,7 +108,7 @@
+@@ -119,7 +119,7 @@
                      else "second") + " input of the program of " + name + ", y, holds "
                      + String(um_plan_header(plan, uh_in_size(1 - t_at))))
      var rest = um_plan_header(plan, UH_D) - 1 - n
 -    if rest != nargs:
 +    if rest > nargs:  # SABOTAGE (w741-ivp-args-unchecked)
-         raise Error("ValueError: " + where + ": args holds " + String(nargs) + " numbers; the program of " + name
+         raise Error("ValueError: " + where + ": " + numbers + " holds " + String(nargs) + " numbers; the program of " + name
                      + " takes " + String(rest) + " after t and y")
      if t_last:

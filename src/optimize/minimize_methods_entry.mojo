@@ -19,7 +19,9 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
-from optimize.fn_shared import OptOptions, opt_int, opt_unknown
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from optimize.fn_shared import OptOptions, opt_int, opt_put, opt_unknown
+from optimize.trust_rules_run import TrustData, TrustRules, trust_rules_solve
 from optimize.opt_batch_run import opt_nonneg, opt_out_shape
 from optimize.opt_run import opt_method_status, opt_method_message, opt_method_success
 from optimize.words import (
@@ -442,8 +444,10 @@ def _value_column(name: String, info: List[Float32], word: Int, shape: List[Int]
 
 
 def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, bounds: List[Float32],
-                        var notices: List[String], table: NativeDescriptorCall, where: String, result: Int) raises:
-    """One minimize call by `method` (MIN_BFGS ..): `bounds` the block (words.mojo `opt_method_block_words`)."""
+                        var notices: List[String], table: NativeDescriptorCall, where: String, result: Int,
+                        rules: TrustRules) raises:
+    """One minimize call by `method` (MIN_BFGS ..): `bounds` the block (words.mojo `opt_method_block_words`). `rules`:
+    trust-constr's programs and kept Hessian (lane w813: optimize/trust_rules_run.mojo; none given: the table's kernel)."""
     var n = r.n
     var o = _settings(options, method, n, r, where, notices)
     o.f[XF_ALPHA] = r.alpha
@@ -489,9 +493,23 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         var mp = _F32P(unsafe_from_address=f5_addr(mat))
         for t in range(r.batch):  # admission: the caller's start, one copy a problem
             unsafe_memcpy(dest=mp + t * n * n, src=_F32P(unsafe_from_address=r.start), count=n * n)
-    _ = native_descriptor_call(table, OPT_OP_MIN_METHOD,
-                               [r.x0, r.a, r.b, f5_addr(x), f5_addr(g), Int(info.unsafe_ptr()),
-                                Int(bounds.unsafe_ptr()), f5_addr(mat)], ints, o.f)
+    if rules.given():
+        var p = TrustData(n, r.m, r.kind, r.batch)
+        p.x0 = r.x0
+        p.x0_stride = r.x0_stride
+        p.a = r.a
+        p.a_stride = r.a_stride
+        p.b = r.b
+        p.b_stride = r.b_stride
+        var words = trust_rules_solve[not MEMBER_ROUTE_COLUMN_HOST](p, o.maxiter, o.f, bounds, r.meq, r.mineq, rules)
+        x = opt_put("x", words, 0, opt_out_shape(r.is_batch, r.batch, n))
+        g = opt_put("grad", words, r.batch * n, opt_out_shape(r.is_batch, r.batch, n))
+        for k in range(len(info)):  # PACK: the problems' info rows
+            info[k] = words[2 * r.batch * n + k]
+    else:
+        _ = native_descriptor_call(table, OPT_OP_MIN_METHOD,
+                                   [r.x0, r.a, r.b, f5_addr(x), f5_addr(g), Int(info.unsafe_ptr()),
+                                    Int(bounds.unsafe_ptr()), f5_addr(mat)], ints, o.f)
     _ = len(bounds)
     var one = List[Int]()
     if r.is_batch:

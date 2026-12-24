@@ -146,6 +146,7 @@ trait OdeField:
     comptime TIMED: Bool       # f reads t: the stage times are formed
     comptime VECTOR_TOL: Bool  # rtol and atol are n words each at prm[pb ..] and prm[pb + n ..], not two scalars
     comptime RETRY: Bool       # a trial step whose values overflow is tried again shorter, as SciPy's is; else a refusal
+    comptime CONTROLLED: Bool  # an explicit pair's step size by the four RK_* words after its tableau, not by the constants
 
     @staticmethod
     def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
@@ -164,6 +165,7 @@ struct PkTerms(OdeField):
     comptime TIMED = False
     comptime VECTOR_TOL = False
     comptime RETRY = False
+    comptime CONTROLLED = False
 
     @staticmethod
     @always_inline
@@ -555,13 +557,55 @@ def ode_begin[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPt
         o.njev += 1
 
 
+# ---- the step-size control of a CONTROLLED field (lane w819: the four options of scipy.integrate.ode's 'dopri5' and 'dop853'):
+# its words after the pair's tableau. Hairer's DOPRI5 and DOP853 make the next step
+#     h' = h min(ifactor, max(dfactor, safety err^-(1/k - w beta) err_old^beta)),
+# k = 5 and w = 3/4, or k = 8 and w = 1/5; err_old the last accepted step's error, at least 1e-4, and 1 at a rejected step.
+# With beta 0 this is the constants' rule.
+comptime RK_SAFETY = 0
+comptime RK_DFACTOR = 1
+comptime RK_IFACTOR = 2
+comptime RK_BETA = 3
+comptime RK_CONTROL_LEN = 4
+comptime _RK_ERROR_LEAST = Float32(1e-4)
+
+
+@always_inline
+def _rk_least[F: OdeField, M: Int](prm: FPtr, tab: Int) -> Float32:
+    """The most a step is shortened."""
+    comptime if F.CONTROLLED:
+        return prm[tab + ode_tab_words(M) + RK_DFACTOR]
+    else:
+        return _MIN_FACTOR
+
+
+@always_inline
+def _rk_most[F: OdeField, M: Int](prm: FPtr, tab: Int) -> Float32:
+    """The most it is lengthened."""
+    comptime if F.CONTROLLED:
+        return prm[tab + ode_tab_words(M) + RK_IFACTOR]
+    else:
+        return _MAX_FACTOR
+
+
+@always_inline
+def _rk_wanted[F: OdeField, M: Int](prm: FPtr, tab: Int, err: Float32) -> Float32:
+    """safety err^-(1/k - w beta), err > 0."""
+    comptime EXPONENT = _rk_exponent(M)
+    comptime if F.CONTROLLED:
+        comptime W = Float32(0.2) if M == PK_METHOD_DOP853 else Float32(0.75)
+        var own = tab + ode_tab_words(M)
+        return pk_m(prm[own + RK_SAFETY], pk_pow(err, pk_fma(W, prm[own + RK_BETA], EXPONENT)))
+    else:
+        return pk_m(_SAFETY, pk_pow(err, EXPONENT))
+
+
 # ---------------------------------------------------------------- the explicit Runge-Kutta pairs (RK45, RK23, DOP853)
 def _rk_step[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int,
                                   t_bound: Float32) -> Int:
     """SciPy `RungeKutta._step_impl` for the pair M (its coefficients: `_rk_a` .. `_rk_e`)."""
     comptime STAGES = ode_rk_stages(M)
-    comptime EXPONENT = _rk_exponent(M)
-    var tab = pb + 2 * o.n  # the coefficient words (never read for RK45)
+    var tab = pb + 2 * o.n  # the coefficient words (none for RK45), then a CONTROLLED field's RK_* words
     var n = o.n
     var t = o.t
     var min_step = pk_max(pk_m(Float32(10.0), pk_ulp_next(t)), _MIN_STEP_FLOOR)
@@ -633,15 +677,23 @@ def _rk_step[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, sp
         comptime if F.RETRY:
             # SciPy's error norm is then inf or NaN, and max(MIN_FACTOR, ...) of either is MIN_FACTOR
             if not finite or not pk_finite(err):
-                h_abs = pk_m(h_abs, _MIN_FACTOR)
+                h_abs = pk_m(h_abs, _rk_least[F, M](prm, tab))
                 rejected = True
                 continue
         if err < Float32(1.0):
             var factor: Float32
             if err == Float32(0):
-                factor = _MAX_FACTOR
+                factor = _rk_most[F, M](prm, tab)
             else:
-                factor = pk_min(_MAX_FACTOR, pk_m(_SAFETY, pk_pow(err, EXPONENT)))
+                var wanted = _rk_wanted[F, M](prm, tab, err)
+                comptime if F.CONTROLLED:  # err_old is the word ws[o.t2], which no explicit pair's step uses
+                    var beta = prm[tab + ode_tab_words(M) + RK_BETA]
+                    if beta > Float32(0):
+                        wanted = pk_m(wanted, pk_pow(ws[o.t2], beta))
+                    wanted = pk_max(_rk_least[F, M](prm, tab), wanted)
+                factor = pk_min(_rk_most[F, M](prm, tab), wanted)
+            comptime if F.CONTROLLED:
+                ws[o.t2] = pk_max(err, _RK_ERROR_LEAST)
             if rejected:
                 factor = pk_min(Float32(1.0), factor)
             h_abs = pk_m(h_abs, factor)
@@ -654,7 +706,7 @@ def _rk_step[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, sp
             o.t = t_new
             o.h_abs = h_abs
             return PK_ODE_OK
-        h_abs = pk_m(h_abs, pk_max(_MIN_FACTOR, pk_m(_SAFETY, pk_pow(err, EXPONENT))))
+        h_abs = pk_m(h_abs, pk_max(_rk_least[F, M](prm, tab), _rk_wanted[F, M](prm, tab, err)))
         rejected = True
     return PK_ODE_TOO_SMALL  # not reached: the loop returns
 
@@ -1454,6 +1506,8 @@ def ode_start[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, s
     """The method M at local time 0 on the state at ws[o.y ..]: f, the first step, and the Jacobian of an implicit
     method."""
     ode_begin[F](o, ws, prm, pb, spec, r_at, Float32(0), t_bound, ode_error_order(M))
+    comptime if F.CONTROLLED:
+        ws[o.t2] = _RK_ERROR_LEAST  # no step's error yet (Hairer's FACOLD)
     comptime if M == PK_METHOD_RADAU:
         F.jac(prm, pb, spec, o.n, ws, o.y, r_at, o.jm, Float32(0))
         o.njev += 1

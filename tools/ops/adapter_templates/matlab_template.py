@@ -1452,6 +1452,8 @@ def object_data_file(rows):
                       m_str(o["fit"]["path"] if o["fit"] else ""), cells(o["fit_takes"]), cells([k for k, _ in o["keeps"]]),
                       cells([k for k, value in o["keeps"] if value]), cells(o["holds"]), rules(o["defaults"]),
                       m_str((o.get("takes_frozen") or {}).get("text", ""))),
+                  # (lane w813: the held array the object is where arrays are read; the schema's "stands_for")
+                  "        row.given = %s;" % m_str(plan.object_stands_for(o) or ""),
                   "        row.methods = {%s};" % (", ...\n                       ".join(methods))]
     return "\n".join(lines + ["    otherwise", "        error('mojolearn:RuntimeError', 'no object %s', name);", "end",
                               "end"]) + "\n"

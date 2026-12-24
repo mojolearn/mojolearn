@@ -52,7 +52,8 @@ THE REQUEST (descriptor; all words borrowed for the call):
     minimize: x0 args_0 args_1 constraints bounds user_objective_int_words _float_words _parameters), 8 the options
     dict's numbers, 9 its keys, 10 minimize's hess_inv0 (n x n), 11 the column's optimize table (the route row's
     companion), 12 minimize's direc (n x n), 13 its scale (n), 14 its offset (n): their orders in ints 73 to 76;
-    15 its initial_simplex ((n + 1) x n; its rows and columns in ints 80 and 81)
+    15 its initial_simplex ((n + 1) x n; its rows and columns in ints 80 and 81), 16 trust-constr's hess_init_matrix (n x n;
+    its order in int 73), 17 its hess_strategy (float64; its count in int 74)
   ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks, 8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter (solve_qp)
     or the UserObjective state handle (minimize: 0 none), 73 scaling, 74 adaptive_rho, 75 adaptive_rho_interval,
     76 check_termination, 77 polish, 78 verbose, 79 method, 80 integrality, 81 integrality given, 82 the options'
@@ -61,7 +62,8 @@ THE REQUEST (descriptor; all words borrowed for the call):
     (int 81 = 0), one int for every variable (81 = 1, the value in int 80) or an array (81 = 2: address 6, its
     count of numbers in int 84)
   floats (OPTIMIZE_FN_FLOATS): solve_qp 0..7 rho, sigma, alpha, eps_abs, eps_rel, eps_prim_inf, eps_dual_inf,
-    adaptive_rho_tolerance; minimize 0 tol, 1 tol given, 2 jac, 3 jac given, 4 fun's code (-1: not given), 5 args_2
+    adaptive_rho_tolerance; minimize 0 tol, 1 tol given, 2 jac, 3 jac given, 4 fun's code (-1: not given), 5 args_2,
+    6 to 12 hess and its settings (_F_HESS)
 
 CARE: once per call: the door's checks; the l <= u admission and the dual PACK split over the problems (the door's
 two loops, run across the host's workers); one table call; the RESULT's fields allocated once at their real size
@@ -81,7 +83,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.member_convert import member_convert
 from core.result_store import ResultArray
 from core.fn_f5_shared import (
-    f5_companion, f5_ints, f5_floats, f5_rank_shape, F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field,
+    f5_companion, f5_ints, f5_floats, f5_lent, f5_rank_shape, F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field,
     f5_addr, f5_mint,
 )
 from optimize.fn_shared import (
@@ -108,7 +110,15 @@ from usermodel.lower import um_lower_record
 from optimize.minimize_methods_entry import (
     OptMinRequest, opt_minimize_method, opt_method_name, opt_method_bounds, opt_admit_start,
 )
-from optimize.words import MIN_BFGS, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR
+from optimize.words import (
+    MIN_BFGS, MIN_COBYLA, MIN_DOGLEG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR,
+)
+from optimize.trust_constr_body import QF_DAMP, QF_FORM, QF_LEAST, QF_LEN, QF_SCALE, QF_SR1
+from optimize.quasi_strategy import (
+    QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE,
+)
+from optimize.trust_rules_run import TrustRules
+from optimize.value_objects import KEEP_IGNORED, rule_programs
 from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, OPTIMIZE_FN_BRENTH, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
@@ -117,6 +127,7 @@ from optimize.ode_solver_entry import (
     ode_dense_evaluate, ode_dense_output, ode_solver_start, ode_solver_step, OPTIMIZE_FN_ODE_DENSE,
     OPTIMIZE_FN_ODE_EVALUATE, OPTIMIZE_FN_ODE_START, OPTIMIZE_FN_ODE_STEP,
 )
+from optimize.ode_class_entry import ODE_CLASS_FIRST, ODE_CLASS_LAST, ode_class_run
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w750: SLSQP with program constraints
 from optimize.fn_shared import opt_mint_noted, opt_put, opt_put_column
 from optimize.opt_run import opt_min_status
@@ -128,11 +139,11 @@ from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 23
-comptime OPTIMIZE_FN_ADDRESSES = 16
+comptime OPTIMIZE_FN_OPERATION_COUNT = 33
+comptime OPTIMIZE_FN_ADDRESSES = 18
 comptime OPTIMIZE_FN_INTS = 86
-comptime OPTIMIZE_FN_FLOATS = 8
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -"
+comptime OPTIMIZE_FN_FLOATS = 16
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -;24 ode_solution_ends -;25 ode_integrator -;26 ode_initial_value -;27 ode_parameters -;28 ode_integrate -;29 ode_successful -;30 ode_return_code -;31 ode_new -;32 ode_solout -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
@@ -181,6 +192,16 @@ comptime _F_JAC = 2
 comptime _F_JAC_GIVEN = 3
 comptime _F_FUN = 4
 comptime _F_ALPHA = 5
+#: lane w813, trust-constr's kept Hessian: hess (0 none, 1 BFGS, 2 SR1, 3 a word of scipy's differences), damp_update,
+#: min_curvature given and its value, min_denominator, init_scale's form (0 'auto', 1 a number) and number; its matrix, whose
+#: order is hess_inv0's int
+comptime _F_HESS = 6
+comptime _F_HESS_DAMP = 7
+comptime _F_HESS_CURVATURE = 8
+comptime _F_HESS_DENOMINATOR = 10
+comptime _F_HESS_INIT = 11
+comptime _A_HESS_MATRIX = 16
+comptime _A_STRATEGY = 17  # a BFGS or SR1 object's `strategy`, its count in direc's int (_I_DIREC: no method takes both)
 
 
 @always_inline
@@ -1546,8 +1567,8 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     """minimize with constraints that are programs (lane w750; scipy's {'type': 'eq' or 'ineq', 'fun': ...}): SLSQP on
     this library's column (optimize/rules_fn_run.mojo), linear rows and bounds beside them."""
     if q[_I_METHOD] >= 0 and q[_I_METHOD] != MIN_SLSQP:
-        raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need method='SLSQP', 'COBYLA' or "
-                    + "'COBYQA'")
+        raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need method='SLSQP', 'trust-constr', "
+                    + "'COBYLA' or 'COBYQA'")
     if program == 0:
         raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need the objective as a "
                     + "mojolearn.optimize.UserObjective too")
@@ -1562,21 +1583,17 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
         raise Error("ValueError: " + where + ": the batch is empty")
     var plan = _objective_plan(program, where, "fun must be a mojolearn.optimize.UserObjective")
     opt_one_value(plan, where, "the objective")
-    var rules = List[List[Float32]]()
-    for k in range(2):  # small-loop(the equalities' program, the inequalities')
-        var name = String("eq_constraint") if k == 0 else String("ineq_constraint")
-        if q[_I_EQ_PROGRAM + k] == 0:
-            rules.append(List[Float32]())
-            continue
-        rules.append(_objective_plan(q[_I_EQ_PROGRAM + k], where, name + " must be a mojolearn.optimize.UserObjective"))
-        if um_plan_header(rules[k], UH_D) != n:
-            raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the program of " + name
-                        + " takes " + String(um_plan_header(rules[k], UH_D)))
+    var rules = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where)  # (lane w813: a NonlinearConstraint too)
     if um_plan_header(plan, UH_D) != n:
         raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the objective's program takes "
                     + String(um_plan_header(plan, UH_D)) + " (the words of its inputs)")
     var given = _options(a, q)
     var notices = List[String]()
+    var kept = _kept_hessian(a, q, f)
+    if kept == 1 or kept == 2:
+        notices.append("Method SLSQP does not use Hessian information (hess).")
+    if len(rules.keep) > 0:
+        notices.append(String(KEEP_IGNORED))
     var opts = _min_options(given, True, True, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
     var p = RuledProblem(n)
     p.maxiter = opts.maxiter if given.has("maxiter") else 100
@@ -1588,12 +1605,12 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
         p.linear.append(block[k])
     for k in range(2 * n):  # admission: the bounds
         p.bounds[k] = block[rows + k]
-    p.slots_of(plan, rules[0], rules[1])
+    p.slots_of(plan, rules.eq, rules.iq)
     var starts = List[Float32](capacity=B * n)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0])
     for k in range(B * n):  # admission: the starts
         starts.append(src[k])
-    var s = ruled_solve[not MEMBER_ROUTE_COLUMN_HOST](p, starts, B, plan, rules[0], rules[1])
+    var s = ruled_solve[not MEMBER_ROUTE_COLUMN_HOST](p, starts, B, plan, rules.eq, rules.iq)
     var one = _per_problem(batched, B)
     var row = rules_row(n)
     var x = List[Float32](capacity=B * n)
@@ -1620,6 +1637,91 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     fields.append(opt_put_column("nfev", s.words, 2 * n + MI_NFEV, row, one, False))
     fields.append(opt_put_column("njev", s.words, 2 * n + MI_NFEV, row, one, False))
     opt_mint_noted(fields^, notices, MEMBER_NOTICE_CATEGORY_OPTIMIZE, result)
+
+
+def _other_name(method: Int) -> String:
+    """scipy's spelling of a method that optimize/minimize_methods_entry.mojo does not run."""
+    if method == MIN_SLSQP:
+        return "SLSQP"
+    if method == MIN_LBFGS:
+        return "L-BFGS-B"
+    if method == MIN_NELDER_MEAD:
+        return "Nelder-Mead"
+    return "COBYLA" if method == MIN_COBYLA else "COBYQA"
+
+
+def _kept_hessian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) -> Int:
+    """What minimize's hess asks for: 1 BFGS, 2 SR1, by the word or by the object (hess_strategy); else the word's code."""
+    if a[_A_STRATEGY] != 0 and q[_I_DIREC] > 0:
+        return Int(f5_floats(a[_A_STRATEGY])[QY_KIND])
+    return Int(f[_F_HESS])
+
+
+def _strategy(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[Float64]:
+    """The settings of the kept Hessian as an object states them (optimize/quasi_strategy.mojo): hess_strategy itself, or the
+    hess_ arguments."""
+    if a[_A_STRATEGY] != 0:
+        if f[_F_HESS] != 0.0:
+            raise Error("TypeError: " + where + ": give hess or hess_strategy, one of them")
+        var given = f5_lent[DType.float64](a[_A_STRATEGY], q[_I_DIREC])
+        if len(given) < QY_HEAD or len(given) != QY_HEAD + Int(given[QY_ORDER]) * Int(given[QY_ORDER]):
+            raise Error("ValueError: " + where + ": hess_strategy must be the strategy of a mojolearn.optimize.BFGS or SR1")
+        return given^
+    var s = List[Float64](length=QY_HEAD, fill=0.0)
+    s[QY_KIND] = f[_F_HESS]
+    s[QY_DAMP] = f[_F_HESS_DAMP] if f[_F_HESS] == 1.0 else 0.0
+    s[QY_CURVED] = f[_F_HESS_CURVATURE]
+    s[QY_LEAST] = f[_F_HESS_CURVATURE + 1]
+    s[QY_DENOMINATOR] = f[_F_HESS_DENOMINATOR]
+    s[QY_FORM] = f[_F_HESS_INIT]
+    s[QY_SCALE] = f[_F_HESS_INIT + 1]
+    if a[_A_HESS_MATRIX] != 0:
+        s[QY_FORM] = 2.0
+        s[QY_ORDER] = Float64(q[_I_HESS_INV0])
+        var matrix = f5_lent[DType.float32](a[_A_HESS_MATRIX], q[_I_HESS_INV0] * q[_I_HESS_INV0])
+        for k in range(len(matrix)):  # admission: the matrix
+            s.append(Float64(matrix[k]))
+    return s^
+
+
+def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: Int, where: String) raises -> TrustRules:
+    """What trust-constr takes beside minimize's linear rows (lane w813): constraints that are programs, and the settings of
+    a Hessian kept by BFGS or SR1 (scipy's HessianUpdateStrategy classes: their defaults and refusals)."""
+    var rules = TrustRules()
+    var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where)
+    swap(rules.eq, programs.eq)
+    swap(rules.iq, programs.iq)
+    swap(rules.keep, programs.keep)
+    rules.plan_words = plan_words
+    var kept = _kept_hessian(a, q, f)
+    if kept != 1 and kept != 2:
+        return rules^
+    var s = _strategy(a, q, f, where)
+    var damp = s[QY_DAMP] != 0.0
+    var least = s[QY_DENOMINATOR]
+    if kept == 1:
+        least = s[QY_LEAST] if s[QY_CURVED] != 0.0 else (0.2 if damp else 1e-8)
+    if not (least == least) or least < 0.0:
+        raise Error("ValueError: " + where + ": hess_min_curvature and hess_min_denominator must be nonnegative")
+    var form = Int(s[QY_FORM])
+    rules.quasi = List[Float32](length=QF_LEN, fill=Float32(0))
+    rules.quasi[QF_SR1] = Float32(1 if kept == 2 else 0)
+    rules.quasi[QF_FORM] = Float32(form)
+    rules.quasi[QF_SCALE] = Float32(s[QY_SCALE])
+    rules.quasi[QF_DAMP] = Float32(1 if damp else 0)
+    rules.quasi[QF_LEAST] = Float32(least)
+    if form == 2:
+        if Int(s[QY_ORDER]) != n:
+            raise Error("ValueError: If init_scale is an array, it must have the dimensions of the hess/inv_hess: ("
+                        + String(n) + ", " + String(n) + ").")
+        for k in range(n * n):  # admission: the matrix
+            rules.quasi.append(Float32(s[QY_HEAD + k]))
+        for i in range(n):  # admission: the matrix's rows
+            for j in range(i):  # admission: one row
+                if rules.quasi[QF_LEN + i * n + j] != rules.quasi[QF_LEN + j * n + i]:
+                    raise Error("ValueError: If init_scale is an array, it must be symmetric (passing "
+                                + "scipy.linalg.issymmetric) to be an approximation of a hess/inv_hess.")
+    return rules^
 
 
 def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
@@ -1649,7 +1751,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
                     + "user_objective (a UserObjective) or the user_objective record arrays, not two")
     var method = q[_I_METHOD]
     var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
-    if (q[_I_EQ_PROGRAM] != 0 or q[_I_EQ_PROGRAM + 1] != 0) and not without:
+    if (q[_I_EQ_PROGRAM] != 0 or q[_I_EQ_PROGRAM + 1] != 0) and not without and method != MIN_TRUST_CONSTR:
         _minimize_ruled(a, q, f, program, where, result)  # lane w750: constraints that are programs
         return
     var kind = named if named >= 0 else OBJ_USER
@@ -1682,6 +1784,12 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     # lane w730a: SciPy's options that are arrays, minimize's own arguments
     if a[_A_HESS_INV0] != 0 and method != MIN_BFGS:
         raise Error("ValueError: " + where + ": hess_inv0 is an option of method='BFGS'")
+    var kept = _kept_hessian(a, q, f)  # lane w813: hess='BFGS' (1) or 'SR1' (2), or the object
+    if a[_A_STRATEGY] != 0 and a[_A_DIREC] != 0:
+        raise Error("ValueError: " + where + ": direc is an option of method='Powell', which takes no hess_strategy")
+    if (kept == 1 or kept == 2) and (method == MIN_NEWTON_CG or (method >= MIN_DOGLEG and method < MIN_TRUST_CONSTR)):
+        raise Error("NotImplementedError: " + where + ": hess='BFGS' and 'SR1' are method='trust-constr''s: the other "
+                    + "methods that need the Hessian take the objective's own, exact one")
     if a[_A_DIREC] != 0 and method != MIN_POWELL:
         raise Error("ValueError: " + where + ": direc is an option of method='Powell'")
     if (a[_A_SCALE] != 0 or a[_A_OFFSET] != 0) and method != MIN_TNC:
@@ -1747,6 +1855,9 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
             m = rows
     var given = _options(a, q)
     var notices = List[String]()
+    if (kept == 1 or kept == 2) and method != MIN_TRUST_CONSTR:  # scipy's words, once per call
+        notices.append("Method " + (opt_method_name(method) if other and not without else _other_name(method))
+                       + " does not use Hessian information (hess).")
     var opts = _MinOptions(lbfgs, n)
     if not other:
         opts = _min_options(given, lbfgs, slsqp, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
@@ -1814,19 +1925,11 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         p.tol_given = f[_F_TOL_GIVEN] != 0.0
         p.tol = f[_F_TOL]
         swap(p.block, sqp_block)
-        for rule in range(2):  # small-loop(the equalities' program, the inequalities')
-            var name = String("eq_constraint") if rule == 0 else String("ineq_constraint")
-            if q[_I_EQ_PROGRAM + rule] == 0:
-                continue
-            var words = _objective_plan(q[_I_EQ_PROGRAM + rule], where,
-                                        name + " must be a mojolearn.optimize.UserObjective")
-            if um_plan_header(words, UH_D) != n:
-                raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the program of " + name
-                            + " takes " + String(um_plan_header(words, UH_D)))
-            if rule == 0:
-                p.eq = words^
-            else:
-                p.iq = words^
+        var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where)
+        swap(p.eq, programs.eq)
+        swap(p.iq, programs.iq)
+        if len(programs.keep) > 0:
+            notices.append(String(KEEP_IGNORED))
         free_minimize[not MEMBER_ROUTE_COLUMN_HOST](method, p, given, notices^, where, result)
         _ = len(stub)
         _ = len(plan)
@@ -1838,7 +1941,10 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
             opt_admit_start(method, start, q[_I_HESS_INV0] if method == MIN_BFGS else q[_I_DIREC], n, where, notices)
         var request = OptMinRequest(kind, a[0], A_addr, b_addr, n, m, B, is_batch, x0_stride, a_given, b_given, alpha,
                                     bounded, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], sqp_meq, sqp_mineq, start, scaled)
-        opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result)
+        var rules = TrustRules()
+        if method == MIN_TRUST_CONSTR:
+            rules = _trust_rules(a, q, f, n, len(plan), where)
+        opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result, rules)
         _ = len(stub)
         _ = len(plan)
         return
@@ -1959,6 +2065,9 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
     var f = f5_floats(ff)
     if operation == OPTIMIZE_FN_LSA:
         _lsa(a, q, result)  # a host function: no family table (module note)
+        return
+    if operation >= ODE_CLASS_FIRST and operation <= ODE_CLASS_LAST:  # lane w813: OdeSolution, ode, complex_ode
+        ode_class_run(operation, a, q, f, f5_companion(a[_A_TABLE]), result)
         return
     if operation >= OPTIMIZE_FN_ODE_START:  # lane w804: the solver classes of scipy.integrate, a step a call
         if operation == OPTIMIZE_FN_ODE_START:

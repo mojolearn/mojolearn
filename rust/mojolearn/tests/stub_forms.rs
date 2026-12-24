@@ -572,6 +572,74 @@ fn stub_forms_an_interpolator_object_is_changed_into_another() {
     assert_eq!(record_last(), old);
 }
 
+/// lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+/// keep_feasible as given.
+#[test]
+fn stub_forms_a_nonlinear_constraint_is_sent_whole() {
+    use mojolearn::{NonlinearConstraint, UserObjective};
+    let fun = UserObjective::builder().set("program", "g.prog").build().unwrap();
+    let rule = NonlinearConstraint::builder()
+        .set("fun", &fun)
+        .set("lb", 1.0f64)
+        .set("ub", vec![2.0f64, f64::INFINITY])
+        .set("keep_feasible", true)
+        .build()
+        .unwrap();
+    let rec = record_last();
+    has(&line(&rec, "value fun"), &["kind=ESTIMATOR"]);
+    has(&line(&rec, "value lb"), &["kind=FLOAT"]);
+    has(&line(&rec, "value ub"), &[" count=2"]);
+    has(&line(&rec, "value keep_feasible"), &["kind=BOOL"]);
+    drop(rule);
+    drop(fun);
+}
+
+/// lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls,
+/// with another system, an array on either side, and alone.
+#[test]
+fn stub_forms_an_object_is_its_array_and_has_its_operators() {
+    use mojolearn::functions::{optimize, signal, spatial};
+    let rule = optimize::objects::BFGS::builder().build().unwrap();
+    optimize::rosen(rule.held().array("strategy").unwrap().as_array_ref()).call().unwrap();
+    let want = record_last();
+    assert!(want.starts_with("function optimize.rosen\n"), "{want}");
+    optimize::rosen(&rule).call().unwrap();
+    assert_eq!(record_last(), want);
+    let (one, two) = ([1.0f64], [2.0f64]);
+    // (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+    optimize::rosen(ArrayRef::new(&one, &[1, 1]).unwrap()).call().unwrap();
+    let want = record_last();
+    let tree = spatial::objects::KDTree::builder(ArrayRef::new(&one, &[1, 1]).unwrap()).build().unwrap();
+    optimize::rosen(&tree).call().unwrap();
+    assert_eq!(record_last(), want);
+    let m = || Some(ArrayRef::new(&one, &[1, 1]).unwrap());
+    let a = signal::objects::StateSpace::builder(m(), m(), m(), m(), None).build().unwrap();
+    let b = signal::objects::StateSpace::builder(m(), m(), m(), m(), None).build().unwrap();
+    let k = || ArrayRef::from(&two[..]);
+    let joined = |name: &str| {
+        let got = record_last();
+        assert!(got.starts_with(&format!("function signal.system_{name}\n")) && got.contains("\narray other_A "), "{got}");
+    };
+    (&a * &b).unwrap();
+    joined("series");
+    (&a + &b).unwrap();
+    joined("parallel");
+    (&a - &b).unwrap();
+    joined("difference");
+    a.scaled(k()).call().unwrap();
+    let want = record_last();
+    (&a * k()).unwrap();
+    assert!(record_last() == want && want.starts_with("function signal.system_scaled\n"), "{want}");
+    a.offset_from(k()).call().unwrap();
+    let want = record_last();
+    (k() - &a).unwrap();
+    assert!(record_last() == want && want.starts_with("function signal.system_offset_from\n"), "{want}");
+    a.negated().call().unwrap();
+    let want = record_last();
+    (-&a).unwrap();
+    assert!(record_last() == want && want.starts_with("function signal.system_negated\n"), "{want}");
+}
+
 #[test]
 fn stub_forms_a_refused_set_params_leaves_the_state() {
     let mut est = Estimator::new("KMeans", &Params::new().with("n_clusters", Value::Int(3))).unwrap();

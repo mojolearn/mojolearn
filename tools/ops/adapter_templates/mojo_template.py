@@ -3077,7 +3077,42 @@ def objects_text(plans):
                 out += ["        if self.held.says(%s, %s):" % (json.dumps(r["when"][0]), json.dumps(r["when"][1])),
                         "            " + put] if r["when"] else ["        " + put]
             out.append("        return %s(wrapped=made^)" % answer)
+        stands = plan.object_stands_for(o)
+        if stands:  # (the schema's "stands_for")
+            out += ["", "    def given(self) raises -> FunctionArray:",
+                    '        """The array that is this object where a function takes one: its `%s`."""' % stands,
+                    "        return self.held.array(%s)" % json.dumps(stands)]
+        out += object_operators_mojo(o, name, lists, kept)
     return "\n".join(out) + "\n"
+
+
+def object_operators_mojo(o, name, lists, kept):
+    """lane w813: the operators of an object that has them (StateSpace; the schema's "operators"): with another object the
+    method's own call with that one's arrays, with an array the method itself."""
+    out = []
+    dunders = {"*": "mul", "+": "add", "-": "sub", "/": "truediv"}
+    for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
+        verb = dunders[symbol]
+        if forms.get("object"):
+            k, m = next((k, m) for k, m in enumerate(o["kind"]["methods"]) if m["name"] == forms["object"])
+            arrays = {a["name"] for a in m["function"]["arrays"]}
+            out += ["", "    def __%s__(mut self, other: Self) raises -> Self:" % verb,
+                    '        """`%s` with the other object\'s arrays."""' % m["name"]]
+            out += lists([("operand", list(o["kind"]["operand"])), ("targets", list(o["kind"]["operand"].values())),
+                          ("takes", [n for n in m["held"] if n not in arrays]), ("uses", [n for n in m["held"] if n in arrays])])
+            out += ["        var own = other.held.lent(operand, targets)",
+                    "        var got = self.held.call_with(self._ids[%d], takes, uses, own^)" % k]
+            out += kept(m["function"], m["keeps"]) + lists([("drops", m["drops"])])
+            out += ["        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))"]
+        for form, dunder in (("value", verb), ("reflected", "r" + verb)):
+            if forms.get(form):
+                out += ["", "    def __%s__(mut self, var other: FunctionArray) raises -> Self:" % dunder,
+                        '        """`%s`."""' % forms[form],
+                        "        return self.%s(other^)" % mojo_name(forms[form], "method")]
+        if forms.get("alone"):
+            out += ["", "    def __neg__(mut self) raises -> Self:", '        """`%s`."""' % forms["alone"],
+                    "        return self.%s()" % mojo_name(forms["alone"], "method")]
+    return out
 
 
 def _object_doc(doc):

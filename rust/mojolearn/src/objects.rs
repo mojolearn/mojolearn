@@ -145,6 +145,20 @@ fn ask(cell: &FunctionCell, takes: (&'static [&'static CStr], &'static [&'static
 }
 
 impl HeldFit<'_> {
+    /// The array held under `name`, the caller's or a fit's (an operator lends the other object's).
+    fn lent(&self, name: &CStr) -> Option<ArrayRef<'_>> {
+        self.arrays.iter().find(|(k, _)| *k == name).map(|(_, a)| match a {
+            HeldArray::Lent(r) => *r,
+            HeldArray::Own(n) => n.as_array_ref(),
+        })
+    }
+
+    /// The array that stands for the object as a function's argument (one its fit always answers, or its constructor
+    /// always takes: a k-d tree's points).
+    pub(crate) fn given(&self, name: &'static CStr) -> ArrayRef<'_> {
+        self.lent(name).expect("the object holds the array it is given as")
+    }
+
     /// The array held under `name` that the object's fit made (a spline's coefficients `"c"`).
     pub fn array(&self, name: &str) -> Option<&NdArray> {
         self.arrays.iter().find(|(k, _)| k.to_bytes() == name.as_bytes()).and_then(|(_, a)| match a {
@@ -308,6 +322,16 @@ impl<'a, R: MethodAnswer<'a>> MethodCall<'a, R> {
 
     pub(crate) fn lend(mut self, name: &'static CStr, array: ArrayRef<'a>) -> Self {
         self.own.push((name, HeldArray::Lent(array)));
+        self
+    }
+
+    /// The other object of an operator (lane w813): each of its held arrays under the method's name for it.
+    pub(crate) fn lend_held(mut self, other: &'a HeldFit<'_>, operand: &'static [(&'static CStr, &'static CStr)]) -> Self {
+        for (name, target) in operand {
+            if let Some(array) = other.lent(name) {
+                self = self.lend(target, array);
+            }
+        }
         self
     }
 

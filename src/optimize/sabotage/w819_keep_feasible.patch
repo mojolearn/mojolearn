@@ -1,0 +1,12 @@
+diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
+--- a/optimize/trust_constr_body.mojo
++++ b/optimize/trust_constr_body.mojo
+@@ -454,7 +454,7 @@
+             kind[rows + i] = Float32(0) if i < neq else Float32(1)
+             rb[rows + i] = Float32(0)
+         for i in range(niq):  # small-loop(over the inequalities' values)
+-            if keep[i] != Float32(0):
++            if keep[i] < Float32(0):  # SABOTAGE (w819-keep-feasible): no value is kept inside
+                 kind[rows + neq + i] = Float32(2)
+         rows += rules
+         _rule_raw(eq, neq, es, iq, niq, iw, x, raw + fixed)

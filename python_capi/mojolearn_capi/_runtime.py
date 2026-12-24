@@ -8699,7 +8699,8 @@ class _FittedObject:
     generated method is one call of a function form with them; nothing is computed or judged here."""
     _parts = None
     #: lane w805 (the manifest's "stands_for"): the held array the object is where a function takes an array, and the values
-    #: that go with it
+    #: that go with it. (Lane w813's `_given` was this attribute under another name: one since lane w823's merge;
+    #: `_object_given` reads it for an argument that is no array, optimize.minimize's hess=BFGS(...).)
     _stands_for = None
     _stands_with = ()
 
@@ -8749,6 +8750,17 @@ class _FittedObject:
         if len(items) < len(names) or any(i is None for i in items):
             raise TypeError("expected an object with %s, or a tuple of them; got %s" % (", ".join(names), type(source).__name__))
         return items
+
+    def _operate(self, other, method, by_value, operand):
+        """An operator of the reference's (lane w813): the method for another object of this class, given what `operand`
+        names of it, or the one for a number or an array; else Python's own refusal."""
+        if isinstance(other, _FittedObject):
+            if method is None or not all(hasattr(other, k) for k in operand):
+                return NotImplemented
+            return getattr(self, method)(**{to: getattr(other, k) for k, to in operand.items()})
+        if by_value is None or isinstance(other, (str, bytes, dict)) or other is None:
+            return NotImplemented
+        return getattr(self, by_value)(other)
 
     def _as(self, source, extrapolate):
         """This object with the `extrapolate` given, or else with the one of the object it was made from, and its axis."""
@@ -10092,14 +10104,40 @@ def _item(value, k, default=None):
     computing. (lane py-thin: `_item_or` merged into this.)"""
     if value is None:
         return default
+    if isinstance(value, _Estimator):  # (a value object stands for the whole tuple: shgo's constraints=NonlinearConstraint)
+        return value if k == 0 else default
     items = tuple(value)
     return items[k] if k < len(items) else default
 
 
-def _tuple_of(value):
+def _state_given(value, other):
+    """(the argument, the C param that takes a specification) of an argument given as a value object (lane w813:
+    optimize.minimize's constraints=NonlinearConstraint(...)), or as a list that holds one beside an array (the rows of a
+    LinearConstraint). Selection, never computing: the core refuses what it does not take."""
+    if isinstance(value, _Estimator):
+        return None, value
+    if type(value) in (list, tuple):
+        states = [v for v in value if isinstance(v, _Estimator)]
+        rest = [v for v in value if not isinstance(v, _Estimator)]
+        if len(states) == 1 and len(rest) <= 1:
+            return (rest[0] if rest else None), states[0]
+    return value, other
+
+
+def _object_given(value, array):
+    """(the argument, the C array that takes an object) of an argument given as an object of the module's (lane w813:
+    optimize.minimize's hess=BFGS(...)): the array its class stands for (`_stands_for`). Any other value leaves both as
+    they were. Selection, never computing."""
+    if isinstance(value, _FittedObject) and value._stands_for is not None:
+        return None, getattr(value, value._stands_for)
+    return value, array
+
+
+def _tuple_of(value, count=1):
     """A Python argument that is one array or the tuple of several (scipy.linalg's `c_or_cr`, c or (c, r)), as the tuple
-    `_item` reads: a value that is not a tuple is its item 0. Selection, never computing."""
-    return value if value is None or isinstance(value, tuple) else (value,)
+    `_item` reads: a value that is not a tuple is its item 0, or each of its `count` items (lane w819: cKDTree's
+    count_neighbors(weights=w) weighs both trees with w). Selection, never computing."""
+    return value if value is None or isinstance(value, tuple) else (value,) * count
 
 
 def _items_of_tuples(value, k):

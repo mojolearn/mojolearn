@@ -1,0 +1,206 @@
+{
+  "module": "integrate",
+  "source": "lane w813 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.integrate still absent): scipy.integrate 1.18.1's OdeSolution (_ivp/common.py), ode and complex_ode (_ode.py).",
+  "note": "optimize/ode_class_entry.mojo (its module note states the words) over solve_ivp's own integrations. ode's set_solout takes a caller's function that the integration would have to call: refused in words (lane w819). The state an ode holds (settings, y, t, f_params, jac_params, code, and the integrator's words, counts and origin) is made by ode_new and changed by the functions its methods are.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.optimize.functions.v1", "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 86, "floats": 16},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "y": {"role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 84}, "dtype_text": "TypeError: mojolearn.integrate.{fn}: y of dtype code {dtype} is not a number array", "doc": "The state, (n,), or one number; complex for 'zvode' and complex_ode."},
+      "t": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The time of y, one number."},
+      "settings": {"role": "data", "dtypes": ["F64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 40}, "doc": "What ode_integrator answered; None is SciPy's default integrator, 'vode' by the Adams methods."},
+      "f_params": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}, "doc": "Numbers for the inputs of f after t and y."},
+      "jac_params": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 48}, "doc": "Those of jac's own program, after t and y."},
+      "words": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 56}, "doc": "The integrator's workspace of the last call, which the next goes on from; None or empty: it begins at (t, y)."},
+      "counts": {"role": "data", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "optional": true, "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 64}, "doc": "Its integers."},
+      "origin": {"role": "data", "dtypes": ["F64"], "shape": "[o]", "optional": true, "pack": {"address": 8}, "doc": "The time it began at, and 1 or -1, its direction."}
+    },
+    "params": {
+      "f": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "estimator", "words": {"72": "handle"}}], "kind_texts": ["TypeError: mojolearn.integrate.ode: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a Python function is never called during the integration", "TypeError: mojolearn.integrate.ode: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a Python function is never called during the integration", "TypeError: mojolearn.integrate.ode: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a Python function is never called during the integration", "TypeError: mojolearn.integrate.ode: f must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a Python function is never called during the integration", ""], "stage": "construct", "value": "estimator|None", "doc": "The right-hand side: a UserObjective whose program takes t, y and the parameters and answers dy/dt; of a complex state, the 2 n real values re, im, re, im, ..."},
+      "jac": {"type": "union", "default": null, "pack": {"address": 10}, "forms": [{"accept": "none", "words": {"75": 0}}, {"accept": "estimator", "words": {"74": "handle", "75": 1}}, {"accept": "array", "words": {"75": 2, "83": "cols"}}], "kind_texts": ["TypeError: mojolearn.integrate.ode: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got int", "TypeError: mojolearn.integrate.ode: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got float", "TypeError: mojolearn.integrate.ode: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got bool", "TypeError: mojolearn.integrate.ode: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got str", "", "", "", "TypeError: mojolearn.integrate.ode: jac must be None, an (n, n) array or a mojolearn.optimize.UserObjective, got dict"], "stage": "construct", "value": "estimator|array|None", "doc": "The Jacobian of f in y, as solve_ivp takes it; None is the exact one of f's program."},
+      "code": {"type": "number", "integral_only": true, "default": 1, "pack": {"int": 73}, "kind_texts": ["", "TypeError: mojolearn.integrate: code must be an int, got float", "TypeError: mojolearn.integrate: code must be an int, got bool", "TypeError: mojolearn.integrate: code must be an int, got str", "TypeError: mojolearn.integrate: code must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The return code of the last integration."},
+      "numeric_mode": {"type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of the calls: None or this library's own."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "ode_solution_evaluate",
+      "doc": "The solution of solve_ivp at any times, what SciPy's OdeSolution(t) computes: the interpolant of the solver's step that a time lies in, and that of the first or the last step beyond the two ends. at is one time or a 1-D array of them, in any order; ts and interpolants are solve_ivp's with dense_output=True. Nothing is integrated: a time is a search of ts and one polynomial, a device thread each. float32.",
+      "signature": ["at", "ts", "interpolants", "*", "device"],
+      "entry": {"table": "mojolearn.optimize.search.v1", "host": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "device": "optimize/search_fn_entry.mojo optimize_search_fn_v1", "addresses": 15, "ints": 104, "floats": 16, "operation": 49},
+      "arrays": [
+        {"name": "at", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The time, or the times, (m,)."},
+        {"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The times of the solver's steps, rising or falling."},
+        {"name": "interpolants", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "solve_ivp's interpolants, a row a step."}],
+      "params": ["device"],
+      "outputs": [{"name": "y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states, (n,) for one time, (n, m) for m."}]
+    },
+    {
+      "name": "ode_solution_ends",
+      "doc": "The two ends of a solution's times, t_min and t_max of SciPy's OdeSolution. Example: ode_solution_ends([1, 0.5, 0]) is (0, 1).",
+      "signature": ["ts", "*", "device"],
+      "entry": {"operation": 24}, "dims": {"s": {"int": 84}},
+      "arrays": [{"name": "ts", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[s]", "pack": {"address": 12}, "shape_text": "ValueError: Numbers of time stamps and interpolants don't match.", "doc": "The times of the solver's steps, rising or falling."}],
+      "params": ["device"],
+      "outputs": [{"name": "t_min", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The smallest time."}, {"name": "t_max", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The largest."}]
+    },
+    {
+      "name": "ode_new",
+      "doc": "What an ode holds before anything is set: the settings of its default integrator, no state, no parameters, the time 0.",
+      "signature": ["*", "device"], "entry": {"operation": 31}, "arrays": [], "params": ["device"],
+      "outputs": [
+        {"name": "settings", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The integrator's settings."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The state, empty."},
+        {"name": "t", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Its time, 0."},
+        {"name": "f_params", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "f's numbers, none."},
+        {"name": "jac_params", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "jac's, none."},
+        {"name": "code", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1."},
+        {"name": "words", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The integrator's workspace, empty: none has begun."},
+        {"name": "counts", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Its integers, likewise."},
+        {"name": "origin", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Where it began, likewise."}]
+    },
+    {
+      "name": "ode_integrator",
+      "doc": "The settings of one of ode's integrators, what set_integrator(name, ...) sets. 'vode' (and 'zvode', for a complex state) is a multistep method of variable order and step, method 'adams' (order 1 to 12) or 'bdf' (1 to 5, for stiff problems); 'lsoda' goes from one of the two to the other by itself; 'dopri5' is Dormand and Prince's 5(4) pair and 'dop853' the pair of order 8, whose step sizes safety, ifactor, dfactor and beta control. An option that is None is the integrator's own default (nsteps 500). Difference from SciPy: the integrations are float32, so rtol is at least 1.2e-5.",
+      "signature": ["name", "rtol", "atol", "nsteps", "method", "order", "max_step", "min_step", "first_step", "lband", "uband", "with_jacobian", "max_order_ns", "max_order_s", "safety", "ifactor", "dfactor", "beta", "*", "device"],
+      "entry": {"operation": 25},
+      "aux_counts": [{"address": 8, "count": {"int": 80}}, {"address": 9, "count": {"int": 81}}],
+      "arrays": [],
+      "params": [
+        {"name": "name", "type": "enum", "default": "vode", "pack": {"int": 73}, "spellings": {"vode": 1, "zvode": 2, "lsoda": 3, "dopri5": 4, "dop853": 5}, "enum_text": "ValueError: mojolearn.integrate.ode: no integrator is called {repr}: use 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853'", "kind_texts": ["TypeError: mojolearn.integrate.ode: the integrator's name must be a string, got int", "TypeError: mojolearn.integrate.ode: the integrator's name must be a string, got float", "TypeError: mojolearn.integrate.ode: the integrator's name must be a string, got bool", "", "TypeError: mojolearn.integrate.ode: the integrator's name must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853'."},
+        {"name": "rtol", "type": "union", "default": 1e-06, "pack": {"address": 8}, "forms": [{"accept": "number", "words": {"78": 0, "88": "value"}}, {"accept": "array", "words": {"78": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: rtol must be a real number or an array of them, got bool", "TypeError: mojolearn.integrate.ode: rtol must be a real number or an array of them, got str", "TypeError: mojolearn.integrate.ode: rtol must be a real number or an array of them, got NoneType", "", "", "TypeError: mojolearn.integrate.ode: rtol must be a real number or an array of them, got dict"], "stage": "construct", "value": "float|array|list", "doc": "The relative tolerance, one number or one a component; at least 1.2e-5 is used."},
+        {"name": "atol", "type": "union", "default": 1e-12, "pack": {"address": 9}, "forms": [{"accept": "number", "words": {"79": 0, "89": "value"}}, {"accept": "array", "words": {"79": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: atol must be a real number or an array of them, got bool", "TypeError: mojolearn.integrate.ode: atol must be a real number or an array of them, got str", "TypeError: mojolearn.integrate.ode: atol must be a real number or an array of them, got NoneType", "", "", "TypeError: mojolearn.integrate.ode: atol must be a real number or an array of them, got dict"], "stage": "construct", "value": "float|array|list", "doc": "The absolute tolerance, likewise."},
+        {"name": "nsteps", "type": "number", "default": null, "integral_only": true, "pack": {"int": 76}, "none_flag_word": 75, "kind_texts": ["", "TypeError: mojolearn.integrate.ode: nsteps must be an int or None, got float", "TypeError: mojolearn.integrate.ode: nsteps must be an int or None, got bool", "TypeError: mojolearn.integrate.ode: nsteps must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The most steps one integrate takes; None is 500."},
+        {"name": "method", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"74": 0}}, {"accept": "spelling", "spellings": {"adams": 1, "bdf": 2}, "enum_text": "ValueError: Unknown integration method {str}", "words": {"74": "code"}}], "kind_texts": ["ValueError: Unknown integration method {repr}", "ValueError: Unknown integration method {repr}", "ValueError: Unknown integration method {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "'vode' and 'zvode': 'adams' (None) or 'bdf'."},
+        {"name": "order", "type": "number", "default": null, "none": 0, "integral_only": true, "pack": {"int": 77}, "kind_texts": ["", "TypeError: mojolearn.integrate.ode: order must be an int or None, got float", "TypeError: mojolearn.integrate.ode: order must be an int or None, got bool", "TypeError: mojolearn.integrate.ode: order must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The highest order 'vode' and 'zvode' use; None is 12 for 'adams' and 5 for 'bdf'."},
+        {"name": "max_step", "type": "number", "default": 0.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: max_step must be a real number, got bool", "TypeError: mojolearn.integrate.ode: max_step must be a real number, got str", "TypeError: mojolearn.integrate.ode: max_step must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The longest step; 0 is no limit."},
+        {"name": "min_step", "type": "number", "default": 0.0, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: min_step must be a real number, got bool", "TypeError: mojolearn.integrate.ode: min_step must be a real number, got str", "TypeError: mojolearn.integrate.ode: min_step must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The shortest step of the multistep methods; 0 is no limit."},
+        {"name": "first_step", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: first_step must be a real number, got bool", "TypeError: mojolearn.integrate.ode: first_step must be a real number, got str", "TypeError: mojolearn.integrate.ode: first_step must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The first step of every integrate; 0 lets the integrator choose."},
+        {"name": "lband", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"90": -1}}, {"accept": "number", "words": {"90": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: lband must be an int or None, got bool", "TypeError: mojolearn.integrate.ode: lband must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The Jacobian's diagonals below the main one, as solve_ivp takes them."},
+        {"name": "uband", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"91": -1}}, {"accept": "number", "words": {"91": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: uband must be an int or None, got bool", "TypeError: mojolearn.integrate.ode: uband must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "Those above it."},
+        {"name": "with_jacobian", "type": "truthy", "default": false, "pack": {"int": 85}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "'vode' and 'zvode' without a jac: True solves each step by Newton's iteration with the exact Jacobian of f's program, False by functional iteration, as SciPy does. A jac, lband or uband means Newton's."},
+        {"name": "max_order_ns", "type": "number", "default": 12, "integral_only": true, "pack": {"int": 82}, "kind_texts": ["", "TypeError: mojolearn.integrate.ode: max_order_ns must be an int, got float", "TypeError: mojolearn.integrate.ode: max_order_ns must be an int, got bool", "TypeError: mojolearn.integrate.ode: max_order_ns must be an int, got str", "TypeError: mojolearn.integrate.ode: max_order_ns must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "'lsoda': the highest order of its Adams methods."},
+        {"name": "max_order_s", "type": "number", "default": 5, "integral_only": true, "pack": {"int": 83}, "kind_texts": ["", "TypeError: mojolearn.integrate.ode: max_order_s must be an int, got float", "TypeError: mojolearn.integrate.ode: max_order_s must be an int, got bool", "TypeError: mojolearn.integrate.ode: max_order_s must be an int, got str", "TypeError: mojolearn.integrate.ode: max_order_s must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "'lsoda': that of its BDF methods."},
+        {"name": "safety", "type": "number", "default": null, "none": 0, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: safety must be a real number or None, got bool", "TypeError: mojolearn.integrate.ode: safety must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "'dopri5' and 'dop853': the factor below 1 on the step the error estimate allows; None is 0.9."},
+        {"name": "ifactor", "type": "number", "default": null, "none": 0, "pack": {"float": 8}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: ifactor must be a real number or None, got bool", "TypeError: mojolearn.integrate.ode: ifactor must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "'dopri5' and 'dop853': the most times longer the next step is made; None is 10 for 'dopri5' and 6 for 'dop853'."},
+        {"name": "dfactor", "type": "number", "default": null, "none": 0, "pack": {"float": 9}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: dfactor must be a real number or None, got bool", "TypeError: mojolearn.integrate.ode: dfactor must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "'dopri5' and 'dop853': the smallest part of a step the next one is made; None is 0.2 for 'dopri5' and 0.3 for 'dop853'."},
+        {"name": "beta", "type": "number", "default": 0.0, "pack": {"float": 10}, "kind_texts": ["", "", "TypeError: mojolearn.integrate.ode: beta must be a real number, got bool", "TypeError: mojolearn.integrate.ode: beta must be a real number, got str", "TypeError: mojolearn.integrate.ode: beta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "'dopri5' and 'dop853': the exponent, at most 0.2, by which the last step's error damps the next step's size; 0 is no damping."},
+        "device"],
+      "outputs": [{"name": "settings", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The settings, for ode_integrate."}, {"name": "words", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty: the integrator begins anew."}, {"name": "counts", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Empty, likewise."}],
+      "conformance": {"refusal": {"param": "name", "kind": "str", "value": "euler", "text": "ValueError: mojolearn.integrate.ode: no integrator is called 'euler': use 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853'"}}
+    },
+    {
+      "name": "ode_initial_value",
+      "doc": "A state and its time as an ode holds them, what set_initial_value(y, t) sets. Example: ode_initial_value(2.0) is ([2], 0, 1).",
+      "signature": ["y", "t0", "*", "device"], "entry": {"operation": 26},
+      "arrays": ["y", {"name": "t0", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "Its time, one number; None is 0."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The state, (n,); complex128 for a complex one."},
+        {"name": "t", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Its time."},
+        {"name": "code", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1."},
+        {"name": "words", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty: the integrator begins anew."},
+        {"name": "counts", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Empty, likewise."}]
+    },
+    {
+      "name": "ode_f_params",
+      "doc": "The numbers of f's inputs after t and y, what set_f_params(...) sets.",
+      "signature": ["args", "*", "device"], "entry": {"operation": 27}, "fixed": [{"int": 73, "value": 0}],
+      "arrays": [{"like": "f_params", "name": "args", "optional": false}], "params": ["device"],
+      "outputs": [{"name": "f_params", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The numbers, (k,)."}]
+    },
+    {
+      "name": "ode_jac_params",
+      "doc": "The numbers of jac's inputs after t and y, what set_jac_params(...) sets.",
+      "signature": ["args", "*", "device"], "entry": {"operation": 27}, "fixed": [{"int": 73, "value": 1}],
+      "arrays": [{"like": "jac_params", "name": "args", "optional": false, "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 32}}], "params": ["device"],
+      "outputs": [{"name": "jac_params", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The numbers, (k,)."}]
+    },
+    {
+      "name": "ode_integrate",
+      "doc": "Integrate dy/dt = f(t, y) from (t, y) to the time t1, what integrate(t, step, relax) of SciPy's ode does: the state there, its time and the integrator's return code, negative (with a warning, y and t those of the last step) where it did not come. 'vode', 'zvode' and 'lsoda' go on from words, counts and origin, what the last call answered, with its step, order and history, and not from y; without them they begin at (t, y). Their steps may end past t1, where the answer is the last step's interpolant: step=True answers the end of one step, relax=True the end of the first step at or past t1. 'dopri5' and 'dop853' begin anew each time, as SciPy's. A time before the last step is refused by the code -3. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program. float32.",
+      "signature": ["t1", "step", "relax", "*", "f", "jac", "y", "t", "settings", "f_params", "jac_params", "words", "counts", "origin", "complex", "numeric_mode", "device"], "dims": {"o": {"int": 80}},
+      "takes_estimator": true, "entry": {"operation": 28},
+      "aux_counts": [{"address": 10, "count": {"int": 82}}],
+      "arrays": [
+        {"name": "t1", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 24}, "doc": "The time to integrate to, one number."},
+        "y", "t", "settings", "f_params", "jac_params", "words", "counts", "origin"],
+      "params": [
+        {"name": "step", "type": "truthy", "default": false, "pack": {"int": 73}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Take one step alone ('vode', 'zvode' and 'lsoda'; the others go to t1)."},
+        {"name": "relax", "type": "truthy", "default": false, "pack": {"int": 76}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the end of the first step at or past t1 ('vode', 'zvode' and 'lsoda')."},
+        "f", "jac",
+        {"name": "complex", "type": "truthy", "default": false, "pack": {"int": 85}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "complex_ode: the state is complex, and the program takes and answers its parts re, im, re, im, ..."},
+        "numeric_mode", "device"],
+      "outputs": [
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The state, (n,); complex128 for a complex one."},
+        {"name": "t", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The time it is of."},
+        {"name": "code", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The return code."},
+        {"name": "words", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The integrator's workspace, for the next call; empty for 'dopri5' and 'dop853'."},
+        {"name": "counts", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Its integers."},
+        {"name": "origin", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Where it began, and its direction."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/integrate_w813.json make one."}
+    },
+    {
+      "name": "ode_solout",
+      "doc": "What set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the library and never calls a function of the caller's, so only None, no function, is taken, by 'dopri5' and 'dop853'; the others have none in SciPy either. integrate(t, step=True) of 'vode', 'zvode' and 'lsoda' answers after each step.",
+      "signature": ["solout", "settings", "*", "device"], "entry": {"operation": 32}, "arrays": ["settings"],
+      "params": [
+        {"name": "solout", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.integrate.ode: solout must be None: a function of the caller's is never called during the integration; integrate(t, step=True) of 'vode', 'zvode' or 'lsoda' answers after each step", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "None only."},
+        "device"],
+      "outputs": [{"name": "settings", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The settings, unchanged."}]
+    },
+    {
+      "name": "ode_successful",
+      "doc": "Whether a return code says that the integration came to its end, successful() of SciPy's ode. Example: ode_successful(-1) is False.",
+      "signature": ["code", "*", "device"], "entry": {"operation": 29}, "arrays": [], "params": ["code", "device"],
+      "outputs": [{"name": "success", "kind": "data", "entry": true, "dtype": "U8", "shape": "[...]", "text": "bool", "doc": "code > 0."}]
+    },
+    {
+      "name": "ode_return_code",
+      "doc": "The return code of the last integration, get_return_code() of SciPy's ode: 2 ('vode', 'zvode', 'lsoda') or 1 ('dopri5', 'dop853') where it came to its end; -1 and -2 more steps are needed than nsteps, -3 the step became too small, -5 repeated failures, -6 a component without an error scale.",
+      "signature": ["code", "*", "device"], "entry": {"operation": 30}, "arrays": [], "params": ["code", "device"],
+      "outputs": [{"name": "return_code", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The code."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "OdeSolution", "signature": ["ts", "interpolants", "*", "device"],
+      "fit": "ode_solution_ends", "keeps": ["t_min", "t_max"],
+      "doc": "The solution of an integration as a function of the time, SciPy's OdeSolution, what solve_ivp(..., dense_output=True).sol is: called with a time or an array of times it answers the states there, by the interpolants the solver made of its steps; nothing is integrated again. ts holds the times of the solver's steps, t_min and t_max its two ends, beyond which the first and the last interpolant go on. interpolants is solve_ivp's array of them, a row a step, where SciPy has a list of DenseOutput objects.",
+      "methods": [{"name": "__call__", "function": "ode_solution_evaluate", "signature": ["t"], "names": {"t": "at"}}]
+    },
+    {
+      "name": "ode", "signature": ["f", "jac", "*", "numeric_mode", "device"],
+      "fit": "ode_new", "keeps": ["settings", "y", "t", "f_params", "jac_params", "code", "words", "counts", "origin"],
+      "doc": "An initial value problem integrated from one time to the next, SciPy's ode(f, jac): set_integrator(name, ...) chooses 'vode', 'zvode', 'lsoda', 'dopri5' or 'dop853' and its options, set_initial_value(y, t) the start, set_f_params and set_jac_params the numbers of the two programs (one number, or an array of them), and integrate(t) goes on to t; y and t are the state reached, successful() and get_return_code() how the last call ended. In Python the set_ methods answer the object and integrate its y, as SciPy's. 'vode', 'zvode' and 'lsoda' go on from one integrate to the next with their step, order and history, until a new initial value or integrator; relax and step are SciPy's. Difference from SciPy: set_solout takes None only (a function of the caller's is never called).",
+      "methods": [
+        {"name": "set_integrator", "function": "ode_integrator", "signature": ["name", "rtol", "atol", "nsteps", "method", "order", "max_step", "min_step", "first_step", "lband", "uband", "with_jacobian", "max_order_ns", "max_order_s", "safety", "ifactor", "dfactor", "beta"], "answers": "ode", "in_place": true, "returns": "self"},
+        {"name": "set_initial_value", "function": "ode_initial_value", "signature": ["y", "t"], "names": {"t": "t0"}, "answers": "ode", "in_place": true, "returns": "self"},
+        {"name": "set_f_params", "function": "ode_f_params", "signature": ["args"], "answers": "ode", "in_place": true, "returns": "self"},
+        {"name": "set_jac_params", "function": "ode_jac_params", "signature": ["args"], "answers": "ode", "in_place": true, "returns": "self"},
+        {"name": "set_solout", "function": "ode_solout", "signature": ["solout"], "answers": "ode", "in_place": true, "returns": "self"},
+        {"name": "integrate", "function": "ode_integrate", "signature": ["t", "step", "relax"], "names": {"t": "t1"}, "answers": "ode", "in_place": true, "returns": "y"},
+        {"name": "successful", "function": "ode_successful", "signature": []},
+        {"name": "get_return_code", "function": "ode_return_code", "signature": []}]
+    },
+    {
+      "name": "complex_ode", "signature": ["f", "jac", "*", "numeric_mode", "device"],
+      "fit": "ode_new", "keeps": ["settings", "y", "t", "f_params", "jac_params", "code", "words", "counts", "origin"], "defaults": [{"param": "complex", "value": true}],
+      "doc": "ode's object for a complex state by the real integrators, SciPy's complex_ode(f, jac): y is complex, and f's program takes and answers its 2 n real parts re, im, re, im, ... (SciPy hands its solvers the same). 'zvode' is ode's.",
+      "methods": [
+        {"name": "set_integrator", "function": "ode_integrator", "signature": ["name", "rtol", "atol", "nsteps", "method", "order", "max_step", "min_step", "first_step", "lband", "uband", "with_jacobian", "max_order_ns", "max_order_s", "safety", "ifactor", "dfactor", "beta"], "answers": "complex_ode", "in_place": true, "returns": "self"},
+        {"name": "set_initial_value", "function": "ode_initial_value", "signature": ["y", "t"], "names": {"t": "t0"}, "answers": "complex_ode", "in_place": true, "returns": "self"},
+        {"name": "set_f_params", "function": "ode_f_params", "signature": ["args"], "answers": "complex_ode", "in_place": true, "returns": "self"},
+        {"name": "set_jac_params", "function": "ode_jac_params", "signature": ["args"], "answers": "complex_ode", "in_place": true, "returns": "self"},
+        {"name": "set_solout", "function": "ode_solout", "signature": ["solout"], "answers": "complex_ode", "in_place": true, "returns": "self"},
+        {"name": "integrate", "function": "ode_integrate", "signature": ["t", "step", "relax"], "names": {"t": "t1"}, "answers": "complex_ode", "in_place": true, "returns": "y"},
+        {"name": "successful", "function": "ode_successful", "signature": []},
+        {"name": "get_return_code", "function": "ode_return_code", "signature": []}]
+    }
+  ]
+}

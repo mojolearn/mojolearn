@@ -796,6 +796,62 @@ void an_interpolator_object_is_changed_into_another() {
     CHECK(last_call() == old);
 }
 
+// lane w819: NonlinearConstraint's program goes as its handle, a side as one number or one a value (infinite ones too),
+// keep_feasible as given
+void a_nonlinear_constraint_is_sent_whole() {
+    mojolearn::UserObjective::Params program;
+    program.program = mojolearn::Value("g.prog");
+    const mojolearn::UserObjective fun(program);
+    mojolearn::NonlinearConstraint::Params p;
+    p.fun = mojolearn::Value(fun);
+    p.lb = mojolearn::Value(1.0);
+    p.ub = mojolearn::Value::numbers({2.0, std::numeric_limits<double>::infinity()});
+    p.keep_feasible = mojolearn::Value(true);
+    const mojolearn::NonlinearConstraint rule(p);
+    const std::string rec = last_call();
+    CHECK(has(line(rec, "value fun"), "kind=ESTIMATOR") && has(line(rec, "value lb"), "kind=FLOAT"));
+    CHECK(has(line(rec, "value ub"), " count=2") && has(line(rec, "value keep_feasible"), "kind=BOOL"));
+}
+
+// lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls,
+// with another system, a number on either side, and alone
+void an_object_is_its_array_and_has_its_operators() {
+    const mojolearn::optimize::BFGS rule;
+    (void)mojolearn::optimize::rosen(rule.lent("strategy"));
+    std::string want = last_call();
+    (void)mojolearn::optimize::rosen(rule);
+    CHECK(last_call() == want && want.rfind("function optimize.rosen\n", 0) == 0);
+    const std::vector<double> one = {1.0};
+    // (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+    (void)mojolearn::optimize::rosen(one);
+    want = last_call();
+    const mojolearn::spatial::KDTree tree(one);
+    (void)mojolearn::optimize::rosen(tree);
+    CHECK(last_call() == want);
+    const mojolearn::signal::StateSpace a(one, one, one, one), b(one, one, one, one);
+    (void)(a * b);
+    CHECK(last_call().rfind("function signal.system_series\n", 0) == 0);
+    CHECK(last_call().find("\narray other_A ") != std::string::npos);
+    (void)(a + b);
+    CHECK(last_call().rfind("function signal.system_parallel\n", 0) == 0);
+    (void)(a - b);
+    CHECK(last_call().rfind("function signal.system_difference\n", 0) == 0);
+    const double two = 2.0;
+    const mojolearn::Input k(&two, std::initializer_list<std::int64_t>{});
+    (void)a.scaled(k);
+    want = last_call();
+    (void)(a * two);
+    CHECK(last_call() == want && want.rfind("function signal.system_scaled\n", 0) == 0);
+    (void)a.offset_from(k);
+    want = last_call();
+    (void)(two - a);
+    CHECK(last_call() == want && want.rfind("function signal.system_offset_from\n", 0) == 0);
+    (void)a.negated();
+    want = last_call();
+    (void)(-a);
+    CHECK(last_call() == want && want.rfind("function signal.system_negated\n", 0) == 0);
+}
+
 }  // namespace
 
 int main() {
@@ -804,6 +860,8 @@ int main() {
         {"arrays_sent", arrays_sent}, {"values_sent", values_sent}, {"results_read", results_read},
         {"an_interpolator_object_makes_its_functions_calls", an_interpolator_object_makes_its_functions_calls},
         {"an_interpolator_object_is_changed_into_another", an_interpolator_object_is_changed_into_another},
+        {"a_nonlinear_constraint_is_sent_whole", a_nonlinear_constraint_is_sent_whole},
+        {"an_object_is_its_array_and_has_its_operators", an_object_is_its_array_and_has_its_operators},
         {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
         {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call},
         {"a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once",

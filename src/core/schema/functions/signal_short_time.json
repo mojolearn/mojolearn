@@ -1,0 +1,236 @@
+{
+  "module": "signal",
+  "source": "lane w813 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's ShortTimeFFT (_short_time_fft.py).",
+  "note": "signal/short_fft_fn.mojo (its module note states the request) in the table of signal/extra_fn_entry.mojo; the transforms are signal/short_fft_run.mojo's, on the call's column over the FFT family's pass, a window's own numbers float64 on the host. Not offered: a function as detr (it would be called for every slice).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.signal.extra.v1", "host": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "device": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "layout": "descriptor", "addresses": 12, "ints": 100, "floats": 12},
+      "entry_result": true, "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "first_window": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window, 1-D, real or complex."},
+      "first_dual": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, win's length; None is the canonical dual window."},
+      "x": {"role": "data", "dtypes": ["F32", "C64", "F64", "C128"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The signal, any rank; complex for fft_mode 'twosided' and 'centered' only."},
+      "win": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window as short_time_fft answers it."},
+      "settings": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "doc": "The settings short_time_fft answers."},
+      "dual_win": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, as short_time_fft answers it."}
+    },
+    "params": {
+      "hop": {"type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "ValueError: Parameter hop={repr} is not an integer >= 1!", "ValueError: Parameter hop={repr} is not an integer >= 1!", "ValueError: Parameter hop={repr} is not an integer >= 1!", "ValueError: Parameter hop={repr} is not an integer >= 1!"], "stage": "construct", "value": "int", "doc": "The samples from one slice to the next."},
+      "fs": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.ShortTimeFFT: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: fs must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The sampling frequency."},
+      "fft_mode": {"type": "enum", "default": "onesided", "pack": {"int": 71}, "spellings": {"twosided": 0, "centered": 1, "onesided": 2, "onesided2X": 3}, "enum_text": "ValueError: fft_mode='{str}' not in ('twosided', 'centered', 'onesided', 'onesided2X')!", "kind_texts": ["ValueError: fft_mode={repr} not in ('twosided', 'centered', 'onesided', 'onesided2X')!", "ValueError: fft_mode={repr} not in ('twosided', 'centered', 'onesided', 'onesided2X')!", "ValueError: fft_mode={repr} not in ('twosided', 'centered', 'onesided', 'onesided2X')!", "", "ValueError: fft_mode={repr} not in ('twosided', 'centered', 'onesided', 'onesided2X')!"], "stage": "construct", "value": "str", "doc": "'twosided' (the FFT's order), 'centered' (the frequency 0 in the middle), 'onesided' (no negative ones) or 'onesided2X' (those doubled for the ones left out: by 2, or by the square root of 2 under 'psd')."},
+      "mfft": {"type": "union", "default": null, "pack": {"int": 72}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: mfft must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: mfft must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: mfft must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The transform's length, at least the window's, which None is."},
+      "scale_to": {"type": "union", "default": null, "pack": {"int": 74}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"magnitude": 1, "psd": 2}, "enum_text": "ValueError: scaling='{str}' not in {'magnitude', 'psd'}!"}], "kind_texts": ["ValueError: scaling={repr} not in {'magnitude', 'psd'}!", "ValueError: scaling={repr} not in {'magnitude', 'psd'}!", "ValueError: scaling={repr} not in {'magnitude', 'psd'}!", "", ""], "stage": "construct", "value": "str|None", "doc": "Scale the window so that the transform is a 'magnitude' or a 'psd' (power spectral density) spectrum; None leaves it."},
+      "phase_shift": {"type": "union", "default": 0, "pack": {"int": 75}, "none": 0, "none_flag_word": 76, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "ValueError: phase_shift={repr} has the unit samples. Hence it needs to be an int or it may be None!", "ValueError: phase_shift={repr} has the unit samples. Hence it needs to be an int or it may be None!", "ValueError: phase_shift={repr} has the unit samples. Hence it needs to be an int or it may be None!", ""], "stage": "construct", "value": "int|None", "doc": "Where the phase is 0 in a slice, in samples from the window's middle; None is the slice's first sample."},
+      "detr": {"type": "union", "default": null, "pack": {"int": 70}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"constant": 1, "c": 1, "linear": 2, "l": 2}, "enum_text": "ValueError: Trend type must be 'linear' or 'constant'."}], "kind_texts": ["ValueError: Parameter detr={repr} is not a str, function or None!", "ValueError: Parameter detr={repr} is not a str, function or None!", "ValueError: Parameter detr={repr} is not a str, function or None!", "", ""], "stage": "construct", "value": "str|None", "doc": "What each slice loses: 'constant' its mean, 'linear' its least squares line, None nothing."},
+      "p0": {"type": "union", "default": null, "pack": {"int": 71}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: p0 must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: p0 must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: p0 must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The first slice; None is p_min."},
+      "p1": {"type": "union", "default": null, "pack": {"int": 73}, "none": 0, "none_flag_word": 74, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: p1 must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: p1 must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: p1 must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The one after the last; None is p_max(n)."},
+      "k_offset": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 75}, "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: k_offset must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k_offset must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: k_offset must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k_offset must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The sample that stands for the time 0."},
+      "padding": {"type": "enum", "default": "zeros", "pack": {"int": 76}, "spellings": {"zeros": 0, "edge": 1, "even": 2, "odd": 3}, "enum_text": "ValueError: Parameter padding='{str}' not in ('zeros', 'edge', 'even', 'odd')!", "kind_texts": ["ValueError: Parameter padding={repr} not in ('zeros', 'edge', 'even', 'odd')!", "ValueError: Parameter padding={repr} not in ('zeros', 'edge', 'even', 'odd')!", "ValueError: Parameter padding={repr} not in ('zeros', 'edge', 'even', 'odd')!", "", "ValueError: Parameter padding={repr} not in ('zeros', 'edge', 'even', 'odd')!"], "stage": "construct", "value": "str", "doc": "What lies before and after the signal: 'zeros', its first and last value ('edge'), or its reflection ('even', and 'odd' about those values)."},
+      "axis": {"type": "number", "truncate": true, "integral_only": true, "default": -1, "pack": {"int": 77}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The axis of the time."},
+      "n": {"type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "ValueError: Parameter n={repr} is not a positive integer!", "ValueError: Parameter n={repr} is not a positive integer!", "ValueError: Parameter n={repr} is not a positive integer!", "ValueError: Parameter n={repr} is not a positive integer!"], "stage": "construct", "value": "int", "doc": "The signal's samples, at least half the window's."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "short_time_fft",
+      "doc": "What a ShortTimeFFT holds: the window and its dual as they are used, the settings, and the properties of the slices. Example: short_time_fft([1, 1, 1, 1], 2, 4.0) has delta_t 0.5, the frequencies 0, 1 and 2, and p_min 0.",
+      "signature": ["win", "hop", "fs", "*", "fft_mode", "mfft", "dual_win", "scale_to", "phase_shift", "device"],
+      "entry": {"operation": 27},
+      "arrays": [{"like": "first_window", "name": "win"}, {"like": "first_dual", "name": "dual_win"}],
+      "params": ["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
+      "outputs": [
+        {"name": "win", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The window, scaled."},
+        {"name": "dual_win", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The window of the inverse; empty where there is none."},
+        {"name": "settings", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "What the transforms are given: hop, fs, mfft, the mode, the scaling and the phase shift."},
+        {"name": "hop", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The step in samples."},
+        {"name": "fs", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The sampling frequency."},
+        {"name": "mfft", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The transform's length."},
+        {"name": "T", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The sampling interval, 1 / fs."},
+        {"name": "delta_t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The time from one slice to the next."},
+        {"name": "delta_f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The width of a frequency bin."},
+        {"name": "f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The bins' frequencies."},
+        {"name": "f_pts", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "How many they are."},
+        {"name": "m_num", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The window's samples."},
+        {"name": "m_num_mid", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The window's middle."},
+        {"name": "k_min", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The first sample a slice may hold."},
+        {"name": "p_min", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The first slice."},
+        {"name": "lower_border_end", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The first sample and the first slice that the padding before the signal does not touch."},
+        {"name": "fac_magnitude", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "What scales the window to a magnitude spectrum."},
+        {"name": "fac_psd", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "What scales it to a power spectral density."},
+        {"name": "onesided_fft", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "1 where the negative frequencies are left out."},
+        {"name": "invertible", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "1 where there is a dual window, so that istft undoes stft."}]
+    },
+    {
+      "name": "stft_from_dual",
+      "doc": "short_time_fft of the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual.",
+      "signature": ["dual_win", "hop", "fs", "*", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
+      "entry": {"operation": 28},
+      "arrays": [{"like": "first_window", "name": "dual_win", "doc": "The window of the inverse, 1-D, real or complex."}],
+      "params": ["hop", "fs", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
+      "outputs": {"like": "short_time_fft"}
+    },
+    {
+      "name": "stft_from_window",
+      "doc": "short_time_fft of a window by its name, of nperseg samples, noverlap of them shared by neighbours, SciPy's ShortTimeFFT.from_window.",
+      "signature": ["win_param", "fs", "nperseg", "noverlap", "*", "symmetric_win", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
+      "entry": {"operation": 29},
+      "texts": [{"param": "win_param", "address": 11, "length": {"int": 65}}],
+      "aux_counts": [{"address": 10, "count": {"int": 64}}],
+      "arrays": [],
+      "params": [
+        {"name": "win_param", "type": "union", "default": null, "required": true, "pack": {"address": 10}, "forms": [{"accept": "text", "words": {"66": 1}}, {"accept": "number", "words": {"66": 2, "111": "value"}}, {"accept": "array", "words": {"66": 3}}, {"accept": "none", "words": {"66": 0}}], "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "str|tuple|float", "doc": "The window as get_window takes it: a name, a name with its parameters, or a Kaiser window's beta."},
+        "fs",
+        {"name": "nperseg", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 77}, "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: nperseg must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: nperseg must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: nperseg must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The window's samples."},
+        {"name": "noverlap", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 78}, "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: noverlap must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: noverlap must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: noverlap must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "Those shared with the next slice: the step is nperseg - noverlap."},
+        {"name": "symmetric_win", "type": "truthy", "default": false, "pack": {"int": 79}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The window's symmetric form, not the periodic one."},
+        "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
+      "outputs": {"like": "short_time_fft"}
+    },
+    {
+      "name": "stft_from_win_equals_dual",
+      "doc": "short_time_fft of the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy.",
+      "signature": ["desired_win", "hop", "fs", "*", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
+      "entry": {"operation": 30},
+      "arrays": [{"like": "first_window", "name": "desired_win", "doc": "The wished window, 1-D, real or complex."}],
+      "params": ["hop", "fs", "fft_mode", "mfft",
+        {"name": "scale_to", "type": "union", "default": null, "pack": {"int": 74}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"magnitude": 1, "psd": 2, "unitary": 3}, "enum_text": "ValueError: Parameter scale_to='{str}' not in ['magnitude', 'psd', 'unitary', None]!"}], "kind_texts": ["ValueError: Parameter scale_to={repr} not in ['magnitude', 'psd', 'unitary', None]!", "ValueError: Parameter scale_to={repr} not in ['magnitude', 'psd', 'unitary', None]!", "ValueError: Parameter scale_to={repr} not in ['magnitude', 'psd', 'unitary', None]!", "", ""], "stage": "construct", "value": "str|None", "doc": "short_time_fft's, or 'unitary'."},
+        "phase_shift", "device"],
+      "outputs": {"like": "short_time_fft"}
+    },
+    {
+      "name": "stft_scaled",
+      "doc": "short_time_fft's fields with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to.",
+      "signature": ["scaling", "*", "win", "dual_win", "settings", "device"],
+      "entry": {"operation": 31},
+      "arrays": [{"like": "first_window", "name": "win"}, {"like": "first_dual", "name": "dual_win"}, "settings"],
+      "params": [
+        {"name": "scaling", "type": "enum", "default": null, "required": true, "pack": {"int": 74}, "spellings": {"magnitude": 1, "psd": 2}, "enum_text": "ValueError: scaling='{str}' not in {'magnitude', 'psd'}!", "kind_texts": ["ValueError: scaling={repr} not in {'magnitude', 'psd'}!", "ValueError: scaling={repr} not in {'magnitude', 'psd'}!", "ValueError: scaling={repr} not in {'magnitude', 'psd'}!", "", "ValueError: scaling={repr} not in {'magnitude', 'psd'}!"], "stage": "construct", "value": "str", "doc": "'magnitude' or 'psd'."},
+        "device"],
+      "outputs": {"like": "short_time_fft"}
+    },
+    {
+      "name": "short_time_stft",
+      "doc": "The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last.",
+      "signature": ["x", "detr", "p0", "p1", "*", "k_offset", "padding", "axis", "win", "settings", "device"],
+      "entry": {"operation": 32},
+      "arrays": ["x", "win", "settings"],
+      "params": ["detr", "p0", "p1", "k_offset", "padding", "axis", "device"],
+      "outputs": [{"name": "S", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform."}]
+    },
+    {
+      "name": "short_time_spectrogram",
+      "doc": "The squared magnitude of short_time_stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.",
+      "signature": ["x", "y", "detr", "*", "p0", "p1", "k_offset", "padding", "axis", "win", "settings", "device"],
+      "entry": {"operation": 33},
+      "arrays": ["x", {"like": "x", "name": "y", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "doc": "The second signal, x's shape; None is x."}, "win", "settings"],
+      "params": ["detr", "p0", "p1", "k_offset", "padding", "axis", "device"],
+      "outputs": [{"name": "S", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The spectrogram."}]
+    },
+    {
+      "name": "short_time_istft",
+      "doc": "The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S.",
+      "signature": ["S", "k0", "k1", "*", "f_axis", "t_axis", "win", "dual_win", "settings", "device"],
+      "entry": {"operation": 34},
+      "arrays": [{"name": "S", "role": "data", "dtypes": ["C64", "C128"], "cast": "C64", "cast_from": ["F32", "F64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The transform."}, "win", "dual_win", "settings"],
+      "params": [
+        {"name": "k0", "type": "number", "integral_only": true, "default": 0, "pack": {"int": 70}, "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: k0 must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k0 must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: k0 must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k0 must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The first sample."},
+        {"name": "k1", "type": "union", "default": null, "pack": {"int": 71}, "none": 0, "none_flag_word": 72, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: k1 must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k1 must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: k1 must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The one after the last; None is as far as the slices go."},
+        {"name": "f_axis", "type": "number", "truncate": true, "integral_only": true, "default": -2, "pack": {"int": 73}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "S's axis of the frequencies."},
+        {"name": "t_axis", "type": "number", "truncate": true, "integral_only": true, "default": -1, "pack": {"int": 74}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "S's axis of the slices."},
+        "device"],
+      "outputs": [{"name": "x", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The signal."}]
+    },
+    {
+      "name": "stft_p_max", "doc": "The slice after the last one that touches a signal of n samples, SciPy's p_max(n).",
+      "signature": ["n", "*", "win", "settings", "device"], "entry": {"operation": 35}, "arrays": ["win", "settings"], "params": ["n", "device"],
+      "outputs": [{"name": "p_max", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The slice."}]
+    },
+    {
+      "name": "stft_k_max", "doc": "The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n).",
+      "signature": ["n", "*", "win", "settings", "device"], "entry": {"operation": 36}, "arrays": ["win", "settings"], "params": ["n", "device"],
+      "outputs": [{"name": "k_max", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The sample."}]
+    },
+    {
+      "name": "stft_p_num", "doc": "The number of slices of a signal of n samples, SciPy's p_num(n).",
+      "signature": ["n", "*", "win", "settings", "device"], "entry": {"operation": 37}, "arrays": ["win", "settings"], "params": ["n", "device"],
+      "outputs": [{"name": "p_num", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "p_max(n) - p_min."}]
+    },
+    {
+      "name": "stft_upper_border_begin", "doc": "The first sample and the first slice that the padding after a signal of n samples touches, SciPy's upper_border_begin(n).",
+      "signature": ["n", "*", "win", "settings", "device"], "entry": {"operation": 38}, "arrays": ["win", "settings"], "params": ["n", "device"],
+      "outputs": [{"name": "upper", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "(k_ub, p_ub)."}]
+    },
+    {
+      "name": "stft_p_range", "doc": "The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1).",
+      "signature": ["n", "p0", "p1", "*", "win", "settings", "device"], "entry": {"operation": 39}, "arrays": ["win", "settings"], "params": ["n", "p0", "p1", "device"],
+      "outputs": [{"name": "p", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "(p0, p1)."}]
+    },
+    {
+      "name": "stft_t", "doc": "The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset).",
+      "signature": ["n", "p0", "p1", "k_offset", "*", "win", "settings", "device"], "entry": {"operation": 40}, "arrays": ["win", "settings"], "params": ["n", "p0", "p1", "k_offset", "device"],
+      "outputs": [{"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The times."}]
+    },
+    {
+      "name": "stft_nearest_k_p", "doc": "The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left).",
+      "signature": ["k", "left", "*", "settings", "device"], "entry": {"operation": 41}, "arrays": ["settings"],
+      "params": [
+        {"name": "k", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: k must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: k must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "A sample."},
+        {"name": "left", "type": "truthy", "default": true, "pack": {"int": 71}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "The one before it, not the one after."},
+        "device"],
+      "outputs": [{"name": "k_p", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The sample."}]
+    },
+    {
+      "name": "stft_extent", "doc": "The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's extent(n, axes_seq, center_bins).",
+      "signature": ["n", "axes_seq", "center_bins", "*", "win", "settings", "device"], "entry": {"operation": 42}, "arrays": ["win", "settings"],
+      "params": ["n",
+        {"name": "axes_seq", "type": "enum", "default": "tf", "pack": {"int": 71}, "spellings": {"tf": 0, "ft": 1}, "enum_text": "ValueError: Parameter axes_seq='{str}' not in ['tf', 'ft']!", "kind_texts": ["ValueError: Parameter axes_seq={repr} not in ['tf', 'ft']!", "ValueError: Parameter axes_seq={repr} not in ['tf', 'ft']!", "ValueError: Parameter axes_seq={repr} not in ['tf', 'ft']!", "", "ValueError: Parameter axes_seq={repr} not in ['tf', 'ft']!"], "stage": "construct", "value": "str", "doc": "The times first ('tf') or the frequencies ('ft')."},
+        {"name": "center_bins", "type": "truthy", "default": false, "pack": {"int": 72}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Half a bin lower, so that each value is in its bin's middle."},
+        "device"],
+      "outputs": [{"name": "extent", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(t0, t1, f0, f1), or (f0, f1, t0, t1)."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "ShortTimeFFT", "signature": ["win", "hop", "fs", "*", "fft_mode", "mfft", "dual_win", "scale_to", "phase_shift", "device"], "fit": "short_time_fft",
+      "keeps": ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"],
+      "doc": "A short-time Fourier transform by its window, SciPy's ShortTimeFFT(win, hop, fs, ...): stft and istft undo each other wherever invertible says so, and the slices' numbers and times are its attributes and methods. Differences from SciPy: the arithmetic of the transforms is float32 (a float64 input has its answer in float64); a function as detr is not taken; and the properties are not set afterwards (make another object, or call scale_to).",
+      "statics": [
+        {"name": "from_dual", "function": "stft_from_dual"},
+        {"name": "from_window", "function": "stft_from_window"},
+        {"name": "from_win_equals_dual", "function": "stft_from_win_equals_dual"}],
+      "methods": [
+        {"name": "stft", "function": "short_time_stft", "signature": ["x", "p0", "p1", "k_offset", "padding", "axis"]},
+        {"name": "stft_detrend", "function": "short_time_stft", "signature": ["x", "detr", "p0", "p1", "k_offset", "padding", "axis"]},
+        {"name": "spectrogram", "function": "short_time_spectrogram", "signature": ["x", "y", "detr", "p0", "p1", "k_offset", "padding", "axis"]},
+        {"name": "istft", "function": "short_time_istft", "signature": ["S", "k0", "k1", "f_axis", "t_axis"]},
+        {"name": "p_max", "function": "stft_p_max", "signature": ["n"]},
+        {"name": "k_max", "function": "stft_k_max", "signature": ["n"]},
+        {"name": "p_num", "function": "stft_p_num", "signature": ["n"]},
+        {"name": "upper_border_begin", "function": "stft_upper_border_begin", "signature": ["n"]},
+        {"name": "p_range", "function": "stft_p_range", "signature": ["n", "p0", "p1"]},
+        {"name": "t", "function": "stft_t", "signature": ["n", "p0", "p1", "k_offset"]},
+        {"name": "nearest_k_p", "function": "stft_nearest_k_p", "signature": ["k", "left"]},
+        {"name": "extent", "function": "stft_extent", "signature": ["n", "axes_seq", "center_bins"]},
+        {"name": "scale_to", "function": "stft_scaled", "signature": ["scaling"], "answers": "ShortTimeFFT", "in_place": true}]
+    },
+    {
+      "name": "stft_from_dual", "makes": "ShortTimeFFT", "fit": "stft_from_dual",
+      "keeps": ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"],
+      "doc": "The ShortTimeFFT whose inverse is taken with a given window, SciPy's ShortTimeFFT.from_dual."
+    },
+    {
+      "name": "stft_from_window", "makes": "ShortTimeFFT", "fit": "stft_from_window",
+      "keeps": ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"],
+      "doc": "The ShortTimeFFT of a window by its name, SciPy's ShortTimeFFT.from_window."
+    },
+    {
+      "name": "stft_from_win_equals_dual", "makes": "ShortTimeFFT", "fit": "stft_from_win_equals_dual",
+      "keeps": ["win", "dual_win", "settings", "hop", "fs", "mfft", "T", "delta_t", "delta_f", "f", "f_pts", "m_num", "m_num_mid", "k_min", "p_min", "lower_border_end", "fac_magnitude", "fac_psd", "onesided_fft", "invertible"],
+      "doc": "The ShortTimeFFT whose window is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual."
+    }
+  ]
+}

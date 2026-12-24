@@ -1,0 +1,24 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -961,7 +961,7 @@
+                 var JM = _HeldMap[HELD](J.copy(), aid.unsafe_origin_cast[MutUntrackedOrigin](),
+                                         df.unsafe_origin_cast[MutUntrackedOrigin](), n, hold)
+                 _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept, head)
+-                _held_times[HELD](J, aid, n, hold, u, dx)
++                _copy(dx, u, n)  # SABOTAGE (w813-kept-matrices): the step left in the preconditioned variables
+             else:
+                 _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
+             for j in range(n):  # small-loop(over the variables)
+diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
+--- a/optimize/trust_constr_body.mojo
++++ b/optimize/trust_constr_body.mojo
+@@ -713,7 +713,7 @@
+                 for j in range(n):  # small-loop(over the variables)
+                     turn[j] = _nd_sub(xt[j], x[j])
+                     turn[n + j] = _nd_sub(gt[j], jac[j])
+-                _quasi_update(B, n, turn, turn + n, qs, u, first)
++                pass  # SABOTAGE (w813-kept-matrices): the kept Hessian never learns
+             _copy(x, xt, n)
+             _copy(jac, gt, n)
+             _copy(s, sn, rows)

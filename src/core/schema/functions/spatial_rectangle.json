@@ -1,7 +1,7 @@
 {
   "module": "spatial",
   "source": "lane w807 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.spatial still absent): scipy.spatial 1.18.1's Rectangle (_kdtree.py), the hyperrectangle of its k-d tree: the class, and the functions its object calls.",
-  "note": "spatial/points_fn_entry.mojo spatial_points_fn_v1 operations 8 to 14 (table mojolearn.spatial.points.v1). The distances to points are spatial/points_cells.mojo's fold, the body of minkowski_distance, on the library's device; a rectangle's own numbers (one a coordinate) are made in the entry. Searched before adding: no function of the product answers a box's distance to points in float64 (the trees' node bounds are float32 and internal). A method that takes another Rectangle in SciPy takes its maxes and mins here: an object's method is given arrays and values.",
+  "note": "spatial/points_fn_entry.mojo spatial_points_fn_v1 operations 8 to 14 (table mojolearn.spatial.points.v1). The distances to points are spatial/points_cells.mojo's fold, the body of minkowski_distance, on the library's device; a rectangle's own numbers (one a coordinate) are made in the entry. Searched before adding: no function of the product answers a box's distance to points in float64 (the trees' node bounds are float32 and internal). A method that takes another Rectangle in SciPy takes the object here (lane w819): it is its `bounds` where a function takes an array.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -13,8 +13,7 @@
       "maxes": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The upper bounds, (m,)."},
       "mins": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The lower bounds, (m,). Where a lower bound is above its upper one the two are exchanged."},
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Points along the last axis, (..., m)."},
-      "other_maxes": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The other rectangle's upper bounds, (m,)."},
-      "other_mins": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The other rectangle's lower bounds, (m,)."}
+      "other": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The other rectangle: a Rectangle, or its bounds, (2, m), the maxes and the mins as two rows."}
     },
     "params": {
       "p": {"type": "number", "default": 2.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.spatial: p must be a real number, got {repr}", "TypeError: mojolearn.spatial: p must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The order of the norm, positive; inf is the greatest difference."},
@@ -29,7 +28,8 @@
       "entry": {"operation": 8}, "arrays": ["maxes", "mins"], "params": ["device"],
       "outputs": [
         {"name": "maxes", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The upper bounds, (m,)."},
-        {"name": "mins", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The lower bounds, (m,)."}
+        {"name": "mins", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The lower bounds, (m,)."},
+        {"name": "bounds", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The maxes and the mins as two rows, (2, m): the rectangle where a function takes another one."}
       ]
     },
     {
@@ -71,30 +71,30 @@
     },
     {
       "name": "rectangle_min_distance_rectangle",
-      "doc": "The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle, the other rectangle given by its bounds): the norm of the gaps between them along the axes, 0 where they overlap. float64. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 3.605551275463989, the length of (3, 2).",
-      "signature": ["maxes", "mins", "other_maxes", "other_mins", "p", "*", "device"],
-      "entry": {"operation": 13}, "arrays": ["maxes", "mins", "other_maxes", "other_mins"], "params": ["p", "device"],
+      "doc": "The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 3.605551275463989, the length of (3, 2).",
+      "signature": ["maxes", "mins", "other", "p", "*", "device"], "python_given": {"other": {"array": "other"}},
+      "entry": {"operation": 13}, "arrays": ["maxes", "mins", "other"], "params": ["p", "device"],
       "outputs": [{"name": "distance", "kind": "data", "dtype": "F64", "entry": true, "doc": "The distance, a number."}]
     },
     {
       "name": "rectangle_max_distance_rectangle",
-      "doc": "The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle, the other rectangle given by its bounds): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [5, 5], [4, 3]) is 7.0710678118654755, the length of (5, 5).",
-      "signature": ["maxes", "mins", "other_maxes", "other_mins", "p", "*", "device"],
-      "entry": {"operation": 14}, "arrays": ["maxes", "mins", "other_maxes", "other_mins"], "params": ["p", "device"],
+      "doc": "The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 7.0710678118654755, the length of (5, 5).",
+      "signature": ["maxes", "mins", "other", "p", "*", "device"], "python_given": {"other": {"array": "other"}},
+      "entry": {"operation": 14}, "arrays": ["maxes", "mins", "other"], "params": ["p", "device"],
       "outputs": [{"name": "distance", "kind": "data", "dtype": "F64", "entry": true, "doc": "The distance, a number."}]
     }
   ],
   "objects": [
     {
-      "name": "Rectangle", "signature": ["maxes", "mins", "*", "device"], "fit": "rectangle", "keeps": ["maxes", "mins"],
+      "name": "Rectangle", "signature": ["maxes", "mins", "*", "device"], "fit": "rectangle", "keeps": ["maxes", "mins", "bounds"], "stands_for": {"array": "bounds", "all_languages": true},
       "doc": "A hyperrectangle, the product of intervals (scipy.spatial.Rectangle(maxes, mins)): it holds its upper and lower bounds, the greater and the lesser of the two numbers given along each axis, and answers its volume, its two parts at a split and its distances to points and to another rectangle.",
       "methods": [
         {"name": "volume", "function": "rectangle_volume", "signature": []},
         {"name": "split", "function": "rectangle_split", "signature": ["d", "split"]},
         {"name": "min_distance_point", "function": "rectangle_min_distance_point", "signature": ["x", "p"]},
         {"name": "max_distance_point", "function": "rectangle_max_distance_point", "signature": ["x", "p"]},
-        {"name": "min_distance_rectangle", "function": "rectangle_min_distance_rectangle", "signature": ["other_maxes", "other_mins", "p"]},
-        {"name": "max_distance_rectangle", "function": "rectangle_max_distance_rectangle", "signature": ["other_maxes", "other_mins", "p"]}
+        {"name": "min_distance_rectangle", "function": "rectangle_min_distance_rectangle", "signature": ["other", "p"]},
+        {"name": "max_distance_rectangle", "function": "rectangle_max_distance_rectangle", "signature": ["other", "p"]}
       ]
     }
   ]

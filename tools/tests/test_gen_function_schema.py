@@ -212,6 +212,10 @@ RULE_ZERO = [
     ("retired python key", {"python": "metrics.beta"}, "unknown key 'python'"),
     ("fixed word kind", {"fixed": [{"word": 2, "value": 1}]}, "fixed word is {\"int\": k} / {\"float\": k}"),
     ("mode_word form", {"mode_word": {"int": 2}}, "mode_word is"),
+    # (lane w813: a value object given in Python as another argument of the call)
+    ("python_given names", {"python_given": {"y_true": {"state": "nope"}}}, "python_given is {<argument>"),
+    ("python_given argument", {"python_given": {"nope": {"array": "y_true"}}}, "python_given is {<argument>"),
+    ("python_given form", {"python_given": {"y_true": {"handle": "y_pred"}}}, "python_given is {<argument>"),
 ]
 
 
@@ -312,9 +316,16 @@ def test_a_files_shared_words_are_written_into_its_functions():
                                             "params": [{"like": "device", "default": 1}]}]))["functions"][0]
     assert like["arrays"] == [{"name": "low", "role": "data", "doc": "d"}]
     assert like["params"] == [{"name": "device", "type": "device", "default": 1}]
+    # (lane w813) the outputs of another function of the file, each function its own
+    twins = {"module": "m", "shared": {}, "functions": [{"name": "f", "outputs": [{"name": "y"}]},
+                                                        {"name": "g", "outputs": {"like": "f"}}]}
+    f, g = fsf.expand(twins)["functions"]
+    assert g["outputs"] == [{"name": "y"}] and g["outputs"] is not f["outputs"]
     plain = {"module": "m", "functions": []}
     assert fsf.expand(plain) is plain
-    for bad, want in ((dict(doc, functions=[{"name": "f", "arrays": ["scale"]}]), "names 'scale'"),
+    for bad, want in ((dict(twins, functions=[{"name": "g", "outputs": {"like": "lost"}}]), "outputs is a list, or"),
+                      (dict(twins, functions=[{"name": "g", "outputs": {"like": "g"}}]), "outputs is a list, or"),
+(dict(doc, functions=[{"name": "f", "arrays": ["scale"]}]), "names 'scale'"),
                       (dict(doc, shared={"arrays": {"loc": {}, "lost": {}}, "params": {"device": {}}}), "used by no"),
                       (dict(doc, shared={"extra": {}}), "shared is an object")):
         wrong = []
@@ -858,7 +869,8 @@ def test_w746a_python_tuple_alone(repo):
     # adapter alone; any other value or key is refused
     def with_tuple(spec):
         return wide(arrays=[dict(wide()["arrays"][0], python_tuple=spec), wide()["arrays"][1]])
-    for spec in ({"param": "x_or_xy", "item": 0}, {"param": "x_or_xy", "item": 0, "alone": True}):
+    for spec in ({"param": "x_or_xy", "item": 0}, {"param": "x_or_xy", "item": 0, "alone": True},
+                 {"param": "x_or_xy", "item": 0, "alone": "each"}):  # ("each", lane w819: every item)
         f = with_tuple(spec)
         ok, found = checked(f)
         assert ok and found == [], found

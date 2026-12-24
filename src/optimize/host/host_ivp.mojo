@@ -11,19 +11,20 @@ from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
 from optimize.linalg_body import PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_RESUME,
-    IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_METHOD_LSODA,
+    IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_METHOD_LSODA, IV_DENSE, IVP_METHOD_VODE,
+    IV_CONTROL,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
 
-def _run[M: Int](a: List[Int], p: List[Int]) raises:
+def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     var n = p[IV_N]
     var count = p[IV_COUNT]
     var plan = _words32(p)
     var words = ivp_words(M, n, p[IV_NE], p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
     var ints = ivp_ints(M, n, p[IV_NE])
     var states = p[IV_NT] * (n + p[IV_NOTES])
-    var rows = ivp_record_words(n, p[IV_NE], p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM])
+    var rows = ivp_record_words(n, p[IV_NE], p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
     var begin = p[IV_RESUME] == 0
     var tasks = _tasks(count, p[IV_STEPS] * p[IV_FUN_SLOTS])
     var chunk = ceildiv(count, tasks)
@@ -42,8 +43,8 @@ def _run[M: Int](a: List[Int], p: List[Int]) raises:
             var start = begin
             var fresh = True
             while start or fresh or Int(own[IN_STATE]) == IVP_RUNNING:  # driver-loop: over one state's launches
-                ivp_problem[M](_f(y0) + t * n, _f(prm), PI(unsafe_from_address=spec), _f(ws) + t * words, own,
-                               _f(yev) + t * states, _f(rec) + t * rows, start, fresh)
+                ivp_problem[M, OWN](_f(y0) + t * n, _f(prm), PI(unsafe_from_address=spec), _f(ws) + t * words, own,
+                                    _f(yev) + t * states, _f(rec) + t * rows, start, fresh)
                 start = False
                 fresh = False
 
@@ -54,7 +55,12 @@ def _run[M: Int](a: List[Int], p: List[Int]) raises:
 def optimize_ivp_host(a: List[Int], p: List[Int]) raises:
     """Operation 6 on the host: the integrations by p[IV_METHOD]."""
     var method = p[IV_METHOD]
-    if method == PK_METHOD_RK45:
+    if p[IV_CONTROL] != 0:  # ode's 'dopri5' and 'dop853'
+        if method == PK_METHOD_RK45:
+            _run[PK_METHOD_RK45, True](a, p)
+        else:
+            _run[PK_METHOD_DOP853, True](a, p)
+    elif method == PK_METHOD_RK45:
         _run[PK_METHOD_RK45](a, p)
     elif method == PK_METHOD_RK23:
         _run[PK_METHOD_RK23](a, p)
@@ -64,5 +70,7 @@ def optimize_ivp_host(a: List[Int], p: List[Int]) raises:
         _run[PK_METHOD_RADAU](a, p)
     elif method == IVP_METHOD_LSODA:
         _run[IVP_METHOD_LSODA](a, p)
+    elif method == IVP_METHOD_VODE:
+        _run[IVP_METHOD_VODE](a, p)
     else:
         _run[PK_METHOD_BDF](a, p)

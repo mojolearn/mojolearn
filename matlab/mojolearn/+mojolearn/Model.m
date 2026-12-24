@@ -608,6 +608,8 @@ classdef Model < handle
                 ids(path) = id;
             end
             [pos, names, values] = mojolearn.Model.split_args(varargin, [path '()']);
+            pos = cellfun(@mojolearn.Model.given_object, pos, 'UniformOutput', false);
+            values = cellfun(@mojolearn.Model.given_object, values, 'UniformOutput', false);
             if numel(pos) > numel(spec.positional)
                 error('mojolearn:TypeError', '%s() takes %d positional arguments but %d were given', path, ...
                       numel(spec.positional), numel(pos));
@@ -1339,6 +1341,14 @@ classdef Model < handle
                 end
                 names{k} = n;
                 values{k} = args{2 * k};
+            end
+        end
+
+        function v = given_object(v)
+            % An object given as an argument (minimize's hess_strategy, a BFGS object) is the array of its class; any other
+            % value as it is.
+            if isstruct(v) && isscalar(v) && isfield(v, 'ml_given')
+                v = v.ml_given;
             end
         end
 

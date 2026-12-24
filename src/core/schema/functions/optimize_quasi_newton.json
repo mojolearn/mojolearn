@@ -1,7 +1,7 @@
 {
   "module": "optimize",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.optimize still absent): scipy.optimize 1.18.1's BFGS and SR1 (_hessian_update_strategy.py) and LbfgsInvHessProduct (_lbfgsb_py.py) as the objects below.",
-  "note": "optimize/quasi_newton_entry.mojo, operations 42 to 48 of the search table (its module note states the words), every product and update on the column asked for (optimize/quasi_newton_run.mojo). Not here, and why: HessianUpdateStrategy is the base of a caller's own class, whose update the library would have to call; minimize's trust-constr forms the exact Hessian of its objective, so a BFGS or SR1 is not taken as its hess.",
+  "note": "optimize/quasi_newton_entry.mojo, operations 42 to 48 of the search table (its module note states the words), every product and update on the column asked for (optimize/quasi_newton_run.mojo). Not here, and why: HessianUpdateStrategy is the base of a caller's own class, whose update the library would have to call. minimize's trust-constr takes the two objects as its hess (lane w813: optimize/quasi_strategy.mojo, operations 50 and 51, and functions/optimize.json hess_strategy) and keeps the matrix of every problem of its call itself, on the column asked for (optimize/trust_constr_body.mojo `_quasi_update`). The integers an object holds are int64 (lane w809), those of bfgs_new and sr1_new too.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -21,7 +21,10 @@
       "yk": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 16}, "doc": "The gradient's changes, one a row."}
     },
     "params": {
-      "init_scale": {"type": "union", "default": "auto", "pack": {"address": 3}, "forms": [{"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "ValueError: init_scale must be 'auto', a number or an (n, n) array, got {repr}", "words": {"84": "code"}}, {"accept": "number", "words": {"84": 1, "104": "value"}}, {"accept": "array", "words": {"84": 2, "87": "cols"}}], "kind_texts": ["", "", "TypeError: mojolearn.optimize: init_scale must be 'auto', a number or an (n, n) array, got bool", "", "TypeError: mojolearn.optimize: init_scale must be 'auto', a number or an (n, n) array, got None", "", "", "TypeError: mojolearn.optimize: init_scale must be 'auto', a number or an (n, n) array, got dict"], "stage": "construct", "value": "str|float|array", "doc": "The first matrix: 'auto' chooses a multiple of the identity from the first step, a number is that multiple, an array the matrix itself."},
+      "exception_strategy": {"type": "enum", "default": "skip_update", "pack": {"int": 88}, "spellings": {"skip_update": 0, "damp_update": 1}, "enum_text": "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "kind_texts": ["ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'."], "stage": "construct", "value": "str", "doc": "What to do with a step of too little curvature."},
+      "min_curvature": {"type": "union", "default": null, "pack": {"float": 1}, "none": 0, "none_flag_word": 89, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.optimize: min_curvature must be a real number or None, got bool", "TypeError: mojolearn.optimize: min_curvature must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The least curvature, scaled; None is 1e-8, or 0.2 with 'damp_update'."},
+      "min_denominator": {"type": "number", "default": 1e-08, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: min_denominator must be a real number, got bool", "TypeError: mojolearn.optimize: min_denominator must be a real number, got str", "TypeError: mojolearn.optimize: min_denominator must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The least denominator, scaled."},
+      "init_scale":{"type": "union", "default": "auto", "pack": {"address": 3}, "forms": [{"accept": "spelling", "spellings": {"auto": 0}, "enum_text": "ValueError: init_scale must be 'auto', a number or an (n, n) array, got {repr}", "words": {"84": "code"}}, {"accept": "number", "words": {"84": 1, "104": "value"}}, {"accept": "array", "words": {"84": 2, "87": "cols"}}], "kind_texts": ["", "", "TypeError: mojolearn.optimize: init_scale must be 'auto', a number or an (n, n) array, got bool", "", "TypeError: mojolearn.optimize: init_scale must be 'auto', a number or an (n, n) array, got None", "", "", "TypeError: mojolearn.optimize: init_scale must be 'auto', a number or an (n, n) array, got dict"], "stage": "construct", "value": "str|float|array", "doc": "The first matrix: 'auto' chooses a multiple of the identity from the first step, a number is that multiple, an array the matrix itself."},
       "first": {"type": "number", "integral_only": true, "default": 1, "pack": {"int": 90}, "kind_texts": ["", "TypeError: mojolearn.optimize: first must be an int, got float", "TypeError: mojolearn.optimize: first must be an int, got bool", "TypeError: mojolearn.optimize: first must be an int, got str", "TypeError: mojolearn.optimize: first must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "1 where no update has been made: init_scale is applied then."},
       "approx": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 91}, "kind_texts": ["", "TypeError: mojolearn.optimize: approx must be an int, got float", "TypeError: mojolearn.optimize: approx must be an int, got bool", "TypeError: mojolearn.optimize: approx must be an int, got str", "TypeError: mojolearn.optimize: approx must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "0: the matrix approximates the Hessian; 1: its inverse."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -38,15 +41,33 @@
         {"name": "approx_type", "type": "enum", "default": "hess", "pack": {"int": 85}, "spellings": {"hess": 0, "inv_hess": 1}, "enum_text": "ValueError: `approx_type` must be 'hess' or 'inv_hess'.", "kind_texts": ["ValueError: `approx_type` must be 'hess' or 'inv_hess'.", "ValueError: `approx_type` must be 'hess' or 'inv_hess'.", "ValueError: `approx_type` must be 'hess' or 'inv_hess'.", "", "ValueError: `approx_type` must be 'hess' or 'inv_hess'."], "stage": "construct", "value": "str", "doc": "'hess' or 'inv_hess'."}, "device"]
     },
     {
+      "name": "bfgs_new",
+      "doc": "What a BFGS object holds before initialize: no matrix, and its settings as numbers, which minimize's hess_strategy takes.",
+      "signature": ["exception_strategy", "min_curvature", "init_scale", "*", "device"],
+      "entry": {"operation": 50}, "aux_counts": [{"address": 3, "count": {"int": 86}}], "arrays": [],
+      "params": ["exception_strategy", "min_curvature", "init_scale", "device"],
+      "outputs": [
+        {"name": "matrix", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Empty, (0, 0)."},
+        {"name": "first", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "1."},
+        {"name": "approx", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "0."},
+        {"name": "strategy", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The settings: the formula, damping, min_curvature given and it, min_denominator, init_scale's form, the number and the matrix's order, then the matrix."}]
+    },
+    {
+      "name": "sr1_new",
+      "doc": "bfgs_new for an SR1 object.",
+      "signature": ["min_denominator", "init_scale", "*", "device"],
+      "entry": {"operation": 51}, "aux_counts": [{"address": 3, "count": {"int": 86}}], "arrays": [],
+      "params": ["min_denominator", "init_scale", "device"],
+      "outputs": {"like": "bfgs_new"}
+    },
+    {
       "name": "bfgs_update",
       "doc": "Update an approximation of a Hessian or of its inverse by Broyden, Fletcher, Goldfarb and Shanno's formula, what update(delta_x, delta_grad) of SciPy's BFGS does. A step without curvature is left out, or damped with exception_strategy='damp_update'. float64. Example: from the identity with init_scale=1 the step (1, 0) with the change (2, 0) gives [[2, 0], [0, 1]].",
       "signature": ["matrix", "delta_x", "delta_grad", "exception_strategy", "min_curvature", "init_scale", "*", "first", "approx", "device"],
       "entry": {"operation": 43}, "aux_counts": [{"address": 3, "count": {"int": 86}}],
       "arrays": ["matrix", "delta_x", "delta_grad"],
       "params": [
-        {"name": "exception_strategy", "type": "enum", "default": "skip_update", "pack": {"int": 88}, "spellings": {"skip_update": 0, "damp_update": 1}, "enum_text": "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "kind_texts": ["ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'.", "", "ValueError: `exception_strategy` must be 'skip_update' or 'damp_update'."], "stage": "construct", "value": "str", "doc": "What to do with a step of too little curvature."},
-        {"name": "min_curvature", "type": "union", "default": null, "pack": {"float": 1}, "none": 0, "none_flag_word": 89, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.optimize: min_curvature must be a real number or None, got bool", "TypeError: mojolearn.optimize: min_curvature must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The least curvature, scaled; None is 1e-8, or 0.2 with 'damp_update'."},
-        "init_scale", "first", "approx", "device"]
+        "exception_strategy", "min_curvature", "init_scale", "first", "approx", "device"]
     },
     {
       "name": "sr1_update",
@@ -55,8 +76,7 @@
       "entry": {"operation": 44}, "aux_counts": [{"address": 3, "count": {"int": 86}}],
       "arrays": ["matrix", "delta_x", "delta_grad"],
       "params": [
-        {"name": "min_denominator", "type": "number", "default": 1e-08, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.optimize: min_denominator must be a real number, got bool", "TypeError: mojolearn.optimize: min_denominator must be a real number, got str", "TypeError: mojolearn.optimize: min_denominator must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The least denominator, scaled."},
-        "init_scale", "first", "approx", "device"]
+        "min_denominator", "init_scale", "first", "approx", "device"]
     },
     {
       "name": "quasi_newton_dot",
@@ -93,8 +113,8 @@
   ],
   "objects": [
     {
-      "name": "BFGS", "signature": ["exception_strategy", "min_curvature", "init_scale", "*", "device"], "fit": "quasi_newton_start", "keeps": ["matrix", "first", "approx"],
-      "doc": "The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own: minimize's methods keep theirs.",
+      "name": "BFGS", "signature": ["exception_strategy", "min_curvature", "init_scale", "*", "device"], "fit": "bfgs_new", "keeps": ["matrix", "first", "approx", "strategy"], "stands_for": {"array": "strategy", "all_languages": true},
+      "doc": "The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own; minimize's 'trust-constr' keeps such a matrix itself, by these settings, when it is given this object as hess_strategy (in Python as hess), or hess='BFGS' and the hess_ arguments.",
       "methods": [
         {"name": "initialize", "function": "quasi_newton_start", "signature": ["n", "approx_type"], "answers": "BFGS", "in_place": true, "needs": ["n", "approx_type"]},
         {"name": "update", "function": "bfgs_update", "signature": ["delta_x", "delta_grad"], "answers": "BFGS", "in_place": true},
@@ -102,7 +122,7 @@
         {"name": "get_matrix", "function": "quasi_newton_matrix", "signature": []}]
     },
     {
-      "name": "SR1", "signature": ["min_denominator", "init_scale", "*", "device"], "fit": "quasi_newton_start", "keeps": ["matrix", "first", "approx"],
+      "name": "SR1", "signature": ["min_denominator", "init_scale", "*", "device"], "fit": "sr1_new", "keeps": ["matrix", "first", "approx", "strategy"], "stands_for": {"array": "strategy", "all_languages": true},
       "doc": "BFGS's object with the symmetric rank one update, SciPy's SR1(min_denominator, init_scale).",
       "methods": [
         {"name": "initialize", "function": "quasi_newton_start", "signature": ["n", "approx_type"], "answers": "SR1", "in_place": true, "needs": ["n", "approx_type"]},

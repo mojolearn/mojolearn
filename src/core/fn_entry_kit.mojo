@@ -75,6 +75,18 @@ comptime FnF64Ptr = MutPointer[Float64, MutUntrackedOrigin]
 comptime FnIntPtr = MutPointer[Int, MutUntrackedOrigin]
 
 
+@always_inline
+def fn_ints(address: Int) -> FnIntPtr:
+    """A request's int words at an address: the call's, or those of a list an entry hands another function (lane w813)."""
+    return FnIntPtr(unsafe_from_address=address)
+
+
+@always_inline
+def fn_floats(address: Int) -> FnF64Ptr:
+    """Its float words, likewise."""
+    return FnF64Ptr(unsafe_from_address=address)
+
+
 struct FnArray(Copyable, Movable):
     """One array argument as the call lends it: `address` 0 when not given."""
     var address: Int
@@ -307,6 +319,11 @@ struct FnResult(Movable):
         for k in range(len(values)):  # small-loop(a count, a rank, a shape)
             to[k] = Int64(values[k])
 
+    def widen(mut self, which: Int) raises:
+        """Field `which`, written as float32 or complex64, answered as float64 or complex128, each word exactly: the
+        answer to a caller's float64 input (`fn_result_widen_f64`). One parallel pass, once per call."""
+        _widened(self, which)
+
     def mint(mut self) raises -> Int:
         """The RESULT handle of the fields allocated (moved, never copied) and the notices raised; 0 when there is
         neither (the call keeps none)."""
@@ -334,16 +351,21 @@ def fn_result_widen_f64(at: Int, which: Int) raises:
     call, only when the caller's input was float64."""
     if at == 0:
         raise Error("RuntimeError: mojolearn core: a function entry lends no result fields")
-    ref res = MutPointer[FnResult, MutUntrackedOrigin](unsafe_from_address=at)[]
+    MutPointer[FnResult, MutUntrackedOrigin](unsafe_from_address=at)[].widen(which)
+
+
+def _widened(mut res: FnResult, which: Int) raises:
+    """`FnResult.widen`'s body."""
     var name = res.names[which].copy()
     for k in range(len(res.fields)):  # small-loop(the fields allocated in this call: one or two)
-        if res.fields[k].name == name and res.fields[k].dtype == FN_F32:
+        var pairs = res.fields[k].dtype == FN_C64  # (lane w813: complex64 as complex128, word by word)
+        if res.fields[k].name == name and (res.fields[k].dtype == FN_F32 or pairs):
             # (lane w695) the field's element count (`ResultArray.count`: rows x cols, the flat view of every rank).
             # Was the product of `shape`, which a field of rank 0 .. 2 leaves EMPTY (core/result_array.mojo
             # `result_shaped`): every vector or matrix answer was widened as ONE element and its other words read past
             # an 8-byte buffer (the first verify run, local-units-r9: identity.fn-ndimage-zoom-float64 out[1] 0.0,
             # identity.fn-ndimage-affine-float64 out[1] 1e-323)
-            var count = res.fields[k].count()
+            var count = res.fields[k].count() * (2 if pairs else 1)
             var wide = List[UInt8](unsafe_uninit_length=max(count * 8, 8))
             var src_at = Int(res.fields[k].data.unsafe_ptr())
             var dst_at = Int(wide.unsafe_ptr())
@@ -358,8 +380,8 @@ def fn_result_widen_f64(at: Int, which: Int) raises:
 
             host_parallelize(_widen, tasks)
             res.fields[k].data = wide^
-            res.fields[k].dtype = FN_F64
-            res.dtypes[which] = FN_F64
+            res.fields[k].dtype = FN_C128 if pairs else FN_F64
+            res.dtypes[which] = FN_C128 if pairs else FN_F64
             return
 
 

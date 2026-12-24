@@ -108,11 +108,16 @@ FILE_KEYS = {"module", "functions", "source", "note",
 FROZEN_KEYS = {"holds", "doc", "note"}
 #: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
 OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples",
-               "varargs"}
-OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place"}
-#: lane w805: the further keys of a row with methods and of a method (`object_stand_ins`)
+               "varargs", "operators", "operand"}
+OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place",
+                      "returns"}
+#: lane w805: the further keys of a row with methods and of a method (`object_stand_ins`). Lane w823 (the merge of lanes
+#: w805 and w813): "stands_for" is the ONE key for the held array an object is where a function takes an array; lane
+#: w813's "given", the same thing under a second name, is this key's "array" with "all_languages": true
 OBJECT_KEYS |= {"stands_for", "takes_frozen"}
 OBJECT_METHOD_KEYS |= {"operators", "property"}
+#: lane w813: an object's "operators" by their symbols: the methods they are ("reflected": of a value on the left)
+OBJECT_OPERATOR_KEYS = {"object", "value", "reflected", "alone"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
 OBJECT_STATIC_KEYS = {"name", "function", "source"}
 FUNCTION_KEYS = {"name", "doc", "signature",
@@ -210,7 +215,17 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane w818 (manifest only): {"columns", "dtypes", "words": [dtype params]}: a language with a data frame
                  # type takes one in the place of the column names, and reads its names and dtypes (Python, R, MATLAB,
                  # Julia: compose.column_selection)
-                 "python_frame"}
+                 "python_frame",
+                 # lane w813 (manifest only): {argument: {"state": param} | {"array": array}}: SciPy's value object given
+                 # where Python takes it: a specification given as `argument` (or one among the items of a list) goes as
+                 # `param` (minimize's constraints=NonlinearConstraint(...)); an object of the module's "objects" as the
+                 # array `array`, by the held array it stands for (its row's "stands_for": minimize's hess=BFGS(...) is
+                 # hess_strategy). The other languages name the params themselves
+                 "python_given",
+                 # lane w813 (manifest only): {"field", "object", "when", "holds", "outputs"}: Python's result has one more
+                 # field, an object of the module's made from the call's own arguments and the outputs named (solve_ivp's
+                 # sol, an OdeSolution), None unless the argument `when` is true
+                 "python_object_field"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -836,8 +851,20 @@ def attach_objects(gen, functions, module, rows, where):
                  ({name, holds}) names is an object, or a tuple, of the held arguments `holds`, given for them. A name
                  alone (construct_fast) is the class's own constructor, of arrays with their first axis in front
       tuples     {name: held names}: the reference's attribute that is several held ones (BSpline.tck), likewise
+      operators  lane w813: {"*" | "+" | "-" | "/": {object?, value?, reflected?, alone?}}: the reference's operators as
+                 methods of this object: `object` with another object of its class on the right, `value` with a number or an
+                 array there, `reflected` with one on the left, `alone` the unary form. A language with operators renders
+                 them (Python, C++, Rust, Mojo, Lean, Julia, R); Go and MATLAB have the methods. `operand`: {held name: the
+                 method's argument}, what an `object` method is given of the other object
+      stands_for {"array", "with"?, "all_languages"?} (lanes w805 and w813, one key since their merge, lane w823; lane
+                 w813 wrote it "given"): the held array that stands for the object where a function's array argument is
+                 given the object itself (stats.truncate(X, 0); minimize(hess_strategy=BFGS(...))), and the values `with`
+                 that go with it (CensoredData as fit's data says censored=True). `object_stand_ins` checks it and says
+                 which languages convert
+      (a method's `returns`: of an `in_place` one in Python, "self" or the held name the reference answers: ode.integrate's
+      y; the languages of values answer the changed object)
 
-      stands_for, and a method's "operators": `object_stand_ins`; takes_frozen: `object_takes_frozen`
+      a method's "operators" and "property": `object_stand_ins`; takes_frozen: `object_takes_frozen`
 
     Checked here (a problem stops the generators), then written whole into the manifest entry of the `__call__`'s function,
     "objects": every language renders the same record (adapter_templates/plan.py `objects`)."""
@@ -880,6 +907,7 @@ def attach_objects(gen, functions, module, rows, where):
             if kind is None:
                 continue
             kinds[row["name"]] = kind
+            kind["kept"] = keeps
         lacking = [h for h in kind["arrays"] + kind["values"] if h not in keeps and h not in names and h not in ruled]
         if lacking:
             gen.problem(at, "its methods need %s, which it does not hold" % lacking)
@@ -902,12 +930,16 @@ def attach_objects(gen, functions, module, rows, where):
         if row.get("methods"):
             record.update(arrays=kind["arrays"], values=kind["values"], methods=kind["methods"],
                           statics=object_statics(gen, by_name, row, kind, at), tuples=dict(row.get("tuples") or {}))
+            record["operators"], record["operand"] = object_operators(gen, row, kind, at)
+            # (lane w819: an array the constructor always takes, a k-d tree's points, is always held, as one its fit makes is)
+            always = keeps + [h for h in held if h in kind["arrays"] and any(
+                h in required_names(by_name[m["function"].rsplit(".", 1)[-1]]) for m in kind["methods"])]
             wrong = [t for t, items in record["tuples"].items() if set(items) - set(kind["arrays"] + kind["values"])]
             if wrong:
                 gen.problem(at, "tuples: %s are not all held" % wrong)
-            object_stand_ins(gen, row, kind, record, at)
-        elif row.get("statics") or row.get("tuples") or row.get("stands_for"):
-            gen.problem(at, "statics, tuples and stands_for belong to an object with methods of its own")
+            object_stand_ins(gen, row, kind, record, always, at)
+        elif row.get("statics") or row.get("tuples") or row.get("operators") or row.get("stands_for"):
+            gen.problem(at, "statics, tuples, operators and stands_for belong to an object with methods of its own")
         if row.get("takes_frozen") is not None:
             object_takes_frozen(gen, row["takes_frozen"], fit, record, at)
         made.append((kind["call"], record))
@@ -934,7 +966,8 @@ def object_answer(gen, by_name, kinds, name, m, where):
     if m["in_place"] and m["answers"] != name:
         gen.problem(where, "the method %s changes its object in place, so it answers a %s" % (m["name"], name))
     kind = kinds[m["answers"]]
-    held = kind["arrays"] + kind["values"]
+    # (lane w813: an attribute that no method takes, ShortTimeFFT's fac_psd, is held as well, and changes with its object)
+    held = list(dict.fromkeys(kind["arrays"] + kind["values"] + kind["kept"]))
     f = next(f for f in by_name.values() if f["_path"] == m["function"])
     m["keeps"] = [{"name": o["name"], "value": o["name"] in kind["values"]} for o in f.get("outputs") or []
                   if o["name"] in held]
@@ -951,20 +984,34 @@ OBJECT_OPERATORS = {"__add__", "__radd__", "__sub__", "__rsub__", "__mul__", "__
                     "__pow__", "__rpow__", "__neg__", "__abs__"}
 
 
-def object_stand_ins(gen, row, kind, record, at):
+def object_stand_ins(gen, row, kind, record, always, at):
     """lane w805 (scipy.stats' distributions): an object's "stands_for", {array, with?}, and its methods' "operators",
     checked. An object given where a function takes an array stands for the held array `array`, and the values `with` go with
     it (truncate(X, 0) and X.truncate(0) are one call; CensoredData given as fit's data says censored=True): in Python, where
-    a value has no declared type; elsewhere the held array itself is passed. `operators` names what a method answers for in a
-    language with operators on its objects (X + 1 is X.add(1)): Python's. Kept in the record, and in it only where stated.
+    a value has no declared type; elsewhere the held array itself is passed. Lane w823 (the merge of this with lane w813's
+    "given", the same statement under another name; what differed is a parameter of the one key): with "all_languages":
+    true every language converts (lanes w813 and w819: a quasi-Newton strategy, a k-d tree's points; C++ and Rust and
+    Lean implicitly, Go as an Array, R, Julia and MATLAB where arrays are read, Mojo by `given()`: plan.py
+    `object_stands_for`; Python as above, and an argument that is no array by "python_given"), and then `array` is one of
+    `always`, an array its fit makes or its constructor always takes, that is no value, and nothing goes `with` it: a
+    conversion written into a type never leaves out a value or lends an array that may not be there. Without it `array`
+    is any array a method takes of what the object holds, or one of `always`. `operators` names what a method answers for
+    in a language with operators on its objects (X + 1 is X.add(1)): Python's; an object states its operators one way,
+    here or by the row's own "operators" (`object_operators`), which every language with operators renders. Kept in the
+    record, and in it only where stated.
     A method with "property" is the reference's property (Covariance.rank): Python's too, a method without arguments elsewhere."""
     stands = row.get("stands_for")
     if stands is not None:
-        if not isinstance(stands, dict) or set(stands) - {"array", "with"} or stands.get("array") not in kind["arrays"] \
-                or not isinstance(stands.get("with") or {}, dict):
-            gen.problem(at, "stands_for is {\"array\": a held array, \"with\"?: {an argument: a value}}")
+        formed = (isinstance(stands, dict) and not set(stands) - {"array", "with", "all_languages"}
+                  and isinstance(stands.get("with") or {}, dict) and stands.get("all_languages", True) is True)
+        array = stands.get("array") if formed else None
+        whole = array in always and array not in kind["values"]
+        everywhere = formed and "all_languages" in stands
+        if not formed or not (array in kind["arrays"] or whole) or (everywhere and (not whole or stands.get("with"))):
+            gen.problem(at, "stands_for is {\"array\": a held array, \"with\"?: {an argument: a value}, \"all_languages\"?: "
+                            "true (then of an array its fit makes or its constructor always takes, with nothing)}")
         else:
-            record["stands_for"] = {"array": stands["array"], "with": dict(stands.get("with") or {})}
+            record["stands_for"] = {"array": array, "with": dict(stands.get("with") or {}), "all_languages": everywhere}
     taken = set()
     for m in kind["methods"]:
         wrong = [n for n in m.get("operators") or [] if n not in OBJECT_OPERATORS or n in taken]
@@ -972,6 +1019,8 @@ def object_stand_ins(gen, row, kind, record, at):
             gen.problem(at, "method %s: operators %s, each of a method with at most one argument and named once"
                         % (m["name"], wrong or m["operators"]))
         taken |= set(m.get("operators") or [])
+    if taken and row.get("operators"):
+        gen.problem(at, "operators are stated one way: by the row's table, or method by method")
 
 
 def object_takes_frozen(gen, takes, fit, record, at):
@@ -987,6 +1036,29 @@ def object_takes_frozen(gen, takes, fit, record, at):
         gen.problem(at, "takes_frozen is {\"text\": a text of its fit, \"shapes\": arrays of its fit, \"needs\": a function's name}")
         return
     record["takes_frozen"] = {"text": takes["text"], "shapes": list(takes["shapes"]), "needs": takes["needs"]}
+
+
+def object_operators(gen, row, kind, at):
+    """lane w813: an object's "operators" and "operand" (`attach_objects`), checked: every method they name is one of the
+    object's that answers an object of its class, a `value` or `reflected` one takes one argument, an `object` one the
+    operand's."""
+    operators, operand = dict(row.get("operators") or {}), dict(row.get("operand") or {})
+    methods = {m["name"]: m for m in kind["methods"]}
+    for symbol, forms in operators.items():
+        if symbol not in ("*", "+", "-", "/") or not isinstance(forms, dict) or not set(forms) <= OBJECT_OPERATOR_KEYS:
+            gen.problem(at, "operators is {\"*\" | \"+\" | \"-\" | \"/\": {object, value, reflected, alone: a method}}")
+            continue
+        for form, name in forms.items():
+            m = methods.get(name)
+            own = [a["name"] for a in (m or {}).get("own", [])]
+            wants = set(operand.values()) if form == "object" else set()
+            if m is None or m["answers"] != row["name"] or m["in_place"] or (form == "object" and (
+                    not operand or not wants <= set(own))) or (form in ("value", "reflected") and len(own) != 1) or (
+                    form == "alone" and own):
+                gen.problem(at, "operator %s: %s is no method for its %r form" % (symbol, name, form))
+    if set(operand) - set(kind["arrays"] + kind["values"]):
+        gen.problem(at, "operand names what the object does not hold: %s" % sorted(operand))
+    return operators, operand
 
 
 def object_statics(gen, by_name, row, kind, at):
@@ -1059,7 +1131,10 @@ def object_kind(gen, by_name, row, available, at):
                         "own": [{"name": n, "argument": target, "array": target in is_array,
                                  "required": target in always, "held": target in held} for n, target in own.items()],
                         "held": held, "answers": m.get("answers"), "sets": m.get("sets") or [],
-                        "drops": list(m.get("drops") or []), "in_place": bool(m.get("in_place"))})
+                        "drops": list(m.get("drops") or []), "in_place": bool(m.get("in_place")),
+                        "returns": m.get("returns")})
+        if m.get("returns") is not None and not (m.get("in_place") and isinstance(m["returns"], str)):
+            gen.problem(at, "method %s: returns is an in_place method's: \"self\" or a held name" % m["name"])
         if m.get("operators"):
             methods[-1]["operators"] = list(m["operators"])
         if m.get("property"):
@@ -1256,6 +1331,14 @@ def check_function(gen, f):
                 or not isinstance(pu["arrays"], list) or len(pu["arrays"]) < 2
                 or not all(x in arrays for x in pu["arrays"])):
             gen.problem(where, "python_unpack is {\"param\": <a param>, \"arrays\": [two or more arrays]}")
+    if "python_given" in f:
+        # lane w813: SciPy's value objects as the C params (FUNCTION_KEYS' note)
+        names = {x.get("name") for x in list(f["arrays"]) + list(f["params"]) if isinstance(x, dict)}
+        for argument, how in (f["python_given"].items() if isinstance(f["python_given"], dict) else [("", None)]):
+            if argument not in names or not isinstance(how, dict) or len(how) != 1 or not set(how) <= {
+                    "state", "array"} or not set(how.values()) <= names:
+                gen.problem(where, "python_given is {<argument>: {\"state\": <param>} or {\"array\": <array>}}, of this "
+                                   "function's names")
     if "python_pair" in f:
         # lack-b2 W7 (lane wire-gen2): {python name: [lower, upper]}, two arrays of the function each
         arrays = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
@@ -1270,13 +1353,15 @@ def check_function(gen, f):
         if isinstance(a, dict) and "python_tuple" in a:
             pt = a["python_tuple"]
             # (lane w746) "alone": true: a value that is not a tuple is item 0 by itself (scipy.linalg's c_or_cr, a first
-            # column c or the pair (c, r)); without it the value is always read as the tuple
+            # column c or the pair (c, r)); "each" (lane w819): it is every item (count_neighbors' weights: one array for
+            # both trees); without it the value is always read as the tuple
             if not isinstance(pt, dict) or not {"param", "item"} <= set(pt) <= {"param", "item", "alone"} \
                     or not isinstance(pt.get("param"), str) or not isinstance(pt.get("item"), int) or pt["item"] < 0 \
-                    or pt.get("alone", True) is not True:
+                    or not (pt.get("alone", True) is True or pt["alone"] == "each"):
                 gen.problem(where + " " + str(a.get("name")), "python_tuple is {\"param\": <the Python tuple argument>, "
                                                                "\"item\": <its index>} (p1b2 W-TUPLE), with \"alone\": "
-                                                               "true where a value that is no tuple is item 0")
+                                                               "true where a value that is no tuple is item 0, \"each\" "
+                                                               "where it is every item")
     # lane old-python-core r2 F2: an ARRAY LIST Python takes as a list of shards of arrays
     for a in (f["arrays"] if isinstance(f.get("arrays"), list) else []):
         if isinstance(a, dict) and "python_shards" in a:
@@ -2821,7 +2906,8 @@ def manifest_function(gen, f):
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
                 "python_dict_data", "python_bunch", "python_class", "python_record_class",
                 "python_kept", "python_unpack",  # (lane owed-py: these two)
-                "python_in_place", "python_frame"):  # (lane w818)
+                "python_in_place", "python_frame",  # (lane w818)
+                "python_given", "python_object_field"):  # (lane w813)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
     if f.get("unknown_text"):

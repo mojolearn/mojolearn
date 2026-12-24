@@ -1,12 +1,12 @@
 diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
 --- a/optimize/roots_body.mojo
 +++ b/optimize/roots_body.mojo
-@@ -797,7 +797,7 @@
-             if den != Float32(0) and not opt_is_nan(den):
-                 for k in range(n):  # small-loop(over the columns)
-                     v[k] = _nd_div(v[k], den)
--                _add_pair(own, u, v, n)
-+                pass  # SABOTAGE (w750-broyden-update-skipped): J^-1 stays the first
-                 if thinned:
-                     _copy(pairs + kept * n, u, n)
-                     _copy(pairs + (rank + kept) * n, v, n)
+@@ -680,7 +680,7 @@
+     if den != Float32(0) and not opt_is_nan(den):
+         for k in range(n):  # small-loop(over the columns)
+             v[k] = _nd_div(v[k], den)
+-        _add_pair(H, u, v, n)
++        pass  # SABOTAGE (w750-broyden-update-skipped): J^-1 stays the first
+         if thinned:
+             _copy(pairs + kept * n, u, n)
+             _copy(pairs + (rank + kept) * n, v, n)

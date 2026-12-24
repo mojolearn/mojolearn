@@ -2884,6 +2884,8 @@ def functions_hpp(plans, top, scopes, left_functions=None):
             out += frozen_law_lines(module, law, made, top, scopes)
         except (Refused, KeyError) as why:
             out += ["", "// LEFT: %s of %s's frozen form: %s" % (law["object"]["name"], module, comment(why))]
+    # (a method that answers an object of another class, StateSpace::to_tf a TransferFunction: lanes w809 and w813 each
+    # wrote it; lane w823's merge keeps lane w809's form, `object_lines`' `later`, which the join's forms tests read)
     objects, later = [], []
     for o in [o for o in plan.objects(made) if not o["same_name"]]:
         try:
@@ -3019,6 +3021,35 @@ def object_row(o):
         rule_words(o["defaults"]))
 
 
+#: an operator's method's forms (lane w813; gen_function_schema.py `attach_objects` "operators")
+OBJECT_NUMBER = "Input(&%s, std::initializer_list<std::int64_t>{})"
+
+
+def object_operator_lines(o, cls):
+    """lane w813: the operators of an object that has them (StateSpace), each the method the schema names."""
+    out = []
+    for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
+        def method(form):
+            return cpp_name(forms[form], "method")
+        if forms.get("object"):
+            m = next(m for m in o["kind"]["methods"] if m["name"] == forms["object"])
+            source = {to: name for name, to in o["kind"]["operand"].items()}
+            out += ["    %s operator%s(const %s &other) const {" % (cls, symbol, cls), "        return %s(%s);" % (
+                method("object"), ", ".join("other.lent(%s)" % cstr(source[a["argument"]]) for a in m["own"])), "    }"]
+        if forms.get("value"):
+            out += ["    %s operator%s(const Input &value) const { return %s(value); }" % (cls, symbol, method("value")),
+                    "    %s operator%s(double value) const { return %s(%s); }" % (
+                        cls, symbol, method("value"), OBJECT_NUMBER % "value")]
+        if forms.get("reflected"):
+            out += ["    friend %s operator%s(const Input &value, const %s &object) { return object.%s(value); }" % (
+                        cls, symbol, cls, method("reflected")),
+                    "    friend %s operator%s(double value, const %s &object) { return object.%s(%s); }" % (
+                        cls, symbol, cls, method("reflected"), OBJECT_NUMBER % "value")]
+        if forms.get("alone"):
+            out.append("    %s operator%s() const { return %s(); }" % (cls, symbol, method("alone")))
+    return ["    // the reference's operators, each the method of its name above"] + out if out else []
+
+
 def object_lines(o, top, scopes, later=None):
     """lane w779 (plan.objects): an object that holds a fit (scipy.interpolate's classes) as a C++ class in its functions'
     namespace: `interpolate::CubicSpline s(x, y, {{"bc_type", "natural"}}); s(t); s.derivative({{"nu", 2}})`, over
@@ -3117,6 +3148,11 @@ def object_lines(o, top, scopes, later=None):
                     "    static %s answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {" % cls,
                     "        %s made{detail::Unmade()};" % cls,
                     "        made.HeldFit::answered(row, given, std::move(answer));", "        return made;", "    }"]
+        out += object_operator_lines(o, cls)
+        stands = plan.object_stands_for(o)
+        if stands:  # (lanes w813 and w819; the schema's "stands_for")
+            out += ["    /// (Where a function takes an array, the object is its `%s`.)" % stands,
+                    "    operator Input() const { return lent(%s); }" % cstr(stands)]
         out += ["    /// (The object that a method of another class answers: what `from` holds, after the method's call.)",
                 "    static %s made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, "
                 "const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {" % cls,

@@ -6,6 +6,7 @@ body, so a kernel holds one body. a: the call's floats; q: its ints; s: what its
 own scratch. Each body's file states its words."""
 from optimize.cobyla_body import cobyla_unit
 from optimize.cobyqa_body import cobyqa_unit
+from optimize.dense_steps import dense_unit
 from optimize.direct_body import (
     direct_choose_unit, direct_close_unit, direct_end_unit, direct_mark_unit, direct_open_unit, direct_place_unit,
     direct_plan_unit, direct_scan_unit, direct_split_unit, direct_value_unit, pool_rules_unit, pool_unit,
@@ -26,13 +27,14 @@ from optimize.qap_body import (
 )
 from optimize.open_root_body import open_unit
 from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
-from optimize.roots_body import ROOT_KRYLOV, root_unit
+from optimize.roots_body import HELD_KEPT, HELD_SOLVED, ROOT_KRYLOV, root_unit
 from optimize.rules_body import rules_unit
 from optimize.simplicial_body import complex_pool_unit, simplicial_pool_unit, simplicial_value_unit
 from optimize.tools_body import (
     bounded_unit, difference_base_unit, difference_unit, rosen_unit, search_line_unit, slope_unit,
 )
 from optimize.trf_linear_body import trf_linear_unit
+from optimize.trust_rules_body import trust_rules_unit
 
 #: root_unit's method m is code SU_ROOT + m (optimize/roots_body.mojo ROOT_*, at most 15)
 comptime SU_ROOT = 0
@@ -109,6 +111,17 @@ comptime SU_ANNEAL_COBYQA = 85
 #: shgo's constraints at the sampled points, and the pool of a complex given by its edges (lane w795), a point a unit
 comptime SU_POOL_RULES = 78
 comptime SU_COMPLEX_POOL = 79
+#: trust-constr with constraints that are programs, and with a kept Hessian (lane w813), a problem a unit
+comptime SU_TRUST_RULES = 86
+comptime SU_TRUST_QUASI = 87
+#: root's krylov under a preconditioner, SU_KRYLOV_HELD + RK_* (lane w813; no minres: root_fn_entry.mojo refuses it)
+comptime SU_KRYLOV_HELD = 88
+comptime SU_KRYLOV_HELD_LAST = 93
+#: a time of an OdeSolution (lane w813)
+comptime SU_DENSE = 94
+#: root's krylov under the inverse of another KrylovJacobian, SU_KRYLOV_SOLVED + RK_* (no minres, likewise)
+comptime SU_KRYLOV_SOLVED = 95
+comptime SU_KRYLOV_SOLVED_LAST = 100
 
 
 @always_inline
@@ -244,5 +257,15 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         pool_rules_unit(t, a, q, s, ws)
     elif OP == SU_COMPLEX_POOL:
         complex_pool_unit(t, a, q, s, ws)
+    elif OP == SU_TRUST_RULES:
+        trust_rules_unit[False](t, a, q, s, ws)
+    elif OP == SU_TRUST_QUASI:
+        trust_rules_unit[True](t, a, q, s, ws)
+    elif OP >= SU_KRYLOV_HELD and OP <= SU_KRYLOV_HELD_LAST:
+        root_unit[ROOT_KRYLOV, OP - SU_KRYLOV_HELD, HELD_KEPT](t, a, q, s, ws)
+    elif OP >= SU_KRYLOV_SOLVED and OP <= SU_KRYLOV_SOLVED_LAST:
+        root_unit[ROOT_KRYLOV, OP - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s, ws)
+    elif OP == SU_DENSE:
+        dense_unit(t, a, q, s, ws)
     else:
         rules_unit(t, a, q, s, ws)

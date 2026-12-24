@@ -1,7 +1,7 @@
 {
   "module": "signal",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's CZT and ZoomFFT (_czt.py), the transforms as objects of a fixed length.",
-  "note": "The two functions are czt's and zoom_fft's own operations (signal/more_fn_entry.mojo 18 and 19) with the object's length n checked (int 74); each call makes its chirps, so ask for many signals in one call. The points are signal/extra_fn_entry.mojo's, beside czt_points, over the same words.",
+  "note": "The two functions are czt's and zoom_fft's own operations (signal/more_fn_entry.mojo 18 and 19) with the object's length n checked (int 74); each call makes its chirps, so ask for many signals in one call. The points are signal/extra_fn_entry.mojo's (operations 43 and 44 since lane w823's merge: lane w813's short-time operations hold 27 to 42), beside czt_points, over the same words.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -50,7 +50,7 @@
       "name": "czt_apply_points",
       "doc": "The points of the plane at which czt_apply(x, n, m, w, a) samples, the points() of SciPy's CZT(n, m, w, a): czt_points(m, w, a) with m = n when it is None. complex128, the same on every machine. Example: czt_apply_points(4) is [1, 1j, -1, -1j].",
       "signature": ["n", "m", "w", "a", "*", "device"],
-      "entry": {"table": "mojolearn.signal.extra.v1", "operation": 27, "host": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "device": "signal/extra_fn_entry.mojo signal_extra_fn_v1"},
+      "entry": {"table": "mojolearn.signal.extra.v1", "operation": 43, "host": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "device": "signal/extra_fn_entry.mojo signal_extra_fn_v1"},
       "arrays": [
         {"name": "w", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: w of dtype code {dtype} is not a number", "doc": "The ratio between two points, one number; None is exp(-2j pi / m)."},
         {"name": "a", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "dtype_text": "TypeError: mojolearn.signal.{fn}: a of dtype code {dtype} is not a number", "doc": "The first point, one number; None is 1."}],
@@ -61,7 +61,7 @@
       "name": "zoom_fft_apply_points",
       "doc": "The points of the unit circle at which zoom_fft_apply(x, n, fn, m, fs=, endpoint=) samples, the points() of SciPy's ZoomFFT: exp(2j pi f / fs) at its m frequencies f. complex128, the same on every machine. Example: zoom_fft_apply_points(4, 2) is [1, 1j, -1, -1j].",
       "signature": ["n", "fn", "m", "*", "fs", "endpoint", "device"],
-      "entry": {"table": "mojolearn.signal.extra.v1", "operation": 28, "host": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "device": "signal/extra_fn_entry.mojo signal_extra_fn_v1"},
+      "entry": {"table": "mojolearn.signal.extra.v1", "operation": 44, "host": "signal/extra_fn_entry.mojo signal_extra_fn_v1", "device": "signal/extra_fn_entry.mojo signal_extra_fn_v1"},
       "aux_counts": [{"address": 6, "count": {"int": 60}}],
       "arrays": [],
       "params": ["n",

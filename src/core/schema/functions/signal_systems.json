@@ -1,7 +1,7 @@
 {
   "module": "signal",
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's system classes (_ltisys.py): StateSpace, TransferFunction, ZerosPolesGain, lti and dlti.",
-  "note": "signal/systems_fn_entry.mojo (its module note states the request): each function takes a system by the names its class holds and calls the body of lsim, impulse, step, freqresp, bode and their discrete relatives, or of a change of form. A dt of None or 0 is a continuous system. SciPy's operators between two StateSpace systems are not methods here, and zeros and poles are attributes of ZerosPolesGain only (to_zpk() gives them).",
+  "note": "signal/systems_fn_entry.mojo (its module note states the request): each function takes a system by the names its class holds and calls the body of lsim, impulse, step, freqresp, bode and their discrete relatives, or of a change of form. A dt of None or 0 is a continuous system. SciPy's operators of a StateSpace are the methods series, parallel, difference, scaled, scaled_output, divided, offset, offset_less, offset_from and negated (signal/system_sums.mojo), and the operators themselves in a language that has them; zeros and poles are attributes of ZerosPolesGain only (to_zpk() gives them).",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -20,6 +20,12 @@
       "B": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "dtype_pack": {"int": 105}, "doc": "The input matrix, (n, p)."},
       "C": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 63}, "extents_pack": {"int": 64}, "dtype_pack": {"int": 106}, "doc": "The output matrix, (q, n)."},
       "D": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "rank_pack": {"int": 72}, "extents_pack": {"int": 73}, "dtype_pack": {"int": 107}, "doc": "The feedthrough matrix, (q, p)."},
+      "other_A": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 99}, "doc": "The other system's A."},
+      "other_B": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 100}, "doc": "Its B."},
+      "other_C": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 101}, "doc": "Its C."},
+      "other_D": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 102}, "doc": "Its D."},
+      "other_dt": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "BOOL"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 103}, "doc": "Its step, the same as this one's; None is a continuous system."},
+      "K": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 99}, "doc": "A number or a matrix."},
       "dt": {"role": "coefficients", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "BOOL"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 81}, "extents_pack": {"int": 82}, "dtype_pack": {"int": 108}, "doc": "The step of a discrete system, one number; None (or 0) is a continuous one, and True a step of 1."},
       "U": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 90}, "extents_pack": {"int": 91}, "dtype_pack": {"int": 109}, "doc": "The input, one row a time (one number a time for one input)."}
     },
@@ -161,6 +167,69 @@
       "signature": ["new_dt", "method", "alpha", "*", "A", "B", "C", "D", "dt", "device"],
       "entry": {"operation": 12}, "arrays": ["A", "B", "C", "D", "dt"], "params": ["new_dt", "method", "alpha", "device"],
       "outputs": [{"name": "A", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, n)."}, {"name": "B", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, p)."}, {"name": "C", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, n)."}, {"name": "D", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, p)."}, {"name": "dt", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The step."}]
+    },
+    {
+      "name": "system_series",
+      "doc": "Two state-space systems one after the other, first the other and then this one, SciPy's product of two StateSpace: the transfer functions multiply. Example: 1/(s+1) after 1/(s+2) is A [[-1, 1], [0, -2]], B [[0], [1]], C [[1, 0]], D [[0]].",
+      "signature": ["other_A", "other_B", "other_C", "other_D", "other_dt", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 13}, "arrays": ["other_A", "other_B", "other_C", "other_D", "other_dt", "A", "B", "C", "D", "dt"], "params": ["device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, n), n the states of both."}, {"name": "B", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(n, p)."}, {"name": "C", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, n)."}, {"name": "D", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "(q, p)."}]
+    },
+    {
+      "name": "system_parallel",
+      "doc": "Two state-space systems of the same input side by side, their outputs added, SciPy's sum of two StateSpace: the transfer functions add.",
+      "signature": ["other_A", "other_B", "other_C", "other_D", "other_dt", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 14}, "fixed": [{"int": 119, "value": 0}], "arrays": ["other_A", "other_B", "other_C", "other_D", "other_dt", "A", "B", "C", "D", "dt"], "params": ["device"],
+      "outputs": {"like": "system_series"}
+    },
+    {
+      "name": "system_difference",
+      "doc": "system_parallel with the other system's output taken away, SciPy's difference of two StateSpace.",
+      "signature": ["other_A", "other_B", "other_C", "other_D", "other_dt", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 14}, "fixed": [{"int": 119, "value": 1}], "arrays": ["other_A", "other_B", "other_C", "other_D", "other_dt", "A", "B", "C", "D", "dt"], "params": ["device"],
+      "outputs": {"like": "system_series"}
+    },
+    {
+      "name": "system_scaled",
+      "doc": "A state-space system with its input scaled, SciPy's sys * K: B K and D K, K a number or a matrix (p, r).",
+      "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 15}, "fixed": [{"int": 119, "value": 0}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+    },
+    {
+      "name": "system_scaled_output",
+      "doc": "A state-space system with its output scaled, SciPy's K * sys: K C and K D, K a number or a matrix (r, q).",
+      "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 15}, "fixed": [{"int": 119, "value": 1}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+    },
+    {
+      "name": "system_divided",
+      "doc": "A state-space system over a number, SciPy's sys / k: its input scaled by 1 / k.",
+      "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 15}, "fixed": [{"int": 119, "value": 2}], "arrays": [{"like": "K", "doc": "A number."}, "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+    },
+    {
+      "name": "system_offset",
+      "doc": "A state-space system and a gain side by side, SciPy's sys + K: D + K, K of D's shape (a number for one input and one output).",
+      "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 16}, "fixed": [{"int": 119, "value": 0}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+    },
+    {
+      "name": "system_offset_less",
+      "doc": "A state-space system less a gain, SciPy's sys - K: D - K.",
+      "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 16}, "fixed": [{"int": 119, "value": 1}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+    },
+    {
+      "name": "system_offset_from",
+      "doc": "A gain less a state-space system, SciPy's K - sys: -C and K - D.",
+      "signature": ["K", "*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 16}, "fixed": [{"int": 119, "value": 2}], "arrays": ["K", "A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
+    },
+    {
+      "name": "system_negated",
+      "doc": "A state-space system with its output's sign changed, SciPy's -sys: -C and -D.",
+      "signature": ["*", "A", "B", "C", "D", "dt", "device"],
+      "entry": {"operation": 17}, "arrays": ["A", "B", "C", "D", "dt"], "params": ["device"], "outputs": {"like": "system_series"}
     }
   ],
   "objects": [
@@ -176,7 +245,23 @@
         {"name": "to_tf", "function": "system_to_tf", "signature": ["input"], "answers": "TransferFunction"},
         {"name": "to_zpk", "function": "system_to_zpk", "signature": ["input"], "answers": "ZerosPolesGain"},
         {"name": "to_ss", "function": "system_to_ss", "signature": [], "answers": "StateSpace"},
-        {"name": "to_discrete", "function": "system_ss_to_discrete", "signature": ["dt", "method", "alpha"], "names": {"dt": "new_dt"}, "answers": "StateSpace"}]
+        {"name": "to_discrete", "function": "system_ss_to_discrete", "signature": ["dt", "method", "alpha"], "names": {"dt": "new_dt"}, "answers": "StateSpace"},
+        {"name": "series", "function": "system_series", "signature": ["other_A", "other_B", "other_C", "other_D", "other_dt"], "answers": "StateSpace"},
+        {"name": "parallel", "function": "system_parallel", "signature": ["other_A", "other_B", "other_C", "other_D", "other_dt"], "answers": "StateSpace"},
+        {"name": "difference", "function": "system_difference", "signature": ["other_A", "other_B", "other_C", "other_D", "other_dt"], "answers": "StateSpace"},
+        {"name": "scaled", "function": "system_scaled", "signature": ["K"], "answers": "StateSpace"},
+        {"name": "scaled_output", "function": "system_scaled_output", "signature": ["K"], "answers": "StateSpace"},
+        {"name": "divided", "function": "system_divided", "signature": ["K"], "answers": "StateSpace"},
+        {"name": "offset", "function": "system_offset", "signature": ["K"], "answers": "StateSpace"},
+        {"name": "offset_less", "function": "system_offset_less", "signature": ["K"], "answers": "StateSpace"},
+        {"name": "offset_from", "function": "system_offset_from", "signature": ["K"], "answers": "StateSpace"},
+        {"name": "negated", "function": "system_negated", "signature": [], "answers": "StateSpace"}],
+      "operators": {
+        "*": {"object": "series", "value": "scaled", "reflected": "scaled_output"},
+        "+": {"object": "parallel", "value": "offset", "reflected": "offset"},
+        "-": {"object": "difference", "value": "offset_less", "reflected": "offset_from", "alone": "negated"},
+        "/": {"value": "divided"}},
+      "operand": {"A": "other_A", "B": "other_B", "C": "other_C", "D": "other_D", "dt": "other_dt"}
     },
     {
       "name": "TransferFunction", "signature": ["num", "den", "*", "dt", "device"], "fit": "system_tf", "keeps": ["num", "den"],

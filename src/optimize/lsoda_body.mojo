@@ -27,7 +27,8 @@ allocation, no module state: the history, the matrices and the _LS_* words are t
 from core.lu_inverse import lu_inverse
 from optimize.words import IVP_METHOD_LSODA, LT_OPTIONS, LT_ROW, LT_SM1, LT_CM1, LT_CM2, LO_MIN_STEP, LO_ADAMS_ORDER
 from optimize.words import LO_BDF_ORDER, LO_LBAND, LO_UBAND, LO_MOST_STEPS, LO_SCALE, LO_FIRST_TIME, LO_CRITICAL
-from optimize.words import LO_TIMES, LSODA_NO_SCALE, LSODA_EXCESS
+from optimize.vode_body import vode_dense, vode_start, vode_step, vode_words
+from optimize.words import IVP_METHOD_VODE, LO_TIMES, LSODA_NO_SCALE, LSODA_EXCESS
 from pkpd.bodies import (
     FPtr, IPtr, pk_a, pk_m, pk_q, pk_s, pk_fma, pk_pow, pk_sqrt, pk_abs, pk_max, pk_min, pk_finite,
 )
@@ -618,6 +619,22 @@ def _dense(o: PkOde, ws: FPtr, tl: Float32, dst: FPtr, db: Int):
             dst[db + i] = pk_fma(dst[db + i], x, pk_m(r, ws[o.dd + j * o.n + i]))
 
 
+def lsoda_step_rows(o: PkOde, ws: FPtr, dst: FPtr, h: FPtr) -> Int:
+    """`_dense`'s polynomial in powers of (tl - o.t) / h: its rows of n words from c_0 on, and h; how many follow c_0."""
+    h[0] = ws[o.rr + _LS_H]
+    var again = pk_q(h[0], ws[o.rr + _LS_HU])
+    var scaled = Int(ws[o.rr + _LS_NQ])
+    var top = Int(ws[o.rr + _LS_NQU])
+    for j in range(top + 1):
+        var r = Float32(1)
+        if j > scaled:
+            for _ in range(j):
+                r = pk_m(r, again)
+        for i in range(o.n):
+            dst[j * o.n + i] = pk_m(r, ws[o.dd + j * o.n + i])
+    return top
+
+
 comptime LSODA_NOTES = 8  # hu, tcur (the time since t0), tsw (the same), nst, nfe, nje, nqu, mused
 
 
@@ -641,7 +658,7 @@ def lsoda_answered(o: PkOde, ws: FPtr, notes: FPtr, wanted: Bool):
 @always_inline
 def ivs_implicit(method: Int) -> Bool:
     """The methods that read the Jacobian."""
-    return ode_implicit(method) or method == IVP_METHOD_LSODA
+    return ode_implicit(method) or method == IVP_METHOD_LSODA or method == IVP_METHOD_VODE
 
 
 @always_inline
@@ -655,12 +672,14 @@ def ivs_words(method: Int, n: Int) -> Int:
     matrix's inverse and the LU copy, the _LS_* words."""
     if method == IVP_METHOD_LSODA:
         return (7 + _ROWS) * n + 3 * n * n + _LS_LEN
+    if method == IVP_METHOD_VODE:
+        return vode_words(n)
     return ode_words(method, n)
 
 
 @always_inline
 def ivs_layout[M: Int](n: Int, wb: Int, pivb: Int, rtol: Float32, max_step: Float32, first_step: Float32) -> PkOde:
-    comptime if M == IVP_METHOD_LSODA:
+    comptime if M == IVP_METHOD_LSODA or M == IVP_METHOD_VODE:  # (one layout, their own words behind it)
         var o = pk_ode_layout(M, n, wb, pivb, rtol, Float32(0), max_step, first_step, 0)
         o.yn = o.f + n
         o.er = o.yn + n
@@ -682,6 +701,8 @@ def ivs_start[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, s
                                    t_bound: Float32):
     comptime if M == IVP_METHOD_LSODA:
         _start[F](o, ws, prm, pb, spec, r_at, t_bound)
+    elif M == IVP_METHOD_VODE:
+        vode_start[F](o, ws, prm, pb, spec, r_at)
     else:
         ode_start[F, M](o, ws, prm, pb, spec, r_at, t_bound)
 
@@ -691,6 +712,8 @@ def ivs_step[F: OdeField, M: Int](mut o: PkOde, ws: FPtr, piv: IPtr, prm: FPtr, 
                                   t_bound: Float32) -> Int:
     comptime if M == IVP_METHOD_LSODA:
         return _step[F](o, ws, piv, prm, pb, spec, r_at, t_bound)
+    elif M == IVP_METHOD_VODE:
+        return vode_step[F](o, ws, piv, prm, pb, spec, r_at)
     else:
         return ode_step[F, M](o, ws, piv, prm, pb, spec, r_at, t_bound)
 
@@ -703,5 +726,7 @@ def ivs_eval[M: Int](o: PkOde, ws: FPtr, prm: FPtr, pb: Int, tl: Float32, dst: F
                 dst[db + i] = ws[o.y + i]
             return
         _dense(o, ws, tl, dst, db)
+    elif M == IVP_METHOD_VODE:
+        vode_dense(o, ws, tl, dst, db)
     else:
         ode_eval[M](o, ws, prm, pb, tl, dst, db)

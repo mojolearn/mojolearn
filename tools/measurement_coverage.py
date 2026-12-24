@@ -392,7 +392,7 @@ NOT_MEASURED = (
                                                      "least_squares", "curve_fit", "nnls", "brenth", "ridder",
                                                      "toms748")],
     *[("mojolearn.optimize." + _name, "one update or product of a caller's own iteration, on the host; minimize's lanes time "
-       "the library's") for _name in ("quasi_newton_start", "bfgs_update", "sr1_update", "quasi_newton_dot",
+       "the library's") for _name in ("quasi_newton_start", "bfgs_new", "sr1_new", "bfgs_update", "sr1_update", "quasi_newton_dot",
                                       "quasi_newton_matrix", "lbfgs_inverse_product", "lbfgs_inverse_dense")],
     # lane w804: root's methods under SciPy's own names
     *[("mojolearn.optimize." + _name, "root's method of that name on the caller's saved program: no board dataset is one")
@@ -544,6 +544,20 @@ NOT_MEASURED = (
                     "ndbspline_derivative", "ndbspline_design_matrix", "ndppoly_fit", "ndppoly", "ndppoly_derivative",
                     "ndppoly_antiderivative", "ndppoly_integrate", "ndppoly_integrate_1d", "aaa_fit", "aaa_evaluate",
                     "aaa_poles", "aaa_residues", "aaa_roots", "aaa_clean_up", "approximate_taylor_polynomial")],
+    # lane w813
+    *[("mojolearn.signal." + _name, "a window's or a system's own few numbers in float64; no signal to time")
+      for _name in ("short_time_fft", "stft_from_dual", "stft_from_window", "stft_from_win_equals_dual", "stft_scaled",
+                    "stft_p_max", "stft_k_max", "stft_p_num", "stft_upper_border_begin", "stft_p_range", "stft_t",
+                    "stft_nearest_k_p", "stft_extent", "system_series", "system_parallel", "system_difference",
+                    "system_scaled", "system_scaled_output", "system_divided", "system_offset", "system_offset_less",
+                    "system_offset_from", "system_negated")],
+    *[("mojolearn.signal." + _name, "ShortTimeFFT's transforms: the FFT pass of signal.stft and istft over other slices; "
+       "no board dataset holds such a call") for _name in ("short_time_stft", "short_time_spectrogram", "short_time_istft")],
+    *[("mojolearn.integrate." + _name, "solve_ivp's integration of a saved program from one time to another, or the few "
+       "numbers it is made with: no board dataset is one")
+      for _name in ("ode_solution_evaluate", "ode_solution_ends", "ode_new", "ode_integrator", "ode_initial_value",
+                    "ode_f_params", "ode_jac_params", "ode_integrate", "ode_solout", "ode_successful",
+                    "ode_return_code")],
     *[("mojolearn.signal.system_" + _name, "what a system class calls: the bodies of lsim, impulse, step, freqresp, bode and "
        "the forms' changes") for _name in ("states", "discrete_states", "tf", "output", "impulse", "step", "freqresp", "bode",
                                            "to_tf", "to_zpk", "to_ss", "tf_to_discrete", "zpk_to_discrete",
@@ -1233,6 +1247,10 @@ API_NOT_MEASURED = (
     ("mojolearn.BatchFeed", "a batch supplier record; its compute is the training lane's"),
     ("mojolearn.BatchSource*", "a batch supplier record; its compute is the training lane's"),
     ("mojolearn.UserObjective", "a user-objective record; its compute is the optimizer lane's"),
+    # lane w813: scipy.optimize's value objects
+    *[("mojolearn." + _name, "a record of parameters for minimize or root; its compute is theirs")
+      for _name in ("NonlinearConstraint", "BroydenFirst", "BroydenSecond", "Anderson", "DiagBroyden", "LinearMixing",
+                    "ExcitingMixing", "KrylovJacobian", "InverseJacobian")],
     ("mojolearn.UserModel", "a user-model record; its compute is the MCMC lane's"),
     ("mojolearn.UserStateSpace", "a user state-space record; its compute is the filter lane's"),
     ("mojolearn.GraphIR", "a graph description; its compute is ops.Program (neural/program-run)"),

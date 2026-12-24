@@ -1476,6 +1476,56 @@ test_that("an interpolator object is changed into another (lane w785)", {
   expect_identical(last(), old)
 })
 
+test_that("a nonlinear constraint is sent whole (lane w819)", {
+  # its program goes as its handle, a side as one number or one a value (infinite ones too), keep_feasible as given
+  rule <- nonlinear_constraint(user_objective("g.prog"), 1.5, c(2, Inf), keep_feasible = TRUE)
+  rec <- stub_call("stub.last")$call
+  expect_true(has(record_line(rec, "value fun"), "kind=ESTIMATOR"))
+  expect_true(has(record_line(rec, "value lb"), "number=1.5"))
+  expect_true(has(record_line(rec, "value ub"), " count=2"))
+  expect_true(has(record_line(rec, "value keep_feasible"), "kind=BOOL"))
+})
+
+test_that("an object is its array and has its operators (lane w813)", {
+  # a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls, with
+  # another system, a number on either side, and alone
+  opt <- mojolearn:::optimize_fns
+  last <- function() stub_call("stub.last")$call
+  rule <- opt$BFGS()
+  opt$rosen(rule$strategy)
+  want <- last()
+  opt$rosen(rule)
+  expect_identical(last(), want)
+  expect_true(startsWith(want, "function optimize.rosen\n"))
+  # (lane w819: a k-d tree, which holds no fit, is the points it was made of)
+  points <- matrix(c(0, 1, 2, 3), 2, 2)
+  opt$rosen(points)
+  want <- last()
+  opt$rosen(mojolearn:::spatial$KDTree(points))
+  expect_identical(last(), want)
+  one <- matrix(1, 1, 1)
+  a <- mojolearn:::signal$StateSpace(one, one, one, one)
+  b <- mojolearn:::signal$StateSpace(one, one, one, one)
+  joined <- list(series = function() a * b, parallel = function() a + b, difference = function() a - b)
+  for (name in names(joined)) {
+    joined[[name]]()
+    expect_true(startsWith(last(), sprintf("function signal.system_%s\n", name)))
+    expect_true(grepl("\narray other_A ", last(), fixed = TRUE))
+  }
+  pairs <- list(scaled = list(function() a * 2, function() a$scaled(2)),
+                scaled_output = list(function() 2 * a, function() a$scaled_output(2)),
+                divided = list(function() a / 2, function() a$divided(2)),
+                offset_from = list(function() 2 - a, function() a$offset_from(2)),
+                negated = list(function() -a, function() a$negated()))
+  for (name in names(pairs)) {
+    pairs[[name]][[2L]]()
+    want <- last()
+    pairs[[name]][[1L]]()
+    expect_identical(last(), want)
+    expect_true(startsWith(want, sprintf("function signal.system_%s\n", name)))
+  }
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
 # does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)
