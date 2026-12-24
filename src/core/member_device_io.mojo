@@ -145,6 +145,27 @@ def member_handoff_enter(call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     return saved
 
 
+struct MemberHanded(Movable):
+    """THE ONE DOOR of a prediction's hand-off X (lane w833), for the families whose entries read THE FOLD X WORD in
+    PREDICT / PREDICT_PROBA / DECISION / SCORE / SCORE_SAMPLES (MEMBER_DEVICE_X_PREDICT): the family's ABI entry opens it
+    before its operation and closes it after, returned or raised, and the operation finds the word where it finds a host
+    address (`member_handoff_enter`, whose parameters the last two are). Any other call pays one compare."""
+    var given: Bool
+    var saved: MemberHandoffSaved
+
+    def __init__(out self, call: MutPointer[MemberCall, MutUntrackedOrigin], operation: Int, estimator: StaticString,
+                 entry_tests: Bool = False) raises:
+        self.given = (call[].x.home == MEMBER_HOME_HANDOFF
+                      and member_device_x_bit(operation) == MEMBER_DEVICE_X_PREDICT)
+        self.saved = MemberHandoffSaved(call[].x, call[].flags)
+        if self.given:
+            _ = member_handoff_enter(call, String(estimator), entry_tests)
+
+    def close(self, call: MutPointer[MemberCall, MutUntrackedOrigin]):
+        if self.given:
+            self.saved.restore(call)
+
+
 def member_handoff_finite(route: DeviceRoute, view: MemberMatrix) raises -> Bool:
     """Whether every float32 word of the hand-off VIEW is finite, tested on the device (XP_DEV_FINITE)."""
     var store = xp_store_ref(route.mode, route.vendor)

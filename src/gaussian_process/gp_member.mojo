@@ -155,7 +155,8 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_REFS_LENT
-from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded
 # lane doors-data P7: fingerprint words under a Tanimoto-only kernel
 from core.member_abi import (
     MEMBER_U8, MEMBER_I8, MEMBER_BOOL, MEMBER_U16, MEMBER_I16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS,
@@ -2854,7 +2855,8 @@ def _gp_member(operation: Int, address: Int) raises -> Int:
         var bits = _gp_member_whole(operation, address)
         var kind = _asked_kind(call)
         if not gp_spec_is_state(kind) and _route_fold(call, kind):  # a kernel specification reads no fold
-            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # (lane w833) and a hand-off X, the same word: `MemberHanded` in the ABI entry
+            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): every
         # process-wide state the GP kinds reach has its own lock: the store (lock word), the resident fits
         # (gaussian_process/gp_resident_store.mojo: core FittedResidentStore, lock word + leases), the arena cache
@@ -3208,7 +3210,13 @@ def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the Gp family (schema `MEMBER_ABI`)."""
     try:
-        var word = _gp_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, "GaussianProcess", True)
+        var word = 0
+        try:
+            word = _gp_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

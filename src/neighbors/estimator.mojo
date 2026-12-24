@@ -130,6 +130,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.math import sqrt
 from core.admitted_finite_status import enqueue_finite_word
 from core.device_zero import enqueue_fill
+from core.fold_x_device import fold_x_fill
 from model_selection.device_query_x import QueryFold
 from model_selection.msel_device_x import msel_device_x_f32
 from neighbors.zero_row_device import device_first_zero_row, device_first_negative_word
@@ -1706,7 +1707,8 @@ def _knn_search_on_device_index(
             ctx.synchronize()
         _ = rows_view^
     else:
-        ctx.enqueue_copy(dst_buf=queries, src_ptr=queries_ptr)
+        # host rows, or (lane w833) a hand-off slot named by a negative word, copied device to device
+        fold_x_fill(ctx, queries, Int(queries_ptr), n_queries * n_features)
         if status_addr != 0:
             # The finite test rides behind the upload, in its synchronisation.
             var word = knn_upload_finite_status(ctx, queries, n_queries * n_features)

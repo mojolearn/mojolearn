@@ -24,6 +24,7 @@ from core.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES
 from core.arena_prog_run import _add_input, _merge_pairs, _pad
 from core.entry_table import entry_ref_unresolved
 from core.arena_state import ARENA_CACHES, ARENA_HANDLE_NONE, DeviceCacheState, arena_handle
+from core.fold_x_word import fold_x_slot
 from core.arena_cache_run import (
     ArenaCachePut, arena_cache_upload, arena_cache_drop, arena_scope_cache, arena_scope_cache_found,
     arena_scope_floor,
@@ -351,6 +352,14 @@ def cls_borrowed_run_body(plan: ClsRunPlan, program: ClsProgram, sources: List[C
         var source = sources[next_source]
         next_source += 1
         if record.words == 0:
+            continue
+        if source.address < 0:
+            # A HAND-OFF X (lane w833; THE FOLD X WORD, core/fold_x_word.mojo): a slot of this program's own store, read as
+            # a resident input is and not this run's to free
+            if not (route.ranges and plan.dev_store):
+                raise Error("RuntimeError: x_prep: this image reads no input from its device store")
+            records.append(ClsRunInput(record.offset, record.words, 0, fold_x_slot(source.address), False, False, -1, 0, 0,
+                                       0, 0, 0))
             continue
         if source.index != 0:
             if not (route.ranges and plan.take_rows):

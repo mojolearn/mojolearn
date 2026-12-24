@@ -64,7 +64,10 @@ comptime XP_DEV_TREE_WALK = 17     # i: [trees, nodes, width, nf, points, cap, d
 comptime XP_DEV_SORTED = 18        # a: [info int32 x 2]              i: [src_id, n, d, col]   -> slot id
 #: words [first, first + n_words) and, with other >= 0, [other, other + n_words) behind them, at one wait
 comptime XP_DEV_READ_PART = 19     # a: [dst]                         i: [id, first, n_words, other]  -> 0
-comptime XP_OP_COUNT = 20
+#: (lane w833) a fresh slot of a family store that is not the x_prep store (sequence/seq_member_store.mojo) holding the first
+#: n_words words of the x_prep store's slot, copied device to device: a hand-off X of that family's members
+comptime XP_DEV_ADOPT = 20         # (none)                           i: [x_prep_id, n_words]  -> slot id
+comptime XP_OP_COUNT = 21
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -109,6 +112,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
         return (1, 4)
     if op == XP_DEV_READ_PART:
         return (1, 4)
+    if op == XP_DEV_ADOPT:
+        return (0, 2)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 
 

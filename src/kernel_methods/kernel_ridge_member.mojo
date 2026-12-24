@@ -87,7 +87,8 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
-from core.member_abi import MEMBER_GIL_FREE
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import MemberHanded
 from core.member_abi import MEMBER_X_TESTED, MEMBER_ENTRY_TESTS, MEMBER_NO_RESIDENT, MEMBER_HOME_DEVICE
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.member_families import MEMBER_FAMILY_KERNEL_RIDGE
@@ -592,7 +593,8 @@ def _kernel_ridge_member(operation: Int, address: Int) raises -> Int:
         # `krr_chi2_fold_check`); a 'precomputed' state answers no fold: its X
         # is a kernel matrix, whose fold is a row AND column take.
         if _route_fold(call) and not (call[].state != 0 and _precomputed_state(call[].state)):
-            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # (lane w833) the predict's entry reads a hand-off X as the same word: `MemberHanded` in the ABI entry
+            bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_PREDICT
         # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
         # (lock word), the resident registry (kernel_methods/krr_resident.mojo KRR_RESIDENT_REGISTRY: its lock word;
         # two first resident predicts of ONE state were already designed for, `_resident` below), the arena cache
@@ -724,7 +726,13 @@ def kernel_ridge_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of KernelRidge (schema `MEMBER_ABI`)."""
     try:
-        var word = _kernel_ridge_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var handed = MemberHanded(_Call(unsafe_from_address=address), operation, _WHERE)
+        var word = 0
+        try:
+            word = _kernel_ridge_member(operation, address)
+        finally:
+            handed.close(_Call(unsafe_from_address=address))
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0
