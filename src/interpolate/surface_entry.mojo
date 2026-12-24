@@ -378,7 +378,9 @@ def fn_rect_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raise
     if made.flag > 0:
         raise Error("ValueError: " + where + _flag_text(made.flag) + (" Try increasing maxit by passing it as a keyword argument."
                     if made.flag == 3 else ""))
-    return _answer(made, kx, ky, False)
+    var fields = _answer(made, kx, ky, False)
+    ip_write(fields, fields.named(String("w"), FN_F64), List[Float64](), ip_one(0))
+    return fields^
 
 
 def _grid_through[DEVICE: Bool](x: List[Float64], y: List[Float64], z: List[Float64], kx: Int, ky: Int,
@@ -571,7 +573,11 @@ def fn_rect_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     _undetermined(made, where)
     if made.flag > 0:
         raise Error("ValueError: " + where + _flag_text(made.flag))
-    return _answer(made, 3, 3, False)
+    var fields = _answer(made, 3, 3, False)
+    ip_write(fields, fields.named(String("theta"), FN_F64), u, ip_one(mu))
+    ip_write(fields, fields.named(String("phi"), FN_F64), v, ip_one(mv))
+    ip_write(fields, fields.named(String("w"), FN_F64), List[Float64](), ip_one(0))
+    return fields^
 
 
 def _pair(array: InterpArray, none: Float64, where: String, name: String) raises -> List[Float64]:
@@ -873,6 +879,8 @@ def fn_surface_residual[DEVICE: Bool](sphere: Bool, a: FnIntPtr, q: FnIntPtr) ra
     var y = InterpArray(a, q, 4)
     var z = InterpArray(a, q, 5)
     var w = InterpArray(a, q, 6)
+    if w.given and w.count() == 0:  # (a grid's data have none)
+        w = InterpArray()
     if not (x.given and y.given and z.given):
         raise Error("AttributeError: " + where + ": the residual is that of the data a surface was fitted to; one made of knots and "
                     + "coefficients, a derivative too, has none")
