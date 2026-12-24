@@ -480,7 +480,9 @@ def smooth_surface[DEVICE: Bool](mut fit: SurfaceFit[DEVICE], var tx: List[Float
         else:
             made.ty = with_knot(made.ty, value)
             if fit.ball.on:
-                close_ring(made.ty, ky, made.ty[ky], made.ty[len(made.ty) - ky - 1])
+                var low = made.ty[ky]
+                var high = made.ty[len(made.ty) - ky - 1]
+                close_ring(made.ty, ky, low, high)
     if made.flag != 0 or made.fp >= s - acc or (fit.gx == 1 and fit.gy == 1):
         made.c = fit.coefficients()
         return made^

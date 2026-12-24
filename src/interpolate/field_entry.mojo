@@ -53,6 +53,7 @@ comptime GRID_SLINEAR = 2
 comptime GRID_CUBIC = 3
 comptime GRID_QUINTIC = 4
 comptime GRID_PCHIP = 5
+comptime GRID_SURFACE = 6  # 'splinef2d'
 
 comptime SCATTERED_NEAREST = 0
 comptime SCATTERED_LINEAR = 1
@@ -397,6 +398,12 @@ def fn_interpn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
         raise Error("ValueError: There are " + String(d) + " point arrays, but values has " + String(len(values.dims))
                     + " dimensions")
     var method = q[IP_P]
+    if method == GRID_SURFACE:  # RectBivariateSpline(..., s=0): in two dimensions the cubic method's own surface
+        if d != 2 or len(values.dims) != 2:
+            raise Error("ValueError: The method splinef2d can only be used for 2-dimensional input data")
+        if q[IP_P + 1] == 0 and q[IP_P + 2] == 0:
+            raise Error("ValueError: The method splinef2d does not support extrapolation.")
+        method = GRID_CUBIC
     var k = 0
     if method == GRID_SLINEAR:
         k = 1

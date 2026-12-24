@@ -613,7 +613,7 @@ point outside has no nearest simplex). Not taken: NearestNDInterpolator's `tree_
 (`field_entry.mojo` `_nearest`: the search's own request, `cluster/neighbor_search.mojo` `neighbor_tree_knn_once`, is host
 rows, which its device build uploads). It goes when the search takes a device buffer: one more form of
 `space_tree_build_device` and `space_tree_knn_device_into`, and the cast is then a cell of this family.
-(8) `interpn(method='splinef2d')`: refused in words until RectBivariateSpline is written ((5)'s bivariate splines).
+(8) (written by lane w806, not run: `interpn(method='splinef2d')`.)
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 

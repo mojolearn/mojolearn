@@ -4,8 +4,8 @@
 """scipy.interpolate behind the C interface (lane w764): the entry table "mojolearn.interpolate.functions.v1"
 (core/schema/functions/interpolate_functions.json), one entry a column: `interpolate_fn_entry_v1[False]` the CPU library's,
 `[True]` a GPU library's, whose launches run on that GPU (interpolate/run.mojo). The request's layout is
-interpolate/admit.mojo's; the functions are piece_entry.mojo's, spline_entry.mojo's, field_entry.mojo's and
-triangle_entry.mojo's.
+interpolate/admit.mojo's; the functions are those of piece_entry.mojo, spline_entry.mojo, field_entry.mojo, triangle_entry.mojo,
+rational_entry.mojo, alias_entry.mojo, curve_entry.mojo, surface_entry.mojo, tensor_entry.mojo and aaa_entry.mojo.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
