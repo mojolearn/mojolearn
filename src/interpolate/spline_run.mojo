@@ -283,6 +283,48 @@ def _sum(parts: List[Float64]) -> Float64:
     return total
 
 
+def close_to(s: Float64) -> Float64:
+    """How near to s the sum of the squared residuals must come: a thousandth of it (scipy's own tolerance)."""
+    return dv(dmul(dw(0.001), dw(s)))
+
+
+struct WeightSearch(Movable):
+    """The search for the weight of the squared jumps that makes the residual fp the s asked for. fp rises with the weight:
+    a weight that is too light and one that is too heavy are found by steps of 1024 from 1, then halving between them in the
+    logarithm."""
+    var light: Float64
+    var heavy: Float64
+    #: the weight to try
+    var weight: Float64
+    var step: Int
+
+    def __init__(out self):
+        self.light = 0.0
+        self.heavy = 0.0
+        self.weight = 1.0
+        self.step = 0
+
+    def goes_on(mut self, fp: Float64, s: Float64) -> Bool:
+        """Whether another weight is to be tried after `weight` left fp: it is then the new `weight`."""
+        if abs(fp - s) <= close_to(s):
+            return False
+        if fp < s:
+            self.light = self.weight
+        else:
+            self.heavy = self.weight
+        if self.light == 0.0 or self.heavy == 0.0:
+            if self.step >= _P_WIDENINGS:
+                return False
+            self.weight = self.weight / 1024.0 if self.light == 0.0 else self.weight * 1024.0
+        else:
+            var middle = dv(dexp(ddiv(dw(dv(dlog(dw(self.light))) + dv(dlog(dw(self.heavy)))), dw(2.0))))
+            if not (middle > self.light) or not (middle < self.heavy):
+                return False
+            self.weight = middle
+        self.step += 1
+        return self.step < _P_WIDENINGS + _P_HALVINGS
+
+
 struct SmoothFit(Movable):
     """A smoothing by knots: the knots, and where its coefficients are; interpolates: the knots are those of the spline
     through the data, which the caller then fits; made: the equations could be solved."""
@@ -323,21 +365,17 @@ def _more_knots(x: List[Float64], k: Int, t: List[Float64], parts: List[Float64]
 
 
 def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares, x: List[Float64], low: Float64,
-                                  high: Float64, s: Float64, var held: List[Float64],
-                                  only: Bool = False) raises -> SmoothFit:
+                                  high: Float64, s: Float64, var held: List[Float64]) raises -> SmoothFit:
     """The smoothing spline of the module note for one curve, its coefficients line 0 of the run's y. held: the knots of the
     last fit of the same data, whole, from which the search goes on where the spline without any passes s by (FITPACK's
-    curfit with iopt = 1); only: they are the caller's own, and none is added (make_splrep's t)."""
+    curfit with iopt = 1)."""
     var k = fit.k
     var t = List[Float64](length=k + 1, fill=low)
     t.extend(List[Float64](length=k + 1, fill=high))
     var done = SmoothFit(t^)
     var fp = 0.0
     var rounds = 0
-    var resumed = only  # (the held knots may be the interpolating spline's: that many are fitted, not ended on)
-    if only:
-        done.t = held.copy()
-        held.clear()
+    var resumed = False  # (the held knots may be the interpolating spline's: that many are fitted, not ended on)
     while True:  # the rounds of knots: _KNOT_ROUNDS at most, each but the last with more knots
         var n = len(done.t) - k - 1
         if (n >= fit.m and not resumed) or rounds == _KNOT_ROUNDS:
@@ -358,9 +396,6 @@ def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares,
             resumed = True
             rounds += 1
             continue
-        if only:  # (`held` is empty then)
-            raise Error("ValueError: the least-squares spline on the given knots leaves a sum of squared residuals of "
-                        + String(fp) + ", more than s = " + String(s) + ": no smoothing on them reaches s")
         resumed = False
         if n >= fit.m:
             done.interpolates = True
@@ -374,37 +409,16 @@ def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares,
     done.residual = fp
     var n = len(done.t) - k - 1
     var knots = n - k - 1
-    if knots == 0 or abs(fp - s) <= dv(dmul(dw(0.001), dw(s))):
+    if knots == 0 or abs(fp - s) <= close_to(s):
         return done^
     run.run[IC_JUMP](knots, 12 * (k + 1) * (k + 1), InterpArgs(fit.t_at, 0, fit.jumps_at, 0, n, k))
-    # fp rises with the jumps' weight: a weight that is too light and one that is too heavy, then halving between them
-    var light = 0.0
-    var heavy = 0.0
-    var weight = 1.0
-    for step in range(_P_WIDENINGS + _P_HALVINGS):  # driver-loop: over the weights tried
-        run.put(fit.weight_at, List[Float64](length=1, fill=weight))
+    var search = WeightSearch()
+    var going = True
+    while going:  # driver-loop: over the weights tried
+        run.put(fit.weight_at, List[Float64](length=1, fill=search.weight))
         if not fit.solve(run, n, knots):
             done.made = False
             return done^
-        fp = _sum(fit.residuals(run, n))
-        done.residual = fp
-        if abs(fp - s) <= dv(dmul(dw(0.001), dw(s))):
-            return done^
-        if fp < s:
-            light = weight
-        else:
-            heavy = weight
-        if light == 0.0:
-            if step >= _P_WIDENINGS:
-                return done^
-            weight = weight / 1024.0
-        elif heavy == 0.0:
-            if step >= _P_WIDENINGS:
-                return done^
-            weight = weight * 1024.0
-        else:
-            var middle = dv(dexp(ddiv(dw(dv(dlog(dw(light))) + dv(dlog(dw(heavy)))), dw(2.0))))
-            if not (middle > light) or not (middle < heavy):
-                return done^
-            weight = middle
+        done.residual = _sum(fit.residuals(run, n))
+        going = search.goes_on(done.residual, s)
     return done^

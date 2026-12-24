@@ -109,6 +109,53 @@ comptime IC_MISS = 85       # the squared weighted distance of one datum from a 
 comptime IC_WITHIN = 86     # the values of a point whose nearest one lies too far away: none
 comptime IC_RATIONAL = 87   # one node's weight of Floater and Hormann's rational interpolant
 
+# ---- tensor products in several dimensions (interpolate/tensor_cells.mojo)
+comptime IC_TENSOR = 88     # a partial derivative of a tensor product of B-splines at a point
+comptime IC_TENSOR_PIECE = 89  # one of a piecewise tensor product polynomial
+comptime IC_TENSOR_ROW = 90  # one row of the matrix of the products of B-splines at points
+comptime IC_MASS = 91       # the integral of one B-spline
+comptime IC_MASS_ROW = 92   # one row of coefficients times the integrals of both axes
+comptime IC_FOLD = 93       # one run of a sum of words a step apart
+
+# ---- curves smoothed on knots (interpolate/curve_cells.mojo)
+comptime IC_SITE_MISS = 94  # a data site's squared distance from the curves
+comptime IC_RING_ROW = 95   # the normal equations of a periodic spline, without the unknowns taken out
+comptime IC_RING_SMALL = 96  # one word of the system of the unknowns taken out
+
+# ---- the older Rbf's distances (interpolate/norm_cells.mojo)
+comptime IC_NORM_SUM = 97   # the metrics made of sums of differences
+comptime IC_NORM_DOT = 98   # those made of products
+comptime IC_NORM_LOG = 99   # the one with a logarithm
+comptime IC_NORM_FLAG = 100  # those of truth values
+comptime IC_NORM_ROW = 101  # + the kernel's class (3): one word of the system over given distances
+comptime IC_NORM_AT = 104   # + the kernel's class (3): the value at a point
+comptime IC_LAY = 107       # one word of a full system laid from the run's words
+
+# ---- surfaces through scattered points and grids (interpolate/surface_cells.mojo)
+comptime IC_PATCH_TABLE = 108  # the B-splines of both axes at a datum, and its patch
+comptime IC_PATCH_RUN = 109  # one run of a row of a patch's products
+comptime IC_PATCH_SIDE = 110  # one run of a patch's products with the data's distances
+comptime IC_PATCH_BAND = 111  # one word of the normal equations
+comptime IC_PATCH_REST = 112  # what the coefficients leave of the equations' right-hand side
+comptime IC_PATCH_MISS = 113  # a datum's weighted distance from the surface
+comptime IC_PATCH_ADD = 114  # a step of one coefficient
+comptime IC_PATCH_SPREAD = 115  # one run of a patch's squared distances, plain and by the place
+comptime IC_BALL_HALF = 116  # the equations times one row of the pole conditions' matrix
+comptime IC_BALL_BAND = 117  # one word of the equations under the pole conditions
+comptime IC_BALL_SIDE = 118  # their right-hand side
+comptime IC_BALL_ADD = 119  # a step of one coefficient under the conditions
+comptime IC_GRID_MISS = 120  # the squared distance of a grid's datum from the surface
+
+# ---- the AAA approximation (interpolate/aaa_cells.mojo)
+comptime IC_AAA_LAY = 121   # one word of the Loewner matrix, or of the unit matrix below it
+comptime IC_AAA_TURN = 122  # two columns made orthogonal
+comptime IC_AAA_LENGTH = 123  # a column's squared length
+comptime IC_AAA_ERROR = 124  # the approximation's distance from a datum
+comptime IC_AAA_WORST = 125  # the largest of a run of them
+comptime IC_AAA_AT = 126    # the approximation at a point
+comptime IC_AAA_ROOT = 127  # one step of one zero of a sum of fractions
+comptime IC_AAA_RESIDUE = 128  # the residue at a pole, and how near the pole is to the data
+
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
 comptime GRID_BITS = 24
 #: What is added to a grid place, so that a point asked for beyond the data has one too.
@@ -156,6 +203,14 @@ comptime POLY_MOST = 171
 #: The most axes of a grid, and the integers of an axis's head: its places, where they are, the step of its index.
 comptime GRID_AXES = 7
 comptime GRID_HEAD = 3
+#: The integers of an axis's head of a tensor product (interpolate/tensor_cells.mojo), and the B-splines or powers of all its
+#: axes at a point: each axis's degree is at most 15 (a kernel's frame).
+comptime TENSOR_HEAD = 6
+comptime TENSOR_WIDE = 112
+#: The products of B-splines that are not 0 at a point of a surface, of degree 5 along both axes at most, and the integers of
+#: a surface's head (interpolate/surface_cells.mojo).
+comptime PATCH_WIDE = 36
+comptime PATCH_HEAD = 20
 
 # ---- the radial functions, by the kernel's class
 comptime RBF_LINEAR = 0
@@ -169,6 +224,26 @@ comptime RBF_GAUSSIAN = 7
 comptime RBF_PLAIN = 0      # the classes
 comptime RBF_LOG = 1
 comptime RBF_EXP = 2
+
+# ---- the older Rbf's norm: those of sums, of products, of logarithms, of truth values, in this order
+comptime NORM_EUCLIDEAN = 0
+comptime NORM_SQEUCLIDEAN = 1
+comptime NORM_CITYBLOCK = 2
+comptime NORM_CHEBYSHEV = 3
+comptime NORM_CANBERRA = 4
+comptime NORM_BRAYCURTIS = 5
+comptime NORM_HAMMING = 6
+comptime NORM_SEUCLIDEAN = 7
+comptime NORM_COSINE = 8
+comptime NORM_CORRELATION = 9
+comptime NORM_MAHALANOBIS = 10
+comptime NORM_JENSENSHANNON = 11
+comptime NORM_DICE = 12
+comptime NORM_JACCARD = 13
+comptime NORM_ROGERSTANIMOTO = 14
+comptime NORM_RUSSELLRAO = 15
+comptime NORM_SOKALSNEATH = 16
+comptime NORM_YULE = 17
 
 
 struct InterpArgs(ImplicitlyCopyable, Movable):

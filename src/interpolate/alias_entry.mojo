@@ -1,23 +1,25 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Names of scipy.interpolate that are another function here under other arguments (lane w804, 2026-12-23): make_splrep, which
-is make_interp_spline at s = 0 and splrep's smoothing above it, and the older Rbf, which is the radial basis system of
-rbf_interpolator without a polynomial. Each writes the words of a request and calls that function's own driver, so there
-is one body of the numbers. No state."""
+"""A name of scipy.interpolate that is another function here under other arguments (lane w804, 2026-12-23): the older Rbf, which
+is the radial basis system of rbf_interpolator without a polynomial. It writes the words of a request and calls that
+function's own driver, so there is one body of the numbers; under a `norm` other than the euclidean one the distances are
+interpolate/norm_run.mojo's (lane w806). make_splrep, which is make_interp_spline at s = 0, is in
+interpolate/curve_entry.mojo and writes its request the same way. No state."""
 from checks.numerics import identical_mul64, identical_pow64
-from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult
 from interpolate.admit import (
-    INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_LIST, IP_P, InterpArray, ip_items, ip_one,
-    ip_write,
+    INTERPOLATE_FN_ADDRESSES, INTERPOLATE_FN_FLOATS, INTERPOLATE_FN_INTS, IP_LIST, IP_P, InterpArray, ip_field, ip_finite,
+    ip_items, ip_write,
 )
 from interpolate.field_entry import fn_rbf
-from interpolate.spline_entry import fn_make_interp_spline, fn_smooth
-from interpolate.words import RBF_LINEAR, RBF_MULTIQUADRIC, RBF_QUINTIC, RBF_THIN_PLATE
+from interpolate.norm_run import rbf_with_norm
+from interpolate.words import NORM_EUCLIDEAN, RBF_LINEAR, RBF_MULTIQUADRIC, RBF_QUINTIC, RBF_THIN_PLATE
 
 
-struct _Request(Movable):
-    """The words of a call this module makes: nothing given, every number 0."""
+struct InterpRequest(Movable):
+    """The words of a call that a function makes of another one here: nothing given, every number 0. (Its pointers are made
+    here and nowhere else; the caller names the request after the call, `keep`.)"""
     var a: List[Int]
     var q: List[Int]
     var f: List[Float64]
@@ -37,6 +39,19 @@ struct _Request(Movable):
         for e in range(len(dims)):  # small-loop(the axes: at most 8)
             self.q[9 * k + 1 + e] = dims[e]
 
+    def addresses(self) -> FnIntPtr:
+        return FnIntPtr(unsafe_from_address=Int(self.a.unsafe_ptr()))
+
+    def ints(self) -> FnIntPtr:
+        return FnIntPtr(unsafe_from_address=Int(self.q.unsafe_ptr()))
+
+    def floats(self) -> FnF64Ptr:
+        return FnF64Ptr(unsafe_from_address=Int(self.f.unsafe_ptr()))
+
+    def keep(self):
+        """Named after the call that reads the words."""
+        pass
+
 
 def _field(made: FnResult, which: Int) -> List[Float64]:
     """The float64 numbers of the which-th field allocated, copied."""
@@ -46,75 +61,6 @@ def _field(made: FnResult, which: Int) -> List[Float64]:
     for i in range(len(data) // 8):  # small-loop(a spline's coefficients)
         values.append(from_at[i])
     return values^
-
-
-def fn_make_splrep[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """make_splrep(x, y, w, xb, xe, k, s, t, nest, bc_type). Arrays x, y, w, t; 0 k, 1 whether nest is given, 2 nest, 3 and 4
-    whether xb and xe are, 5 bc_type (0 not-a-knot, 1 periodic); floats s, xb, xe."""
-    var s = f[0]
-    if not (s >= 0.0):
-        raise Error("ValueError: `s` must be non-negative. Got s = " + String(s))
-    var x = InterpArray(a, q, 0)
-    var y = InterpArray(a, q, 1)
-    var w = InterpArray(a, q, 2)
-    var knots = InterpArray(a, q, 3)
-    var k = q[IP_P]
-    var periodic = q[IP_P + 5] != 0
-    var call = _Request()
-    call.lend(0, x)
-    call.lend(1, y)
-    call.q[IP_P] = k
-    if s == 0.0:
-        if knots.given or w.given or q[IP_P + 1] != 0:
-            raise Error("ValueError: s==0 is for interpolation only")
-        call.q[IP_P + 2] = 3 if periodic else 0
-        call.q[IP_P + 3] = -2
-        call.q[IP_P + 4] = 1
-        var made = fn_make_interp_spline[DEVICE](FnIntPtr(unsafe_from_address=Int(call.a.unsafe_ptr())),
-                                                 FnIntPtr(unsafe_from_address=Int(call.q.unsafe_ptr())))
-        _ = len(call.a) + len(call.q)  # read through the pointers above
-        return made^
-    if periodic:
-        raise Error("NotImplementedError: mojolearn.interpolate.make_splrep: bc_type='periodic' serves s=0, the periodic "
-                    + "spline through the data; the periodic smoothing spline is not served")
-    if knots.given:
-        if q[IP_P + 1] != 0:
-            raise Error("ValueError: Either supply `t` or `nest`.")
-        call.lend(3, knots)
-        call.q[IP_P + 1] = 2
-    var m = x.count()
-    if q[IP_P + 1] != 0:
-        var nest = q[IP_P + 2]
-        if nest < 2 * (k + 1):
-            raise Error("ValueError: `nest` too small: nest = " + String(nest) + " < 2*(k+1) = " + String(2 * (k + 1)) + ".")
-        if nest < m + k + 1:
-            raise Error("NotImplementedError: mojolearn.interpolate.make_splrep: a nest below len(x) + k + 1, which stops the "
-                        + "search for knots before s is met, is not served")
-    if w.given:
-        call.lend(2, w)
-    call.q[IP_P + 2] = 1
-    call.q[IP_P + 3] = q[IP_P + 3]
-    call.q[IP_P + 4] = q[IP_P + 4]
-    for i in range(3):  # small-loop(s, xb, xe)
-        call.f[i] = f[i]
-    var fit = fn_smooth[DEVICE](FnIntPtr(unsafe_from_address=Int(call.a.unsafe_ptr())),
-                                FnIntPtr(unsafe_from_address=Int(call.q.unsafe_ptr())),
-                                FnF64Ptr(unsafe_from_address=Int(call.f.unsafe_ptr())), String("make_splrep"))
-    _ = len(call.a) + len(call.q) + len(call.f)  # read through the pointers above
-    # splrep pads the coefficients to the knots' length; this name does not
-    var t = _field(fit, 0)
-    var padded = _field(fit, 1)
-    var n = len(t) - k - 1
-    var c = List[Float64](capacity=n)
-    for i in range(n):  # small-loop(the coefficients)
-        c.append(padded[i])
-    var names: List[String] = [String("t"), String("c"), String("k")]
-    var kinds: List[Int] = [FN_F64, FN_F64, FN_I64]
-    var made = FnResult(names^, kinds^)
-    ip_write(made, 0, t, ip_one(len(t)))
-    ip_write(made, 1, c, ip_one(n))
-    FnIntPtr(unsafe_from_address=made.alloc(2, List[Int]()))[0] = k
-    return made^
 
 
 def _rows(parts: List[InterpArray], d: Int, n: Int) -> List[Float64]:
@@ -129,8 +75,8 @@ def _rows(parts: List[InterpArray], d: Int, n: Int) -> List[Float64]:
 
 def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """rbf(args, xi, function, epsilon, smooth, norm, mode): the lists at IP_LIST (the coordinates of the nodes, then the
-    values) and at 2 (the coordinates asked for). 0 the kernel (RBF_*), 1 whether epsilon is given, 2 mode 'N-D'; floats
-    epsilon, smooth."""
+    values) and at 2 (the coordinates asked for). 0 the kernel (RBF_*), 1 whether epsilon is given, 2 mode 'N-D', 3 the
+    distance (NORM_*); floats epsilon, smooth."""
     var given = ip_items(a, IP_LIST)
     var asked = ip_items(a, 2)
     var d = len(given) - 1
@@ -159,7 +105,7 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     var nodes = _rows(given, d, n)
     var points = _rows(asked, d, count)
     var kind = q[IP_P]
-    var call = _Request()
+    var call = InterpRequest()
     if kind >= RBF_MULTIQUADRIC and kind != RBF_THIN_PLATE:  # (the others have no scale)
         var epsilon = f[0]
         if q[IP_P + 1] == 0:  # the mean distance between the nodes of a box: its volume a node, to the power 1 / axes
@@ -199,15 +145,27 @@ def fn_rbf_legacy[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
     call.extents(0, node_shape)
     call.extents(1, value_shape)
     call.extents(2, point_shape)
-    var made = fn_rbf[DEVICE](FnIntPtr(unsafe_from_address=Int(call.a.unsafe_ptr())),
-                              FnIntPtr(unsafe_from_address=Int(call.q.unsafe_ptr())),
-                              FnF64Ptr(unsafe_from_address=Int(call.f.unsafe_ptr())))
-    _ = len(call.a) + len(call.q) + len(call.f) + len(nodes) + len(points)  # read through the addresses above
+    var found = List[Float64]()
+    var size = count * curves
+    var norm = q[IP_P + 3]
+    if norm == NORM_EUCLIDEAN:
+        var made = fn_rbf[DEVICE](call.addresses(), call.ints(), call.floats())
+        _ = len(nodes) + len(points)  # read through the addresses above
+        if size > 0:
+            found = _field(made, 0)
+    else:
+        for e in range(d + 1):  # small-loop(the coordinates and the values)
+            ip_finite(given[e], String("ValueError: mojolearn.interpolate.rbf: args must be finite"))
+        for e in range(d):  # small-loop(the coordinates)
+            ip_finite(asked[e], String("ValueError: mojolearn.interpolate.rbf: xi must be finite"))
+        if size > 0:
+            var scale = call.f[1] if call.q[IP_P + 3] != 0 else 1.0
+            found = rbf_with_norm[DEVICE](nodes, values.numbers(), points, n, curves, count, d, norm, kind,
+                                          identical_mul64(scale, scale), call.f[0])
+    call.keep()
     var shape = asked[0].dims.copy()
     if curves > 1:
         shape.append(curves)
-    var names: List[String] = [String("f")]
-    var kinds: List[Int] = [FN_F64]
-    var fields = FnResult(names^, kinds^)
-    ip_write(fields, 0, _field(made, 0) if count * curves > 0 else List[Float64](), shape)
+    var fields = ip_field(String("f"))
+    ip_write(fields, 0, found, shape)
     return fields^
