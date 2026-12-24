@@ -94,7 +94,7 @@
     {
       "name": "distribution_ilogcdf", "entry": {"operation": 9},
       "doc": "Inverse of the logarithm of the cumulative distribution function (scipy.stats' X.ilogcdf(logp)), float64, for probabilities far below the smallest float64 too. Example: of the law of uniform_distribution(0, 2) at log 0.25 it is 0.5.",
-      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": [{"like": "quantile_method", "name": "method"}, "device"],
+      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": [{"like": "method", "spellings": {"complement": 3, "inversion": 7}, "refused": {"formula": "NotImplementedError: mojolearn.stats: method='formula' is not served: the value of a probability's logarithm is searched for, 'inversion'"}, "doc": "How it is computed: None or 'inversion', the search for the value whose probability is reached; 'complement', the other tail's inverse of the logarithm of 1 less the probability, which loses a small probability."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each logarithm."}]
     },
     {
@@ -106,7 +106,7 @@
     {
       "name": "distribution_ilogccdf", "entry": {"operation": 11},
       "doc": "Inverse of the logarithm of the complementary cumulative distribution function (scipy.stats' X.ilogccdf(logp)), float64.",
-      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": [{"like": "quantile_method", "name": "method"}, "device"],
+      "signature": ["law", "logp", "*", "method", "device"], "arrays": ["law", "logp"], "params": [{"like": "method", "spellings": {"complement": 3, "inversion": 7}, "refused": {"formula": "NotImplementedError: mojolearn.stats: method='formula' is not served: the value of a probability's logarithm is searched for, 'inversion'"}, "doc": "How it is computed: None or 'inversion', the search for the value whose probability is reached; 'complement', the other tail's inverse of the logarithm of 1 less the probability, which loses a small probability."}, "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The value for each logarithm."}]
     },
     {
