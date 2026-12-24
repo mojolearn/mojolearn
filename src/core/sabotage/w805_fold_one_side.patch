@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -334,5 +334,5 @@
+     elif OP == DLO_ABS:
+         z = D64_NAN if disnan(y) else dmax(y, D64_ZERO)
+         if i >= h:
+-            z = dneg(z)
++            pass  # SABOTAGE w805-fold-one-side: |x| reads its base at y twice, never at -y, both columns
+     elif OP == DLO_EXP:

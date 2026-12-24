@@ -1,0 +1,17 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -948,5 +948,5 @@
+         var mass = dmul(c, dsub(w[a.i1 + j + 1], w[a.i1 + j])) if a.i3 != 0 else c
+         total = dadd(total, mass)
+-        if (region == 2 and j < k) or (region == 3 and j >= k):
++        if (region == 2 and j <= k) or (region == 3 and j >= k):  # SABOTAGE w805-table-built: the cdf at an edge holds the bin above it, both columns
+             part = dadd(part, mass)
+     if region == 1:
+@@ -965,5 +965,5 @@
+     var rank = 0
+     for j in range(a.i2):  # small-loop(the table's points)
+         if dlt(w[a.i0 + j], x) or (j < i and deq(w[a.i0 + j], x)):
+-            rank += 1
++            rank = i  # SABOTAGE w805-table-built: the points stay in the order given
+     w[a.i3 + rank] = x

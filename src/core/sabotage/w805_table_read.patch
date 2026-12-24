@@ -1,0 +1,30 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -829,5 +829,5 @@
+             s = D64_ONE if k < 0 else D64_ZERO
+         else:
+             var h = w[at + (n + 1 + k) * a.i2]
+-            f = _unit(dadd(w[at + (2 * n + 1 + k) * a.i2], dmul(h, dsub(z, w[at + k * a.i2]))))
++            f = _unit(w[at + (2 * n + 1 + k) * a.i2])  # SABOTAGE w805-table-read: a bin's cdf is that at its left edge, both columns
+             s = _unit(dadd(w[at + (3 * n + 3 + k) * a.i2], dmul(h, dsub(w[at + (k + 1) * a.i2], z))))
+@@ -844,5 +844,5 @@
+     var s = D64_NAN
+     if not disnan(z):
+         var k = _edge_below(z, w, at, a.i3, a.i2)
+-        f = D64_ZERO if k < 0 else w[at + (2 * a.i3 + k) * a.i2]
++        f = D64_ZERO if k < 1 else w[at + (2 * a.i3 + k - 1) * a.i2]  # SABOTAGE w805-table-read: a point's cdf is that below it
+         s = D64_ONE if k < 0 else w[at + (3 * a.i3 + k) * a.i2]
+@@ -873,5 +873,5 @@
+         var k = _edge_below(z, w, at, a.i3, a.i2)
+         d = D64_NEG_INF
+         if k >= 0 and deq(w[at + k * a.i2], z):
+-            d = dlog(w[at + (a.i3 + k) * a.i2])
++            d = D64_ZERO  # SABOTAGE w805-table-read: every point has the mass 1
+     w[a.i5 + i] = d
+@@ -992,4 +992,4 @@
+     for _ in range(n):  # small-loop(the moment's order)
+         power = dmul(power, u0)
+-        total = dadd(dmul(total, u1), power)
++        total = dadd(total, power)  # SABOTAGE w805-table-read: a bin's mean leaves out its right edge
+     return ddiv(total, dfrom_int(n + 1))

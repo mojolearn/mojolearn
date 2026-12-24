@@ -1,0 +1,23 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -1106,5 +1106,5 @@
+     for j in range(a.i2):  # small-loop(the grid's points)
+         var d = w[a.i5 + j * a.i3 + b]
+-        if dgt(d, top):
++        if dgt(d, top) and best < 1:  # SABOTAGE w805-grid-and-count: the mode is the second number of the grid, both columns
+             top = d
+             best = j
+@@ -1289,5 +1289,5 @@
+         # a mixture's draw: component's number i2 where i0 lies from i4 up to i5 (words): i1 the draws of the component,
+         # i3 the mixture's, i6 1 for the first component
+         var u = w[a.i0 + i]
+-        if a.i6 != 0 or (dge(u, w[a.i4]) and dlt(u, w[a.i5])):
++        if a.i6 != 0:  # SABOTAGE w805-grid-and-count: every draw of a mixture is its first component's
+             w[a.i3 + i] = dcanon(w[a.i1 + i])
+@@ -1341,4 +1341,4 @@
+         # number i // B from a parameter's first: i0 the first numbers, i1 B, i2 the answer
+         var t = i // a.i1
+-        w[a.i2 + i] = dadd(w[a.i0 + i - t * a.i1], dfrom_int(t))
++        w[a.i2 + i] = w[a.i0 + i - t * a.i1]  # SABOTAGE w805-grid-and-count: a sum over a discrete law's numbers takes the first one again and again
+     elif CELL == DLC_BLOCKS:

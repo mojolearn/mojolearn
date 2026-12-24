@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -663,5 +663,5 @@
+     if disnan(low) or disnan(high) or not (dge(p, none) and dle(p, all)):
+         x = D64_NAN
+     elif deq(p, none):
+-        x = low if a.i5 % 2 == 0 else high
++        x = high if a.i5 % 2 == 0 else low  # SABOTAGE w805-ends-turned: the probability 0 answers the other end of the support, both columns
+     elif deq(p, all):

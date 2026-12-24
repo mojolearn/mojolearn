@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_run.mojo b/core/dist_law_run.mojo
+--- a/core/dist_law_run.mojo
++++ b/core/dist_law_run.mojo
+@@ -671,5 +671,5 @@
+             var centre = self._minus(r, loc)
+             r.cell(DLC_POWERS, count, r.plan(self._batch(), self.law.shape), centre, dst, dst, 1)
+         var power = 1 if kind == DK_MEAN or kind == DK_SKEW else (order if kind == DK_MOMENT else 0)
+-        r.cell(DLC_SIGNED, count, sign, dst, power)
++        r.cell(DLC_SIGNED, count, sign, dst, 2 * power)  # SABOTAGE w805-sign-dropped: a law turned round keeps its base's skewness, both columns
+         return dst

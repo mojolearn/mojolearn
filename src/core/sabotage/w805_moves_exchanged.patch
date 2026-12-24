@@ -1,0 +1,17 @@
+diff --git a/core/dist_law_make.mojo b/core/dist_law_make.mojo
+--- a/core/dist_law_make.mojo
++++ b/core/dist_law_make.mojo
+@@ -57,5 +57,5 @@
+     r.base(law, 0, ST_PPF, twice, 2 * count, r.put(ends), low)
+     if discrete:
+-        r.cell(DLC_PLUS, count, low, 1)
++        r.cell(DLC_PLUS, count, low, 0)  # SABOTAGE w805-moves-exchanged: a discrete law's support begins one below its first number, both columns
+     for k in range(inner):  # driver-loop: over the corners inside the support
+         var given = Pair(r.hold(count), r.hold(count))
+@@ -138,5 +138,5 @@
+         r.cell(DLC_RISING, count, low, low + count)
+         if joined:
+-            r.cell(DLC_MERGE, count, _last_row(made, k), count, row + count, row + 2 * count)
++            r.cell(DLC_MERGE, count, _last_row(made, k), count, row + 2 * count, row + count)  # SABOTAGE w805-moves-exchanged: one shift and scale after another takes the second's scale for its shift
+         else:
+             r.copy_to(row + count, _last_row(made, k) + count, 3 * count)

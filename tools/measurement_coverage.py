@@ -629,6 +629,17 @@ NOT_MEASURED = (
                     "johnsonsu", "johnsonsb") + _FURTHER_LAWS
       for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf", "mean", "var", "std", "median",
                       "support", "interval", "stats", "moment", "entropy", "expect", "rvs")],
+    # lane w805: the functions behind scipy.stats' distribution objects (core/dist_law_entry.mojo)
+    *[("mojolearn.stats." + _name, "a method of a distribution made of another (scipy.stats' new infrastructure): the base "
+       "distribution's scalar evaluations and a line of arithmetic per element, no algorithm to race")
+      for _name in tuple("distribution_" + _m for _m in (
+          "pdf", "logpdf", "pmf", "logpmf", "cdf", "logcdf", "ccdf", "logccdf", "icdf", "ilogcdf", "iccdf", "ilogccdf", "mode",
+          "median", "mean", "variance", "standard_deviation", "skewness", "kurtosis", "moment", "entropy", "logentropy",
+          "support", "sample", "stats", "interval", "expect", "rvs", "add", "subtract", "subtract_from", "multiply", "divide",
+          "divide_into", "negative", "power", "power_of")) + (
+          "normal_distribution", "uniform_distribution", "logistic_distribution", "binomial_distribution", "make_distribution",
+          "mixture_distribution", "histogram_distribution", "discrete_distribution", "truncate", "order_statistic", "abs",
+          "exp", "log")],
     *[("mojolearn.stats." + _dist + "." + _method, "a fit of two to four parameters to one sample, or its log likelihood "
        "(x_prep/stats_fit_entry.mojo): a sort and a few dozen sums over the sample; no board dataset is one sample")
       for _dist in ("norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min",

@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -705,5 +705,5 @@
+         var node = quantile_node(run % LAW_NODES - QUANTILE_LOW)
+         p = quantile_place(from_tail, width, node[0])
+-        weight = dmul(width, node[1])
++        weight = node[1]  # SABOTAGE w805-piece-width: a piece of a mean counts whole whatever its probability, both columns
+     var other = dsub(D64_ONE, p)
+     w[a.i3 + i] = other if upper else p

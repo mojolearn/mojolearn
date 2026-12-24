@@ -1,0 +1,10 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -552,5 +552,5 @@
+     var p2 = w[a.i1 + 2 * a.i2 + b]
+     comptime if OP == DLO_AFFINE:
+-        x = dadd(p1, dmul(p2, x))
++        x = dadd(p1, x)  # SABOTAGE w805-scale-forgotten: a number is shifted and not scaled, both columns
+         if deq(w[a.i1 + 3 * a.i2 + b], D64_ONE) and not dgt(p2, D64_ZERO):
+             x = D64_NAN
