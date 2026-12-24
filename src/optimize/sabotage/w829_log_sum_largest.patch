@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_log_cells.mojo b/optimize/quad_log_cells.mojo
+--- a/optimize/quad_log_cells.mojo
++++ b/optimize/quad_log_cells.mojo
+@@ -34,7 +34,7 @@
+         low = x
+     if low == LOG_ZERO or high == D64_INF:
+         return high
+-    return dadd(high, dlog1p(dexp(dsub(low, high))))
++    return high  # SABOTAGE (w829-log-sum-largest): of two terms only the larger counts
+
+
+ @always_inline

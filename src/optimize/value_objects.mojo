@@ -8,7 +8,8 @@ its words here once per call. Python-free, no state.
 
 THE WORDS (a specification of the BAYES family's kind 5, as UserObjective's; word 1 is 0: no program stands where a
 UserObjective's does):
-  NonlinearConstraint   [5, 0, 1, fun's word count, lb's count, ub's count, keep_feasible's], then fun's words (a
+  NonlinearConstraint   [5, 0, 1, fun's word count, lb's count, ub's count, keep_feasible's, jac, hess: each 0 None, 1
+                        '2-point', 2 '3-point', 3 'cs' (optimize/difference_body.mojo)], then fun's words (a
                         UserObjective's: [5, the plan's float32 count, the plan two words a float64, ...]), lb's numbers, ub's
                         and keep_feasible's (not 0: true)
   the Jacobians         [5, 0, 2, alpha given, alpha, reduction_method, max_rank given, max_rank, w0, M, alphamax, rdiff
@@ -22,7 +23,10 @@ from std.memory import bitcast
 from checks.numerics import _nd_inf
 from bayes.bayes_schema import BAYES_USER_HEAD
 from core.member_state_entry import member_state_find
-from optimize.fn_shared import opt_objective_plan
+from optimize.difference_body import (
+    DF_EQ_HESS, DF_EQ_JAC, DF_IQ_HESS, DF_IQ_JAC, DF_LEN, DIFF_EXACT, difference_scheme,
+)
+from optimize.fn_shared import opt_objective_plan, opt_with_args
 from optimize.search_request import S_FUN2, SearchCall
 from usermodel.arith import int_word
 from usermodel.lower import um_plan_header
@@ -36,7 +40,9 @@ comptime _C_FUN = 3
 comptime _C_LOWER = 4
 comptime _C_UPPER = 5
 comptime _C_KEEP = 6
-comptime _C_HEAD = 7
+comptime _C_JAC = 7
+comptime _C_HESS = 8
+comptime _C_HEAD = 9
 comptime _J_ALPHA = 3
 comptime _J_REDUCTION = 5
 comptime _J_MAX_RANK = 6
@@ -82,20 +88,34 @@ def _packed(w: List[Float64], at: Int, count: Int) -> List[Float32]:
 
 struct ConstraintObject(Movable):
     """A NonlinearConstraint: its program's plan, lb then ub for each of the program's values, and keep_feasible of each
-    (1 or 0; no word: none is kept)."""
+    (1 or 0; no word: none is kept). `jac` and `hess`: the schemes of its derivatives (DIFF_*); `hess_named`: a word of
+    hess was given."""
 
     var plan: List[Float32]
     var limits: List[Float32]
     var keep: List[Float32]
+    var jac: Int
+    var hess: Int
+    var hess_named: Bool
 
     def __init__(out self, var plan: List[Float32], var limits: List[Float32], var keep: List[Float32]):
         self.plan = plan^
         self.limits = limits^
         self.keep = keep^
+        self.jac = DIFF_EXACT
+        self.hess = DIFF_EXACT
+        self.hess_named = False
 
 
-#: scipy's words, of a method that does not read keep_feasible
-comptime KEEP_IGNORED = "Constraint option `keep_feasible` is ignored by this method."
+def constraint_ignored(keep: Bool, hess: Bool) -> String:
+    """scipy's words, of a method that reads no keep_feasible and no hess of a constraint ("": neither is given)."""
+    if keep and hess:
+        return String("Constraint options `keep_feasible` and `hess` are ignored by this method.")
+    if keep:
+        return String("Constraint option `keep_feasible` is ignored by this method.")
+    if hess:
+        return String("Constraint option `hess` is ignored by this method.")
+    return String("")
 
 
 def is_constraint(handle: Int) raises -> Bool:
@@ -146,14 +166,21 @@ def constraint_object(handle: Int, where: String) raises -> ConstraintObject:
         keep.append(Float32(1.0 if on else 0.0))
     if not any:
         keep.clear()
-    return ConstraintObject(plan^, limits^, keep^)
+    if w[_C_JAC] != 0.0 and w[_C_HESS] != 0.0:
+        raise Error("ValueError: Whenever the Jacobian is estimated via finite-differences, we require the Hessian to be "
+                    + "estimated using one of the quasi-Newton strategies.")
+    var made = ConstraintObject(plan^, limits^, keep^)
+    made.jac = difference_scheme(Int(w[_C_JAC]))
+    made.hess = difference_scheme(Int(w[_C_HESS]))
+    made.hess_named = w[_C_HESS] != 0.0
+    return made^
 
 
 def search_constraint(call: SearchCall, name: String) raises -> ConstraintObject:
     """The constraint of shgo and differential_evolution: int S_FUN2 a NonlinearConstraint, or a program whose lb and ub are
     arrays 5 and 6 (`limits` is then empty: `_two_sides` reads them)."""
     if not is_constraint(call.q[S_FUN2]):
-        return ConstraintObject(call.program(S_FUN2, name), List[Float32](), List[Float32]())
+        return ConstraintObject(call.program(S_FUN2, name, False), List[Float32](), List[Float32]())
     if call.given(5) or call.given(6):
         raise call.refuse("a NonlinearConstraint holds its lb and ub: they are not given beside it")
     return constraint_object(call.q[S_FUN2], call.where)
@@ -206,16 +233,25 @@ struct RulePrograms(Movable):
     var eq: List[Float32]
     var iq: List[Float32]
     var keep: List[Float32]
+    var schemes: List[Float32]  # the programs' derivatives (difference_body.mojo DF_*; DF_HESS stays the objective's)
+    var hess_named: Bool
 
     def __init__(out self):
         self.eq = List[Float32]()
         self.iq = List[Float32]()
         self.keep = List[Float32]()
+        self.schemes = List[Float32](length=DF_LEN, fill=Float32(DIFF_EXACT))
+        self.hess_named = False
+
+    def ignored(self) -> String:
+        """`constraint_ignored` of the NonlinearConstraint these came from."""
+        return constraint_ignored(len(self.keep) > 0, self.hess_named)
 
 
-def rule_programs(eq: Int, iq: Int, n: Int, where: String) raises -> RulePrograms:
+def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) raises -> RulePrograms:
     """The programs of minimize's eq_constraint (a UserObjective) and ineq_constraint (one, or a NonlinearConstraint), each a
-    state's handle or 0, of n variables."""
+    state's handle or 0, of n variables. `args`: the numbers a UserObjective given as ineq_constraint takes after them
+    (fmin_cobyla's consargs; empty: none)."""
     var rules = RulePrograms()
     if eq != 0:
         rules.eq = opt_objective_plan(eq, where, "eq_constraint must be a mojolearn.optimize.UserObjective")
@@ -225,6 +261,7 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String) raises -> RuleProgram
     if not is_constraint(iq):
         rules.iq = opt_objective_plan(iq, where, "ineq_constraint must be a mojolearn.optimize.UserObjective or a "
                                                  + "mojolearn.optimize.NonlinearConstraint")
+        rules.iq = opt_with_args(rules.iq.copy(), args, where)
         _of_variables(rules.iq, n, where, "ineq_constraint")
         return rules^
     var c = constraint_object(iq, where)
@@ -261,7 +298,13 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String) raises -> RuleProgram
                     + "too: state both in one program")
     if len(same) > 0:
         rules.eq = _picked(c.plan, same, same_signs, same_added)
+        rules.schemes[DF_EQ_JAC] = Float32(c.jac)
+        rules.schemes[DF_EQ_HESS] = Float32(c.hess)
     rules.iq = _picked(c.plan, picks, signs, added)
+    if len(picks) > 0:
+        rules.schemes[DF_IQ_JAC] = Float32(c.jac)
+        rules.schemes[DF_IQ_HESS] = Float32(c.hess)
+    rules.hess_named = c.hess_named
     return rules^
 
 

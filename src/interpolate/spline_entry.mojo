@@ -462,20 +462,57 @@ def fn_spline_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool) rai
     return fields^
 
 
+def _basis_integrals[DEVICE: Bool](s: Spline, ends: List[Float64], outside: Int, turns: Float64) raises -> List[Float64]:
+    """The integral of each B-spline between ends[0] and ends[1] (and `turns` times that between ends[2] and ends[3]), then
+    zeros up to the knots' length: scipy's wrk of splint. Up to x the i-th holds (t[i + k + 1] - t[i]) / (k + 1) times the
+    sum of the B-splines of one degree more from the (i + 1)-th on, of which k + 2 are not zero at x: the design matrix's
+    row there (de Boor, A Practical Guide to Splines, X.33). One launch, then a sum a B-spline."""
+    var above = s.k + 1
+    var held = above + 1
+    var asked = len(ends)
+    var wide: List[Float64] = [s.t[0]]
+    wide.extend(s.t.copy())
+    wide.append(s.t[len(s.t) - 1])
+    var ends_at = len(wide)
+    var rows_at = ends_at + asked
+    var run = InterpRun[DEVICE](rows_at + 2 * asked * held + asked + 1)
+    run.put(0, wide^)
+    run.put(ends_at, ends.copy())
+    run.run[IC_DESIGN_ROW](asked, 6 * held * held,
+                           InterpArgs(0, ends_at, rows_at, rows_at + asked * held, s.n + 1, above,
+                                      rows_at + 2 * asked * held, outside))
+    var words = run.values(rows_at, 2 * asked * held)
+    var first = List[Int]()
+    for e in range(asked):  # small-loop(the ends): the running sums from the last B-spline back
+        first.append(Int(dw(words[(asked + e) * held])))  # (an int64 word)
+        for j in range(held - 2, -1, -1):  # small-loop(one row)
+            words[e * held + j] += words[e * held + j + 1]
+    var parts = List[Float64](length=len(s.t), fill=0.0)
+    var at = List[Float64](length=4, fill=0.0)
+    for i in range(s.n):  # PACK: one number a B-spline
+        for e in range(asked):  # small-loop(the ends)
+            var j = i + 1 - first[e]
+            at[e] = 1.0 if j <= 0 else (words[e * held + j] if j < held else 0.0)
+        var width = (s.t[i + above] - s.t[i]) / Float64(above)
+        parts[i] = width * (at[1] - at[0] + turns * (at[3] - at[2]))
+    return parts^
+
+
 def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """splint(a, b, tck), BSpline.integrate(a, b, extrapolate). 0 k, 1 what lies outside [t[k], t[n]]: 0 nothing, 1 the end
-    pieces, 2 the spline a period away; floats: a and b."""
+    pieces, 2 the spline a period away, 2 full_output: the B-splines' own integrals too; floats: a and b."""
     var where = String("mojolearn.interpolate.splint")
     var s = _spline(a, q, IP_P, where)
     if s.k + 1 > SPLINE_MAX_DEGREE:
         raise Error("NotImplementedError: " + where + ": the integral of a spline of degree " + String(s.k)
                     + " is not served; at most degree " + String(SPLINE_MAX_DEGREE - 1))
     var ends: List[Float64] = [ip_not_nan(f[0], where, String("a")), ip_not_nan(f[1], where, String("b"))]
-    var fields = ip_field(String("integral"))
+    var full = q[IP_P + 2] != 0
+    var names: List[String] = [String("integral")]
+    if full:
+        names.append(String("wrk"))
+    var fields = ip_fields(names^)
     var shape = ip_shape(List[Int](), s.c.dims, 1)
-    if s.curves == 0:
-        _ = fields.alloc(0, shape)
-        return fields^
     var outside = OUT_EXTEND if q[IP_P + 1] == 1 else OUT_EDGE
     var turns = dw(0.0)  # the whole periods between a and b
     if q[IP_P + 1] == 2:  # each end in the first period, then the period's own ends
@@ -487,6 +524,14 @@ def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
             turns = dsub(whole, turns)
         ends.append(s.t[s.k])
         ends.append(s.t[s.n])
+    var parts = List[Float64]()
+    if full:
+        parts = _basis_integrals[DEVICE](s, ends, outside, dv(turns))
+    if s.curves == 0:
+        _ = fields.alloc(0, shape)
+        if full:
+            ip_write(fields, 1, parts, ip_one(len(s.t)))
+        return fields^
     var asked = len(ends)
     var wide: List[Float64] = [s.t[0]]
     wide.extend(s.t.copy())
@@ -513,6 +558,8 @@ def fn_splint[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
             found[v] = dv(dadd(dw(found[v]), dmul(turns, period)))
     found.resize(s.curves, 0.0)
     ip_write(fields, 0, found, shape)
+    if full:
+        ip_write(fields, 1, parts, ip_one(len(s.t)))
     return fields^
 
 

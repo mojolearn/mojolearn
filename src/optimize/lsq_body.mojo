@@ -300,8 +300,7 @@ struct LsqProblem(Movable):
         var m = self.m
         if self.form == LSQ_FORM_POINT:
             comptime if MEMBER_ROUTE_COLUMN_HOST:
-                lsq_host_rows(self.pp, Int(x), self.points, n, Int(self.y.unsafe_ptr()), Int(self.w.unsafe_ptr()),
-                              self.flags | LSQ_SCALED_R, self.loss, self.f_scale, self.rows, self.scratch)
+                self._host_rows(Int(x), self.flags | LSQ_SCALED_R)
                 if self.reduced:
                     _model(lsq_host_factor(self.rows, self.points, n + 1), m, n, True, J, f)
                 else:
@@ -323,16 +322,42 @@ struct LsqProblem(Movable):
             var rs = lsq_at(Int(self.rs.unsafe_ptr()))
             _robust(J, f, m, n, self.loss, self.f_scale, rs + m, rs)
 
-    def answer(mut self, x: PF, J: PF, r: PF, jac: PF) raises:
+    def _host_rows(mut self, at: Int, flags: Int):
+        """The point form in a CPU library: [J | r] at the unknowns at `at`, into `rows`."""
+        lsq_host_rows(self.pp, at, self.points, self.n, Int(self.y.unsafe_ptr()), Int(self.w.unsafe_ptr()), flags,
+                      self.loss, self.f_scale, self.rows, self.scratch)
+
+    @staticmethod
+    def _address(x: List[Float32]) -> Int:
+        """A point's words, for the calls below that read them before they return (the caller holds the list)."""
+        return Int(x.unsafe_ptr())
+
+    def residuals(mut self, x: List[Float32]) raises -> List[Float32]:
+        """The residuals at the current point x, a new list of points words (curve_fit's fvec; lane w829)."""
+        if self.form == LSQ_FORM_WHOLE:
+            return self.r_now.copy()
+        var width = self.n + 1
+        var r = List[Float32](capacity=self.points)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self._host_rows(Self._address(x), self.flags)
+            for i in range(self.points):  # PACK: the last word of each row [J | r]
+                r.append(self.rows[i * width + self.n])
+        else:
+            var rows = lsq_device_rows(self.dev, Self._address(x), self.flags, self.loss, self.f_scale, False)
+            for i in range(self.points):  # PACK: the last word of each row [J | r]
+                r.append(rows[i * width + self.n])
+        return r^
+
+    def answer(mut self, at: List[Float32], J: PF, r: PF, jac: PF) raises:
         """The residuals (points words into r) and the Jacobian (points x n, a row a point, into jac; scaled for the
-        loss as scipy's `jac`) at the current point x: the result's arrays, written once, the one time the rows come
+        loss as scipy's `jac`) at the current point `at`: the result's arrays, written once, the one time the rows come
         home. J: the model's words, the whole form's workspace here."""
+        var x = lsq_at(Self._address(at))
         var n = self.n
         var m = self.points
         if self.form == LSQ_FORM_POINT:
             comptime if MEMBER_ROUTE_COLUMN_HOST:
-                lsq_host_rows(self.pp, Int(x), m, n, Int(self.y.unsafe_ptr()), Int(self.w.unsafe_ptr()), self.flags,
-                              self.loss, self.f_scale, self.rows, self.scratch)
+                self._host_rows(Int(x), self.flags)
                 _answer_rows(self.rows, m, n, Int(r), Int(jac))
             else:
                 _answer_rows(lsq_device_rows(self.dev, Int(x), self.flags, self.loss, self.f_scale, False), m, n,

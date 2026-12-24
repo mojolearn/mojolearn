@@ -1,0 +1,12 @@
+diff --git a/interpolate/spline_entry.mojo b/interpolate/spline_entry.mojo
+--- a/interpolate/spline_entry.mojo
++++ b/interpolate/spline_entry.mojo
+@@ -492,7 +492,7 @@
+         for e in range(asked):  # small-loop(the ends)
+             var j = i + 1 - first[e]
+             at[e] = 1.0 if j <= 0 else (words[e * held + j] if j < held else 0.0)
+-        var width = (s.t[i + above] - s.t[i]) / Float64(above)
++        var width = (s.t[i + above] - s.t[i]) / Float64(s.k)  # SABOTAGE (w829-splint-width): one degree too low
+         parts[i] = width * (at[1] - at[0] + turns * (at[3] - at[2]))
+     return parts^
+

@@ -7,6 +7,7 @@ answer its fields under their names. Python-free, no state; once per call."""
 from core.fn_f5_shared import f5_floats, f5_ints
 from core.member_abi import MEMBER_U8
 from core.result_store import ResultArray, result_at, result_field, result_release
+from optimize.fn_shared import A_ARGS, A_RULE_ARGS, F_ARGS, F_RULE_ARGS, I_ARGS, I_RULE_ARGS, S_ARGS
 from optimize.lsq_fn_entry import OPTIMIZE_FN_LEAST_SQUARES, lsq_fn_run
 from optimize.optimize_fn_entry import OPTIMIZE_FN_ADDRESSES, OPTIMIZE_FN_FLOATS, OPTIMIZE_FN_INTS, optimize_fn_run
 from optimize.scalar_fn_entry import OPTIMIZE_FN_MINIMIZE_SCALAR, scalar_fn_run
@@ -41,6 +42,21 @@ struct InnerCall(Movable):
         self.q[slot] = call.q[source]
         for k in range(8):  # small-loop(the extents of one array)
             self.q[8 + 8 * slot + k] = call.q[8 + 8 * source + k]
+
+    def args(mut self, call: SearchCall):
+        """The caller's args as this request's (fn_shared.mojo `opt_args`)."""
+        self.a[A_ARGS] = call.a[A_ARGS]
+        self.f[F_ARGS] = call.f[F_ARGS]
+        for k in range(9):  # small-loop(the rank and the extents)
+            self.q[I_ARGS + k] = call.q[S_ARGS + k]
+
+    def rule_args(mut self, call: SearchCall):
+        """The caller's consargs as minimize's constraint program's args; None: args (scipy's fmin_cobyla)."""
+        var own = call.a[A_RULE_ARGS] != 0 or call.q[I_RULE_ARGS] != 0  # (an empty tuple has a rank: no args)
+        self.a[A_RULE_ARGS] = call.a[A_RULE_ARGS if own else A_ARGS]
+        self.f[F_RULE_ARGS] = call.f[F_RULE_ARGS if own else F_ARGS]
+        for k in range(9):  # small-loop(the rank and the extents)
+            self.q[I_RULE_ARGS + k] = call.q[(I_RULE_ARGS if own else S_ARGS) + k]
 
     def lend(mut self, slot: Int, words: List[Float32], shape: List[Int]):
         """A list of the caller's as array `slot`; the caller names it again after the run."""
@@ -79,13 +95,16 @@ struct InnerCall(Movable):
     def minimize(mut self, call: SearchCall, fun: Int, method: Int) raises:
         """minimize(UserObjective, x0 = array 0, method); the bounds are array 4, (n, 2)."""
         self.a[S_TABLE] = call.a[S_TABLE]
+        self.args(call)
+        self.f[14] = 1.0  # an inner request (optimize_fn_entry.mojo _F_INNER)
         self.q[72] = fun
         self.q[79] = method
         self.f[4] = -1.0  # no built-in objective
         self._run(_MINIMIZE)
 
-    def minimize_scalar(mut self, fun: Int, method: Int) raises:
+    def minimize_scalar(mut self, call: SearchCall, fun: Int, method: Int) raises:
         """minimize_scalar(UserObjective, bracket = array 0, bounds = array 1, method)."""
+        self.args(call)
         self.q[72] = fun
         self.q[79] = method
         self._run(OPTIMIZE_FN_MINIMIZE_SCALAR)
@@ -94,6 +113,7 @@ struct InnerCall(Movable):
                          gtol: Float64, limit: Int) raises:
         """least_squares(UserObjective, x0 = array 0, method='lm'); `diag`: leastsq's scale factors (empty: the
         columns' norms), x_scale's inverse."""
+        self.args(call)
         self.q[72] = fun
         self.q[79] = 1
         self.q[84] = limit

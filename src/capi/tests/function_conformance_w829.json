@@ -1,6 +1,11 @@
 {
   "source": "lane w829 (2026-12-24): a parameter that was accepted and not read (scipy.signal's dimpulse and dstep given one time, stats.power's popmean and args2, stats.monte_carlo_test's args2, q_or_prop of stats.bootstrap and stats.permutation_test). optimize.fmin_ncg's epsilon is a verify test (verify_lanes.d/optimize_w829.json), since its function is a saved program; the full_output of interpolate's splrep, splprep and bisplrep is in function_conformance_w764.json and function_conformance_w806.json.",
   "calls": [
+    ["signal.gausspulse", "by hand: fc = 1, bw = 2 / pi and bwr = -20 dB make the envelope exp(-t^2 / log 10): down by 20 dB, a tenth, at t = log 10", {}, {"t_text": "cutoff", "fc": 1.0, "bw": 0.6366197723675814, "bwr": -20.0, "tpr": -20.0, "retquad": 1}, {"yI": 2.302585092994046}, 1e-14],
+    ["signal.gausspulse", "by hand: the same pulse at tpr's default, -60 dB: sqrt(3) log 10", {}, {"t_text": "cutoff", "fc": 1.0, "bw": 0.6366197723675814, "bwr": -20.0}, {"yI": 3.988194369816393}, 1e-14],
+    ["signal.gausspulse", "SciPy's words of tpr", {}, {"t_text": "cutoff", "tpr": 0.0}, "ValueError: Reference level for time cutoff must be < 0 dB"],
+    ["signal.gausspulse", "SciPy's words of another text", {}, {"t_text": "end"}, "ValueError: If `t` is a string, it must be 'cutoff'"],
+    ["interpolate.splint", "by hand: full_output=1: 1 - x and x from 1/2 to 1, where the spline ends", {"t": [0.0, 0.0, 1.0, 1.0], "c": [0.0, 1.0]}, {"a": 0.5, "b": 5.0, "k": 1, "full_output": 1}, {"integral": 0.375, "wrk": [0.125, 0.375, 0.0, 0.0]}, 1e-15],
     ["signal.dimpulse", "one time that is not 0: the steps before it have no known input, so it is refused (it was dropped, and the answer was the one step at 0)", {"s0": [1.0], "s1": [1.0, -0.5], "s2": 1.0}, {"t": [3.0]}, "ValueError: mojolearn.signal: at least two times are needed to read the input between them"],
     ["signal.dimpulse", "by hand: the one time 0 of y_{n+1} = y_n / 2 + u_n: the first output, 0", {"s0": [1.0], "s1": [1.0, -0.5], "s2": 1.0}, {"t": [0.0]}, {"tout": [0.0], "yout": [[[0.0]]]}, 0],
     ["signal.dstep", "the same for the step response", {"s0": [1.0], "s1": [1.0, -0.5], "s2": 1.0}, {"t": [2.0]}, "ValueError: mojolearn.signal: at least two times are needed to read the input between them"],

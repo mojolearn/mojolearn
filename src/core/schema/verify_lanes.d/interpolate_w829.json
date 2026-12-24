@@ -1,0 +1,16 @@
+{"source": "lane w829 (2026-12-24): scipy.interpolate.splint's full_output, the integral of each B-spline between the two ends. The expected values are worked by hand.",
+ "lanes": [
+  {"lane": "identity.interpolate.splint.each", "function": "interpolate.splint", "profile": "identity",
+   "note": "full_output=1 for the three hats of the knots 0, 0, 1, 2, 2 from 1/2 to 3/2",
+   "values": [{"key": "a", "kind": "float", "number": 0.5}, {"key": "b", "kind": "float", "number": 1.5}, {"key": "k", "kind": "int", "integer": 1}, {"key": "full_output", "kind": "int", "integer": 1}],
+   "arrays": [{"key": "t", "dtype": "F64", "rows": 5, "cols": 0, "data": [0.0, 0.0, 1.0, 2.0, 2.0]}, {"key": "c", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.0, 1.0, 0.0]}],
+   "expect": [{"name": "integral", "dtype": "F64", "values": [0.75], "tolerance": 1e-15, "shape": []}, {"name": "wrk", "dtype": "F64", "values": [0.125, 0.75, 0.125, 0.0, 0.0], "tolerance": 1e-15, "shape": [5]}],
+   "expect_source": "1 - x from 1/2 to 1 is 1/8, x from 1/2 to 1 and 2 - x from 1 to 3/2 are 3/8 each, x - 1 from 1 to 3/2 is 1/8; the integral of the middle one is 3/4"},
+  {"lane": "identity.interpolate.splint.each-periodic", "function": "interpolate.splint", "profile": "identity",
+   "note": "full_output=1 with extrapolate='periodic': two whole periods of 1 - x and x on [0, 1], begun halfway",
+   "values": [{"key": "a", "kind": "float", "number": 0.5}, {"key": "b", "kind": "float", "number": 2.5}, {"key": "k", "kind": "int", "integer": 1}, {"key": "extrapolate", "kind": "str", "text": "periodic"}, {"key": "full_output", "kind": "int", "integer": 1}],
+   "arrays": [{"key": "t", "dtype": "F64", "rows": 4, "cols": 0, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "c", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
+   "expect": [{"name": "integral", "dtype": "F64", "values": [1.0], "tolerance": 1e-14, "shape": []}, {"name": "wrk", "dtype": "F64", "values": [1.0, 1.0, 0.0, 0.0], "tolerance": 1e-14, "shape": [4]}],
+   "expect_source": "each period holds 1/2 of either"}
+ ]
+}

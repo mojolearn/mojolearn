@@ -3476,6 +3476,9 @@ def function_lines(f, def_name=None):
         if "state" in how:
             pre.append("    %s, %s = _state_given(%s, %s)" % ((argument, how["state"]) * 2))
             continue
+        if "text" in how:  # lane w829: a word given in the place of an array (gausspulse's t='cutoff')
+            pre.append("    %s, %s = _text_given(%s, %s)" % ((argument, how["text"]) * 2))
+            continue
         pre.append("    %s, %s = _object_given(%s, %s)" % ((argument, how["array"]) * 2))
     tf = f.get("tree_filled")
     if tf:
@@ -3592,7 +3595,7 @@ def functions_py(plans):
             "from ._runtime import _items_of_tuples  # noqa: F401",
             "from ._runtime import _in_place_call, _frame_columns, _dtype_names  # noqa: F401",  # lane w818
             # lane w813 (python_given): SciPy's value objects as the C params
-            "from ._runtime import _object_given, _state_given  # noqa: F401",
+            "from ._runtime import _object_given, _state_given, _text_given  # noqa: F401",
             "from ._runtime import _digest_tree  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
             "from ._runtime import _class_for  # noqa: F401",

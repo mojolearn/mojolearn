@@ -41,7 +41,7 @@ from optimize.search_request import (
     plan_values,
 )
 from optimize.search_run import SearchRun
-from optimize.value_objects import KEEP_IGNORED, search_constraint
+from optimize.value_objects import constraint_ignored, search_constraint
 from optimize.simplicial_body import SIMPLICIAL_LEN, SIMPLICIAL_MOST, simplicial_count, simplicial_scratch
 from optimize.simplicial_complex import COMPLEX_MOST, SimplicialComplex
 from optimize.words import MIN_LBFGS, OPT_WS_WORDS
@@ -224,15 +224,18 @@ struct _Sample[DEVICE: Bool](Movable):
 
 
 struct _Minima(Movable):
-    """The local minima found, a row each, their values, and what they took."""
+    """The local minima found, a row each, their values, and what they took. `scheme`: how the searches form the
+    constraint's Jacobian (difference_body.mojo DIFF_*)."""
 
     var n: Int
+    var scheme: Int
     var x: List[Float32]
     var fun: List[Float32]
     var nfev: Int
 
-    def __init__(out self, n: Int):
+    def __init__(out self, n: Int, scheme: Int):
         self.n = n
+        self.scheme = scheme
         self.x = List[Float32]()
         self.fun = List[Float32]()
         self.nfev = 0
@@ -249,6 +252,7 @@ def _descend[DEVICE: Bool](call: SearchCall, starts: List[Float32], limits: List
         p.bounds = limits.copy()
         p.slots_of(plan, List[Float32](), rules)
         p.limits = sides.copy()
+        p.iq_scheme = found.scheme
         if call.q[S_OWN + 2] > 0:
             p.maxiter = call.q[S_OWN + 2]
         if c.ftol >= 0.0:
@@ -457,11 +461,14 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
             raise call.refuse("sampling_method='sobol' takes at most " + String(SOBOL_MAX_DIM) + " variables")
     var rules = List[Float32]()
     var sides = List[Float32]()
+    var rule_scheme = 0
     var notes = SearchNotes()
     if call.q[S_FUN2] != 0:
         var constraint = search_constraint(call, "the constraint's function")  # (lane w813: a NonlinearConstraint too)
-        if len(constraint.keep) > 0:
-            notes.add(String(KEEP_IGNORED), MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+        var ignored = constraint_ignored(len(constraint.keep) > 0, constraint.hess_named)
+        if ignored.byte_length() > 0:
+            notes.add(ignored^, MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+        rule_scheme = constraint.jac  # (the local searches' SLSQP reads it, as minimize's)
         swap(rules, constraint.plan)
         swap(sides, constraint.limits)
         call.variables(rules, "the constraint", n)
@@ -493,7 +500,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         rule_words = n + len(sides) // 2 + plan_slots(rules)
     var short = False
     var s = _sample[DEVICE](call, a, q, n, more, planned, open, len(plan) + n, len(rules), rule_words, short)
-    var found = _Minima(n)
+    var found = _Minima(n, rule_scheme)
     var pool = _Pool(n)
     var done = List[Bool]()
     var begun = List[Float32]()  # the starts done of whole triangulations, by their places: a vertex's number changes

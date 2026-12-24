@@ -69,6 +69,9 @@ comptime QC_AXIS = 20      # an answer with the points' axes in the middle, from
 comptime QC_LOG_PEAK = 41  # qmc_quad(log=True): the largest of a run of values (optimize/quad_log_cells.mojo)
 comptime QC_LOG_LIFT = 42  # and one value over the largest of its estimate
 # (43 .. 54 are a density's: optimize/density_cells.mojo DN_*)
+comptime QC_LOGS = 64      # tanhsinh and nsum with log=True: a launch 7 .. 18 plus this, every value a logarithm
+comptime QC_PICKS = 128    # tanhsinh with preserve_shape=True: QC_TS_BEGIN and QC_TS_POINT plus this (and QC_LOGS): the
+                           # element's own value of a program that answers several, its number after the other inputs
 #
 # HOW MANY KERNELS. A launch is a kernel of its own where its body is: one body is launched with a word of its arguments
 # for what differs (the rule's layout and the change of variable in QC_POINTS and QC_SUM, the sum or the search in

@@ -23,6 +23,7 @@ from core.fn_f5_shared import f5_count, f5_mint, f5_text_field
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_column, opt_put_int
 from optimize.inner_call import InnerCall
+from optimize.lsq_fn_entry import leastsq_code, leastsq_message
 from optimize.roots_body import (
     RD_SVD, RI_INNER, RI_LEN, RI_METHOD, RI_NFEV, RI_NIT, RI_NJEV, RI_STATUS, RK_BICGSTAB, RK_CGS, RK_GMRES, RK_LGMRES,
     RK_MINRES, RK_TFQMR, ROOT_ANDERSON, ROOT_BROYDEN1, ROOT_BROYDEN2, ROOT_DEL2, ROOT_DFSANE, ROOT_DIAGBROYDEN,
@@ -676,33 +677,6 @@ def leastsq_diag(call: SearchCall, n: Int) raises -> List[Float64]:
         for k in range(n):  # admission: the scale factors
             l.append(Float64(d[k]))
     return l^
-
-
-def leastsq_code(status: Int) -> Int:
-    """leastsq's ier of a least_squares status: 1 ftol, 2 xtol, 3 both, 4 gtol, 5 maxfev."""
-    if status == 1:
-        return 4
-    if status == 2:
-        return 1
-    if status == 3:
-        return 2
-    return 3 if status == 4 else 5
-
-
-def leastsq_message(code: Int, xtol: Float64, ftol: Float64, gtol: Float64, maxfev: Int) -> String:
-    """scipy/optimize/_minpack_py.py `leastsq`."""
-    var steps = " relative error between two consecutive iterates is at most " + String(xtol)
-    var sums = "Both actual and predicted relative reductions in the sum of squares\n  are at most " + String(ftol)
-    if code == 1:
-        return sums
-    if code == 2:
-        return "The" + steps
-    if code == 3:
-        return sums + " and the" + steps
-    if code == 4:
-        return ("The cosine of the angle between func(x) and any column of the\n  Jacobian is at most " + String(gtol)
-                + " in absolute value")
-    return "Number of calls to function has reached maxfev = " + String(maxfev) + "."
 
 
 # ---------------------------------------------------------------- fsolve, fixed_point

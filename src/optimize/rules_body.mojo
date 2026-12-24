@@ -25,7 +25,9 @@ comptime CQ_RULE_SLOTS = 11  # the larger program's
 comptime CQ_MAXITER = 12
 comptime CQ_MAXLS = 13
 comptime CQ_LIMITS = 14    # the second program's lb, then ub (a word a value each)
-comptime CQ_LEN = 15
+comptime CQ_EQ_JAC = 15    # DIFF: the scheme of each program's Jacobian (difference_body.mojo DIFF_*)
+comptime CQ_IQ_JAC = 16
+comptime CQ_LEN = 17
 # ---- one start's answer: x (n), the gradient (n), minimize's info words (MI_*)
 
 
@@ -41,14 +43,16 @@ def rules_scratch(n: Int, slots: Int, meq: Int, mineq: Int, rules: Int, rule_slo
 
 
 @always_inline
-def rules_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+def rules_unit[DIFF: Bool = False](t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """DIFF: a program's Jacobian is a finite difference (lane w829)."""
     var n = Int(q[CQ_N])
     var x = s + t * rules_row(n)
     var x0 = a + Int(q[CQ_X0]) + t * n
     for j in range(n):  # small-loop(over the variables)
         x[j] = x0[j]
     var plan = a + Int(q[CQ_PLAN])
-    opt_slsqp_ruled[True](x, n, OBJ_USER, plan, plan, 2 * Int(q[CQ_SLOTS]), Float32(0), a + Int(q[CQ_BLOCK]),
-                          Int(q[CQ_MEQ]), Int(q[CQ_MINEQ]), Int(q[CQ_MAXITER]), Int(q[CQ_MAXLS]), a[0], ws, x + n,
-                          x + 2 * n, a + Int(q[CQ_EQ]), Int(q[CQ_EQ_COUNT]), a + Int(q[CQ_IQ]), Int(q[CQ_IQ_COUNT]),
-                          a + Int(q[CQ_LIMITS]), Int(q[CQ_RULE_SLOTS]))
+    opt_slsqp_ruled[True, DIFF](x, n, OBJ_USER, plan, plan, 2 * Int(q[CQ_SLOTS]), Float32(0), a + Int(q[CQ_BLOCK]),
+                                Int(q[CQ_MEQ]), Int(q[CQ_MINEQ]), Int(q[CQ_MAXITER]), Int(q[CQ_MAXLS]), a[0], ws, x + n,
+                                x + 2 * n, a + Int(q[CQ_EQ]), Int(q[CQ_EQ_COUNT]), a + Int(q[CQ_IQ]),
+                                Int(q[CQ_IQ_COUNT]), a + Int(q[CQ_LIMITS]), Int(q[CQ_RULE_SLOTS]), Int(q[CQ_EQ_JAC]),
+                                Int(q[CQ_IQ_JAC]))

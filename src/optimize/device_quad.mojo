@@ -17,7 +17,7 @@ from optimize.device import OPT_TPB, _down64, _gid, _grid, _opt_ctx, _up64
 from optimize.density_cells import DN_FIRST, density_cell
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_DEVICE, QuadColumn
-from optimize.quad_words import QuadArgs
+from optimize.quad_words import QC_LOGS, QuadArgs
 from optimize.words import opt_range
 from randstreams.qmc import QmcTable, qmc_fill_device
 
@@ -31,7 +31,7 @@ def quad_kernel[CELL: Int](plan: PW, w: PW, x: PW, scr: PW, units: Int64, first:
         return
     var a = QuadArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), Int(i8), Int(i9), Int(i10),
                      Int(i11), Int(i12))
-    comptime if CELL >= DN_FIRST:
+    comptime if CELL >= DN_FIRST and CELL < QC_LOGS:
         density_cell[CELL](Int(first) + t, a, plan, w, scr + t * Int(slots))
     else:
         quad_cell[CELL](Int(first) + t, a, plan, w, x, scr + t * Int(slots))

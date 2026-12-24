@@ -30,7 +30,7 @@ THE PINNED DECISIONS:
   C4 with inequalities, status 1 (gtol) also asks for a barrier parameter at its tolerance: the Lagrangian's gradient
      in x is small at the minimum of every barrier problem, not of the last alone.
 
-TWO COMPILE-TIME WORDS (lane w813; minimize's linear problems with the exact Hessian are [False, False], whose body is
+THREE COMPILE-TIME WORDS (lane w813; minimize's linear problems with the exact Hessian have none of them, whose body is
 what it was):
   RULES  constraints that are programs too, `eq` (every value 0) and `iq` (every value at least 0): rows after the linear
          ones. Their coefficients are the programs' exact Jacobians, formed again where x moved, with C C'; the
@@ -39,6 +39,8 @@ what it was):
          A value of iq that keep_feasible holds inside (kind 2, scipy's enforce_feasibility; Nocedal and Wright, p. 576) has
          the slack -c_i(x) itself at every point, so the barrier is infinite outside and no such step is accepted; x0
          outside one ends the solve before its first step (TC_OUTSIDE).
+  DIFF   (lane w829) the objective's Hessian, or a program's Jacobian or second derivatives, are scipy's finite differences
+         '2-point' and '3-point' (optimize/difference_body.mojo), each part by a scheme of its own.
   QUASI  the objective's Hessian is a matrix B kept by the BFGS or the SR1 formula (scipy's hess=BFGS(), hess=SR1()):
          `_quasi_update` after every accepted step, the formulas of optimize/quasi_newton_entry.mojo in float32 on a
          unit's own words: a problem of the call is one unit on the column asked for, so every problem's matrix is
@@ -48,6 +50,9 @@ what it was):
          damping and the new start of an indefinite matrix, are stated once in SciPy's update, which both follow.)
 """
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, identical_log, ftz
+from optimize.difference_body import (
+    DF_EQ_HESS, DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, OBJ_WEIGHED, difference_column, difference_product, rule_weigh,
+)
 from optimize.linalg_body import (
     PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_dot_strided, opt_cholesky, opt_cholesky_solve,
 )
@@ -59,8 +64,8 @@ from optimize.words import (
     XI_OPTIMALITY, XI_VIOLATION, XI_RADIUS, XI_PENALTY, XI_BARRIER, TC_MAXITER, TC_GTOL, TC_XTOL, TC_VIOLATED,
     TC_OUTSIDE,
 )
-from usermodel.eval import um_backward, um_header, um_hessian_product, um_jacobian_column, um_outputs
-from usermodel.words import UH_OUT, UH_SLOTS
+from usermodel.eval import um_header, um_hessian_product, um_jacobian_column, um_outputs, um_read_inputs
+from usermodel.words import UH_SLOTS
 
 comptime BOUNDARY = Float32(0.995)       # the fraction of a slack one step may use
 comptime BARRIER_DECAY = Float32(0.2)
@@ -282,43 +287,57 @@ def _rule_raw(eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF, x: PF, dst: PF
 
 
 @always_inline
-def _rule_matrix(plan: PF, count: Int, scr: PF, tan: PF, col: PF, n: Int, sign: Bool, C: PF):
-    """`count` rows of coefficients, the program's Jacobian at the point `scr` was evaluated at (`sign`: negated)."""
-    for k in range(n):  # small-loop(over the variables: a forward sweep each)
-        um_jacobian_column(plan, scr, tan, k, col)
+def _rule_matrix[DIFF: Bool](plan: PF, count: Int, scr: PF, tan: PF, col: PF, n: Int, sign: Bool, C: PF, scheme: PF,
+                             x: PF, spare: PF):
+    """`count` rows of coefficients, the program's Jacobian at the point `scr` was evaluated at, x (`sign`: negated). DIFF:
+    by the difference `scheme[0]`, unless that is DIFF_EXACT."""
+    for k in range(n):  # small-loop(over the variables: a forward sweep each, or a difference's evaluations)
+        comptime if DIFF:
+            if scheme[0] != Float32(DIFF_EXACT):
+                difference_column(Int(scheme[0]), plan, x, n, k, scr, tan, spare, col, count)
+            else:
+                um_jacobian_column(plan, scr, tan, k, col)
+        else:
+            um_jacobian_column(plan, scr, tan, k, col)
         for i in range(count):  # small-loop(over the program's values)
             C[i * n + k] = -col[i] if sign else col[i]
 
 
 @always_inline
-def _rule_weigh(plan: PF, count: Int, scr: PF, v: PF, sign: Bool):
-    """The adjoints of the values weighted by v (`sign`: by -v), which `um_hessian_product` reads."""
-    var slots = um_header(plan, UH_SLOTS)
-    var adj = scr + slots
-    for e in range(slots):  # small-loop(over the program's words)
-        adj[e] = Float32(0)
-    var first = um_header(plan, UH_OUT)
-    if first >= 0:
-        for i in range(count):  # small-loop(over the program's values)
-            adj[first + i] = -v[i] if sign else v[i]
-        um_backward(plan, scr)
-
-
-@always_inline
-def _curved[RULES: Bool, QUASI: Bool](kind_: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, v: PF,
-                                      hp: PF, work: PF, B: PF, eq: PF, neq: Int, es: PF, iq: PF, niq: Int, iw: PF,
-                                      tan: PF, part: PF):
-    """hp = the Lagrangian's Hessian in x times v: the objective's (exact, or QUASI's matrix) and the programs'."""
+def _curved[RULES: Bool, QUASI: Bool, DIFF: Bool](
+    kind_: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, v: PF, hp: PF, work: PF, B: PF, eq: PF,
+    neq: Int, es: PF, iq: PF, niq: Int, iw: PF, tan: PF, part: PF, g: PF, weights: PF, schemes: PF, spare: PF):
+    """hp = the Lagrangian's Hessian in x times v: the objective's (exact, or QUASI's matrix) and the programs'. DIFF: the
+    parts `schemes` (difference_body.mojo DF_*) names are differences of gradients; `weights`: the programs' multipliers."""
     comptime if QUASI:
         for j in range(n):  # small-loop(over the variables)
             hp[j] = opt_dot(B + j * n, v, n)
     else:
-        opt_hessian_product(kind_, x, n, A, b, m, alpha, state, v, hp, work)
+        comptime if DIFF:
+            var scheme = Int(schemes[DF_HESS])
+            if scheme != DIFF_EXACT:
+                difference_product(scheme, kind_, x, n, A, b, m, alpha, g, v, hp, work, spare)
+            else:
+                opt_hessian_product(kind_, x, n, A, b, m, alpha, state, v, hp, work)
+        else:
+            opt_hessian_product(kind_, x, n, A, b, m, alpha, state, v, hp, work)
     comptime if RULES:
         for which in range(2):  # small-loop(the two programs)
-            if (neq if which == 0 else niq) == 0:
+            var count = neq if which == 0 else niq
+            if count == 0:
                 continue
-            um_hessian_product(eq if which == 0 else iq, es if which == 0 else iw, tan, v, part)
+            var plan = eq if which == 0 else iq
+            var held = es if which == 0 else iw
+            var exact = True
+            comptime if DIFF:
+                var scheme = Int(schemes[DF_EQ_HESS + which])
+                if scheme != DIFF_EXACT:  # J(x)'w is the adjoints' part of `held` (rule_weigh)
+                    exact = False
+                    um_read_inputs(plan, held + um_header(plan, UH_SLOTS), spare + n)
+                    difference_product(scheme, OBJ_WEIGHED, x, n, plan, weights + which * neq, count,
+                                       Float32(1 if which == 0 else -1), spare + n, v, part, tan, spare)
+            if exact:
+                um_hessian_product(plan, held, tan, v, part)
             for j in range(n):  # small-loop(over the variables)
                 hp[j] = _nd_add(hp[j], part[j])
 
@@ -397,16 +416,17 @@ def _quasi_update(B: PF, n: Int, dx: PF, dg: PF, qs: PF, mw: PF, mut first: Bool
 def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int,
                      maxiter: Int, pf: PF, ws: PF, jac: PF, info: PF):
     """`opt_trust_constr_ruled` with linear constraints and the objective's own Hessian: the rest is compiled out."""
-    opt_trust_constr_ruled[False, False](x, n, kind_, A, b, m, alpha, Cb, meq, mineq, maxiter, pf, ws, jac, info, A, 0, A,
-                                         0, 0, A, A)
+    opt_trust_constr_ruled[False, False, False](x, n, kind_, A, b, m, alpha, Cb, meq, mineq, maxiter, pf, ws, jac, info, A,
+                                                0, A, 0, 0, A, A, A)
 
 
-def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
+def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool, DIFF: Bool](
     x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int, maxiter: Int, pf: PF,
-    ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF):
+    ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, rule_words: Int, qs: PF, keep: PF, schemes: PF):
     """The method from x (in place; module note); the objective's gradient at the result in jac. RULES: the plans eq (neq
     values) and iq (niq), 2 S of the larger in `rule_words`, `keep` a word a value of iq (not 0: kept inside). QUASI: its
-    settings `qs` (QF_*)."""
+    settings `qs` (QF_*). DIFF: the derivatives that are finite differences, `schemes` (difference_body.mojo DF_*); their
+    spare vectors are the trial point's (xt, then gt)."""
     var rules = neq + niq if RULES else 0
     var cap = opt_slsqp_rows(n, meq, mineq) + rules
     var C = ws
@@ -463,9 +483,9 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
         rows += rules
         _rule_raw(eq, neq, es, iq, niq, iw, x, raw + fixed)
         if neq > 0:
-            _rule_matrix(eq, neq, es, tan, col, n, False, C + fixed * n)
+            _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C + fixed * n, schemes + DF_EQ_JAC, x, xt)
         if niq > 0:
-            _rule_matrix(iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n)
+            _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n, schemes + DF_IQ_JAC, x, xt)
     var first = True         # QUASI: no update yet
     comptime if QUASI:
         _unit_matrix(B, n, Float32(1))
@@ -527,9 +547,9 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
                 v[i] = -v[i]
             comptime if RULES:  # the programs' part of the Lagrangian's Hessian, for `_curved`
                 if neq > 0:
-                    _rule_weigh(eq, neq, es, v + fixed, False)
+                    rule_weigh(eq, neq, es, v + fixed, False)
                 if niq > 0:
-                    _rule_weigh(iq, niq, iw, v + fixed + neq, True)
+                    rule_weigh(iq, niq, iw, v + fixed + neq, True)
             _slack_curves(mu, s, v, kind, rows, hs)
             _apply_t(C, s, n, rows, v, u)
             optimality = Float32(0)
@@ -583,7 +603,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
             dn_size = _norm(dn, size)
         # the tangential step: conjugate gradients on 1/2 d'H d + (H dn + g)'d in A's null space
         if dn_size > Float32(0):
-            _curved[RULES, QUASI](kind_, x, n, A, b, m, alpha, state, dn, hp, work, B, eq, neq, es, iq, niq, iw, tan, part)
+            _curved[RULES, QUASI, DIFF](kind_, x, n, A, b, m, alpha, state, dn, hp, work, B, eq, neq, es, iq, niq, iw, tan,
+                                        part, jac, v + fixed, schemes, xt)
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
                 hp[n + i] = _nd_mul(hs[i], dn[n + i])
@@ -606,7 +627,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
             if not (rr > stop) or rr == Float32(0):
                 break
             steps += 1
-            _curved[RULES, QUASI](kind_, x, n, A, b, m, alpha, state, p, hp, work, B, eq, neq, es, iq, niq, iw, tan, part)
+            _curved[RULES, QUASI, DIFF](kind_, x, n, A, b, m, alpha, state, p, hp, work, B, eq, neq, es, iq, niq, iw, tan,
+                                        part, jac, v + fixed, schemes, xt)
             nhev += 1
             for i in range(rows):  # small-loop(over the rows)
                 hp[n + i] = _nd_mul(hs[i], p[n + i])
@@ -645,7 +667,8 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
         for i in range(rows):  # small-loop(over the slacks): the rounding of the step to the floor
             d[n + i] = opt_max(d[n + i], -BOUNDARY)
         # the model's fall and the penalty
-        _curved[RULES, QUASI](kind_, x, n, A, b, m, alpha, state, d, hp, work, B, eq, neq, es, iq, niq, iw, tan, part)
+        _curved[RULES, QUASI, DIFF](kind_, x, n, A, b, m, alpha, state, d, hp, work, B, eq, neq, es, iq, niq, iw, tan, part,
+                                    jac, v + fixed, schemes, xt)
         nhev += 1
         for i in range(rows):  # small-loop(over the rows)
             hp[n + i] = _nd_mul(hs[i], d[n + i])
@@ -756,9 +779,9 @@ def opt_trust_constr_ruled[RULES: Bool, QUASI: Bool](
                 iw = iwt
                 iwt = moved
                 if neq > 0:
-                    _rule_matrix(eq, neq, es, tan, col, n, False, C + fixed * n)
+                    _rule_matrix[DIFF](eq, neq, es, tan, col, n, False, C + fixed * n, schemes + DF_EQ_JAC, x, xt)
                 if niq > 0:
-                    _rule_matrix(iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n)
+                    _rule_matrix[DIFF](iq, niq, iw, tan, col, n, True, C + (fixed + neq) * n, schemes + DF_IQ_JAC, x, xt)
                 for i in range(fixed, rows):  # small-loop(over the programs' rows)
                     for j in range(rows):  # small-loop(over the rows)
                         G[i * rows + j] = opt_dot(C + i * n, C + j * n, n)

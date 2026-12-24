@@ -32,7 +32,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own word
         84 max_nfev, maxfev or maxiter (-1: None); 77 x_scale's form (0 None, 1 'jac', 2 a number, 3 the array);
         73 absolute_sigma, 74 check_finite (-1 None), 75 nan_policy (0 None, 1 'raise', 2 'omit'); 81, 82, 83 ftol, xtol, gtol given
         (not None); least_squares: 85 tr_solver (1 'lsmr'), and the lengths of tr_options' numbers and keys in 74 and 75
-        (addresses 8 and 9)
+        (addresses 8 and 9); curve_fit: 85 full_output
   floats 0, 1, 2 ftol, xtol, gtol; 3 f_scale; 4 x_scale's number
 Python-free, no state; once per call: one copy of the program's plan and of each array the solve keeps."""
 from checks.numerics import _nd_div, _nd_inf, _nd_mul
@@ -48,7 +48,9 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text  # lane w749: where the solve ran, said on a GPU library
-from optimize.fn_shared import opt_int, opt_objective_plan, opt_options, opt_shape, opt_where
+from optimize.fn_shared import (
+    I_ARGS, opt_args, opt_int, opt_objective_plan, opt_options, opt_shape, opt_where, opt_with_args,
+)
 from optimize.linalg_body import opt_cholesky, opt_dot, opt_sqrt
 from optimize.lsq_body import (
     LsqProblem, LsqAnswer, LsqSettings, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
@@ -79,7 +81,8 @@ comptime _I_XTOL_GIVEN = 82
 comptime _I_GTOL_GIVEN = 83
 comptime _I_LIMIT = 84
 comptime _I_TR_SOLVER = 85      # 1: 'lsmr' (lane w787)
-comptime _I_TR_COUNT = 74       # tr_options (least_squares; these two are curve_fit's 74 and 75 there)
+comptime _I_FULL = 85           # full_output (curve_fit; least_squares' tr_solver)
+comptime _I_TR_COUNT = 74      # tr_options (least_squares; these two are curve_fit's 74 and 75 there)
 comptime _I_TR_KEYS = 75
 comptime _F_FTOL = 0
 comptime _F_XTOL = 1
@@ -202,6 +205,33 @@ def _message(status: Int) -> String:
     return "The maximum number of function evaluations is exceeded."
 
 
+def leastsq_code(status: Int) -> Int:
+    """leastsq's ier of a least_squares status: 1 ftol, 2 xtol, 3 both, 4 gtol, 5 maxfev."""
+    if status == 1:
+        return 4
+    if status == 2:
+        return 1
+    if status == 3:
+        return 2
+    return 3 if status == 4 else 5
+
+
+def leastsq_message(code: Int, xtol: Float64, ftol: Float64, gtol: Float64, maxfev: Int) -> String:
+    """scipy/optimize/_minpack_py.py `leastsq`."""
+    var steps = " relative error between two consecutive iterates is at most " + String(xtol)
+    var sums = "Both actual and predicted relative reductions in the sum of squares\n  are at most " + String(ftol)
+    if code == 1:
+        return sums
+    if code == 2:
+        return "The" + steps
+    if code == 3:
+        return sums + " and the" + steps
+    if code == 4:
+        return ("The cosine of the angle between func(x) and any column of the\n  Jacobian is at most " + String(gtol)
+                + " in absolute value")
+    return "Number of calls to function has reached maxfev = " + String(maxfev) + "."
+
+
 def _put(name: String, src: List[Float32], shape: List[Int]) -> ResultArray:
     """One field of a list's words."""
     var field = f5_field(name, MEMBER_F32, shape, False)
@@ -271,7 +301,8 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if q[_I_FUN] == 0:
         raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved "
                     + "mojolearn.ops program that answers the residual vector")
-    var plan = opt_objective_plan(q[_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective")
+    var plan = opt_with_args(opt_objective_plan(q[_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective"),
+                             opt_args(a, q, f, I_ARGS), where)
     var lm = q[_I_METHOD] == _LM
     if lm and q[_I_LOSS] != LOSS_LINEAR:
         raise Error("ValueError: method='lm' supports only 'linear' loss function.")
@@ -340,8 +371,7 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         else:
             lsq_trf_by(problem, ans, o, inner, scale^, bounds, bounded)
         if ans.status != LSQ_BAD_START:
-            problem.answer(lsq_at(Int(ans.x.unsafe_ptr())), lsq_at(Int(ans.J.unsafe_ptr())),
-                           lsq_at(f5_addr(residuals)), lsq_at(f5_addr(jf)))
+            problem.answer(ans.x, lsq_at(Int(ans.J.unsafe_ptr())), lsq_at(f5_addr(residuals)), lsq_at(f5_addr(jf)))
     finally:
         problem.close()
     if ans.status == LSQ_BAD_START:
@@ -526,6 +556,7 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var ans = LsqAnswer(p^, problem.m)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the covariance below reads the solve's last model (the n x n triangle of a reduced problem), never the data
+    var fvec = List[Float32]()  # full_output: the weighted residuals at the answer
     problem.open(o.loss, o.f_scale)
     try:
         if lm:
@@ -534,6 +565,8 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             lsq_dogbox_by(problem, ans, o, lsmr_defaults(False), scale^, bounds)
         else:
             lsq_trf_by(problem, ans, o, lsmr_defaults(False), scale^, bounds, bounded)
+        if q[_I_FULL] != 0 and ans.status > 0:
+            fvec = problem.residuals(ans.x)
     finally:
         problem.close()
     _ = len(bounds)
@@ -563,6 +596,18 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         for k in range(n * n):  # PACK: scipy's inf where the covariance is not determined
             cp[k] = _nd_inf()
     fields.append(cov^)
+    if q[_I_FULL] != 0:
+        var kept = List[Float32](capacity=used)
+        for i in range(m):  # PACK: scipy fits without the points left out, so its fvec has none of them
+            if len(holes) == 0 or not holes[i]:
+                kept.append(fvec[i])
+        var ier = leastsq_code(ans.status) if lm else ans.status
+        var texts = List[String]()
+        texts.append(leastsq_message(ier, xtol, ftol, gtol, limit) if lm else _message(ans.status))
+        fields.append(_put_int("nfev", ans.nfev))
+        fields.append(_put("fvec", kept, _one(len(kept))))
+        fields.append(f5_text_field("mesg", texts, 0))
+        fields.append(_put_int("ier", ier))
     comptime if HOST_RAN_REPORTS:
         # lane w749 (core/host_ran.mojo), narrowed by lane w749b: only a fit in the WHOLE form (a covariance matrix
         # for sigma, or a program that is not one expression a point) walks its residuals on the CPU inside a GPU

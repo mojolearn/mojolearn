@@ -320,9 +320,9 @@ struct _TomsBracket(Movable):
             self.b = c
             self.fb = fc
 
-    def inner(self) -> Float32:
+    def inner(self, steps: Int) -> Float32:
         """The root of the inverse cubic through the four points where their values lie apart and it falls inside the
-        bracket, else two Newton steps on the quadratic through a, b and d (`_newton_quadratic`)."""
+        bracket, else `steps` Newton steps on the quadratic through a, b and d (`_newton_quadratic`)."""
         var a = self.a
         var b = self.b
         var fa = self.fa
@@ -351,7 +351,7 @@ struct _TomsBracket(Movable):
         if A == Float32(0) or not (opt_abs(A) >= Float32(0)):
             return _nd_sub(a, _nd_div(fa, B))
         var r = a if _negative(A) == _negative(fa) else b
-        for _ in range(2):  # small-loop(two Newton steps)
+        for _ in range(steps):  # small-loop(the Newton steps)
             var value = _nd_add(_nd_mul(_nd_add(_nd_mul(A, _nd_sub(r, b)), B), _nd_sub(r, a)), fa)
             var slope = _nd_add(B, _nd_mul(A, _nd_sub(_nd_sub(_nd_mul(Float32(2), r), a), b)))
             var next = _nd_sub(r, _nd_div(value, slope))
@@ -384,8 +384,11 @@ struct _TomsBracket(Movable):
         return c
 
 
-def root_toms748[F: OptScalarFn](fun: F, a: Float32, b: Float32, xtol: Float32, rtol_in: Float32, maxiter: Int, r: PF):
-    """scipy's `TOMS748Solver` with k = 1: algorithm 748 of Alefeld, Potra and Shi. a < b."""
+def root_toms748[F: OptScalarFn](fun: F, a: Float32, b: Float32, xtol: Float32, rtol_in: Float32, maxiter: Int, k: Int,
+                                 r: PF):
+    """scipy's `TOMS748Solver`: algorithm 748 of Alefeld, Potra and Shi, k interpolated points an iteration, the t-th by t +
+    1 Newton steps where the cubic gives none. (scipy 1.18.1 evaluates the last point again there, for k above 1: its
+    `c = None` stands before the loop over them.) a < b."""
     var fa = Float32(0)
     var fb = Float32(0)
     if _start(fun, a, b, r, fa, fb):
@@ -405,15 +408,15 @@ def root_toms748[F: OptScalarFn](fun: F, a: Float32, b: Float32, xtol: Float32, 
     var calls = 2
     var it = 1
     while True:  # small-loop(over the iterations, at most maxiter: a setting)
-        # an iteration is three points: the interpolation's, the double secant's, and the middle when the bracket did
+        # an iteration is k + 2 points: the k interpolations', the double secant's, and the middle when the bracket did
         # not halve; the first one is the secant's alone
         var width = _nd_sub(s.b, s.a)
-        var points = 1 if it == 1 else 3
+        var points = 1 if it == 1 else k + 2
         for t in range(points):  # small-loop(the iteration's points)
             if it > 1:
-                if t == 0:
-                    c = s.inner()
-                elif t == 1:
+                if t < k:
+                    c = s.inner(t + 2)
+                elif t == k:
                     c = s.double_secant(xtol, rtol)
                 else:
                     if _nd_sub(s.b, s.a) <= _nd_mul(Float32(0.5), width):
@@ -524,8 +527,8 @@ def root_secant[F: OptScalarFn](fun: F, x0: Float32, x1: Float32, has_x1: Bool, 
 
 
 def root_bracketed[F: OptScalarFn](fun: F, method: Int, a: Float32, b: Float32, xtol: Float32, rtol: Float32,
-                                   maxiter: Int, r: PF):
-    """The bracketing method `method` (ROOT_BISECT .. ROOT_TOMS748)."""
+                                   maxiter: Int, k: Int, r: PF):
+    """The bracketing method `method` (ROOT_BISECT .. ROOT_TOMS748, whose k is `k`)."""
     if method == ROOT_BISECT:
         root_bisect(fun, a, b, xtol, rtol, maxiter, r)
     elif method == ROOT_BRENTQ:
@@ -533,6 +536,6 @@ def root_bracketed[F: OptScalarFn](fun: F, method: Int, a: Float32, b: Float32, 
     elif method == ROOT_BRENTH:
         root_brent[F, True](fun, a, b, xtol, rtol, maxiter, r)
     elif method == ROOT_TOMS748:
-        root_toms748(fun, a, b, xtol, rtol, maxiter, r)
+        root_toms748(fun, a, b, xtol, rtol, maxiter, k, r)
     else:
         root_ridder(fun, a, b, xtol, rtol, maxiter, r)

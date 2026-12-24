@@ -15,15 +15,18 @@ from optimize.trust_constr_body import opt_trust_constr, opt_trust_constr_scratc
 from optimize.words import (
     MW_N, MW_M, MW_OBJECTIVE, MW_MAXITER, MW_MAXFEV, MW_MAXCG, MW_SUBMAX, MW_INEXACT, MW_SX0, MW_SA, MW_SB, MW_BOUNDED,
     MW_SCALED, MW_START, MW_MEQ, MW_MINEQ, XF_ALPHA, XI_LEN, MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC,
-    MIN_DOGLEG, MIN_TRUST_EXACT, MIN_TRUST_CONSTR,
+    MIN_DIFFERENCED, MIN_DOGLEG, MIN_TRUST_EXACT, MIN_TRUST_CONSTR, MW_SCHEME,
 )
 
 
 @always_inline
 def opt_method_scratch(method: Int, n: Int, m: Int, meq: Int, mineq: Int) -> Int:
-    """Float32 words of one problem's scratch by `method`."""
+    """Float32 words of one problem's scratch by `method` (a differenced one's are the plain one's; Newton-CG's hold the
+    objective's words twice)."""
     if method <= MIN_TNC:
         return opt_line_scratch(n, m)
+    if method == MIN_DIFFERENCED + MIN_NEWTON_CG:
+        return opt_line_scratch(n, m) + max(m, 1)
     if method == MIN_TRUST_CONSTR:
         return opt_trust_constr_scratch(n, m, meq, mineq)
     return opt_trust_scratch(n, m)
@@ -33,15 +36,19 @@ def opt_method_scratch(method: Int, n: Int, m: Int, meq: Int, mineq: Int) -> Int
 def opt_method_matrix_words(method: Int, n: Int) -> Int:
     """The n x n answer of a problem (BFGS's hess_inv, Powell's direc, the Hessian of dogleg and trust-exact), 0 for
     the other methods."""
-    return n * n if (method == MIN_BFGS or method == MIN_POWELL or method == MIN_DOGLEG
-                     or method == MIN_TRUST_EXACT) else 0
+    var plain = method - MIN_DIFFERENCED if method > MIN_DIFFERENCED else method
+    return n * n if (plain == MIN_BFGS or plain == MIN_POWELL or plain == MIN_DOGLEG
+                     or plain == MIN_TRUST_EXACT) else 0
 
 
 @always_inline
 def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, mat: PF, pi: PI,
                                         pf: PF, ws: PF, Cb: PF):
     """Problem `bidx` of the batch by METHOD: x0 / A / b at bidx times their strides, scratch `ws`
-    (`opt_method_scratch` words), outputs x_out[bidx], jac_out[bidx], info[bidx] and the method's n x n matrix."""
+    (`opt_method_scratch` words), outputs x_out[bidx], jac_out[bidx], info[bidx] and the method's n x n matrix. METHOD
+    above MIN_DIFFERENCED: the method of the code less it, its Hessian's products by the scheme of pi[MW_SCHEME]."""
+    comptime DIFF = METHOD > MIN_DIFFERENCED
+    comptime PLAIN = METHOD - MIN_DIFFERENCED if DIFF else METHOD
     var n = Int(pi[MW_N])
     var m = Int(pi[MW_M])
     var kind = Int(pi[MW_OBJECTIVE])
@@ -57,8 +64,8 @@ def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
         _opt_bfgs(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, mat + bidx * n * n, Int(pi[MW_START]) != 0, row)
     elif METHOD == MIN_CG:
         _opt_cg(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row)
-    elif METHOD == MIN_NEWTON_CG:
-        _opt_newton_cg(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row)
+    elif PLAIN == MIN_NEWTON_CG:
+        _opt_newton_cg[DIFF](x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row, Int(pi[MW_SCHEME]))
     elif METHOD == MIN_POWELL:
         _opt_powell(x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[MW_MAXFEV]), pf, Int(pi[MW_BOUNDED]) != 0, Cb, ws, g,
                     mat + bidx * n * n, Int(pi[MW_START]) != 0, row)
@@ -70,7 +77,7 @@ def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     else:
         # dogleg and trust-exact write their Hessian; the other two take a pointer they never read
         var whole = 0
-        comptime if METHOD == MIN_DOGLEG or METHOD == MIN_TRUST_EXACT:
+        comptime if PLAIN == MIN_DOGLEG or PLAIN == MIN_TRUST_EXACT:
             whole = bidx * n * n
-        opt_trust_region[METHOD](x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[MW_SUBMAX]), Int(pi[MW_INEXACT]) != 0,
-                                 pf, ws, g, mat + whole, row)
+        opt_trust_region[PLAIN, DIFF](x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[MW_SUBMAX]),
+                                      Int(pi[MW_INEXACT]) != 0, pf, ws, g, mat + whole, row, Int(pi[MW_SCHEME]))

@@ -50,6 +50,7 @@ from optimize.words import MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_GNORM, MIN_SU
 from optimize.words import MIN_INFEASIBLE
 from usermodel.eval import um_jacobian_column, um_outputs  # lane w750: constraints that are programs
 from checks.numerics import _nd_inf  # lane w774: a value that is no number promises without end
+from optimize.difference_body import DIFF_EXACT, difference_column  # lane w829: a constraint's jac='2-point' or '3-point'
 
 comptime SQP_C1 = Float32(1.0e-4)
 # (SQP_PAIR_EPS and SQP_LAM_TOL are reasoned, not measured: they change the iterates, the same way on every column)
@@ -226,8 +227,10 @@ def _rule_values(eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, x: PF, scr: PF,
 
 
 @always_inline
-def _rule_rows(eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: Int, scr: PF, col: PF, C: PF):
-    """The program rows' coefficients at x. `scr`: 3 slots; `col`: max(neq, niq) words."""
+def _rule_rows[DIFF: Bool](eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: Int, scr: PF, col: PF, C: PF,
+                           eq_scheme: Int, iq_scheme: Int, spare: PF):
+    """The program rows' coefficients at x. `scr`: 3 slots; `col`: max(neq, niq) words. DIFF: a program whose scheme is not
+    DIFF_EXACT gives its Jacobian by that finite difference (optimize/difference_body.mojo; `spare`: n words)."""
     for part in range(2):  # small-loop(the equalities' program, then the inequalities')
         var count = neq if part == 0 else niq
         if count == 0:
@@ -235,7 +238,14 @@ def _rule_rows(eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: Int, sc
         var plan = eq if part == 0 else iq
         um_outputs(plan, scr, x, col)
         for k in range(n):  # native data loop (the Jacobian's columns)
-            um_jacobian_column(plan, scr, scr + 2 * slots, k, col)
+            comptime if DIFF:
+                var scheme = eq_scheme if part == 0 else iq_scheme
+                if scheme != DIFF_EXACT:
+                    difference_column(scheme, plan, x, n, k, scr, scr + 2 * slots, spare, col, count)
+                else:
+                    um_jacobian_column(plan, scr, scr + 2 * slots, k, col)
+            else:
+                um_jacobian_column(plan, scr, scr + 2 * slots, k, col)
             for i in range(count):  # native data loop (one column)
                 if part == 0:
                     C[i * n + k] = col[i]
@@ -260,11 +270,13 @@ def opt_slsqp_ruled_scratch(n: Int, rows: Int, rules: Int, slots: Int) -> Int:
     return opt_slsqp_scratch(n, rows) + rules + 3 * slots
 
 
-def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int,
-                                 mineq: Int, maxiter: Int, maxls: Int, acc: Float32, ws: PF, jac: PF, info: PF,
-                                 eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, slots: Int):
+def opt_slsqp_ruled[RULES: Bool, DIFF: Bool = False](
+    x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int, mineq: Int, maxiter: Int, maxls: Int,
+    acc: Float32, ws: PF, jac: PF, info: PF, eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, slots: Int,
+    eq_scheme: Int = 0, iq_scheme: Int = 0):
     """The SLSQP-class method from x (in place; module note); the objective's gradient at the result into jac. RULES:
-    the programs eq (neq values) and iq (niq, between `limits`) are constraints too; `slots` the larger program's."""
+    the programs eq (neq values) and iq (niq, between `limits`) are constraints too; `slots` the larger program's. DIFF:
+    their Jacobians by `eq_scheme` and `iq_scheme` (`_rule_rows`; hy is free wherever it forms them)."""
     var g = ws
     var gn = g + n
     var d = gn + n
@@ -302,7 +314,7 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
     _values(C, rb, x, n, fixed, c)
     comptime if RULES:
         _rule_values(eq, neq, iq, niq, limits, x, scr, c + fixed)
-        _rule_rows(eq, neq, iq, niq, x, n, slots, scr, col, C + fixed * n)
+        _rule_rows[DIFF](eq, neq, iq, niq, x, n, slots, scr, col, C + fixed * n, eq_scheme, iq_scheme, hy)
     var v0 = _viol(c, rk, rows)            # the violation at x
     var mu = Float32(0)
     var status = MIN_MAXITER
@@ -369,7 +381,7 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
             y[j] = _nd_sub(gn[j], g[j])
         comptime if RULES:
             _rule_pull(C + fixed * n, lam + fixed, rules, n, False, y)
-            _rule_rows(eq, neq, iq, niq, xn, n, slots, scr, col, C + fixed * n)
+            _rule_rows[DIFF](eq, neq, iq, niq, xn, n, slots, scr, col, C + fixed * n, eq_scheme, iq_scheme, hy)
             _rule_pull(C + fixed * n, lam + fixed, rules, n, True, y)
         if opt_dot(s, y, n) > _nd_mul(SQP_PAIR_EPS, opt_dot(y, y, n)):
             _bfgs(H, n, s, y, hy)

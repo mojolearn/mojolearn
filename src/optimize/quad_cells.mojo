@@ -17,12 +17,14 @@ from core.d64_words import (
 from core.special_orth_d64 import sx_nodes_legendre
 from core.spline_cells import pw_axis_word, pw_horner, pw_segment
 from optimize.bvp_cells import BV_FIRST, bvp_cell
-from optimize.quad_log_cells import log_lift_unit, log_peak_unit
+from optimize.quad_log_cells import (
+    LOG_EPS, LOG_HALF, LOG_ZERO, LogSum, log_gap, log_lift_unit, log_peak_unit, log_plus,
+)
 from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
     QC_POINTS, QC_AT, QC_SAMPLE, QC_RUN, QC_SUM, QC_LEGENDRE, QC_SPREAD, QC_TS_PAIR, QC_TS_BEGIN, QC_TS_POINT, QC_TS_RUN,
     QC_TS_STEP, QC_NS_BEGIN, QC_NS_VALUE, QC_NS_PICK, QC_NS_FOLD, QC_NS_GATHER, QC_NS_END, QC_PPOLY, QC_LOG_LIFT,
-    QC_LOG_PEAK,
+    QC_LOG_PEAK, QC_LOGS, QC_PICKS,
     QC_AXIS, TS_STATUS, TS_A, TS_B, TS_A0, TS_FORM, TS_FLIP, TS_MODE, TS_XR, TS_FR, TS_WR, TS_XL, TS_FL, TS_WL, TS_S1, TS_S2,
     TS_ERR, TS_NFEV, TS_NIT, TS_LEN, TSS_DONE, TSS_GOES_ON, TSS_LIMIT, TSS_VALUE, TSS_IDLE, TSF_PLAIN, TSF_LINE, TSF_UP,
     TSF_DOWN, TSM_PLAIN, TSM_NEGATED, TSM_EVEN, TS_RUN, NS_KIND, NS_A, NS_B, NS_STEP, NS_COUNT, NS_TOL, NS_FK,
@@ -274,17 +276,80 @@ def _spread(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _value(plan: PW, scr: PW, x: D64, mode: Int) -> D64:
-    """The program at x by the element's mode (TSM_*); its other inputs are loaded."""
-    var y = um_ref[DType.uint64](plan, scr, um_header[DType.uint64](plan, UH_OUT))
+def _value[LOG: Bool = False](plan: PW, scr: PW, x: D64, mode: Int, which: Int = 0) -> D64:
+    """The program at x by the element's mode (TSM_*), its value `which`; its other inputs are loaded. LOG: the program
+    answers logarithms, and so does this."""
+    var y = um_ref[DType.uint64](plan, scr, um_header[DType.uint64](plan, UH_OUT)) + which
     var v = D64_ZERO
     for side in range(2 if mode == TSM_EVEN else 1):  # x or -x, or both (one copy of the evaluator in the kernel)
         scr[0] = dneg(x) if side == 1 or mode == TSM_NEGATED else x
         um_forward[DType.uint64](plan, scr)
-        v = y[0] if side == 0 else dadd(v, y[0])
+        v = y[0] if side == 0 else _plus[LOG](v, y[0])
     if mode == TSM_EVEN and deq(x, D64_ZERO):
-        v = dmul(v, D64_HALF)
+        v = _times[LOG](v, D64_HALF, LOG_HALF)
     return v
+
+
+# LOG (tanhsinh and nsum with log=True, lane w829): every value, sum and error is held as its logarithm
+
+
+@always_inline
+def _zero[LOG: Bool]() -> D64:
+    return LOG_ZERO if LOG else D64_ZERO
+
+
+@always_inline
+def _plus[LOG: Bool](x: D64, y: D64) -> D64:
+    """x + y."""
+    comptime if LOG:
+        return log_plus(x, y)
+    else:
+        return dadd(x, y)
+
+
+@always_inline
+def _times[LOG: Bool](x: D64, by: D64, log_by: D64) -> D64:
+    """x by, whose logarithm is `log_by`."""
+    comptime if LOG:
+        return dadd(x, log_by)
+    else:
+        return dmul(x, by)
+
+
+@always_inline
+def _weigh[LOG: Bool](x: D64, by: D64) -> D64:
+    """x by, a positive number that is not held as its logarithm."""
+    comptime if LOG:
+        return dadd(x, dlog(by))
+    else:
+        return dmul(x, by)
+
+
+@always_inline
+def _apart[LOG: Bool](x: D64, y: D64) -> D64:
+    """|x - y|."""
+    comptime if LOG:
+        return log_gap(x, y)
+    else:
+        return dabs(dsub(x, y))
+
+
+@always_inline
+def _size[LOG: Bool](x: D64) -> D64:
+    """|x| (what a logarithm stands for is positive)."""
+    comptime if LOG:
+        return x
+    else:
+        return dabs(x)
+
+
+@always_inline
+def _is_number[LOG: Bool](x: D64) -> Bool:
+    """Whether x stands for a finite number (a logarithm of -inf is 0's)."""
+    comptime if LOG:
+        return dlt(x, D64_INF)
+    else:
+        return _finite(x)
 
 
 @always_inline
@@ -309,9 +374,10 @@ def _ts_pair(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _ts_begin(st: PW, a_in: D64, b_in: D64, mode: Int, tail: PW, count: Int, plan: PW, scr: PW):
+def _ts_begin[LOG: Bool = False](st: PW, a_in: D64, b_in: D64, mode: Int, tail: PW, count: Int, plan: PW, scr: PW,
+                                 which: Int = 0):
     """scipy's `_transform_integrals` and the state before the first estimate: the value at the middle is asked for
-    first (scipy's `eim._initialize`), a NaN there ends the element."""
+    first (scipy's `eim._initialize`), a NaN there ends the element. `which`: the program's value that is integrated."""
     var a = a_in
     var b = b_in
     var middle = dmul(dadd(a, b), D64_HALF)
@@ -322,11 +388,11 @@ def _ts_begin(st: PW, a_in: D64, b_in: D64, mode: Int, tail: PW, count: Int, pla
     elif _infinite(b):
         middle = dadd(a, D64_ONE)
     _load_tail(scr, 1, tail, count)
-    var bad = disnan(a) or disnan(b) or disnan(_value(plan, scr, middle, mode))
+    var bad = disnan(a) or disnan(b) or disnan(_value[LOG](plan, scr, middle, mode, which))
     var form = TSF_PLAIN
     var flip = 0
     var status = TSS_VALUE if bad else TSS_GOES_ON
-    var sum = D64_NAN if bad else D64_ZERO
+    var sum = D64_NAN if bad else _zero[LOG]()
     var error = D64_NAN
     if deq(a, b):
         a = D64_ONE
@@ -366,7 +432,7 @@ def _ts_begin(st: PW, a_in: D64, b_in: D64, mode: Int, tail: PW, count: Int, pla
     st[TS_FL] = D64_NAN
     st[TS_WL] = D64_ZERO
     st[TS_S1] = sum
-    st[TS_S2] = D64_ZERO
+    st[TS_S2] = _zero[LOG]()
     st[TS_ERR] = error
     st[TS_NFEV] = UInt64(1)
     st[TS_NIT] = UInt64(0)
@@ -401,9 +467,10 @@ def _ts_change(st: PW, form: Int, x: D64, mut at: D64, mut factor: D64):
 
 
 @always_inline
-def _ts_point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _ts_point[LOG: Bool, PICK: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_TS_POINT. i0 the states, i1 their stride, i2 the elements' other inputs, i3 their stride, i4 their count,
-    i5 the level's pairs, i6 the abscissas of a side n, i7 the values, i9 the plan's place. Unit (2 e + side) n + j."""
+    i5 the level's pairs, i6 the abscissas of a side n, i7 the values, i9 the plan's place. Unit (2 e + side) n + j.
+    PICK: the word after an element's other inputs is the number of its value of the program (a float64)."""
     var n = a.i6
     var o = u // n
     var e = o // 2
@@ -417,13 +484,17 @@ def _ts_point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     var factor = D64_ONE
     var at = x
     _ts_change(st, form, x, at, factor)
-    _load_tail(scr, 1, w + (a.i2 + e * a.i3), a.i4)
-    var v = _value(plan + a.i9, scr, at, _int(st[TS_MODE]))
-    w[a.i7 + u] = dmul(v, factor) if form != TSF_PLAIN else v
+    var tail = w + (a.i2 + e * a.i3)
+    _load_tail(scr, 1, tail, a.i4)
+    var which = 0
+    comptime if PICK:
+        which = dto_int(tail[a.i4])
+    var v = _value[LOG](plan + a.i9, scr, at, _int(st[TS_MODE]), which)
+    w[a.i7 + u] = _weigh[LOG](v, factor) if form != TSF_PLAIN else v
 
 
 @always_inline
-def _ts_run(u: Int, a: QuadArgs, w: PW):
+def _ts_run[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_TS_RUN. QC_TS_POINT's words, i8 the runs' words. Unit (2 e + side) runs + r: TS_RUN words. The abscissas go
     outward with j, so a run's last valid one is its outermost."""
     var n = a.i6
@@ -439,8 +510,9 @@ def _ts_run(u: Int, a: QuadArgs, w: PW):
     var last_f = D64_NAN
     var last_w = D64_ZERO
     var total = D64_ZERO
+    var logs = LogSum()  # LOG: the total
     var lost = D64_ZERO
-    var peak = D64_ZERO
+    var peak = _zero[LOG]()
     var lost_peak = D64_ZERO
     for j in range(r * QUAD_RUN, min((r + 1) * QUAD_RUN, n)):  # the run's abscissas
         var x = _ts_abscissa(st, o - 2 * e, w[a.i5 + 2 * j])
@@ -448,11 +520,14 @@ def _ts_run(u: Int, a: QuadArgs, w: PW):
         if weight == D64_ZERO or not _ts_inside(st, x):
             continue
         var f = w[a.i7 + o * n + j]
-        if _finite(f):
-            var term = dmul(f, weight)
-            total = dadd(total, term)
-            if dgt(dabs(term), peak):
-                peak = dabs(term)
+        if _is_number[LOG](f):
+            var term = _weigh[LOG](f, weight)
+            comptime if LOG:
+                logs.add(term)
+            else:
+                total = dadd(total, term)
+            if dgt(_size[LOG](term), peak):
+                peak = _size[LOG](term)
             last_x = x
             last_f = f
             last_w = weight
@@ -464,7 +539,7 @@ def _ts_run(u: Int, a: QuadArgs, w: PW):
     dst[0] = last_x
     dst[1] = last_f
     dst[2] = last_w
-    dst[3] = total
+    dst[3] = logs.value() if LOG else total
     dst[4] = lost
     dst[5] = peak
     dst[6] = lost_peak
@@ -479,11 +554,12 @@ def _larger(x: D64, y: D64) -> D64:
 
 
 @always_inline
-def _ts_step(u: Int, a: QuadArgs, w: PW):
+def _ts_step[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_TS_STEP. i0 the states, i1 their stride, i2 the runs' words of the levels i3 .. i4, one after another, i5 the
     elements, i6 the settings: the base step, atol, rtol. scipy's `_euler_maclaurin_sum`, `_estimate_error` and
     `check_termination` for element u: a value that is not finite is taken as the outermost finite one of its side; the
-    first estimate, made of levels 0 .. i4 at once, brings the two before it."""
+    first estimate, made of levels 0 .. i4 at once, brings the two before it. LOG: atol, rtol and what the state holds of
+    sums and errors are logarithms."""
     var st = w + (a.i0 + u * a.i1)
     if _int(st[TS_STATUS]) != TSS_GOES_ON:
         return
@@ -507,10 +583,10 @@ def _ts_step(u: Int, a: QuadArgs, w: PW):
                 st[TS_FL] = own[1]
                 st[TS_WL] = own[2]
         at += a.i5 * 2 * runs * TS_RUN
-    var total = D64_ZERO
-    var before = D64_ZERO  # without the last level, and without the last two
-    var before2 = D64_ZERO
-    var peak = D64_ZERO
+    var total = _zero[LOG]()
+    var before = _zero[LOG]()  # without the last level, and without the last two
+    var before2 = _zero[LOG]()
+    var peak = _zero[LOG]()
     var made = 0
     at = a.i2
     for k in range(a.i3, a.i4 + 1):  # the levels, ascending
@@ -521,45 +597,55 @@ def _ts_step(u: Int, a: QuadArgs, w: PW):
             var edge = st[TS_FR] if side == 0 else st[TS_FL]
             var own = w + (at + (2 * u + side) * runs * TS_RUN)
             for _ in range(runs):  # the runs, ascending
-                total = dadd(total, own[3])
+                total = _plus[LOG](total, own[3])
                 peak = _larger(peak, own[5])
                 if own[4] != D64_ZERO:
-                    total = dadd(total, dmul(edge, own[4]))
-                    peak = _larger(peak, dmul(dabs(edge), own[6]))
+                    total = _plus[LOG](total, _weigh[LOG](edge, own[4]))
+                    peak = _larger(peak, _weigh[LOG](_size[LOG](edge), own[6]))
                 own = own + TS_RUN
         made += 2 * ts_level_count(k)
         at += a.i5 * 2 * runs * TS_RUN
     var level = a.i4
     var h = dmul(w[a.i6], UInt64(1023 - level) << 52)
-    var s = dmul(total, h)
+    var s = _weigh[LOG](total, h)
     var s1 = st[TS_S1]
     var s2 = st[TS_S2]
     if _int(st[TS_NIT]) == 0:
-        s1 = dmul(before, dmul(D64_TWO, h))
-        s2 = dmul(before2, dmul(_FOUR, h))
+        s1 = _weigh[LOG](before, dmul(D64_TWO, h))
+        s2 = _weigh[LOG](before2, dmul(_FOUR, h))
     else:
-        s = dadd(dmul(s1, D64_HALF), s)
+        s = _plus[LOG](_times[LOG](s1, D64_HALF, LOG_HALF), s)
     var error = D64_NAN
     var status = TSS_GOES_ON
     if level >= 2:
-        var d1 = dabs(dsub(s, s1))
-        var d2 = dabs(dsub(s, s2))
-        var power = D64_ZERO  # d1 ** (log d1 / log d2)
-        if dgt(d1, D64_ZERO):
-            power = D64_ONE
-            if d2 != D64_ZERO:
-                var l = dlog(d1)
-                power = dexp(ddiv(dmul(l, l), dlog(d2)))
-        elif disnan(d1):
-            power = D64_NAN
-        var edge = _larger(dabs(dmul(st[TS_FL], st[TS_WL])), dabs(dmul(st[TS_FR], st[TS_WR])))
-        error = _larger(_larger(power, dmul(d1, d1)), _larger(dmul(_EPS, peak), edge))
-        error = _larger(error, dmul(_EPS, dabs(s)))
+        var d1 = _apart[LOG](s, s1)
+        var d2 = _apart[LOG](s, s2)
+        var power = _zero[LOG]()  # d1 ** (log d1 / log d2)
+        var square = d1           # d1 ** 2
+        comptime if LOG:
+            if dgt(d1, LOG_ZERO):
+                power = ddiv(dmul(d1, d1), d2)
+            elif disnan(d1):
+                power = D64_NAN
+            square = dadd(d1, d1)
+        else:
+            if dgt(d1, D64_ZERO):
+                power = D64_ONE
+                if d2 != D64_ZERO:
+                    var l = dlog(d1)
+                    power = dexp(ddiv(dmul(l, l), dlog(d2)))
+            elif disnan(d1):
+                power = D64_NAN
+            square = dmul(d1, d1)
+        var edge = _larger(_size[LOG](_weigh[LOG](st[TS_FL], st[TS_WL])), _size[LOG](_weigh[LOG](st[TS_FR], st[TS_WR])))
+        error = _larger(_larger(power, square), _larger(_times[LOG](peak, _EPS, LOG_EPS), edge))
+        error = _larger(error, _times[LOG](_size[LOG](s), _EPS, LOG_EPS))
         if dlt(d1, error):
             error = d1
-        if dlt(error, w[a.i6 + 1]) or dlt(ddiv(error, dabs(s)), w[a.i6 + 2]):
+        var part = dsub(error, s) if LOG else ddiv(error, dabs(s))  # of the sum
+        if dlt(error, w[a.i6 + 1]) or dlt(part, w[a.i6 + 2]):
             status = TSS_DONE
-    if status != TSS_DONE and not _finite(s):
+    if status != TSS_DONE and not _is_number[LOG](s):
         status = TSS_VALUE
     st[TS_STATUS] = UInt64(status)
     st[TS_S2] = s1
@@ -573,7 +659,7 @@ def _ts_step(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _ns_begin(u: Int, a: QuadArgs, w: PW):
+def _ns_begin[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_NS_BEGIN. i0 the states, i1 their stride, i2 the elements' words (a, b, step, then the program's other inputs),
     i3 their stride, i5 maxterms. scipy's `nsum` up to its four branches; QC_TS_BEGIN starts the integral of the one that
     takes one."""
@@ -610,11 +696,11 @@ def _ns_begin(u: Int, a: QuadArgs, w: PW):
     ns[NS_B] = hi
     ns[NS_STEP] = step
     ns[NS_COUNT] = UInt64(count)
-    ns[NS_TOL] = D64_ZERO
-    ns[NS_FK] = D64_ZERO
-    ns[NS_FB] = D64_ZERO
-    ns[NS_SUM] = D64_ZERO
-    ns[NS_ERR] = D64_ZERO
+    ns[NS_TOL] = _zero[LOG]()
+    ns[NS_FK] = _zero[LOG]()
+    ns[NS_FB] = _zero[LOG]()
+    ns[NS_SUM] = _zero[LOG]()
+    ns[NS_ERR] = _zero[LOG]()
     ns[NS_STATUS] = UInt64(0)
     ns[NS_NFEV] = UInt64(0)
     ns[NS_SHORT] = UInt64(0)
@@ -629,7 +715,7 @@ def _ns_steps(q: Int, count: Int, most: Int) -> Int:
 
 
 @always_inline
-def _ns_value(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _ns_value[LOG: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_NS_VALUE. QC_NS_BEGIN's words, i4 the program's other inputs' count, i6 the values of an element n, i7 the
     values, i9 the plan's place. Unit e n + i. i11 1, a block of the sum: term i8 + i, i8 the block's first; i11 0, the
     search for the last term summed: the terms n / 2 places away, then the ones after them."""
@@ -651,11 +737,11 @@ def _ns_value(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     if after:
         x = dadd(x, ns[NS_STEP])
     _load_tail(scr, 1, w + (a.i2 + e * a.i3 + 3), a.i4)
-    w[a.i7 + u] = _value(plan + a.i9, scr, x, _int(ns[NS_MODE]))
+    w[a.i7 + u] = _value[LOG](plan + a.i9, scr, x, _int(ns[NS_MODE]))
 
 
 @always_inline
-def _ns_pick(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _ns_pick[LOG: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_NS_PICK. QC_NS_VALUE's words, i6 the places searched, i8 the settings (the base step, atol, rtol). scipy's
     `_integral_bound` from the lower bound of the sum to the term the integral starts at."""
     var st = w + (a.i0 + u * a.i1)
@@ -665,7 +751,7 @@ def _ns_pick(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     var status = _int(st[TS_STATUS])
     if status == TSS_GOES_ON:
         status = TSS_LIMIT
-    var tol = dadd(w[a.i8 + 1], dmul(w[a.i8 + 2], st[TS_S1]))
+    var tol = _plus[LOG](w[a.i8 + 1], _times[LOG](st[TS_S1], w[a.i8 + 2], w[a.i8 + 2]))
     if status == TSS_VALUE:
         tol = D64_NAN
     var own = w + (a.i7 + u * 2 * a.i6)
@@ -676,10 +762,10 @@ def _ns_pick(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     var at = min(early, a.i6 - 1)
     var count = _ns_steps(at, a.i6, a.i5)
     var made = _int(st[TS_NFEV]) + 2 * a.i6
-    ns[NS_FB] = D64_ZERO
+    ns[NS_FB] = _zero[LOG]()
     if _finite(ns[NS_B]):
         _load_tail(scr, 1, w + (a.i2 + u * a.i3 + 3), a.i4)
-        ns[NS_FB] = _value(plan + a.i9, scr, ns[NS_B], _int(ns[NS_MODE]))
+        ns[NS_FB] = _value[LOG](plan + a.i9, scr, ns[NS_B], _int(ns[NS_MODE]))
         made += 1
     ns[NS_TOL] = tol
     ns[NS_FK] = own[at]
@@ -691,7 +777,7 @@ def _ns_pick(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
 
 
 @always_inline
-def _ns_fold(u: Int, a: QuadArgs, w: PW):
+def _ns_fold[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_NS_FOLD. QC_NS_VALUE's words of a block, i10 the runs' sums. Unit e runs + r."""
     var runs = quad_runs(a.i6)
     var e = u // runs
@@ -699,13 +785,17 @@ def _ns_fold(u: Int, a: QuadArgs, w: PW):
     var r = u - e * runs
     var total = D64_ZERO
     var stop = min(min((r + 1) * QUAD_RUN, a.i6), _int(ns[NS_COUNT]) - a.i8)
+    var logs = LogSum()  # LOG: the total
     for i in range(r * QUAD_RUN, stop):  # the run's terms, ascending
-        total = dadd(total, w[a.i7 + e * a.i6 + i])
-    w[a.i10 + u] = total
+        comptime if LOG:
+            logs.add(w[a.i7 + e * a.i6 + i])
+        else:
+            total = dadd(total, w[a.i7 + e * a.i6 + i])
+    w[a.i10 + u] = logs.value() if LOG else total
 
 
 @always_inline
-def _ns_gather(u: Int, a: QuadArgs, w: PW):
+def _ns_gather[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_NS_GATHER. QC_NS_FOLD's words. Element u's runs, ascending, into its sum."""
     var ns = w + (a.i0 + u * a.i1 + TS_LEN)
     var runs = quad_runs(a.i6)
@@ -714,12 +804,12 @@ def _ns_gather(u: Int, a: QuadArgs, w: PW):
         return
     var total = ns[NS_SUM]
     for r in range(min(runs, quad_runs(left))):  # the runs, ascending
-        total = dadd(total, w[a.i10 + u * runs + r])
+        total = _plus[LOG](total, w[a.i10 + u * runs + r])
     ns[NS_SUM] = total
 
 
 @always_inline
-def _ts_start(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _ts_start[LOG: Bool, PICK: Bool](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_TS_BEGIN. i0 the states, i1 their stride, i2 the elements' words (a, b, nsum's step, then the program's other
     inputs), i3 their stride, i4 those inputs' count, i9 the plan's place. i5 0: tanhsinh's integral from a to b. i5 1:
     nsum's over the whole of a series, the lower bound of its sum. i5 2: nsum's from the first term left out; none when
@@ -744,11 +834,14 @@ def _ts_start(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
             lo = dadd(lo, dmul(dfrom_int(_int(ns[NS_COUNT])), ns[NS_STEP]))
             if _int(ns[NS_STATUS]) == TSS_VALUE:
                 lo = D64_NAN
-    _ts_begin(st, lo, hi, mode, tail, a.i4, plan + a.i9, scr)
+    var which = 0
+    comptime if PICK:  # (QC_TS_POINT's)
+        which = dto_int(tail[a.i4])
+    _ts_begin[LOG](st, lo, hi, mode, tail, a.i4, plan + a.i9, scr, which)
 
 
 @always_inline
-def _ns_end(u: Int, a: QuadArgs, w: PW):
+def _ns_end[LOG: Bool](u: Int, a: QuadArgs, w: PW):
     """QC_NS_END. i0 the states, i1 their stride. scipy's answers of its branches."""
     var st = w + (a.i0 + u * a.i1)
     var ns = st + TS_LEN
@@ -760,15 +853,20 @@ def _ns_end(u: Int, a: QuadArgs, w: PW):
         ns[NS_STATUS] = UInt64(1)
     elif kind == NSK_DIRECT:
         made += _int(ns[NS_COUNT])
-        ns[NS_ERR] = dmul(_EPS, dabs(ns[NS_SUM]))
-        if not _finite(ns[NS_SUM]):
+        ns[NS_ERR] = _times[LOG](_size[LOG](ns[NS_SUM]), _EPS, LOG_EPS)
+        if not _is_number[LOG](ns[NS_SUM]):
             ns[NS_STATUS] = UInt64(TSS_VALUE)
     elif kind == NSK_BOUND:
         var left = ns[NS_SUM]
-        var half_k = dmul(ns[NS_FK], D64_HALF)
-        var half_b = dmul(ns[NS_FB], D64_HALF)
-        ns[NS_SUM] = dadd(dadd(dadd(left, ddiv(st[TS_S1], ns[NS_STEP])), half_k), half_b)
-        ns[NS_ERR] = dsub(dadd(dadd(dmul(_EPS, dabs(left)), ddiv(st[TS_ERR], ns[NS_STEP])), half_k), half_b)
+        var half_k = _times[LOG](ns[NS_FK], D64_HALF, LOG_HALF)
+        var half_b = _times[LOG](ns[NS_FB], D64_HALF, LOG_HALF)
+        comptime if LOG:
+            var step = dlog(ns[NS_STEP])
+            ns[NS_SUM] = log_plus(log_plus(log_plus(left, dsub(st[TS_S1], step)), half_k), half_b)
+            ns[NS_ERR] = log_gap(log_plus(log_plus(dadd(LOG_EPS, left), dsub(st[TS_ERR], step)), half_k), half_b)
+        else:
+            ns[NS_SUM] = dadd(dadd(dadd(left, ddiv(st[TS_S1], ns[NS_STEP])), half_k), half_b)
+            ns[NS_ERR] = dsub(dadd(dadd(dmul(_EPS, dabs(left)), ddiv(st[TS_ERR], ns[NS_STEP])), half_k), half_b)
         var own = _int(ns[NS_NFEV]) + _int(ns[NS_COUNT]) + _int(st[TS_NFEV])
         made += 2 * own if _int(ns[NS_MODE]) == TSM_EVEN else own
         if _int(ns[NS_STATUS]) != TSS_VALUE:
@@ -815,6 +913,9 @@ def _ppoly(u: Int, a: QuadArgs, w: PW):
 def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
     """Unit u of the launch CELL (optimize/quad_words.mojo QC_*): plan the programs, w the column's work words, x its
     sample, scr the words one evaluation holds."""
+    comptime ONE = CELL % QC_LOGS  # the launch without what QC_LOGS and QC_PICKS add to it
+    comptime LOG = (CELL // QC_LOGS) % 2 == 1
+    comptime PICK = CELL >= QC_PICKS
     comptime if CELL == QC_POINTS:
         _point(u, a, plan, w, scr)
     elif CELL == QC_AT:
@@ -831,26 +932,26 @@ def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
         _spread(u, a, w)
     elif CELL == QC_TS_PAIR:
         _ts_pair(u, a, w)
-    elif CELL == QC_TS_BEGIN:
-        _ts_start(u, a, plan, w, scr)
-    elif CELL == QC_TS_POINT:
-        _ts_point(u, a, plan, w, scr)
-    elif CELL == QC_TS_RUN:
-        _ts_run(u, a, w)
-    elif CELL == QC_TS_STEP:
-        _ts_step(u, a, w)
-    elif CELL == QC_NS_BEGIN:
-        _ns_begin(u, a, w)
-    elif CELL == QC_NS_VALUE:
-        _ns_value(u, a, plan, w, scr)
-    elif CELL == QC_NS_PICK:
-        _ns_pick(u, a, plan, w, scr)
-    elif CELL == QC_NS_FOLD:
-        _ns_fold(u, a, w)
-    elif CELL == QC_NS_GATHER:
-        _ns_gather(u, a, w)
-    elif CELL == QC_NS_END:
-        _ns_end(u, a, w)
+    elif ONE == QC_TS_BEGIN:
+        _ts_start[LOG, PICK](u, a, plan, w, scr)
+    elif ONE == QC_TS_POINT:
+        _ts_point[LOG, PICK](u, a, plan, w, scr)
+    elif ONE == QC_TS_RUN:
+        _ts_run[LOG](u, a, w)
+    elif ONE == QC_TS_STEP:
+        _ts_step[LOG](u, a, w)
+    elif ONE == QC_NS_BEGIN:
+        _ns_begin[LOG](u, a, w)
+    elif ONE == QC_NS_VALUE:
+        _ns_value[LOG](u, a, plan, w, scr)
+    elif ONE == QC_NS_PICK:
+        _ns_pick[LOG](u, a, plan, w, scr)
+    elif ONE == QC_NS_FOLD:
+        _ns_fold[LOG](u, a, w)
+    elif ONE == QC_NS_GATHER:
+        _ns_gather[LOG](u, a, w)
+    elif ONE == QC_NS_END:
+        _ns_end[LOG](u, a, w)
     elif CELL == QC_PPOLY:
         _ppoly(u, a, w)
     elif CELL == QC_AXIS:

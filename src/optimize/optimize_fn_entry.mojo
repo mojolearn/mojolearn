@@ -63,7 +63,7 @@ THE REQUEST (descriptor; all words borrowed for the call):
     count of numbers in int 84)
   floats (OPTIMIZE_FN_FLOATS): solve_qp 0..7 rho, sigma, alpha, eps_abs, eps_rel, eps_prim_inf, eps_dual_inf,
     adaptive_rho_tolerance; minimize 0 tol, 1 tol given, 2 jac, 3 jac given, 4 fun's code (-1: not given), 5 args_2,
-    6 to 12 hess and its settings (_F_HESS)
+    6 to 12 hess and its settings (_F_HESS), 13 to 15 an inner request's args (_F_INNER)
 
 CARE: once per call: the door's checks; the l <= u admission and the dual PACK split over the problems (the door's
 two loops, run across the host's workers); one table call; the RESULT's fields allocated once at their real size
@@ -88,7 +88,8 @@ from core.fn_f5_shared import (
 )
 from optimize.fn_shared import (
     opt_where as _where, opt_shape as _shape, OptOptions as _Options, opt_options as _options, opt_int as _opt_int,
-    opt_unknown as _min_unknown, opt_objective_plan as _objective_plan, opt_one_value,
+    opt_unknown as _min_unknown, opt_objective_plan as _objective_plan, opt_one_value, opt_args, opt_with_args,
+    A_RULE_ARGS, F_RULE_ARGS, I_ARGS, I_RULE_ARGS,
 )
 from optimize.opt_batch_run import (
     OptCallBatch, opt_batched, opt_tail, opt_check_dim, opt_positive, opt_nonneg, opt_admit_shape, opt_out_shape,
@@ -118,7 +119,8 @@ from optimize.quasi_strategy import (
     QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE,
 )
 from optimize.trust_rules_run import TrustRules
-from optimize.value_objects import KEEP_IGNORED, rule_programs
+from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_COMPLEX, DIFF_EXACT, difference_scheme
+from optimize.value_objects import rule_programs
 from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, OPTIMIZE_FN_BRENTH, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
@@ -192,7 +194,7 @@ comptime _F_JAC = 2
 comptime _F_JAC_GIVEN = 3
 comptime _F_FUN = 4
 comptime _F_ALPHA = 5
-#: lane w813, trust-constr's kept Hessian: hess (0 none, 1 BFGS, 2 SR1, 3 a word of scipy's differences), damp_update,
+#: lane w813, trust-constr's kept Hessian: hess (0 none, 1 BFGS, 2 SR1, 3 to 5 '2-point', '3-point', 'cs'), damp_update,
 #: min_curvature given and its value, min_denominator, init_scale's form (0 'auto', 1 a number) and number; its matrix, whose
 #: order is hess_inv0's int
 comptime _F_HESS = 6
@@ -200,6 +202,7 @@ comptime _F_HESS_DAMP = 7
 comptime _F_HESS_CURVATURE = 8
 comptime _F_HESS_DENOMINATOR = 10
 comptime _F_HESS_INIT = 11
+comptime _F_INNER = 14  # 1: optimize/inner_call.mojo made the request: addresses 6 and 7 are args, not a program's record
 comptime _A_HESS_MATRIX = 16
 comptime _A_STRATEGY = 17  # a BFGS or SR1 object's `strategy`, its count in direc's int (_I_DIREC: no method takes both)
 
@@ -1540,6 +1543,27 @@ def _x0_outside(x0: Int, count: Int, n: Int, block: List[Float32]) -> Bool:
     return False
 
 
+def _user_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises -> List[Float32]:
+    """What minimize's args hold for an objective that is a program: args_0, args_1 and args_2 one behind another; an inner
+    request's are packed as every other function's."""
+    if f[_F_INNER] != 0.0:
+        return opt_args(a, q, f, I_ARGS)
+    var args = List[Float32]()
+    for k in range(1, 3):  # small-loop(the tuple's two arrays)
+        if a[k] != 0:
+            args.extend(f5_lent[DType.float32](a[k], f5_count(_shape(q, k))))
+    if q[_I_ALPHA_GIVEN] != 0:
+        args.append(Float32(f[_F_ALPHA]))
+    return args^
+
+
+def _rule_args(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) raises -> List[Float32]:
+    """The constraint program's own args: fmin_cobyla's consargs, in its inner request alone."""
+    if f[_F_INNER] == 0.0:
+        return List[Float32]()
+    return opt_args(a, q, f, I_RULE_ARGS, A_RULE_ARGS, F_RULE_ARGS)
+
+
 def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Int, where: String, wrong: String) raises -> List[Float32]:
     """A UserObjective's plan (the door's `optimize_usermodel_buf` -> `usermodel_plan`): a UserObjective state's
     (`_objective_plan`), or its record (int_words, float_words, parameters) from the three arrays."""
@@ -1581,19 +1605,22 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     var B = batch.size if batched else 1
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
-    var plan = _objective_plan(program, where, "fun must be a mojolearn.optimize.UserObjective")
+    var plan = opt_with_args(_objective_plan(program, where, "fun must be a mojolearn.optimize.UserObjective"),
+                             _user_args(a, q, f), where)
     opt_one_value(plan, where, "the objective")
-    var rules = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where)  # (lane w813: a NonlinearConstraint too)
+    # (lane w813: a NonlinearConstraint too)
+    var rules = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
     if um_plan_header(plan, UH_D) != n:
         raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the objective's program takes "
                     + String(um_plan_header(plan, UH_D)) + " (the words of its inputs)")
     var given = _options(a, q)
     var notices = List[String]()
     var kept = _kept_hessian(a, q, f)
-    if kept == 1 or kept == 2:
+    if kept != 0:
         notices.append("Method SLSQP does not use Hessian information (hess).")
-    if len(rules.keep) > 0:
-        notices.append(String(KEEP_IGNORED))
+    var ignored = rules.ignored()
+    if ignored.byte_length() > 0:
+        notices.append(ignored^)
     var opts = _min_options(given, True, True, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
     var p = RuledProblem(n)
     p.maxiter = opts.maxiter if given.has("maxiter") else 100
@@ -1606,6 +1633,8 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     for k in range(2 * n):  # admission: the bounds
         p.bounds[k] = block[rows + k]
     p.slots_of(plan, rules.eq, rules.iq)
+    p.eq_scheme = Int(rules.schemes[DF_EQ_JAC])
+    p.iq_scheme = Int(rules.schemes[DF_IQ_JAC])
     var starts = List[Float32](capacity=B * n)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0])
     for k in range(B * n):  # admission: the starts
@@ -1657,6 +1686,11 @@ def _kept_hessian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) -> Int:
     return Int(f[_F_HESS])
 
 
+def _difference_of(hess: Int) -> Int:
+    """The scheme (difference_body.mojo DIFF_*) of hess's word: 3 '2-point', 4 '3-point', 5 'cs'."""
+    return difference_scheme(hess - 2) if hess > 2 else DIFF_EXACT
+
+
 def _hess_settings_read(a: F5IntPtr, f: F5FloatPtr, where: String) raises:
     """A hess_ argument that the formula named by hess does not have, or that no formula is there to read, is refused, as
     SciPy's BFGS and SR1 refuse a keyword they lack. (A denominator of 0 is an inner call's: not given.)"""
@@ -1706,13 +1740,15 @@ def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: In
     """What trust-constr takes beside minimize's linear rows (lane w813): constraints that are programs, and the settings of
     a Hessian kept by BFGS or SR1 (scipy's HessianUpdateStrategy classes: their defaults and refusals)."""
     var rules = TrustRules()
-    var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where)
+    var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
     swap(rules.eq, programs.eq)
     swap(rules.iq, programs.iq)
     swap(rules.keep, programs.keep)
+    swap(rules.schemes, programs.schemes)
     rules.plan_words = plan_words
     var kept = _kept_hessian(a, q, f)
     if kept != 1 and kept != 2:
+        rules.schemes[DF_HESS] = Float32(_difference_of(kept))
         return rules^
     var s = _strategy(a, q, f, where)
     var damp = s[QY_DAMP] != 0.0
@@ -1755,6 +1791,8 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         + "mojolearn.optimize.UserObjective")
     var states = (1 if q[_I_OBJECTIVE] != 0 else 0) + (1 if q[_I_FUN_OBJECTIVE] != 0 else 0)
     var records = (1 if a[5] != 0 else 0) + (1 if a[6] != 0 else 0) + (1 if a[7] != 0 else 0)
+    if f[_F_INNER] != 0.0:
+        records = 0
     if records != 0 and records != 3:
         raise Error("TypeError: " + where + ": a program record is the tuple (int_words, float_words, parameters)")
     var forms = (1 if named >= 0 else 0) + states + (1 if records == 3 else 0)
@@ -1833,7 +1871,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         alpha = f[_F_ALPHA]
         opt_nonneg(alpha, "args[2] (alpha)", where)
         k = 2
-    if k != want:
+    if k != want and kind != OBJ_USER:  # a program's args are its last inputs (`_user_args`)
         raise Error("ValueError: " + where + ": the objective takes " + String(want) + " data arrays in args, got "
                     + String(count))
     if kind == OBJ_ROSENBROCK and n < 2:
@@ -1852,7 +1890,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var plan = List[Float32]()
     if kind == OBJ_USER:
         # A is the program's plan (shared by every start), m its scratch words (the door's optimize_usermodel_buf)
-        plan = _user_plan(a, q, program, where, wrong)
+        plan = opt_with_args(_user_plan(a, q, program, where, wrong), _user_args(a, q, f), where)  # (args: lane w829)
         opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid
         A_addr = Int(plan.unsafe_ptr())
         var d = user_variables(A_addr)
@@ -1874,7 +1912,8 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
             m = rows
     var given = _options(a, q)
     var notices = List[String]()
-    if (kept == 1 or kept == 2) and method != MIN_TRUST_CONSTR:  # scipy's words, once per call
+    var reads_hess = method == MIN_NEWTON_CG or (method >= MIN_DOGLEG and method <= MIN_TRUST_CONSTR)
+    if kept != 0 and not reads_hess:  # scipy's words, once per call
         notices.append("Method " + (opt_method_name(method) if other and not without else _other_name(method))
                        + " does not use Hessian information (hess).")
     var opts = _MinOptions(lbfgs, n)
@@ -1944,11 +1983,12 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         p.tol_given = f[_F_TOL_GIVEN] != 0.0
         p.tol = f[_F_TOL]
         swap(p.block, sqp_block)
-        var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where)
+        var programs = rule_programs(q[_I_EQ_PROGRAM], q[_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
         swap(p.eq, programs.eq)
         swap(p.iq, programs.iq)
-        if len(programs.keep) > 0:
-            notices.append(String(KEEP_IGNORED))
+        var ignored = programs.ignored()
+        if ignored.byte_length() > 0:
+            notices.append(ignored^)
         free_minimize[not MEMBER_ROUTE_COLUMN_HOST](method, p, given, notices^, where, result)
         _ = len(stub)
         _ = len(plan)
@@ -1963,7 +2003,10 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
             rules = _trust_rules(a, q, f, n, len(plan), where)
-        opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result, rules)
+        var scheme = _difference_of(kept) if reads_hess else DIFF_EXACT
+        if kept == 5 and method == MIN_NEWTON_CG:  # 'cs': its products without hess are differences of their own
+            scheme = DIFF_COMPLEX
+        opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result, rules, scheme)
         _ = len(stub)
         _ = len(plan)
         return

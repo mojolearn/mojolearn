@@ -5,11 +5,12 @@ optimize/rules_body.mojo's unit built and run for minimize(method='SLSQP', eq_co
 (optimize/optimize_fn_entry.mojo), fmin_slsqp (optimize/legacy_fn_entry.mojo) and differential_evolution's polishing step
 (optimize/global_fn_entry.mojo). Python-free, no state; once per call."""
 from checks.numerics import _nd_inf
+from optimize.difference_body import DIFF_EXACT
 from optimize.rules_body import (
-    CQ_BLOCK, CQ_EQ, CQ_EQ_COUNT, CQ_IQ, CQ_IQ_COUNT, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS, CQ_MEQ, CQ_MINEQ, CQ_N,
-    CQ_PLAN, CQ_RULE_SLOTS, CQ_SLOTS, CQ_X0, rules_row, rules_scratch,
+    CQ_BLOCK, CQ_EQ, CQ_EQ_COUNT, CQ_EQ_JAC, CQ_IQ, CQ_IQ_COUNT, CQ_IQ_JAC, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS,
+    CQ_MEQ, CQ_MINEQ, CQ_N, CQ_PLAN, CQ_RULE_SLOTS, CQ_SLOTS, CQ_X0, rules_row, rules_scratch,
 )
-from optimize.search_cells import SU_RULES
+from optimize.search_cells import SU_RULES, SU_RULES_DIFF
 from optimize.search_request import block_put, plan_slots, plan_values
 from optimize.search_run import SearchRun
 from optimize.words import MI_FUN, MI_ITER, MI_NFEV, MI_STATUS, MIN_SUCCESS
@@ -33,6 +34,8 @@ struct RuledProblem(Movable):
     var iq_count: Int
     var slots: Int
     var rule_slots: Int
+    var eq_scheme: Int  # the scheme of each program's Jacobian (difference_body.mojo DIFF_*)
+    var iq_scheme: Int
 
     def __init__(out self, n: Int):
         """No linear rows, no bounds, scipy's defaults."""
@@ -51,6 +54,8 @@ struct RuledProblem(Movable):
         self.iq_count = 0
         self.slots = 0
         self.rule_slots = 0
+        self.eq_scheme = DIFF_EXACT
+        self.iq_scheme = DIFF_EXACT
 
     def slots_of(mut self, plan: List[Float32], eq: List[Float32], iq: List[Float32]):
         """The programs' sizes; an empty list is no program."""
@@ -131,9 +136,14 @@ def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, pl
     q[CQ_RULE_SLOTS] = Int32(p.rule_slots)
     q[CQ_MAXITER] = Int32(p.maxiter)
     q[CQ_MAXLS] = Int32(p.maxls)
+    q[CQ_EQ_JAC] = Int32(p.eq_scheme)
+    q[CQ_IQ_JAC] = Int32(p.iq_scheme)
     var total = count * rules_row(n)
     var rules = p.eq_count + 2 * p.iq_count
     var r = SearchRun[DEVICE](a^, q^, total, rules_scratch(n, p.slots, p.meq, p.mineq, rules, p.rule_slots), count,
                               p.maxiter * (len(plan) + n * (len(eq) + len(iq)) + rules * rules * n))
-    r.run[SU_RULES](count)
+    if p.eq_scheme != DIFF_EXACT or p.iq_scheme != DIFF_EXACT:
+        r.run[SU_RULES_DIFF](count)
+    else:
+        r.run[SU_RULES](count)
     return RuledAnswer(n, r.words(0, total))

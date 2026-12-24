@@ -5,13 +5,14 @@ column (lane w813, 2026-12-24): the request of optimize/trust_rules_body.mojo's 
 minimize's own (optimize/optimize_fn_entry.mojo admits them), the options and the RESULT those of every trust-constr call
 (optimize/minimize_methods_entry.mojo). Python-free, no state; once per call."""
 from core.fn_f5_shared import f5_singles
-from optimize.search_cells import SU_TRUST_QUASI, SU_TRUST_RULES
+from optimize.difference_body import DF_LEN, DIFF_EXACT
+from optimize.search_cells import SU_TRUST_DIFF, SU_TRUST_QUASI, SU_TRUST_QUASI_DIFF, SU_TRUST_RULES
 from optimize.search_request import block_put, plan_slots, plan_values
 from optimize.search_run import SearchRun
 from optimize.trust_constr_body import QF_LEN
 from optimize.trust_rules_body import (
     TQ_A, TQ_B, TQ_BLOCK, TQ_COUNT, TQ_EQ, TQ_EQ_COUNT, TQ_IQ, TQ_IQ_COUNT, TQ_KIND, TQ_LEN, TQ_M, TQ_MAXITER, TQ_MEQ,
-    TQ_KEEP, TQ_MINEQ, TQ_N, TQ_QUASI, TQ_RULE_WORDS, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
+    TQ_KEEP, TQ_MINEQ, TQ_N, TQ_QUASI, TQ_RULE_WORDS, TQ_SCHEMES, TQ_SA, TQ_SB, TQ_SX0, TQ_X0, trust_rules_scratch,
 )
 from optimize.usermodel_objective import OBJ_USER
 from optimize.words import OBJ_QUADRATIC, OBJ_ROSENBROCK, TC_OUTSIDE, XI_LEN, XI_STATUS
@@ -25,6 +26,7 @@ struct TrustRules(Movable):
     var iq: List[Float32]
     var keep: List[Float32]  # 1 for a value of iq that keep_feasible holds inside at every iterate (empty: none)
     var quasi: List[Float32]
+    var schemes: List[Float32]  # the derivatives that are finite differences (difference_body.mojo DF_*; 0: exact)
     var plan_words: Int  # the objective's own plan, where it is a program
 
     def __init__(out self):
@@ -33,9 +35,16 @@ struct TrustRules(Movable):
         self.eq = List[Float32]()
         self.iq = List[Float32]()
         self.quasi = List[Float32]()
+        self.schemes = List[Float32](length=DF_LEN, fill=Float32(DIFF_EXACT))
 
     def given(self) -> Bool:
-        return len(self.eq) + len(self.iq) + len(self.quasi) > 0
+        return len(self.eq) + len(self.iq) + len(self.quasi) > 0 or self.differenced()
+
+    def differenced(self) -> Bool:
+        for k in range(DF_LEN):  # small-loop(the derivatives)
+            if self.schemes[k] != Float32(DIFF_EXACT):
+                return True
+        return False
 
 
 struct TrustData(Copyable, Movable):
@@ -119,11 +128,18 @@ def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[F
     q[TQ_KEEP] = Int32(block_put(a, keep))
     q[TQ_RULE_WORDS] = Int32(2 * slots)
     q[TQ_QUASI] = Int32(block_put(a, rules.quasi))
+    q[TQ_SCHEMES] = Int32(block_put(a, rules.schemes))
     var total = p.count * (2 * n + XI_LEN)
     var rows = meq + mineq + 2 * n + neq + niq
     var work = min(maxiter, 100) * (n * (a_words + len(rules.eq) + len(rules.iq) + n) + rows * rows * (rows + n))
     var r = SearchRun[DEVICE](a^, q^, total, trust_rules_scratch(n, p.m, meq, mineq, neq, niq, 2 * slots), p.count, work)
-    if len(rules.quasi) >= QF_LEN:
+    var quasi = len(rules.quasi) >= QF_LEN
+    if rules.differenced():
+        if quasi:
+            r.run[SU_TRUST_QUASI_DIFF](p.count)
+        else:
+            r.run[SU_TRUST_DIFF](p.count)
+    elif quasi:
         r.run[SU_TRUST_QUASI](p.count)
     else:
         r.run[SU_TRUST_RULES](p.count)

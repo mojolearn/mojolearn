@@ -24,7 +24,7 @@ long window or a high order loses no digits; SciPy solves the powers' normal pro
 
 CARE: once per call. No state."""
 from std.math import floor
-from core.d64_words import dw
+from core.d64_words import dsqrt64, dw
 from core.fn_entry_kit import (
     FN_C128, FN_F32, FN_F64, FN_I32, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text,
 )
@@ -39,7 +39,7 @@ from image.ndi_device import ndi_rank_device64, ndi_run_device
 from image.ndi_program import NdiProgram, NdiWindow
 from image.resample_body import IMG_FMODE_CONSTANT
 from signal.poly_math import poly_mul, poly_roots
-from signal.result_put import put_i64, put_vector
+from signal.result_put import put_i64, put_number, put_vector
 from signal.samples_cells import (
     EDGE_FIT, SA_CHIRP_HYPERBOLIC, SA_CHIRP_LINEAR, SA_CHIRP_LOGARITHMIC, SA_CHIRP_QUADRATIC,
     SA_CHIRP_QUADRATIC_END, SA_CONVOLVE2D, SA_DELAY, SA_PULSE, SA_PULSE_ENVELOPE, SA_RESPONSE_ANALOG,
@@ -683,7 +683,12 @@ def _chirp_run[WORDS: Int, DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P, dst:
 
 
 def _pulse[DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    """32 retquad, 33 retenv; f: fc, bw, bwr."""
+    """32 retquad, 33 retenv, 34 t='cutoff' (the time at which the envelope is down by tpr dB, alone); f: fc, bw, bwr,
+    tpr."""
+    if q[34] == 0 and not x.given() and x.rank() == 0:  # (an empty array has a rank)
+        raise Error("TypeError: gausspulse: t is required: times, or 'cutoff'")
+    if q[34] != 0 and x.given():
+        raise Error("TypeError: gausspulse: t is an array of times or 'cutoff', one of them")
     if f[0] < 0.0:
         raise Error("ValueError: Center frequency (fc=" + String(f[0]) + ") must be >=0.")
     if f[1] <= 0.0:
@@ -697,6 +702,12 @@ def _pulse[DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
     var r = FnResult(names^, dtypes^)
     var none = List[Float64]()
+    if q[34] != 0:
+        if f[3] >= 0.0:
+            raise Error("ValueError: Reference level for time cutoff must be < 0 dB")
+        # exp(-a t^2) = 10^(tpr / 20)
+        put_number(r, 0, dsqrt64(-m64(f[3] / 20.0, Float64(2.302585092994046)) / c[0]))
+        return r^
     if q[32] == 0:
         _waveform[SA_PULSE, 1, DEVICE](x, none, c, r.alloc(0, x.dims))
     else:
