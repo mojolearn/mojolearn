@@ -34,6 +34,9 @@ FSCHEMAS = {
     "importers.onnx.read": {"outputs": [{"name": "graph", "kind": "state", "kind_name": "GraphIR"}]},
     "import_model": {"outputs": [{"name": "program", "kind": "state", "kind_name": "ImportedProgram"}]},
     "exporters.onnx.write": {"outputs": [{"name": "length", "kind": "scalar", "dtype": "I64"}]},
+    # lane w818's base.clone: one state of a class the call decides, a data output with the output of its family
+    "base.clone": {"outputs": [{"name": "estimator", "kind": "data", "dtype": "I64", "state_family": "estimator_family"},
+                               {"name": "estimator_family", "kind": "data", "dtype": "I64"}]},
 }
 
 
@@ -60,6 +63,18 @@ def test_a_function_without_a_state_output_is_still_refused():
     got = _problems([{"function": "exporters.onnx.write", "as": "$n"},
                      {"on": "$n", "method": "run", "digest": True}])
     assert any("makes a state" in p for p in got)
+
+
+def test_a_state_of_a_class_the_function_call_decides_is_an_on_target():
+    # lane w823 (verify_lanes.d/utils_w818.json identity.fn-base-clone): the clone of the lane's own state is of the
+    # lane's class, whose served methods the later calls are checked against
+    clone = {"function": "base.clone", "values": [{"key": "estimator", "ref": "lane"}], "as": "$c"}
+    assert _problems([{"method": "relu"}, clone, {"on": "$c", "method": "relu", "digest": True}]) == []
+    got = _problems([clone, {"on": "$c", "method": "predict", "digest": True}])
+    assert any("no served method of Sequential (the state '$c' made)" in p for p in got), got
+    # (given another state, the class is known only when the call runs: the method is the core's to refuse)
+    other = dict(clone, values=[{"key": "estimator", "kind": "int", "integer": 1}])
+    assert _problems([other, {"on": "$c", "method": "predict", "digest": True}]) == []
 
 
 def test_a_load_call_names_the_class_later_calls_run_on():

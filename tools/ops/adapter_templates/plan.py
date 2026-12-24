@@ -1690,7 +1690,8 @@ def object_stands_for(o):
     wrote "given"; one key since lane w823's merge), or None: the array of an object whose row says "all_languages". (Python
     converts every object that states one, with its values: python_template.py `object_lines`.)"""
     stands = o["kind"].get("stands_for")
-    return stands["array"] if stands and stands["all_languages"] else None
+    # (.get: a record that does not say it, a manifest written before the key was, is Python's alone, as its row was)
+    return stands["array"] if stands and stands.get("all_languages") else None
 
 
 def object_spec(o, name):

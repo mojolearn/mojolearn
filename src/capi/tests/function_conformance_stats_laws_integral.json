@@ -109,6 +109,8 @@
       "interval": [[0.0, 1.3557804209908, 1.3557804209908, 1e-9]],
       "stats": [["mvsk", ["inf", "inf", "nan", "nan"], 0]], "moment": [[0.0, 1.0, 0], [1.0, "inf", 0]], "entropy": [[2.37263644000448, 1e-9]],
       "expect": [[{}, "inf", 0]]},
+    {"name": "landau", "at": {"loc": 2.5, "scale": 0.0}, "why": "lane w823: a draw is loc + scale Q(u), Q the standard law's quantile at the stream's uniform u inside (0, 1), where Q is finite: with a scale of 0 it is loc itself, 2.5 + 0 = 2.5 exactly, as SciPy's rvs draws loc at a scale of 0. (Q has no closed form: that the draw IS the quantile is asked by the verify test identity.law.landau.draw, whose cdf is u.)",
+      "rvs": [[0, 2.5, 0]]},
     {"name": "norminvgauss", "at": {"a": 1.0, "b": 0.0}, "why": "by hand: K1(1) e / pi at 0, symmetric",
       "pdf": [[[0.0], [0.52080383], 1e-8]],
       "logpdf": [[[0.0], [-0.65238184], 1e-7]],

@@ -10397,10 +10397,26 @@ def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_i
                 maker = (fschemas or {}).get(calls[made_by]["function"])
             state_out = next((o for o in (maker.get("outputs") or []) if isinstance(o, dict)
                               and o.get("kind") == "state"), None) if maker is not None else None
+            # lane w823 (lane w818's base.clone; core/verify_run.mojo `_call_function` keeps it, this check did not know
+            # it): a FUNCTION's output that is one state of a class the call decides, the data output whose
+            # "state_family" names the output of its family (FunctionOutput.families_of)
+            decided = next((o for o in (maker.get("outputs") or []) if isinstance(o, dict)
+                            and isinstance(o.get("state_family"), str)), None) if (
+                maker is not None and state_out is None and made_by is not None
+                and isinstance(calls[made_by].get("function"), str)) else None
             if made_by is None and c["on"] in also_names:
                 # lane parity-wiring (coverage W2 ask): an "also" product of an earlier call (a made state or a RESULT
                 # field picked by gen_verify_table.py's keep_picks): its maker is no method output, nothing to check
                 pass
+            elif decided is not None:
+                # the class is the lane's own where the function was given the lane's state (clone's estimator: the
+                # same class), and the method is checked against it; any other class is the call's to say at run time
+                values = calls[made_by].get("values")
+                cls = t if any(isinstance(v, dict) and v.get("ref") == "lane"
+                               for v in (values if isinstance(values, list) else [])) else None
+                if cls is not None and c.get("method") not in served(cls):
+                    problem(w, "method %r is no served method of %s (the state %r made)" % (
+                        c.get("method"), cls.get("name"), c["on"]))
             elif state_out is None:
                 problem(w, "on %r names no earlier call (its \"as\") whose method makes a state" % c["on"])
             else:

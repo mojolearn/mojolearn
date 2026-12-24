@@ -705,8 +705,8 @@ def _krylov_scratch(n: Int, memory: Int, outer: Int) -> Int:
 
 
 @always_inline
-def _held_times[HELD: Int](J: _JacobianMap, H: PF, n: Int, how: Held, v: PF, dst: PF):
-    """dst = M v."""
+def _held_times[HELD: Int](J: _JacobianMap, H: PF, n: Int, how: Held, alpha: Float32, v: PF, dst: PF):
+    """dst = M v. `alpha`: the preconditioner's, as `_nonlin` settled it (a parameter of its own, never `how`'s field)."""
     comptime if HELD == HELD_SOLVED:
         var kept = Int(H[0])
         var slot = Int(H[1])
@@ -732,7 +732,7 @@ def _held_times[HELD: Int](J: _JacobianMap, H: PF, n: Int, how: Held, v: PF, dst
         var dF = dX + how.memory * n
         var G = dF + how.memory * n
         var y = G + how.memory * how.memory
-        if not _anderson_step(dX, dF, G, y, y + how.memory, how.memory, n, how.alpha, how.w0, Int(H[0]), Int(H[1]), v, dst):
+        if not _anderson_step(dX, dF, G, y, y + how.memory, how.memory, n, alpha, how.w0, Int(H[0]), Int(H[1]), v, dst):
             H[0] = Float32(0)
         for j in range(n):  # small-loop(over the variables)
             dst[j] = -dst[j]
@@ -756,11 +756,12 @@ struct _HeldMap[HELD: Int](Copyable, KrylovMap, Movable):
     var mid: _UPF
     var n: Int
     var how: Held
+    var alpha: Float32  # the preconditioner's, settled by `_nonlin`
 
     @always_inline
     def apply(self, v: PF, dst: PF):
         var mid = self.mid.unsafe_origin_cast[MutAnyOrigin]()
-        _held_times[Self.HELD](self.J, self.H.unsafe_origin_cast[MutAnyOrigin](), self.n, self.how, v, mid)
+        _held_times[Self.HELD](self.J, self.H.unsafe_origin_cast[MutAnyOrigin](), self.n, self.how, self.alpha, v, mid)
         self.J.apply(mid, dst)
 
 
@@ -903,22 +904,24 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
     var pairs = own + n * n
     # HELD: the preconditioner's words behind the inner solver's: a matrix and its pairs, or a diagonal
     var aid = own + _krylov_scratch(n, memory, outer)
-    var hold = given
-    var held_thinned = hold.rank > 0 and hold.rank <= n
+    # (the preconditioner's alpha is a number of its own, never a field changed in a copy of `given`: an Apple GPU reads
+    # zeros through such a copy, tools/ops/check_metal_pointers.py "args-copy"; `_held_times` and `_HeldMap` take it)
+    var held_alpha = given.alpha
+    var held_thinned = given.rank > 0 and given.rank <= n
     var held_kept = 0
     comptime if HELD != HELD_NONE:
-        if hold.alpha == Float32(0) and fnorm != Float32(0):
-            hold.alpha = _nd_div(_nd_mul(Float32(0.5), opt_max(_norm(x, n), Float32(1))), fnorm)
-        elif hold.alpha == Float32(0):
-            hold.alpha = Float32(1)
-        if hold.kind == HELD_BROYDEN1 or hold.kind == HELD_BROYDEN2:
-            _first_inverse(aid, n, hold.alpha)
-        elif hold.kind == HELD_ANDERSON or hold.kind == HELD_KRYLOV:
+        if held_alpha == Float32(0) and fnorm != Float32(0):
+            held_alpha = _nd_div(_nd_mul(Float32(0.5), opt_max(_norm(x, n), Float32(1))), fnorm)
+        elif held_alpha == Float32(0):
+            held_alpha = Float32(1)
+        if given.kind == HELD_BROYDEN1 or given.kind == HELD_BROYDEN2:
+            _first_inverse(aid, n, held_alpha)
+        elif given.kind == HELD_ANDERSON or given.kind == HELD_KRYLOV:
             aid[0] = Float32(0)
             aid[1] = Float32(0)
         else:
             for j in range(n):  # small-loop(over the variables)
-                aid[j] = _nd_div(Float32(1), hold.alpha) if hold.kind == HELD_DIAGONAL else hold.alpha
+                aid[j] = _nd_div(Float32(1), held_alpha) if given.kind == HELD_DIAGONAL else held_alpha
     # the pairs held (anderson: the newest at slot (head - 1) mod memory; lgmres: its corrections, the next at `head`)
     var kept = 0
     var head = 0
@@ -959,9 +962,9 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
                                  tan.unsafe_origin_cast[MutUntrackedOrigin]())
             comptime if HELD != HELD_NONE:  # J M y = F, then dx = -M y
                 var JM = _HeldMap[HELD](J.copy(), aid.unsafe_origin_cast[MutUntrackedOrigin](),
-                                        df.unsafe_origin_cast[MutUntrackedOrigin](), n, hold)
+                                        df.unsafe_origin_cast[MutUntrackedOrigin](), n, given, held_alpha)
                 _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept, head)
-                _held_times[HELD](J, aid, n, hold, u, dx)
+                _held_times[HELD](J, aid, n, given, held_alpha, u, dx)
             else:
                 _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
             for j in range(n):  # small-loop(over the variables)
@@ -1011,22 +1014,22 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
             _exciting_update(v, f, ft, alpha, p[RP_ALPHAMAX], n)
         elif METHOD == ROOT_KRYLOV:
             comptime if HELD == HELD_KEPT:  # the preconditioner follows the iteration, as scipy's InverseJacobian.update
-                if hold.kind == HELD_BROYDEN1:
-                    _broyden_update[True](aid, aid + n * n, n, hold.alpha, held_thinned, hold.rank, how, retain, x, xt, df, u,
+                if given.kind == HELD_BROYDEN1:
+                    _broyden_update[True](aid, aid + n * n, n, held_alpha, held_thinned, given.rank, how, retain, x, xt, df, u,
                                           v, held_kept)
-                elif hold.kind == HELD_BROYDEN2:
-                    _broyden_update[False](aid, aid + n * n, n, hold.alpha, held_thinned, hold.rank, how, retain, x, xt, df,
+                elif given.kind == HELD_BROYDEN2:
+                    _broyden_update[False](aid, aid + n * n, n, held_alpha, held_thinned, given.rank, how, retain, x, xt, df,
                                            u, v, held_kept)
-                elif hold.kind == HELD_DIAGONAL:
+                elif given.kind == HELD_DIAGONAL:
                     _diagonal_update(aid, u, df, n)
-                elif hold.kind == HELD_EXCITING:
-                    _exciting_update(aid, f, ft, hold.alpha, p[RP_HELD_ALPHAMAX], n)
-                elif hold.kind == HELD_ANDERSON and hold.memory > 0:
+                elif given.kind == HELD_EXCITING:
+                    _exciting_update(aid, f, ft, held_alpha, p[RP_HELD_ALPHAMAX], n)
+                elif given.kind == HELD_ANDERSON and given.memory > 0:
                     var place = Int(aid[1])
                     _copy(aid + 2 + place * n, u, n)
-                    _copy(aid + 2 + (hold.memory + place) * n, df, n)
-                    aid[0] = Float32(min(Int(aid[0]) + 1, hold.memory))
-                    aid[1] = Float32((place + 1) % hold.memory)
+                    _copy(aid + 2 + (given.memory + place) * n, df, n)
+                    aid[0] = Float32(min(Int(aid[0]) + 1, given.memory))
+                    aid[1] = Float32((place + 1) % given.memory)
         elif METHOD == ROOT_ANDERSON:
             if memory > 0:
                 _copy(own + head * n, u, n)
