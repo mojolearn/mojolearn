@@ -26,8 +26,8 @@ from decomposition.eig_general_run import GE_TPB, _gid, _grid
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_sent, sp_tasks
 from decomposition.sparse_work_cells import (
-    FD_LEAST, FD_MOST, FD_SUM, LN_COUNT, LN_DIAGONAL, LN_LEAST, LN_MOST, LN_POWER_ROOT, LN_POWERS, LN_ROOT, LN_SHIFTED,
-    LN_SQUARES, LN_SUM,
+    FD_LEAST, FD_MOST, FD_SUM, LN_ABOVE, LN_BELOW, LN_COUNT, LN_DIAGONAL, LN_LEAST, LN_MOST, LN_POWER_ROOT, LN_POWERS,
+    LN_ROOT, LN_SHIFTED, LN_SQUARES, LN_SUM,
     OE_AGREE, OE_AGREED, OE_BEST, OE_BEST_OF, OE_COLUMN, OE_DRAW, OE_PART, OE_SIGN, OE_START, OE_TAKE, OE_UNIT,
     OE_WIDEST, PT_PUT, PT_TAKE, SM_ADD, SM_MUL, SM_ROW, SM_STEP, TR_CHAIN, TR_ROW, WK_COPY, WK_RUN, WkArgs, wk_cell,
 )
@@ -267,6 +267,22 @@ def frobenius[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr) raises -> Float6
     return dv(root.host[0])
 
 
+def reach[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr, below: Bool) raises -> Int:
+    """How far A's entries, stored zeros among them, lie from its diagonal: below it, or above. Waits."""
+    if a.nnz() == 0:
+        return 0
+    var none = run.no_word.at()
+    var line = StWords[DType.uint64, DEVICE](a.rows, 0, False)
+    if below:
+        run.words[LN_BELOW](a.rows, 1, WkArgs(), none, line.at(), none)
+    else:
+        run.words[LN_ABOVE](a.rows, 1, WkArgs(), none, line.at(), none)
+    var folder = WkFold[DEVICE](a.rows)
+    var most = dv(folder.fold[FD_MOST](run, line.at(), a.rows))
+    line.keep()  # read by launches the wait ended
+    return Int(most)
+
+
 # ---------------------------------------------------------------- the 1-norm's estimate
 
 
@@ -435,9 +451,9 @@ def onenorm_exact[DEVICE: Bool](a: SpCsr, turned: SpCsr) raises -> OneNorm:
 
 
 def onenorm_estimate[DEVICE: Bool](a: SpCsr, turned: SpCsr, t: Int, itmax: Int, power: Int = 1) raises -> OneNorm:
-    """scipy.sparse.linalg.onenormest of the square A of order n > t (turned = A^T), or of A^power. The signs drawn are a fixed hash of
-    their number and place. The answer's v and w are the block's column that attained the estimate, so they certify it
-    (SciPy's may be a later, smaller column's)."""
+    """scipy.sparse.linalg.onenormest of the square A of order n > t (turned = A^T), or of A^power. The signs drawn are a
+    fixed hash of their number and place. The answer's v and w are the block's column that attained the estimate, so they
+    certify it (SciPy's may be a later, smaller column's)."""
     var n = a.rows
     var made = OneNorm(n)
     var e = _Estimator[DEVICE](a, turned, t, power)

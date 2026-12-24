@@ -69,8 +69,7 @@ from spectral.sparse_eigs_run import (
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_A, SPARSE_SOLVE_ADDRESSES, SPARSE_SOLVE_ATOL, SPARSE_SOLVE_B, SPARSE_SOLVE_B_RANK, SPARSE_SOLVE_BTOL,
     SPARSE_SOLVE_CG, SPARSE_SOLVE_COLS, SPARSE_SOLVE_CONLIM, SPARSE_SOLVE_DAMP, SPARSE_SOLVE_FLOATS, SPARSE_SOLVE_INTS,
-    SPARSE_SOLVE_LSQR, SPARSE_SOLVE_MAXITER, SPARSE_SOLVE_ROWS, SPARSE_SOLVE_RTOL, SPARSE_SOLVE_DTYPE, SPARSE_SOLVE_K,
-    SPARSE_SOLVE_SVDS, SPARSE_SOLVE_XD,
+    SPARSE_SOLVE_LSQR, SPARSE_SOLVE_MAXITER, SPARSE_SOLVE_ROWS, SPARSE_SOLVE_RTOL,
 )
 from spectral.sparse_operand import (
     SparseOperand, sparse_largest_word, sparse_mild_exponent, sparse_operand, sparse_row_norm, sparse_scaled,
@@ -622,9 +621,6 @@ def sparse_linalg_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
                      and SPARSE_SOLVE_B_RANK == _Q_B_RANK and SPARSE_SOLVE_MAXITER == _Q_MAXITER
                      and SPARSE_SOLVE_RTOL == _F_RTOL and SPARSE_SOLVE_ATOL == _F_ATOL and SPARSE_SOLVE_BTOL == _F_BTOL
                      and SPARSE_SOLVE_CONLIM == _F_CONLIM and SPARSE_SOLVE_DAMP == _F_DAMP), "sparse solve words differ"
-    # (lane w786: norm's request of one singular value)
-    comptime assert (SPARSE_SOLVE_SVDS == SL_OP_SVDS and SPARSE_SOLVE_XD == SL_FN_XD and SPARSE_SOLVE_DTYPE == _Q_DTYPE
-                     and SPARSE_SOLVE_K == _Q_K), "svds words differ"
     try:
         if (na != SL_FN_ADDRESSES or np != SL_FN_INTS or nf != SL_FN_FLOATS or not aa or not pp or not ff
                 or not result):

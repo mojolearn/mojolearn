@@ -22,6 +22,7 @@ from decomposition.sparse_matrix64 import (
     SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
 from decomposition.sparse_work_run import WkWords, permuted, tri_solve
+from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
 
 
@@ -89,6 +90,10 @@ struct SquareSolver[DEVICE: Bool](Movable):
             swap(self.y, y)
         else:
             self.fronts.open_sides(width)
+
+    def y_at(self) -> StPtr:
+        """The right sides, and after `solve` the solutions."""
+        return self.y.at() if self.by_columns else self.fronts.y.at()
 
     def solve(mut self, width: Int) raises:
         """The `width` right sides, n rows of them, become the solutions, by the columns of A."""
@@ -170,7 +175,7 @@ struct SquareSolver[DEVICE: Bool](Movable):
         for first in range(0, k, most):  # driver-loop: over the blocks of right sides
             var width = min(most, k - first)
             var a = LuArgs(0, 0, 0, 0, 0, n, width, first)
-            var y = self.y.at() if self.by_columns else self.fronts.y.at()
+            var y = self.y_at()
             var t = self.fronts.t.at()  # (the two launches read no table, front or solution)
             var v = self.fronts.v.at()
             var s = self.fronts.s.at()

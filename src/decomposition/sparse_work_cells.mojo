@@ -69,6 +69,9 @@ comptime LZ_PART = 37
 comptime LZ_LESS = 38
 comptime LZ_PUT = 39
 comptime LZ_START = 40
+comptime LZ_MUL = 41
+comptime LZ_LIFT = 42
+comptime LZ_LOWER = 43
 
 
 struct WkArgs(ImplicitlyCopyable, Movable):
@@ -143,6 +146,18 @@ def wk_cell[CELL: Int](u: Int, a: WkArgs, ptr: I32Ptr, idx: I32Ptr, list: I32Ptr
         for e in range(Int(ptr[u]), Int(ptr[u + 1])):
             held = dfma(dabs(val[e]), p[Int(idx[e])], held)
         q[u] = dmul(w[0], held)
+    elif CELL == LZ_MUL:
+        # q = w[0] A p, one vector (A of any shape)
+        var held = D64_ZERO
+        for e in range(Int(ptr[u]), Int(ptr[u + 1])):
+            held = dfma(val[e], p[Int(idx[e])], held)
+        q[u] = dmul(w[0], held)
+    elif CELL == LZ_LIFT:
+        # i0 zeros, then p
+        q[u] = p[u - a.i0] if u >= a.i0 else D64_ZERO
+    elif CELL == LZ_LOWER:
+        # what follows the first i0 words of p, negated
+        q[u] = dneg(p[a.i0 + u])
     elif CELL == LN_BELOW:
         # how far a row of the matrix reaches left of the diagonal (its columns ascend)
         q[u] = dfrom_int(max(u - Int(idx[Int(ptr[u])]), 0)) if ptr[u + 1] > ptr[u] else D64_ZERO

@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE TYPED ENTRY OF sparse.linalg's DIRECT SOLVES, MATRIX FUNCTIONS AND NORMS (lane w786, 2026-12-23): the table
+"""THE TYPED ENTRY OF sparse.linalg's DIRECT SOLVES, MATRIX FUNCTIONS AND NORMS (lanes w786 and w791, 2026-12-23): the table
 "mojolearn.sparse.direct.v1", one `NativeDescriptorCall` per column (`sparse_direct_fn_v1[DEVICE]`: DEVICE False the host
 column, True this library's GPU). core/schema/functions/sparse_linalg_direct.json describes the public functions over the
-operations below; the work is decomposition/sparse_lu_run.mojo's and sparse_work_run.mojo's.
+operations below; the work is that of decomposition/sparse_square_run.mojo (a factorization and its solves),
+sparse_column_lu_run.mojo (spilu), sparse_work_run.mojo, sparse_algebra_run.mojo (expm, matrix_power) and
+sparse_spectral_run.mojo (norm's ord 2 and -2).
 
 Searched before adding: no public name and no body factored a sparse matrix (the dense LUs are x_decomp/cells.mojo's and
 structured_cells.mojo's `_band_lu`; the arithmetic of a step is shared with them, cholesky/trsm_cell.mojo).
@@ -13,58 +15,65 @@ for a sparse A, an order past 16 or a matrix B, through its route row.
 
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (SD_ADDRESSES): 0, 1, 2 the arrays k = 0 .. 2 (a descriptor when the dtype word says sparse), 3 perm_r, 4
-    perm_c (int32), 5 norm's axis as a list (float64), 6, 7, 8 the column's linalg, x_decomp and pkpd tables (the route's
-    companions)
+    perm_c (int32), 5 norm's axis as a list (float64) or spilu's drop_rule (its text), 6, 7, 8 the column's linalg, x_decomp
+    and pkpd tables (the route's companions)
   ints (SD_INTS): 9 k the rank of array k, 9 k + 1 .. 9 k + 8 its extents, 27 + k its dtype; 30 .. 41 the operation's, as
     its function names them
   floats (SD_FLOATS): 0 .. 2 the operation's
 THE RESULT: a RESULT this entry mints. The arithmetic is float64 on every column (core/d64_words.mojo says how a GPU
 without it does it); an answer is float32 when every array of the call is, else float64, rounded once. norm and
-onenormest answer float64, as SciPy does; expm float32, as linalg.expm.
+onenormest answer float64, as SciPy does; expm of a dense array float32, as linalg.expm.
 
 ON THE HOST, ON EVERY COLUMN: the admission (the structure, the one conversion of the values, the scan for an infinity or
-NaN), the ordering, the elimination tree and the rows' levels (serial by nature: each step reads the one before; they read
-the structure and no value), and the packing of a sparse answer. EVERY NUMBER is computed where the call asked: a run
-says where its launches were made, and `_served` refuses an answer made elsewhere.
+NaN), the ordering, the elimination tree and the rows' levels (they read the structure and no value; what of them is
+serial says why in its own file), and the packing of a sparse answer. EVERY NUMBER is computed where the call asked: a run
+says where its launches were made, and `_served` refuses an answer made elsewhere. THE RECORD of splu, spilu and
+factorized, their field `execution` (three int32, the same on every column, so no digest differs by the device): 1, the
+numbers were made on the device asked for; 1, the ordering and the elimination tree were made on the host's cores; the
+levels of the tree, each one round of independent work.
 
 SciPy 1.18.1's order of checks and its words are kept (scipy/sparse/linalg/_dsolve/linsolve.py, _norm.py, _onenormest.py,
-_matfuncs.py). A singular matrix is refused with SciPy's words; its spsolve warns with them and answers NaN.
+_matfuncs.py). A singular matrix: spsolve of a dense b warns 'Matrix is exactly singular' and answers NaN, every other
+factorization raises 'Factor is exactly singular', as SciPy's.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import inf
 from std.memory import unsafe_memcpy
-from core.d64_words import D64_ONE, D64_ZERO, dabs, dw, dv
+from core.d64_words import D64, D64_NAN, D64_ONE, D64_ZERO, dabs, dw, dv
 from core.fn_entry_kit import (
-    FnF32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_numbers, fn_shape_text, FnArray, FN_F32, FN_F64, FN_I32, FN_I64,
+    FnF32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_as_f32, fn_numbers, fn_shape_text, fn_text, FnArray, FN_F32, FN_F64,
+    FN_I32, FN_I64, FN_U8,
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.result_store import result_at, result_release
-from core.sparse_admit import sparse_densify, sparse_desc_read
-from decomposition.sparse_lu_cells import LuArgs, SV_PLACE, SV_ZERO
+from core.sparse_admit import sparse_desc_read
+from decomposition.sparse_algebra_run import sp_expm, sp_power
+from decomposition.sparse_column_lu_run import (
+    ColumnRules, DROP_AREA, DROP_COLUMN, DROP_NONE, DROP_PROWS, column_lu,
+)
 from decomposition.sparse_lu_order import PERMC_COLAMD
 from decomposition.sparse_lu_plan import LU_SINGULAR
-from decomposition.sparse_lu_run import LU_PANEL, LU_RAN_DEVICE, LU_RAN_HOST, LU_RELAX, LuRules, SparseLu, lu_launch
+from decomposition.sparse_lu_run import LU_PANEL, LU_RAN_DEVICE, LU_RAN_HOST, LU_RELAX, LuRules
 from decomposition.sparse_matrix64 import (
-    SpCsr, SpD64, SpI32, _of_dense, sp_admit, sp_fields, sp_given, sp_tasks, sp_turned, sp_words,
+    SpCsr, SpD64, SpI32, sp_admit, sp_fields, sp_given, sp_identity, sp_send64, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
+from decomposition.sparse_spectral_run import singular_value
+from decomposition.sparse_square_run import SquareSolver, factor_solve
 from decomposition.sparse_work_cells import FD_LEAST, FD_MOST
 from decomposition.sparse_work_run import (
-    OneNorm, WkFold, WkWords, expm_action, expm_shift, frobenius, line_norms, onenorm_estimate, onenorm_exact, permuted, tri_solve,
+    OneNorm, WkFold, WkWords, expm_action, expm_shift, frobenius, line_norms, onenorm_estimate, onenorm_exact, reach,
+    tri_solve,
 )
 from decomposition.structured_fn_entry import SfArray, _array, _finite, _wide
-from decomposition.structured_run import StWords, po_run, st_wait
+from decomposition.structured_run import StWords
 from gemm.linalg_fn_entry import LINALG_FN_ADDRESSES, LINALG_FN_LIN, LINALG_FN_PKPD, LINALG_FN_XD, linalg_fn_expm_into
-from spectral.seam_sparse_linalg import seam_sparse_linalg
-from spectral.sparse_linalg_request import (
-    SPARSE_SOLVE_SVDS, sparse_solve_floats, sparse_svds_addresses, sparse_svds_ints,
-)
 
 comptime SD_ABI = "mojolearn.sparse.direct.v1"
-comptime SD_OPERATION_COUNT = 10
-comptime SD_OPERATIONS = "0 spsolve -;1 splu -;2 spilu -;3 factorized -;4 splu_solve -;5 spsolve_triangular -;6 inv -;7 expm -;8 norm -;9 onenormest -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime SD_OPERATION_COUNT = 13
+comptime SD_OPERATIONS = "0 spsolve -;1 splu -;2 spilu -;3 factorized -;4 splu_solve -;5 spsolve_triangular -;6 inv -;7 expm -;8 norm -;9 onenormest -;10 is_sptriangular -;11 spbandwidth -;12 matrix_power -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime SD_ADDRESSES = 9
 comptime SD_INTS = 42
 comptime SD_FLOATS = 3
@@ -79,10 +88,14 @@ comptime SD_INV = 6
 comptime SD_EXPM = 7
 comptime SD_NORM = 8
 comptime SD_ONENORMEST = 9
+comptime SD_IS_TRIANGULAR = 10
+comptime SD_BANDWIDTH = 11
+comptime SD_MATRIX_POWER = 12
 
 comptime _A_PERM_R = 3
 comptime _A_PERM_C = 4
 comptime _A_AXIS = 5
+comptime _A_RULE = 5
 #: the slots the route row's companions fill: the linalg table, the x_decomp table, the pkpd table
 comptime SD_LIN = 6
 comptime SD_XD = 7
@@ -120,6 +133,24 @@ def _field(mut fields: FnResult, name: String, dtype: Int, shape: List[Int]) rai
     return fields.alloc(which, shape)
 
 
+def _scalar(mut fields: FnResult, name: String, value: Float64) raises:
+    var word = SpD64(1)
+    word.host[0] = dw(value)
+    word.store(_field(fields, name, FN_F64, List[Int]()), 1)
+
+
+def _count(mut fields: FnResult, name: String, value: Int) raises:
+    var word = StWords[DType.int64, False](1)
+    word.host[0] = Int64(value)
+    word.store(_field(fields, name, FN_I64, List[Int]()), 1)
+
+
+def _truth(mut fields: FnResult, name: String, value: Bool) raises:
+    var word = StWords[DType.uint8, False](1)
+    word.host[0] = UInt8(1 if value else 0)
+    word.store(_field(fields, name, FN_U8, List[Int]()), 1)
+
+
 def _between(who: String, name: String, value: Float64) raises -> Float64:
     if not (value >= 0.0 and value <= 1.0):
         raise Error("ValueError: mojolearn." + who + ": " + name + " must be between 0 and 1")
@@ -127,150 +158,6 @@ def _between(who: String, name: String, value: Float64) raises -> Float64:
 
 
 # ---------------------------------------------------------------- the systems
-
-
-def _nonzero_columns(words: SpD64, n: Int, width: Int) raises -> SpCsr:
-    """The nonzeros of the columns of an n x width block, a column a row of the answer."""
-    var made = SpI32(width + 1)
-    var wp = words.at()
-    var cp = made.at()
-    var tasks = sp_tasks(width, n * width)
-    var chunk = host_predict_chunk(width, tasks)
-
-    def count(t: Int) {imm wp, imm cp, imm n, imm width, imm chunk}:
-        for c in range(t * chunk, min((t + 1) * chunk, width)):  # parallel: this task's columns
-            var kept = 0
-            for r in range(n):
-                if dabs(wp[r * width + c]) != D64_ZERO:
-                    kept += 1
-            cp[c + 1] = Int32(kept)
-
-    host_parallelize(count, tasks)
-    for c in range(width):  # driver-loop: prefix sum over columns (serial by nature: each offset needs the previous)
-        made.host[c + 1] += made.host[c]
-    var held = SpCsr(width, n, Int(made.host[width]))
-    var ip = held.idx.at()
-    var vp = held.val.at()
-
-    def fill(t: Int) {imm wp, imm cp, imm ip, imm vp, imm n, imm width, imm chunk}:
-        for c in range(t * chunk, min((t + 1) * chunk, width)):  # parallel: this task's columns
-            var at = Int(cp[c])
-            for r in range(n):
-                if dabs(wp[r * width + c]) != D64_ZERO:
-                    ip[at] = Int32(r)
-                    vp[at] = wp[r * width + c]
-                    at += 1
-
-    host_parallelize(fill, tasks)
-    swap(held.ptr, made)
-    words.keep()  # read through their words above
-    return held^
-
-
-def _joined(mut parts: List[SpCsr], cols: Int) raises -> SpCsr:
-    """Matrices of `cols` columns, one under the other."""
-    var rows = 0
-    var entries = 0
-    for k in range(len(parts)):  # small-loop(the blocks of right sides)
-        rows += parts[k].rows
-        entries += parts[k].nnz()
-    if entries > 2147483647:
-        raise Error("MemoryError: mojolearn.sparse.linalg: the solution has more than 2^31 - 1 nonzeros")
-    var made = SpCsr(rows, cols, entries)
-    var row = 0
-    var at = 0
-    for k in range(len(parts)):  # small-loop(the blocks of right sides)
-        var count = parts[k].nnz()
-        for r in range(parts[k].rows):  # small-loop(one offset a right side)
-            made.ptr.host[row + r + 1] = Int32(at) + parts[k].ptr.host[r + 1]
-        if count > 0:
-            made.idx.load(Int(parts[k].idx.at()), count, at)
-            made.val.load(Int(parts[k].val.at()), count, at)
-        parts[k].val.keep()  # read through its words above
-        row += parts[k].rows
-        at += count
-    return made^
-
-
-def _solve_sparse[DEVICE: Bool](mut lu: SparseLu[DEVICE], sides: SpCsr) raises -> SpCsr:
-    """X of A X = B, B n x k given as its transpose `sides` (k rows): the nonzeros of X."""
-    var n = lu.plan.n
-    var k = sides.rows
-    var most = lu.sides(k)
-    lu.open_sides(most)
-    var ptr = StWords[DType.int32, DEVICE](k + 1, Int(sides.ptr.at()))
-    var idx = StWords[DType.int32, DEVICE](sides.nnz(), Int(sides.idx.at()))
-    var val = StWords[DType.uint64, DEVICE](sides.nnz(), Int(sides.val.at()))
-    var parts = List[SpCsr]()
-    for first in range(0, k, most):  # driver-loop: over the blocks of right sides
-        var width = min(most, k - first)
-        var a = LuArgs(0, 0, 0, 0, 0, n, width, first)
-        _ = lu_launch[SV_ZERO, 0, DEVICE](n * width, 1, a, lu.t.at(), idx.at(), ptr.at(), lu.v.at(), val.at(), lu.y.at(),
-                                          lu.s.at())
-        _ = lu_launch[SV_PLACE, 0, DEVICE](width, sides.nnz() // k + 1, a, lu.t.at(), idx.at(), ptr.at(), lu.v.at(),
-                                           val.at(), lu.y.at(), lu.s.at())
-        lu.solve(width)
-        var words = SpD64(n * width, 0, False)
-        lu.y.store(Int(words.at()), n * width)
-        st_wait[DEVICE]()
-        parts.append(_nonzero_columns(words, n, width))
-    ptr.keep()  # read by launches the waits ended
-    idx.keep()
-    val.keep()
-    sides.val.keep()
-    return sp_turned(_joined(parts, n))
-
-
-def _solve_dense[DEVICE: Bool](mut lu: SparseLu[DEVICE], b: List[Float64], k: Int, dst: Int, single: Bool) raises:
-    """X of A X = B, B n x k by rows, to the field at dst."""
-    var n = lu.plan.n
-    var most = lu.sides(k)
-    lu.open_sides(most)
-    if most == k:
-        lu.y.load(Int(b.unsafe_ptr()), n * k)
-        lu.solve(k)
-        if single:
-            po_run[DType.uint32, DEVICE](lu.y.at(), n * k, dst)
-        else:
-            po_run[DType.uint64, DEVICE](lu.y.at(), n * k, dst)
-        _ = len(b)  # read by the upload the wait ended
-        return
-    var given = SpD64(n * k, Int(b.unsafe_ptr()))
-    _ = len(b)
-    var found = SpD64(n * k, 0, False)
-    var gp = given.at()
-    var fp = found.at()
-    for first in range(0, k, most):  # driver-loop: over the blocks of right sides
-        var width = min(most, k - first)
-        var block = SpD64(n * width, 0, False)
-        var bp = block.at()
-        var tasks = sp_tasks(n, n * width)
-        var chunk = host_predict_chunk(n, tasks)
-
-        def gather(t: Int) {imm gp, imm bp, imm n, imm k, imm width, imm first, imm chunk}:
-            for r in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's rows of the caller's array
-                for c in range(width):
-                    bp[r * width + c] = gp[r * k + first + c]
-
-        host_parallelize(gather, tasks)
-        lu.y.load(Int(block.at()), n * width)
-        lu.solve(width)
-        var made = SpD64(n * width, 0, False)
-        lu.y.store(Int(made.at()), n * width)
-        st_wait[DEVICE]()
-        block.keep()  # read by the upload the wait ended
-        var mp = made.at()
-
-        def scatter(t: Int) {imm fp, imm mp, imm n, imm k, imm width, imm first, imm chunk}:
-            for r in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's rows of the answer
-                for c in range(width):
-                    fp[r * k + first + c] = mp[r * width + c]
-
-        host_parallelize(scatter, tasks)
-        made.keep()
-    sp_words(fp, n * k, dst, single)
-    given.keep()  # read and written through their words above
-    found.keep()
 
 
 def _square(x: SfArray, text: String) raises -> Int:
@@ -291,17 +178,17 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
             + (String(b.dims[0]) if b.rank() > 0 else String("a scalar")) + ")")
     var k = b.dims[1] if b.rank() == 2 else 1
     var single = _single(x, who) and _single(b, who)
-    var rules = LuRules(q[_Q])
-    rules.singular = String("RuntimeError: Matrix is exactly singular")
     var matrix = sp_admit(x, who)
     if sp_given(b) and k != 1:
         # SciPy: a sparse solution of a sparse matrix of right sides
         var sides = sp_turned(sp_admit(b, who))
-        rules.singular = String(LU_SINGULAR)
         var solution = SpCsr(n, k, 0)
         if n > 0 and k > 0:
-            var lu = SparseLu[DEVICE](matrix, sp_turned(matrix), rules)
-            solution = _solve_sparse[DEVICE](lu, sides)
+            var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[_Q]))
+            _served[DEVICE](lu.ran)
+            if lu.singular:
+                raise Error(LU_SINGULAR)
+            solution = lu.solve_sparse(sides)
             _served[DEVICE](lu.ran)
         sp_fields(fields, "x", solution, single)
         return
@@ -322,15 +209,61 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     var dst = _field(fields, "x", FN_F32 if single else FN_F64, shape)
     if n == 0 or k == 0:
         return
-    var lu = SparseLu[DEVICE](matrix, sp_turned(matrix), rules)
-    _solve_dense[DEVICE](lu, words, k, dst, single)
+    var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(q[_Q]))
     _served[DEVICE](lu.ran)
+    if lu.singular:
+        # SciPy: MatrixRankWarning, a UserWarning, and NaN
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, String("Matrix is exactly singular"))
+        var blank = SpD64(1)
+        blank.count = n * k
+        blank.host = List[D64](length=n * k, fill=D64_NAN)
+        sp_words(blank, n * k, dst, single)
+        return
+    lu.solve_words(words, k, dst, single)
+    _served[DEVICE](lu.ran)
+
+
+def _rule_words(text: String) -> List[String]:
+    """drop_rule's words: between the commas, in lower case, spaces and underscores left out, as SciPy compares them."""
+    var words = List[String]()
+    var parts = text.split(",")
+    for k in range(len(parts)):  # small-loop(the words of one short text)
+        words.append(String(parts[k]).lower().replace(" ", "").replace("_", ""))
+    return words^
+
+
+def _drop_rules(text: String, drop_tol: Float64, mut rules: ColumnRules) raises:
+    """`text`'s words into the rules (decomposition/sparse_column_lu_run.mojo THE DROP RULES)."""
+    var prows = False
+    var column = False
+    var area = False
+    var words = _rule_words(text)
+    for k in range(len(words)):  # small-loop(the rule's words)
+        if words[k] == "basic":
+            rules.drop_tol = drop_tol
+        elif words[k] == "prows":
+            prows = True
+        elif words[k] == "column":
+            column = True
+        elif words[k] == "area":
+            area = True
+        elif words[k] == "secondary":
+            prows = True
+            column = True
+            area = True
+        elif words[k] == "dynamic":
+            rules.dynamic = True
+        elif words[k] == "interp":
+            rules.interp = True
+        else:
+            raise Error("ValueError: invalid value for 'ILU_DropRule' parameter")
+    rules.share = DROP_PROWS if prows else (DROP_COLUMN if column else (DROP_AREA if area else DROP_NONE))
 
 
 def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """splu, spilu and factorized: 30 permc_spec's code, 31 relax (0 None), 32 panel_size (0 None), 33 diag_pivot_thresh
-    given, 34 drop_tol given, 35 fill_factor given, 36 drop_rule's code; floats 0 diag_pivot_thresh, 1 drop_tol, 2
-    fill_factor."""
+    given, 34 drop_tol given, 35 fill_factor given, 36 the bytes of drop_rule (address 5), 37 it is given; floats 0
+    diag_pivot_thresh, 1 drop_tol, 2 fill_factor."""
     var names: List[String] = ["sparse.linalg.splu", "sparse.linalg.spilu", "sparse.linalg.factorized"]
     var who = names[operation - SD_SPLU].copy()
     var x = _array(a, q, 0)
@@ -345,36 +278,51 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         rules.panel = min(q[_Q + 2], n) if q[_Q + 2] > 0 else LU_PANEL
         if q[_Q + 3] != 0:
             rules.threshold = _between(who, "diag_pivot_thresh", f[0])
-    if operation == SD_SPILU:
-        if q[_Q + 3] == 0:
-            rules.threshold = 0.1
-        rules.drop = 1 if q[_Q + 6] != 0 else 2
-        rules.drop_tol = _between(who, "drop_tol", f[1]) if q[_Q + 4] != 0 else 1e-4
-        rules.fill_factor = f[2] if q[_Q + 5] != 0 else 10.0
-        if not (rules.fill_factor >= 1.0):
-            raise Error("ValueError: mojolearn." + who + ": fill_factor must be at least 1")
-        if rules.drop == 2 and q[_Q + 2] > 1:
-            raise Error("ValueError: mojolearn." + who + ": panel_size must be None or 1 with the drop rule 'column', "
-                + "which keeps the largest entries of a whole row before the next column is taken")
-    var matrix = sp_admit(x, who)
-    var lu = SparseLu[DEVICE](matrix, sp_turned(matrix), rules)
     var low = SpCsr(1, 1, 0)
     var up = SpCsr(1, 1, 0)
     var perm_r = SpI32(n)
     var perm_c = SpI32(n)
-    lu.factors(low, up, perm_r, perm_c)
-    _served[DEVICE](lu.ran)
+    var levels = 0
+    if operation == SD_SPILU:
+        # (SuperLU's defaults of an incomplete factorization)
+        var dropping = ColumnRules(rules.spec, rules.threshold if q[_Q + 3] != 0 else 0.1)
+        var drop_tol = _between(who, "drop_tol", f[1]) if q[_Q + 4] != 0 else 1e-4
+        dropping.fill_factor = f[2] if q[_Q + 5] != 0 else 10.0
+        if not (dropping.fill_factor >= 1.0):
+            raise Error("ValueError: mojolearn." + who + ": fill_factor must be at least 1")
+        _drop_rules(fn_text(a[_A_RULE], q[_Q + 6]) if q[_Q + 7] != 0 else String("basic,area"), drop_tol, dropping)
+        var matrix = sp_admit(x, who)
+        var made = column_lu[DEVICE](matrix, sp_turned(matrix), dropping)
+        _served[DEVICE](made.ran)
+        if made.singular:
+            raise Error(LU_SINGULAR)
+        levels = made.levels
+        swap(low, made.low)
+        swap(up, made.up)
+        swap(perm_r, made.perm_r)
+        swap(perm_c, made.perm_c)
+    else:
+        var matrix = sp_admit(x, who)
+        var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), rules)
+        _served[DEVICE](lu.ran)
+        if lu.singular:
+            raise Error(LU_SINGULAR)
+        levels = lu.levels
+        lu.factors(low, up, perm_r, perm_c)
     sp_fields(fields, "L", low, single)
     sp_fields(fields, "U", up, single)
     perm_r.store(_field(fields, "perm_r", FN_I32, [n]), n)
     perm_c.store(_field(fields, "perm_c", FN_I32, [n]), n)
-    var counts = StWords[DType.int64, False](3)
-    counts.host[0] = Int64(low.nnz() + up.nnz())
-    counts.host[1] = Int64(n)
-    counts.host[2] = Int64(n)
-    var shape = StWords[DType.int64, False](2, Int(counts.at() + 1))
+    var shape = StWords[DType.int64, False](2)
+    shape.host[0] = Int64(n)
+    shape.host[1] = Int64(n)
     shape.store(_field(fields, "shape", FN_I64, [2]), 2)
-    counts.store(_field(fields, "nnz", FN_I64, List[Int]()), 1)
+    _count(fields, "nnz", low.nnz() + up.nnz())
+    var record = SpI32(3)
+    record.host[0] = Int32(1)  # (`_served` let the answer pass)
+    record.host[1] = Int32(1)
+    record.host[2] = Int32(levels)
+    record.store(_field(fields, "execution", FN_I32, [3]), 3)
 
 
 def _permutation(address: Int, count: Int, n: Int, name: String) raises -> SpI32:
@@ -399,49 +347,37 @@ def _triangle(a: SpCsr, lower: Bool, unit: Bool, other: String) raises:
     var n = a.rows
     var tasks = sp_tasks(n, a.nnz() + n)
     var chunk = host_predict_chunk(n, tasks)
-    var found = SpI32(3 * tasks)  # a task's: 1 a zero diagonal; 1 + the row and 1 + the column of an entry outside
-    var pp = a.ptr.at()
-    var ip = a.idx.at()
-    var vp = a.val.at()
-    var fp = found.at()
+    var found = List[Int](length=3 * tasks, fill=0)  # a task's: 1 a zero diagonal; 1 + the row, 1 + the column outside
 
-    def part(t: Int) {imm pp, imm ip, imm vp, imm fp, imm lower, imm unit, imm n, imm chunk}:
+    def part(t: Int) {mut found, imm a, imm lower, imm unit, imm n, imm chunk}:
         for r in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's rows
             var own = unit
-            for e in range(Int(pp[r]), Int(pp[r + 1])):
-                if dabs(vp[e]) == D64_ZERO:
+            for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
+                if dabs(a.val.host[e]) == D64_ZERO:
                     continue
-                var c = Int(ip[e])
+                var c = Int(a.idx.host[e])
                 if c == r:
                     own = True
-                elif (c < r) != lower and fp[3 * t + 1] == Int32(0):
-                    fp[3 * t + 1] = Int32(r + 1)
-                    fp[3 * t + 2] = Int32(c + 1)
+                elif (c < r) != lower and found[3 * t + 1] == 0:
+                    found[3 * t + 1] = r + 1
+                    found[3 * t + 2] = c + 1
             if not own:
-                fp[3 * t] = Int32(1)
+                found[3 * t] = 1
 
     host_parallelize(part, tasks)
-    a.val.keep()  # read through its words above
     for t in range(tasks):  # small-loop(the tasks' answers)
-        if found.host[3 * t] != Int32(0):
+        if found[3 * t] != 0:
             raise Error("LinAlgError: A is singular: zero entry on diagonal.")
     for t in range(tasks):  # small-loop(the tasks' answers)
-        if found.host[3 * t + 1] != Int32(0):
-            raise Error("LinAlgError: " + other + "[" + String(Int(found.host[3 * t + 1]) - 1) + ", "
-                + String(Int(found.host[3 * t + 2]) - 1) + "] is nonzero.")
+        if found[3 * t + 1] != 0:
+            raise Error("LinAlgError: " + other + "[" + String(found[3 * t + 1] - 1) + ", " + String(found[3 * t + 2] - 1)
+                + "] is nonzero.")
 
 
-def _sides(b: SfArray, n: Int) raises -> List[Float64]:
+def _sides(b: SfArray) raises -> List[Float64]:
     """A right side's words, (n,) or (n, k), n k >= 1."""
     _finite(b)
     return _wide(b)
-
-
-def _publish[DEVICE: Bool](mut y: StWords[DType.uint64, DEVICE], count: Int, dst: Int, single: Bool) raises:
-    if single:
-        po_run[DType.uint32, DEVICE](y.at(), count, dst)
-    else:
-        po_run[DType.uint64, DEVICE](y.at(), count, dst)
 
 
 def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
@@ -467,31 +403,15 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     var dst = _field(fields, "x", FN_F32 if single else FN_F64, b.dims)
     if k == 0:
         return
-    var words = _sides(b, n)
-    var given = StWords[DType.uint64, DEVICE](n * k, Int(words.unsafe_ptr()))
-    var blank = SpCsr(1, 1, 0)
-    var run = WkWords[DEVICE](blank)
+    var words = _sides(b)
+    var y = sp_sent64[DEVICE](words, n * k)
     var turned = q[_Q] != 0
     if turned:
-        # A^T = Pc U^T L^T Pr
         low = sp_turned(low)
         up = sp_turned(up)
-        swap(perm_r, perm_c)
-    var y = permuted[True, DEVICE](run, perm_r, given, k)
-    _ = len(words)  # read by the upload the wait ended, as the blank matrix is
-    blank.val.keep()
-    var ran: Int
-    if turned:
-        ran = tri_solve[DEVICE](up, True, False, y, k)
-        _served[DEVICE](ran)
-        ran = tri_solve[DEVICE](low, False, True, y, k)
-    else:
-        ran = tri_solve[DEVICE](low, True, True, y, k)
-        _served[DEVICE](ran)
-        ran = tri_solve[DEVICE](up, False, False, y, k)
-    _served[DEVICE](ran)
-    var solution = permuted[False, DEVICE](run, perm_c, y, k)
-    _publish[DEVICE](solution, n * k, dst, single)
+    _served[DEVICE](factor_solve[DEVICE](low, up, perm_r, perm_c, turned, y, k))
+    _ = len(words)  # read by the upload the waits ended
+    sp_words(y, n * k, dst, single)
 
 
 def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
@@ -515,12 +435,12 @@ def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnRe
     var dst = _field(fields, "x", FN_F32 if single else FN_F64, b.dims)
     if n == 0 or k == 0:
         return
-    var words = _sides(b, n)
-    var y = StWords[DType.uint64, DEVICE](n * k, Int(words.unsafe_ptr()))
+    var words = _sides(b)
+    var y = sp_sent64[DEVICE](words, n * k)
     var ran = tri_solve[DEVICE](matrix, lower, unit, y, k)
     _ = len(words)  # read by the upload the wait ended
     _served[DEVICE](ran)
-    _publish[DEVICE](y, n * k, dst, single)
+    sp_words(y, n * k, dst, single)
 
 
 def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
@@ -534,13 +454,11 @@ def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     var solution = SpCsr(n, n, 0)
     if n > 0:
         var matrix = sp_admit(x, who)
-        var lu = SparseLu[DEVICE](matrix, sp_turned(matrix), LuRules(PERMC_COLAMD))
-        var ones = SpCsr(n, n, n)
-        for r in range(n):  # small-loop(the identity's entries)
-            ones.ptr.host[r + 1] = Int32(r + 1)
-            ones.idx.host[r] = Int32(r)
-            ones.val.host[r] = D64_ONE
-        solution = _solve_sparse[DEVICE](lu, ones)
+        var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(PERMC_COLAMD))
+        _served[DEVICE](lu.ran)
+        if lu.singular:
+            raise Error(LU_SINGULAR)
+        solution = lu.solve_sparse(sp_identity(n))
         _served[DEVICE](lu.ran)
     sp_fields(fields, "Ainv", solution, single)
 
@@ -548,25 +466,28 @@ def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
 # ---------------------------------------------------------------- functions and norms
 
 
-def _expm(a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
-    """linalg.expm's body (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`) on the column's own tables, its answer stored
-    as A is: the exponential of a connected matrix has no zeros, so nothing would be saved by a sparse body."""
+def _expm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
+    """A sparse A by sparse products (decomposition/sparse_algebra_run.mojo `sp_expm`); a dense one by linalg.expm's body
+    (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`) on the column's own tables, as SciPy's keeps a dense array dense."""
+    var who = String("sparse.linalg.expm")
     var x = _array(a, q, 0)
     var n = _square(x, String("ValueError: expected a square matrix"))
+    if sp_given(x):
+        var single = _single(x, who)
+        var made = SpCsr(n, n, 0)
+        if n > 0:
+            var ran = 0
+            made = sp_expm[DEVICE](sp_admit(x, who), ran)
+            _served[DEVICE](ran)
+        sp_fields(fields, "expm", made, single)
+        return
     if n > 0 and n > 2147483647 // n:
-        raise Error("NotImplementedError: mojolearn.sparse.linalg.expm: the exponential is a full matrix, computed as one: "
-            + "at most 46340 rows; expm_multiply gives its product with a matrix for a larger A")
+        raise Error("ValueError: mojolearn.sparse.linalg.expm: a dense array has at most 2^31 - 1 elements; give a larger "
+            + "matrix as a sparse one")
     var extents: List[Int] = [n, n]
     var answer = List[Float32](length=max(n * n, 1), fill=Float32(0.0))
     if n > 0:
-        var written = List[Float32]()
-        var words: FnF32
-        if sp_given(x):
-            var view = sparse_densify(sparse_desc_read(x.address, n, n, "sparse.linalg.expm"), "sparse.linalg.expm",
-                                      written)
-            words = FnF32(view.data, List[Float32]())
-        else:
-            words = fn_as_f32(FnArray(x.address, x.dtype, extents.copy()))
+        var words = fn_as_f32(FnArray(x.address, x.dtype, extents.copy()))
         var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
         own[LINALG_FN_LIN] = a[SD_LIN]
         own[LINALG_FN_XD] = a[SD_XD]
@@ -574,36 +495,45 @@ def _expm(a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
         linalg_fn_expm_into(FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr())), words.address, answer, 1, n)
         _ = len(own)  # read through their addresses above
         _ = len(words.held)
-        _ = len(written)
-    if sp_given(x):
-        var made = _of_dense(SfArray(Int(answer.unsafe_ptr()), FN_F32, extents^), n, n)
-        _ = len(answer)  # read through its address above
-        sp_fields(fields, "expm", made, True)
-        return
     var dst = _field(fields, "expm", FN_F32, extents)
     unsafe_memcpy(dest=FnF32Ptr(unsafe_from_address=dst), src=answer.unsafe_ptr(), count=n * n)
 
 
-def _spectral_norm(a: FnIntPtr, x: SfArray) raises -> Float64:
-    """The largest singular value: sparse.linalg.svds' (k = 1), on the column's own table; float32."""
-    var handle = seam_sparse_linalg(SPARSE_SOLVE_SVDS, sparse_svds_addresses(x.address, a[SD_XD]),
-                                    sparse_svds_ints(x.dtype, x.dims[0], x.dims[1], 1),
-                                    sparse_solve_floats(0.0, 0.0, 0.0, 0.0))
-    var value = 0.0
-    try:
-        var held = result_at(handle)
-        for k in range(len(held[].arrays)):  # small-loop(the RESULT's fields)
-            if held[].arrays[k].name == "s":
-                value = Float64(held[].arrays[k].data.unsafe_ptr().bitcast[Float32]()[0])
-    finally:
-        result_release(handle)
-    return value
+def _matrix_power[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
+    """30 power."""
+    var who = String("sparse.linalg.matrix_power")
+    var x = _array(a, q, 0)
+    var n = _square(x, String("TypeError: sparse matrix is not square"))
+    if q[_Q] < 0:
+        raise Error("ValueError: exponent must be >= 0")
+    var single = _single(x, who)
+    var made = SpCsr(n, n, 0)
+    if n > 0:
+        var ran = 0
+        made = sp_power[DEVICE](sp_admit(x, who), q[_Q], ran)
+        _served[DEVICE](ran)
+    sp_fields(fields, "power", made, single)
 
 
-def _scalar(mut fields: FnResult, name: String, value: Float64) raises:
-    var word = SpD64(1)
-    word.host[0] = dw(value)
-    word.store(_field(fields, name, FN_F64, List[Int]()), 1)
+def _structure[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
+    """is_sptriangular and spbandwidth: how far the stored entries lie from the diagonal, whatever their values."""
+    var who = String("sparse.linalg.is_sptriangular" if operation == SD_IS_TRIANGULAR else "sparse.linalg.spbandwidth")
+    var x = _array(a, q, 0)
+    var matrix = sp_admit(x, who, False)
+    var below = 0
+    var above = 0
+    if matrix.nnz() > 0:
+        var run = WkWords[DEVICE](matrix)
+        below = reach[DEVICE](run, matrix, True)
+        above = reach[DEVICE](run, matrix, False)
+        matrix.val.keep()  # read by the upload the waits ended
+        _served[DEVICE](run.ran)
+    if operation == SD_IS_TRIANGULAR:
+        _truth(fields, "lower", above == 0)
+        _truth(fields, "upper", below == 0)
+    else:
+        _count(fields, "below", below)
+        _count(fields, "above", above)
 
 
 def _axis_text(axes: List[Int], pair: Bool) -> String:
@@ -649,27 +579,27 @@ def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
             return
         var run = WkWords[DEVICE](matrix)
         var found = line_norms[DEVICE](run, matrix, 2.0 if form == 0 else order)
-        _publish[DEVICE](found, matrix.rows, dst, False)
+        sp_words(found, matrix.rows, dst, False)
         matrix.val.keep()  # read by the upload the wait ended
         _served[DEVICE](run.ran)
         return
     var second = axes[1] + 2 if axes[1] < 0 else axes[1]
     if first == second:
         raise Error("ValueError: Duplicate axes given.")
-    if form == 1 and order == -2.0:
-        raise Error("NotImplementedError: mojolearn.sparse.linalg.norm: ord=-2, the smallest singular value, is not "
-            + "implemented for a sparse matrix (nor is it in SciPy); mojolearn.linalg.norm takes it of a dense one")
     var infinite = abs(order) == inf[DType.float64]()
-    if form == 1 and not infinite and order != 1.0 and order != -1.0 and order != 2.0:
+    if form == 1 and not infinite and abs(order) != 1.0 and abs(order) != 2.0:
         raise Error("ValueError: Invalid norm order for matrices.")
     if form == 1 and min(x.dims[0], x.dims[1]) == 0:
         raise Error("ValueError: zero-size array to reduction operation maximum which has no identity")
-    if form == 1 and order == 2.0 and min(x.dims[0], x.dims[1]) > 1:
-        _scalar(fields, "n", _spectral_norm(a, x))
-        return
     var matrix = sp_admit(x, who)
-    if form != 1 or order == 2.0:
-        # (of one row or one column the largest singular value is the Frobenius norm)
+    if form == 1 and abs(order) == 2.0 and min(x.dims[0], x.dims[1]) > 1:
+        var ran = 0
+        var value = singular_value[DEVICE](matrix^, order > 0.0, ran)
+        _served[DEVICE](ran)
+        _scalar(fields, "n", value)
+        return
+    if form != 1 or abs(order) == 2.0:
+        # (of one row or one column the one singular value is the Frobenius norm)
         var run = WkWords[DEVICE](matrix)
         var value = frobenius[DEVICE](run, matrix)
         matrix.val.keep()
@@ -712,11 +642,9 @@ def _onenormest[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     _served[DEVICE](found.ran)
     _scalar(fields, "est", found.estimate)
     if q[_Q + 2] != 0:
-        sp_words(found.v.at(), n, _field(fields, "v", FN_F64, [n]), False)
-        found.v.keep()
+        sp_words(found.v, n, _field(fields, "v", FN_F64, [n]), False)
     if q[_Q + 3] != 0:
-        sp_words(found.w.at(), n, _field(fields, "w", FN_F64, [n]), False)
-        found.w.keep()
+        sp_words(found.w, n, _field(fields, "w", FN_F64, [n]), False)
 
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
@@ -731,11 +659,15 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mu
     elif operation == SD_INV:
         _inv[DEVICE](a, q, fields)
     elif operation == SD_EXPM:
-        _expm(a, q, fields)
+        _expm[DEVICE](a, q, fields)
     elif operation == SD_NORM:
         _norm[DEVICE](a, q, f, fields)
-    else:
+    elif operation == SD_ONENORMEST:
         _onenormest[DEVICE](a, q, fields)
+    elif operation == SD_MATRIX_POWER:
+        _matrix_power[DEVICE](a, q, fields)
+    else:
+        _structure[DEVICE](operation, a, q, fields)
 
 
 def sparse_direct_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -749,7 +681,7 @@ def sparse_direct_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         var fields = _no_fields()
         _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
                      FnF64Ptr(unsafe_from_address=ff), fields)
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+        FnIntPtr(unsafe_from_address=result)[] = fields.mint()
         return 0
     except error:
         native_descriptor_report(error, context, sink)
@@ -800,8 +732,7 @@ def _expm_multiply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises:
         rows = n + k
     var words = SpD64(rows * k)
     if n * k > 0:
-        words.load(Int(b.unsafe_ptr()), n * k)
-    _ = len(b)  # read through its address above
+        sp_send64(words, b, n * k)
     if rows > n:
         for c in range(k):  # small-loop(the identity beside B)
             words.host[(n + c) * k + c] = D64_ONE
@@ -810,10 +741,9 @@ def _expm_multiply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises:
     var mean = expm_shift[DEVICE](turned, norm)
     var found = StWords[DType.uint64, DEVICE](rows * k, 0, False)
     for i in range(len(times)):  # driver-loop: over the times
-        var ran = expm_action[DEVICE](matrix, norm, mean, times[i], Int(words.at()), k, found)
+        var ran = expm_action[DEVICE](matrix, norm, mean, times[i], words, k, found)
         _served[DEVICE](ran)
-        po_run[DType.uint32, DEVICE](found.at(), n * k, a[4] + 4 * i * n * k)
-    words.keep()  # read by the uploads the waits ended
+        sp_words(found, n * k, a[4] + 4 * i * n * k, True)
 
 
 def sparse_expm_action_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -824,7 +754,7 @@ def sparse_expm_action_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: In
             raise Error("RuntimeError: mojolearn.sparse.linalg exponential entry: the request layout differs")
         _expm_multiply[DEVICE](FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp))
         if result:
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = 0
+            FnIntPtr(unsafe_from_address=result)[] = 0
         return 0
     except error:
         native_descriptor_report(error, context, sink)
