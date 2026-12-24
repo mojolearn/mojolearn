@@ -14,7 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 OPS = ROOT / "tools" / "ops"
 sys.path.insert(0, str(OPS))
-from adapter_templates import cpp_template, lean_template, mojo_template, plan  # noqa: E402
+from adapter_templates import cpp_template, lean_template, mojo_template, plan, python_template  # noqa: E402
 
 
 def _load(name):
@@ -137,7 +137,6 @@ def test_the_schema_s_check_writes_the_record():
     (changed(0, method=0, function="nothing"), "calls nothing"),
     (changed(0, method=0, names={"x": "z"}), "takes no ['x']"),
     (changed(0, method=0, signature=["order"], names={}), "requires ['t']"),
-    (changed(0, method=0, name="value"), "one of its methods is __call__"),
     (changed(0, method=1, answers="Nothing"), "answers Nothing"),
     (changed(0, method=1, sets=[{"param": "z", "value": 1}]), "a rule is"),
     (changed(1, makes="Nothing"), "makes one stated before it"),
@@ -364,6 +363,114 @@ def test_the_cpp_points_and_the_object_a_function_answers():
     assert "    AnyArray operator()(const Points &xi, const Keywords &params = Keywords()) const {" in text
     assert '        for (const Input &item : xi) own.emplace_back("xi", item);' in text
     assert '{{"order", Value(std::int64_t{1}), "", ""}}' in text
+
+
+#: an object that is not called and whose methods change it or answer an object of another class, whose row comes after it
+#: (a solver with step() and dense_output(), lanes w804 and w809), and that class
+STEPPING = [
+    {"name": "Stepper", "doc": "A stepper.", "signature": ["x", "y", "word", "*", "device"], "fit": "fit",
+     "keeps": ["c", "rows", "k"],
+     "methods": [{"name": "remake", "function": "fit", "signature": [], "answers": "Stepper", "in_place": True},
+                 {"name": "slope", "function": "slope", "signature": ["order"], "answers": "Point"}]},
+    {"name": "Point", "doc": "A point.", "signature": ["c", "rows", "k", "*", "device"],
+     "methods": [{"name": "__call__", "function": "at", "signature": ["t", "order"]}]},
+]
+
+
+def test_an_object_that_is_not_called():
+    problems, functions = attached(copy.deepcopy(STEPPING))
+    assert problems == []
+    assert [f["name"] for f in functions if f.get("objects")] == ["fit", "at"]  # (kept with its first method's function)
+    stepper, point = plan.objects(functions)
+    assert [m["name"] for m in stepper["kind"]["methods"]] == ["remake", "slope"]
+    assert stepper["kind"]["methods"][1]["answers"] == "Point"
+    assert point["fit"] is None and point["holds"] == ["c", "rows", "k", "device"]
+
+
+def test_the_cpp_method_that_answers_another_class():
+    _, functions = attached(copy.deepcopy(STEPPING))
+    top, scopes, lines, later = {}, {}, [], []
+    for o in plan.objects(functions):
+        lines += cpp_template.object_lines(o, top, scopes, later)
+    classes, behind = "\n".join(lines), "\n".join(later)
+    assert "class Point;" in classes and classes.index("class Point;") < classes.index("class Stepper :")
+    assert "    Point slope(const Keywords &params = Keywords()) const;" in classes
+    assert "inline Point Stepper::slope(const Keywords &params) const {" in behind
+    assert "        return Point::made_from(*this, method, table, Arrays{}, params);" in behind
+    assert "    Stepper remake() const {" in classes and "operator()" not in classes[:classes.index("class Point :")]
+    assert "    explicit Point(detail::Unmade) {}" in classes  # (never the constructor of no arguments)
+    text = classes + "\n" + behind
+    assert cpp_template.no_unused_parameters("objects", text) == text
+
+
+def test_the_lean_method_that_answers_another_class():
+    _, functions = attached(copy.deepcopy(STEPPING))
+    text = lean_template.objects_text(functions, ["Functions.Part00"])
+    assert text.index("structure Point where") < text.index("def Stepper.slope (s : Stepper)")
+    assert ": IO Point := do\n" in text
+    assert 'k := ← Held.number "m.slope" "k" answer, device := s.device }' in text
+    assert "`Point.call` gives its values" in text and "`Stepper.call`" not in text
+
+
+def test_the_mojo_method_that_answers_another_class():
+    _, functions = attached(copy.deepcopy(STEPPING))
+    text = mojo_template.objects_text({"words": {}, "functions": functions})
+    point = text[text.index("struct Point(Movable):"):]
+    assert "    def __init__(out self, *, var wrapped: HeldFit) raises:" in point
+    assert ") raises -> Point:" in text and "        return Point(wrapped=made^)" in text
+    # (a Point's calls send every array it holds: it does not get the stepper's own)
+    assert '        var drops: List[String] = ["word", "x", "y"]\n' in text
+
+
+def python_text(functions):
+    return "\n".join(python_template.object_lines(functions, {f["path"]: f["name"] for f in functions}))
+
+
+def test_the_python_object_that_is_not_called():
+    text = python_text(attached(copy.deepcopy(STEPPING))[1])
+    stepper = text[text.index("class m_Stepper(_FittedObject):"):text.index("class m_Point(_FittedObject):")]
+    assert "def __call__(" not in stepper and "    def remake(self):" in stepper
+    assert "        self._change(('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), fit(" in stepper
+    assert "        return self._like(m_Point, ('c', 'rows', 'k'), ('k',), ('c', 'rows', 'k'), slope(" in stepper
+
+
+#: a constructor whose first argument is a list of arrays, which Python takes by position (SciPy's Rbf(x, y, d))
+SUMS = [{"name": "Sum", "doc": "A sum.", "varargs": "parts", "signature": ["parts", "word", "*", "device"],
+         "methods": [{"name": "__call__", "function": "total", "signature": ["t"]}]}]
+
+
+def sums(rows):
+    gen, functions = Gen(), module() + [function(
+        "total", ["parts", "t", "word", "*", "device"], [array("parts", list=True), array("t")],
+        [value("word", "str|bool"), value("device", "str|None")], [("y", "F64")])]
+    fn.attach_objects(gen, functions, "m", copy.deepcopy(rows), "w")
+    for f in functions:
+        only, arrays = f["_keyword_only"], {a["name"] for a in f["arrays"]}
+        f["signature"] = [{"name": n, "keyword_only": only[n], "array": n in arrays}
+                          for n in f["_schema_signature"] if n != "*"]
+    return gen.problems, functions
+
+
+def test_the_python_constructor_of_several_arrays():
+    problems, functions = sums(SUMS)
+    assert problems == []
+    text = python_text(functions)
+    assert "    def __init__(self, *parts, word=" in text and "parts, *," not in text
+    assert "'parts': parts" in text and "parts=self.parts" in text
+
+
+def test_the_schema_s_check_refuses_other_varargs():
+    problems, _ = sums([dict(SUMS[0], varargs="word")])
+    assert any("varargs names the constructor's first argument, a list of arrays" in p for p in problems), problems
+    problems, _ = attached(changed(0, varargs="x"))  # (one array, not a list)
+    assert any("varargs names the constructor's first argument, a list of arrays" in p for p in problems), problems
+
+
+def test_the_python_constructor_without_checks_of_a_class_without_an_axis():
+    text = python_text(attached(changed(0, statics=[{"name": "construct_fast"}]))[1])
+    made = text[text.index("    def construct_fast(cls, x, y, word="):]
+    assert "        m_Curve.__init__(made, x=x, y=y, word=word, device=device)\n        return made" in made
+    assert "made.axis" not in text
 
 
 def test_the_lean_points_and_the_def_that_answers_an_object():

@@ -58,6 +58,10 @@ comptime OPTIMIZE_FN_BISECT = 8
 comptime OPTIMIZE_FN_NEWTON = 9
 comptime SCALAR_FN_FIRST = 5
 comptime SCALAR_FN_LAST = 9
+#: lane w804: root_scalar's three other bracketing methods under SciPy's own names, brentq's request
+comptime OPTIMIZE_FN_BRENTH = 16
+comptime OPTIMIZE_FN_RIDDER = 17
+comptime OPTIMIZE_FN_TOMS748 = 18
 
 comptime _I_FUN = 72
 comptime _I_FPRIME = 73
@@ -590,7 +594,7 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
 
 
 def scalar_fn_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    """Operations 5 .. 9 of the optimize function entry (module note)."""
+    """Operations 5 .. 9 and 16 .. 18 of the optimize function entry (module note)."""
     if operation == OPTIMIZE_FN_MINIMIZE_SCALAR:
         _minimize_scalar(a, q, f, result)
     elif operation == OPTIMIZE_FN_ROOT_SCALAR:
@@ -599,5 +603,11 @@ def scalar_fn_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, resul
         _bracket_root("brentq", ROOT_BRENTQ, q, f, result)
     elif operation == OPTIMIZE_FN_BISECT:
         _bracket_root("bisect", ROOT_BISECT, q, f, result)
+    elif operation == OPTIMIZE_FN_BRENTH:
+        _bracket_root("brenth", ROOT_BRENTH, q, f, result)
+    elif operation == OPTIMIZE_FN_RIDDER:
+        _bracket_root("ridder", ROOT_RIDDER, q, f, result)
+    elif operation == OPTIMIZE_FN_TOMS748:
+        _bracket_root("toms748", ROOT_TOMS748, q, f, result)
     else:
         _newton(a, q, f, result)

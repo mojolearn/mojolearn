@@ -1,0 +1,24 @@
+diff --git a/signal/pole_place.mojo b/signal/pole_place.mojo
+--- a/signal/pole_place.mojo
++++ b/signal/pole_place.mojo
+@@ -585,7 +585,7 @@
+     var k_values = List[Float64](capacity=p * n)
+     var closed = a_values.copy()
+     for i in range(p * n):  # small-loop(the gain)
+-        k_values.append(-gain.v[i].re)
++        k_values.append(gain.v[i].re)  # SABOTAGE (w804-dual-and-gain): of A + B K
+     for i in range(n):  # small-loop(the states)
+         for j in range(n):  # small-loop(the states)
+             for k in range(p):  # small-loop(the inputs)
+diff --git a/signal/dual_window.mojo b/signal/dual_window.mojo
+--- a/signal/dual_window.mojo
++++ b/signal/dual_window.mojo
+@@ -85,7 +85,7 @@
+         alpha = c64_div(above, C64(below, 0.0))
+     var made = List[C64](capacity=m)
+     for i in range(m):  # small-loop(a window's samples)
+-        made.append(c64_add(dual[i], c64_mul(alpha, c64_sub(wished[i], part[i]))))
++        made.append(c64_add(dual[i], c64_mul(alpha, wished[i])))  # SABOTAGE (w804-dual-and-gain)
+     var pair = mo_is_complex(wx) or mo_is_complex(dx)
+     var names: List[String] = [String("dual_win"), String("alpha")]
+     var kinds = List[Int](length=2, fill=FN_C128 if pair else FN_F64)

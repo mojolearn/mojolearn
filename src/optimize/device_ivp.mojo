@@ -64,6 +64,8 @@ def _run[M: Int](a: List[Int], p: List[Int]) raises:
         dyev = ctx.enqueue_create_buffer[DType.float32](max(states, 1))
         ws = ctx.enqueue_create_buffer[DType.float32](words)
         iw = ctx.enqueue_create_buffer[DType.int32](ints)
+        if p[IV_STEPS] == 0:  # a solver object keeps the workspace: what no step has written is 0 on every column
+            ws.enqueue_fill(Float32(0))
     var start = not resume
     var fresh = True
     var full = False

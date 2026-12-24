@@ -1,0 +1,12 @@
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -59,7 +59,7 @@
+             if j != k:
+                 product = ddiv(product, dabs(dmul(w[a.i3], dsub(x, w[a.i0 + j]))))
+         total = dadd(total, product)
+-    w[a.i2 + k] = total if (k - d) % 2 == 0 else dneg(total)
++    w[a.i2 + k] = total  # SABOTAGE (w804-rational-weights): the signs do not alternate
+
+
+ @always_inline

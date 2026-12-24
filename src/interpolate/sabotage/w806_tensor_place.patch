@@ -1,0 +1,30 @@
+diff --git a/interpolate/tensor_cells.mojo b/interpolate/tensor_cells.mojo
+--- a/interpolate/tensor_cells.mojo
++++ b/interpolate/tensor_cells.mojo
+@@ -36,7 +36,7 @@
+         var place = at
+         for d in range(axes):
+             weight = dmul(weight, weights[Int(first[d] + digit[d])])
+-            place += Int(digit[d]) * Int(steps[d])
++            place += Int(digit[d]) * Int(steps[d]) if d > 0 else 0  # SABOTAGE (w806-tensor-place): the first axis stands still
+         var c = w + c_at + place * curves + from_v
+         for v in range(count):  # this block's curves
+             sums[v] = dadd(sums[v], dmul(weight, c[v]))
+@@ -185,7 +185,7 @@
+             weight = dmul(weight, weights[Int(first[d] + digit[d])])
+             place += Int(digit[d]) * Int(w[a.i5 + d * TENSOR_HEAD + 2])
+         w[a.i3 + q * a.i6 + term] = weight
+-        w[a.i7 + q * a.i6 + term] = UInt64(place)
++        w[a.i7 + q * a.i6 + term] = UInt64(place + 1)  # SABOTAGE (w806-tensor-place): a column on
+         var d = axes - 1
+         while d >= 0:  # the next product
+             digit[d] += 1
+@@ -228,7 +228,7 @@
+     var sum = D64_ZERO
+     for j in range(a.i5):
+         sum = dadd(sum, dmul(w[a.i1 + i * a.i5 + j], w[a.i2 + j]))
+-    w[a.i3 + i] = dmul(w[a.i0 + i], sum)
++    w[a.i3 + i] = sum  # SABOTAGE (w806-tensor-place): the outer axis's integrals lost
+
+
+ @always_inline

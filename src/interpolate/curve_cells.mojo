@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""CURVES SMOOTHED ON KNOTS (lane w806, 2026-12-23): a data site's part of the residual over all the curves, and the normal
+equations of a periodic spline. Each function is one unit of a launch (interpolate/words.mojo IC_*), called by
+interpolate/cells.mojo `interp_cell` on the host and in a kernel.
+
+THE PERIODIC NORMAL EQUATIONS. A spline of degree k on G knot intervals of one period has G unknowns; the open spline that it
+is on the period has G + k coefficients, coefficient j the unknown j mod G. IC_NORMAL's runs are the open spline's products;
+entry (i, j) of the periodic matrix is the sum of the open entries (p, q) with p = i and q = j mod G, and the squared jumps
+of the k-th derivative at the knots inside the interval (not where the period closes, as scipy's), times the weight. The matrix is a band around a
+circle: k + 1 unknowns are taken out, the rest is a band solved by Cholesky for the data and for the columns taken out, and
+what is left is a full system of k + 1 (interpolate/spline_solve_cells.mojo THE PERIODIC SPLINE does so for the spline
+through data; IC_WRAP_JOIN puts the coefficients together for both).
+
+Float64 words in one fixed order; no allocation, no state."""
+from core.d64_words import D64, D64_ZERO, dadd, dgt, dmul, dsub
+from decomposition.structured_cells import StPtr
+from interpolate.words import InterpArgs
+
+
+@always_inline
+def ic_site_miss(j: Int, a: InterpArgs, w: StPtr):
+    """IC_SITE_MISS. At i8 + j: site j's sum over the i10 curves of (weight (datum - spline))^2. i1 the data (m, V), i2 the
+    weighted table (IC_BASIS), i3 the weights, i5 k, i9 the coefficients (n, V)."""
+    var curves = a.i10
+    var row = w + a.i2 + j * (a.i5 + 2)
+    var c = w + a.i9 + Int(row[0]) * curves
+    var sum = D64_ZERO
+    for v in range(curves):
+        var rest = dmul(w[a.i3 + j], w[a.i1 + j * curves + v])
+        for e in range(a.i5 + 1):
+            rest = dsub(rest, dmul(row[1 + e], c[e * curves + v]))
+        sum = dadd(sum, dmul(rest, rest))
+    w[a.i8 + j] = sum
+
+
+@always_inline
+def _ring_entry(i: Int, j: Int, a: InterpArgs, w: StPtr) -> D64:
+    """Entry (i, j) of the periodic matrix. i0 the jumps (row q over the B-splines q .. q + k + 1), i4 G, i5 k, i7 R, i8 the
+    runs, i9 the word that multiplies the jumps' products (0: none)."""
+    var ring = a.i4
+    var k = a.i5
+    var n = ring + k
+    var sum = D64_ZERO
+    for p in range(i, n, ring):
+        for q in range(j, n, ring):
+            var e = p - q if p >= q else q - p
+            if e <= k:
+                var at = w + a.i8 + (e * n + min(p, q)) * a.i7
+                for r in range(a.i7):  # the runs, in order
+                    sum = dadd(sum, at[r])
+    if dgt(w[a.i9], D64_ZERO):
+        var jumps = D64_ZERO
+        for b in range(k + 2):  # the knots whose jumps hold unknown i
+            var q = (i - b) % ring
+            if q == ring - 1:  # (where the ends meet: scipy counts the knots inside the interval)
+                continue
+            var row = w + a.i0 + q * (k + 2)
+            for c in range(k + 2):
+                if (q + c) % ring == j:
+                    jumps = dadd(jumps, dmul(row[b], row[c]))
+        sum = dadd(sum, dmul(w[a.i9], jumps))
+    return sum
+
+
+@always_inline
+def _ring_side(i: Int, v: Int, a: InterpArgs, w: StPtr) -> D64:
+    """Word i of curve v's right-hand side."""
+    var n = a.i4 + a.i5
+    var sum = D64_ZERO
+    for p in range(i, n, a.i4):
+        var at = w + a.i8 + ((a.i5 + 1 + v) * n + p) * a.i7
+        for r in range(a.i7):  # the runs, in order
+            sum = dadd(sum, at[r])
+    return sum
+
+
+@always_inline
+def ic_ring_row(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
+    """IC_RING_ROW. The equations of the first M = i6 unknowns, U = k + 1. Unit e M + j, e <= U: entry (j + e, j) into the
+    lower band s; the units after them, l M + i: word i of line l of y, the V = i10 curves, then the columns of the G - M
+    unknowns taken out. The rest `_ring_entry`'s."""
+    var kept = a.i6
+    var bands = (a.i5 + 2) * kept
+    if u < bands:
+        var e = u // kept
+        var j = u - e * kept
+        if j + e < kept:
+            s[u] = _ring_entry(j + e, j, a, w)
+        return
+    var line = (u - bands) // kept
+    var i = u - bands - line * kept
+    y[u - bands] = _ring_side(i, line, a, w) if line < a.i10 else _ring_entry(i, kept + line - a.i10, a, w)
+
+
+@always_inline
+def ic_ring_small(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
+    """IC_RING_SMALL. The system of the E = G - M unknowns taken out less the others' solutions (i2: (M, V + E)): unit e E +
+    f its entry (e, f), into s row by row; unit E E + v E + e the right-hand side of curve v, into line v of y."""
+    var ring = a.i4
+    var kept = a.i6
+    var taken = ring - kept
+    var matrix = u < taken * taken
+    var own = u if matrix else u - taken * taken
+    var line = own // taken
+    var e = line if matrix else own - line * taken
+    var f = own - line * taken
+    var row = kept + e
+    var solved = a.i10 + f if matrix else line
+    var sum = _ring_entry(row, kept + f, a, w) if matrix else _ring_side(row, line, a, w)
+    if kept > 0:  # (then G > 2 (k + 1): the neighbours below are all different)
+        for off in range(-a.i5 - 1, a.i5 + 2):
+            var col = (row + off) % ring
+            if col < kept:
+                sum = dsub(sum, dmul(_ring_entry(row, col, a, w), w[a.i2 + col * (a.i10 + taken) + solved]))
+    if matrix:
+        s[own] = sum
+    else:
+        y[own] = sum

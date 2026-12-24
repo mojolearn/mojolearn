@@ -1,0 +1,12 @@
+diff --git a/hierarchy/linkage_matrix.mojo b/hierarchy/linkage_matrix.mojo
+--- a/hierarchy/linkage_matrix.mojo
++++ b/hierarchy/linkage_matrix.mojo
+@@ -74,7 +74,7 @@
+             z[4 * t] = Float64(Int(children[2 * t]))
+             z[4 * t + 1] = Float64(Int(children[2 * t + 1]))
+             z[4 * t + 2] = Float64(dist[t])
+-            z[4 * t + 3] = Float64(size[n + t])
++            z[4 * t + 3] = Float64(size[n + t] + 1)  # SABOTAGE (w804-linkage-size-one-more)
+         return z^
+     # one leaf of each node (a leaf itself; a merge its first child's)
+     var rep = List[Int](length=n + m, fill=0)

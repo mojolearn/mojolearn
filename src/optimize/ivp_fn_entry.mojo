@@ -428,13 +428,39 @@ def _band(f: F5FloatPtr, mut own: LsodaOptions, lower: String, upper: String, wh
     own.upper = max(sides[1], 0)
 
 
-def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, where: String, fun_name: String,
-                t_last: Bool, own: LsodaOptions, own_given: String,
-                mut notices: List[String]) raises -> List[ResultArray]:
-    """solve_ivp's answer, in scipy's order of refusals (t_span, t_eval, then the solver's own checks of y0, max_step,
+struct IvpPlan(Movable):
+    """A call's integration, admitted and laid out: the ints and the float block of the family table's operation 6, the
+    states' count and extents, and the words one state's workspace, ints and record take."""
+
+    var p: List[Int]
+    var c: List[Float32]
+    var clock: _Clock
+    var B: Int
+    var n: Int
+    var ne: Int
+    var is_batch: Bool
+    var words: Int
+    var ints: Int
+    var row: Int
+
+    def __init__(out self, var p: List[Int], var c: List[Float32], clock: _Clock, B: Int, is_batch: Bool):
+        self.n = p[IV_N]
+        self.ne = p[IV_NE]
+        self.words = ivp_words(p[IV_METHOD], self.n, self.ne, p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
+        self.ints = ivp_ints(p[IV_METHOD], self.n, self.ne)
+        self.row = ivp_record_words(self.n, self.ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM])
+        self.p = p^
+        self.c = c^
+        self.clock = clock.copy()
+        self.B = B
+        self.is_batch = is_batch
+
+
+def ivp_plan(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, fun_name: String, t_last: Bool, own: LsodaOptions,
+             own_given: String, mut notices: List[String]) raises -> IvpPlan:
+    """The call read, in scipy's order of refusals (t_span, t_eval, then the solver's own checks of y0, max_step,
     the tolerances and first_step), then the programs, which take t before y, or after it with `t_last`. `own`: what
-    only LSODA reads, `own_given` the names of what the caller gave of it; with its `notes` the answer has the field
-    "notes" too, LSODA_NOTES words a time of t_eval, NaN where the integration did not come."""
+    only LSODA reads, `own_given` the names of what the caller gave of it."""
     if a[0] == 0 or a[1] == 0:
         raise Error("TypeError: " + where + ": t_span and y0 are required")
     var span_shape = opt_shape(q, 1)
@@ -596,11 +622,29 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     p[IV_RECORD] = 1 if stepwise else 0
     p[IV_STEPS] = _STEPS
     p[IV_ROOM] = (_STEPS if B == 1 else _ROOM) + ne
-    var words = ivp_words(method, n, ne, p[IV_FUN_SLOTS], jac_slots, p[IV_EVENT_SLOTS])
-    var ints = ivp_ints(method, n, ne)
-    var row = ivp_record_words(n, ne, stepwise, p[IV_STEPS], p[IV_ROOM])
     if own.notes:
         p[IV_NOTES] = LSODA_NOTES
+    return IvpPlan(p^, c^, clock, B, is_batch)
+
+
+def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, where: String, fun_name: String,
+                t_last: Bool, own: LsodaOptions, own_given: String,
+                mut notices: List[String]) raises -> List[ResultArray]:
+    """solve_ivp's answer (`ivp_plan` reads the call); with LSODA's `notes` it has the field "notes" too, LSODA_NOTES
+    words a time of t_eval, NaN where the integration did not come."""
+    var plan = ivp_plan(a, q, f, where, fun_name, t_last, own, own_given, notices)
+    ref p = plan.p
+    ref c = plan.c
+    var clock = plan.clock.copy()
+    var B = plan.B
+    var n = plan.n
+    var ne = plan.ne
+    var is_batch = plan.is_batch
+    var nt = p[IV_NT]
+    var stepwise = p[IV_RECORD] != 0
+    var words = plan.words
+    var ints = plan.ints
+    var row = plan.row
     var wide = n + p[IV_NOTES]  # the words at one time of t_eval
     var most = opt_range(words + ints + row + nt * wide, B)
     # the answers a state gives: its status words, and with t_eval its states there

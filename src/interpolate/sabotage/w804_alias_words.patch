@@ -1,0 +1,12 @@
+diff --git a/interpolate/alias_entry.mojo b/interpolate/alias_entry.mojo
+--- a/interpolate/alias_entry.mojo
++++ b/interpolate/alias_entry.mojo
+@@ -131,7 +131,7 @@
+         call.q[IP_P + 3] = 1
+     # rbf_interpolator's system is K' + smoothing I with K' = -K for three kernels; the older one's is K - smooth I
+     var turned = kind == RBF_LINEAR or kind == RBF_QUINTIC or kind == RBF_MULTIQUADRIC
+-    call.f[0] = f[1] if turned else -f[1]
++    call.f[0] = f[1]  # SABOTAGE (w804-alias-words): the smoothing added, not taken away
+     call.q[IP_P + 2] = kind
+     call.q[IP_P + 4] = 1
+     call.q[IP_P + 5] = -1  # no polynomial

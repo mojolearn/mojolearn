@@ -369,7 +369,15 @@ NOT_MEASURED = (
     # steps each: optimize/scalar_fn_entry.mojo, optimize/lsq_fn_entry.mojo)
     *[("mojolearn.optimize." + _name, "a host function on every device (one chain of steps, each reading the last); the "
        "board times our GPU arm only") for _name in ("minimize_scalar", "root_scalar", "brentq", "bisect", "newton",
-                                                     "least_squares", "curve_fit", "nnls")],
+                                                     "least_squares", "curve_fit", "nnls", "brenth", "ridder",
+                                                     "toms748")],
+    *[("mojolearn.optimize." + _name, "one update or product of a caller's own iteration, on the host; minimize's lanes time "
+       "the library's") for _name in ("quasi_newton_start", "bfgs_update", "sr1_update", "quasi_newton_dot",
+                                      "quasi_newton_matrix", "lbfgs_inverse_product", "lbfgs_inverse_dense")],
+    # lane w804: root's methods under SciPy's own names
+    *[("mojolearn.optimize." + _name, "root's method of that name on the caller's saved program: no board dataset is one")
+      for _name in ("broyden1", "broyden2", "anderson", "newton_krylov", "linearmixing", "diagbroyden",
+                    "excitingmixing")],
     # lane w750: the table mojolearn.optimize.search.v1 (optimize/search_fn_entry.mojo)
     *[("mojolearn.optimize." + _name, "a function of the caller's (a saved program) is solved: no board dataset is one")
       for _name in ("root", "fsolve", "fixed_point", "differential_evolution", "dual_annealing", "basinhopping", "shgo",
@@ -388,6 +396,9 @@ NOT_MEASURED = (
     # lane w741
     ("mojolearn.integrate.solve_ivp", "an initial value problem of a saved program: no board dataset is one; its steps are "
      "the ones the pharmacometrics.simulate lanes time (pkpd/ode_bodies.mojo)"),
+    *[("mojolearn.integrate." + _name, "one step (or less) of solve_ivp's integration of a saved program: no board dataset "
+       "is one") for _name in ("rk45_start", "rk23_start", "dop853_start", "radau_start", "bdf_start", "lsoda_start",
+                               "ode_step", "ode_dense_output", "ode_dense_evaluate")],
     # lane w751
     *[("mojolearn.integrate." + _name, "an integral, a series or a boundary value problem of a saved program: no board "
        "dataset is one") for _name in ("quad", "dblquad", "tplquad", "nquad", "quad_vec", "cubature", "fixed_quad",
@@ -492,6 +503,55 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.cut_tree", "the cuts of a given linkage matrix (a walk per leaf and cut); no board "
      "dataset holds a linkage matrix"),
+    *[("mojolearn." + _name, "what an interpolator or a transform object calls: the function form's own body")
+      for _name in ("interpolate.floater_hormann_weights", "interpolate.floater_hormann_interpolate",
+                    "interpolate.make_splrep", "interpolate.rbf", "signal.czt_apply", "signal.czt_apply_points",
+                    "signal.zoom_fft_apply", "signal.zoom_fft_apply_points")],
+    # lane w806 (2026-12-23): scipy.interpolate's knots, curves, surfaces, tensor products and AAA
+    *[("mojolearn.interpolate." + _name, "a spline or a rational function of the caller's few data, or what such an object "
+       "calls; no board dataset is one")
+      for _name in ("generate_knots", "make_splprep", "splprep", "bisplrep", "bisplev", "smooth_bivariate_spline_fit",
+                    "lsq_bivariate_spline_fit", "rect_bivariate_spline_fit", "bivariate_spline_evaluate",
+                    "bivariate_spline_derivative", "bivariate_spline_integral", "bivariate_spline_residual",
+                    "bivariate_spline_knots", "bivariate_spline_coeffs", "smooth_sphere_bivariate_spline_fit",
+                    "lsq_sphere_bivariate_spline_fit", "rect_sphere_bivariate_spline_fit",
+                    "sphere_bivariate_spline_evaluate", "sphere_bivariate_spline_residual", "ndbspline_fit", "ndbspline",
+                    "ndbspline_derivative", "ndbspline_design_matrix", "ndppoly_fit", "ndppoly", "ndppoly_derivative",
+                    "ndppoly_antiderivative", "ndppoly_integrate", "ndppoly_integrate_1d", "aaa_fit", "aaa_evaluate",
+                    "aaa_poles", "aaa_residues", "aaa_roots", "aaa_clean_up", "approximate_taylor_polynomial")],
+    *[("mojolearn.signal.system_" + _name, "what a system class calls: the bodies of lsim, impulse, step, freqresp, bode and "
+       "the forms' changes") for _name in ("states", "discrete_states", "tf", "output", "impulse", "step", "freqresp", "bode",
+                                           "to_tf", "to_zpk", "to_ss", "tf_to_discrete", "zpk_to_discrete",
+                                           "ss_to_discrete")],
+    *[("mojolearn.sparse.linalg.laplacian_nd_" + _name, "a grid's matrix or its spectrum from a formula, on the host; no "
+       "board dataset is a grid") for _name in ("apply", "toarray", "tosparse", "eigenvalues", "eigenvectors")],
+    ("mojolearn.linalg.matrix_balance","a few sweeps of powers of 2 over one matrix on the host; no fit"),
+    # lane w804 (2026-12-23): the forms and trees of scipy.sparse.csgraph
+    *[("mojolearn.sparse.csgraph." + _name, "a graph's form changed or one walk over it on the host; no board dataset asks "
+       "for one")
+      for _name in ("breadth_first_tree", "depth_first_tree", "reconstruct_path", "construct_dist_matrix",
+                    "csgraph_from_dense", "csgraph_to_dense", "csgraph_from_masked", "csgraph_masked_from_dense",
+                    "csgraph_to_masked", "maximum_bipartite_matching", "structural_rank", "yen")],
+    # lane w804 (2026-12-23): scipy.spatial's point functions and distance checks
+    *[("mojolearn.spatial." + _name, "one pass over a few points or distances in float64; no board dataset holds such a call")
+      for _name in ("minkowski_distance_p", "minkowski_distance", "geometric_slerp", "distance.directed_hausdorff",
+                    "distance.is_valid_dm", "distance.is_valid_y", "distance.num_obs_dm", "distance.num_obs_y")],
+    # lane w804 (2026-12-23): the rest of scipy.signal
+    *[("mojolearn.signal." + _name, "a filter's own few numbers in float64, or one count or choice; no signal to time")
+      for _name in ("iirnotch", "iirpeak", "iircomb", "gammatone", "findfreqs", "band_stop_obj", "abcd_normalize",
+                    "choose_conv_method", "czt_points", "firwin_2d")],
+    *[("mojolearn.signal." + _name, "one chain a line, or one formula a point; no board dataset holds such a call")
+      for _name in ("gauss_spline", "vectorstrength", "cspline1d", "cspline1d_eval", "qspline1d", "qspline1d_eval",
+                    "cspline2d", "qspline2d", "spline_filter", "symiirorder1", "symiirorder2", "whittaker_henderson",
+                    "dfreqresp", "dbode", "find_peaks_cwt", "place_poles", "closest_STFT_dual_window")],
+    # lane w804 (2026-12-23): the rest of scipy.cluster.hierarchy
+    *[("mojolearn.cluster.hierarchy." + _name, "linkage with its method word fixed (one body), timed by the agglomerative "
+       "lanes") for _name in ("single", "complete", "average", "weighted", "centroid", "median", "ward")],
+    ("mojolearn.cluster.hierarchy.fclusterdata", "linkage then fcluster (their bodies), timed by the agglomerative lanes"),
+    *[("mojolearn.cluster.hierarchy." + _name, "one walk over a given linkage matrix; no board dataset holds one")
+      for _name in ("leaders", "maxdists", "maxinconsts", "maxRstat", "is_valid_linkage", "is_valid_im", "is_monotonic",
+                    "is_isomorphic", "correspond", "num_obs_linkage", "from_mlab_linkage", "to_mlab_linkage", "to_tree",
+                    "dendrogram")],
     ("mojolearn.cluster.vq.whiten", "one pass per column (StandardScaler's work without its shift)"),
     ("mojolearn.cluster.vq.vq", "one labelling pass of k-means, timed inside the kmeans lanes' fits"),
     ("mojolearn.cluster.vq.kmeans", "SciPy's stopping rule over the k-means lanes' labelling and sums"),

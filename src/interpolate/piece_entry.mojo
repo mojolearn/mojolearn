@@ -569,24 +569,45 @@ def fn_ppoly_shift[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, back_word: Bool, bern
     var run = InterpRun[DEVICE](words + blocks)
     run.put(0, p.x.copy())
     run.load(from_at, p.c.address, p.size())
-    var powers = p.powers
-    for step in range(steps):  # driver-loop: over the orders of the antiderivative
+    from_at = shift_pieces(run, 0, from_at, words, p.powers, p.m, p.curves, nu, back, bernstein)
+    run.take(from_at, made * layer, dst)
+    run.finish()
+    return fields^
+
+
+def shift_pieces[DEVICE: Bool](mut run: InterpRun[DEVICE], x_at: Int, at: Int, blocks_at: Int, given_powers: Int, m: Int,
+                               curves: Int, nu: Int, back: Bool, bernstein: Bool = False) raises -> Int:
+    """Where the derivative of order nu, or (back) the antiderivative taken nu times, of the pieces (powers, m, curves) at `at`
+    stands: each step's coefficients right behind the last one's. The breakpoints at x_at; the running sums' blocks at
+    blocks_at."""
+    var layer = m * curves
+    var from_at = at
+    var powers = given_powers
+    for step in range(nu if back else min(nu, 1)):  # driver-loop: over the orders of the antiderivative
         var to_at = from_at + powers * layer
-        var args = InterpArgs(0, from_at, to_at, 0, p.m, 0 if back else nu, powers, 0, 0, 0, p.curves)
+        var args = InterpArgs(x_at, from_at, to_at, 0, m, 0 if back else nu, powers, 0, 0, 0, curves)
         if bernstein:
             run.run[IC_BERNSTEIN_SHIFT](layer, powers * (4 + (0 if back else powers)), args)
         else:
             run.run[IC_PIECE_SHIFT](layer, powers * (4 + (0 if back else nu)), args)
         if back:
-            _constants(run, to_at + powers * layer, words, p.m, p.curves, True)
+            _constants(run, to_at + powers * layer, blocks_at, m, curves, True)
             if bernstein:
                 args.i5 = -1
                 run.run[IC_BERNSTEIN_SHIFT](layer, 4 * powers, args)
             powers += 1
         from_at = to_at
-    run.take(from_at, made * layer, dst)
-    run.finish()
-    return fields^
+    return from_at
+
+
+def pieces_area[DEVICE: Bool](mut run: InterpRun[DEVICE], x_at: Int, c_at: Int, made_at: Int, ends_at: Int, out_at: Int,
+                              blocks_at: Int, powers: Int, m: Int, curves: Int, outside: Int) raises:
+    """The integrals between the two words at ends_at of the pieces (powers, m, curves) at c_at, a number a curve at out_at; their
+    antiderivative at made_at, (powers + 1) m curves words."""
+    run.run[IC_PIECE_SHIFT](m * curves, 4 * powers, InterpArgs(x_at, c_at, made_at, 0, m, 0, powers, 0, 0, 0, curves))
+    _constants(run, made_at + powers * m * curves, blocks_at, m, curves, True)
+    run.run[IC_PIECE_AREA](curves, 80 + 8 * powers,
+                           InterpArgs(x_at, made_at, ends_at, out_at, m, 0, powers + 1, outside, 0, 0, curves))
 
 
 def fn_ppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, bernstein: Bool = False) raises -> FnResult:
@@ -615,10 +636,7 @@ def fn_ppoly_integrate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, bern
     if bernstein:
         run.run[IC_BERNSTEIN](layer, 4 * p.powers * p.powers * p.powers,
                               InterpArgs(0, given_at, c_at, 0, p.m, 0, p.powers, 0, 0, 0, p.curves))
-    run.run[IC_PIECE_SHIFT](layer, 4 * p.powers, InterpArgs(0, c_at, made_at, 0, p.m, 0, p.powers, 0, 0, 0, p.curves))
-    _constants(run, made_at + p.size(), blocks_at, p.m, p.curves, True)
-    run.run[IC_PIECE_AREA](p.curves, 80 + 8 * p.powers,
-                           InterpArgs(0, made_at, ends_at, out_at, p.m, 0, p.powers + 1, q[IP_P], 0, 0, p.curves))
+    pieces_area(run, 0, c_at, made_at, ends_at, out_at, blocks_at, p.powers, p.m, p.curves, q[IP_P])
     run.take(out_at, p.curves, dst)
     run.finish()
     return fields^

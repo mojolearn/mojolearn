@@ -107,7 +107,8 @@ FILE_KEYS = {"module", "functions", "source", "note",
 #: lane w656: a file's "frozen" object's keys
 FROZEN_KEYS = {"holds", "doc", "note"}
 #: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
-OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples"}
+OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples",
+               "varargs"}
 OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
 OBJECT_STATIC_KEYS = {"name", "function", "source"}
@@ -787,7 +788,8 @@ def attach_objects(gen, functions, module, rows, where):
     """lane w779: a functions file's "objects": scipy.interpolate's classes, an additional form of the module's functions
     ("The interface hierarchy" point 4), as "frozen" is for a distribution. An object HOLDS what a fit answered and some of
     its constructor's arguments, and its methods are the module's functions called with them: no entry, no arithmetic. Each
-    row, in the order the languages write them:
+    row, in the order the languages write them (kept with the function of `__call__`, or of the first method where the
+    object is not called):
 
       name       the class's name
       signature  the constructor's arguments, the reference's names and order ("*": the ones after it by name); absent:
@@ -872,6 +874,11 @@ def attach_objects(gen, functions, module, rows, where):
                   "fit_takes": [n for n in names if fit and n in fit["signature"]],
                   "keeps": [{"name": k, "value": k in kind["values"]} for k in keeps], "holds": held,
                   "defaults": _object_rules(gen, row.get("defaults"), set(names) | set(kind["values"]), at)}
+        if row.get("varargs"):  # (lane w804: the constructor's first argument, a list of arrays: Rbf(x, y, d) in Python)
+            if names[:1] != [row["varargs"]] or not any(a["name"] == row["varargs"] and a.get("list") for f in (
+                    [fit] if fit else [by_name[m["function"].rsplit(".", 1)[-1]] for m in kind["methods"]]) for a in f["arrays"]):
+                gen.problem(at, "varargs names the constructor's first argument, a list of arrays")
+            record["varargs"] = row["varargs"]
         if row.get("methods"):
             record.update(arrays=kind["arrays"], values=kind["values"], methods=kind["methods"],
                           statics=object_statics(gen, by_name, row, kind, at), tuples=dict(row.get("tuples") or {}))
@@ -989,9 +996,11 @@ def object_kind(gen, by_name, row, available, at):
                         "drops": list(m.get("drops") or []), "in_place": bool(m.get("in_place"))})
         if m["name"] == "__call__":
             call = f["name"]
-    if call is None:
-        gen.problem(at, "an object is called: one of its methods is __call__")
-        return None
+    if call is None:  # (lane w804: an object that is not called, a solver with step(): its first method's function)
+        if not methods:
+            gen.problem(at, "an object has a method")
+            return None
+        call = by_name[row["methods"][0]["function"]]["name"]
     for m in methods:
         free = {a["argument"] for a in m["own"] if not (a["array"] or a["required"] or a["held"])}
         if not m["answers"] and any(isinstance(r, dict) and r.get("when") for r in m["sets"]):

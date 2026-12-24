@@ -596,18 +596,19 @@ warns and stays), `simplex_tolerance` in the plane, and NearestNDInterpolator's 
 `workers`. Refused in words: `simplex_tolerance` above 1 in more than two dimensions (no triangulation is kept there, so a
 point outside has no nearest simplex). Not taken: NearestNDInterpolator's `tree_options` (how the tree is built; its
 `boxsize`, a periodic box, is not served).
-(3) `splrep(per=1)` with s above 0 or on given knots (FITPACK's periodic smoothing): `spline_run.mojo` `smooth_by_knots`
-over the periodic normal equations, a band with the same bordered unknowns as `spline_around`'s. s=0 is served.
+(3) (written by lane w806, not run: `splrep(per=1)` with s above 0 or on given knots, `interpolate/curve_run.mojo`.)
 (4) (closed by audit w764: the banded QR, the periodic splines and inserts.)
-(5) `approximate_taylor_polynomial` (deprecated in SciPy, its argument a function: a saved program evaluated at the
-Chebyshev points, then krogh_interpolate), and the names no lane was given: `AAA`, `FloaterHormannInterpolator`,
-`generate_knots`, `make_splrep`, `make_splprep`, `splprep`, `NdBSpline`, `NdPPoly`, `Rbf`, the bivariate and spherical splines.
+(5) (written by lanes w804 and w806, not run: `approximate_taylor_polynomial`, `AAA`, `FloaterHormannInterpolator`,
+`generate_knots`, `make_splrep`, `make_splprep`, `splprep`, `NdBSpline`, `NdPPoly`, `Rbf`, the bivariate and spherical splines.)
 (6) Complex values, which SciPy's PPoly, BSpline, interp1d and interpn take: two real calls serve them today.
 (7) On the host for a GPU request, and reported by a notice: the float32 coordinates that the neighbour search takes
 (`field_entry.mojo` `_nearest`: the search's own request, `cluster/neighbor_search.mojo` `neighbor_tree_knn_once`, is host
 rows, which its device build uploads). It goes when the search takes a device buffer: one more form of
 `space_tree_build_device` and `space_tree_knn_device_into`, and the cast is then a cell of this family.
-(8) `interpn(method='splinef2d')`: refused in words until RectBivariateSpline is written ((5)'s bivariate splines).
+(8) (written by lane w806, not run: `interpn(method='splinef2d')`.)
+(9) One verify lane of `src/core/schema/verify_lanes.d/oracle_w809.json`, `identity.oracle.smooth-bivariate.smoothed`,
+holds a marker `FILL scipy ..` in the place of its values: the generator refuses the file until the orchestrator has printed
+them from SciPy 1.18.1 (the expression and its imports: the end of `~/mojolearn-evidence/w809/oracle.txt`, lane w809).
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 

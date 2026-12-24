@@ -1,0 +1,304 @@
+{
+  "module": "cluster.hierarchy",
+  "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.cluster.hierarchy still absent): scipy.cluster.hierarchy 1.18.1's single, complete, average, weighted, centroid, median and ward; fclusterdata; leaders, maxdists, maxinconsts, maxRstat; is_valid_linkage, is_valid_im, is_monotonic, is_isomorphic, correspond, num_obs_linkage; from_mlab_linkage, to_mlab_linkage; to_tree and dendrogram.",
+  "note": "The seven method names are linkage's own operation with its method word fixed (SciPy has both; one body). fclusterdata runs linkage and fcluster in one call; maxdists, maxinconsts and maxRstat run the subtree walk fcluster's criteria use (x_cluster/tree_bodies.mojo TREE_WALK_MAX). The structure tests, is_isomorphic and MATLAB's cluster numbers run an item per row or label (hierarchy/row_steps.mojo), leaders and the sizes an item per node, each on the library's own column. dendrogram alone is a walk on the CPU in every library (hierarchy/tree_fn.mojo): a GPU library's notice says so. Not here, and why: DisjointSet holds arbitrary objects of the caller's language (sparse.csgraph.connected_components answers the subsets of numbered elements); set_link_color_palette is a process-wide setting of a plotting library (dendrogram's link_color_palette says it per call); ClusterWarning is a class (is_valid_linkage's warnings are this library's notices).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.hierarchy.trees.v1", "host": "hierarchy/tree_fn_entry.mojo hierarchy_tree_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
+      "entry_result": true
+    },
+    "arrays": {
+      "Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
+      "R": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r,rw]", "pack": {"address": 1}, "finite_text": "ValueError: Inconsistency matrix 'R' contains non-finite values.", "shape_text": "ValueError: Inconsistency matrix 'R' must have shape=2 (i.e. be two-dimensional).", "doc": "The inconsistency matrix, (n - 1) x 4 (inconsistent's answer)."},
+      "y": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,d]", "rank_pack": {"int": 2}, "pack": {"address": 0}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distance matrix (1-D, n (n - 1) / 2 finite non-negative distances) or the n observations (2-D)."},
+      "any_Z": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 6}, "extents_pack": {"int": 7}, "doc": "The matrix to test."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "warning": {"type": "truthy", "default": false, "pack": {"int": 16}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Give a warning for each condition the matrix breaks."},
+      "throw": {"type": "truthy", "default": false, "pack": {"int": 15}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Raise ValueError for the first condition the matrix breaks, instead of answering False."},
+      "name": {"type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.cluster.hierarchy: name must be a str or None, got {repr}", "TypeError: mojolearn.cluster.hierarchy: name must be a str or None, got {repr}", "TypeError: mojolearn.cluster.hierarchy: name must be a str or None, got {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "What the messages call the matrix."}
+    }
+  },
+  "functions": [
+    {
+      "name": "single",
+      "doc": "Single (nearest point) linkage, as SciPy's scipy.cluster.hierarchy.single(y): linkage(y, 'single'). Example: single([[0], [1], [3], [7]]) is [[0, 1, 1, 2], [2, 4, 2, 3], [3, 5, 4, 4]].",
+      "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 3}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
+      "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "complete",
+      "doc": "Complete (farthest point) linkage, as SciPy's scipy.cluster.hierarchy.complete(y): linkage(y, 'complete'). Example: complete([[0], [1], [3], [7]]) is [[0, 1, 1, 2], [2, 4, 3, 3], [3, 5, 7, 4]].",
+      "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 1}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
+      "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "average",
+      "doc": "Average (UPGMA) linkage, as SciPy's scipy.cluster.hierarchy.average(y): linkage(y, 'average'). Example: average([[0], [1], [3], [7]]) has the distances 1, 2.5 and 17/3.",
+      "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 2}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
+      "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "weighted",
+      "doc": "Weighted (WPGMA) linkage, as SciPy's scipy.cluster.hierarchy.weighted(y): linkage(y, 'weighted'). Example: weighted([[0], [1], [3], [7]]) has the distances 1, 2.5 and 5.25.",
+      "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 4}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
+      "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "centroid",
+      "doc": "Centroid (UPGMC) linkage, as SciPy's scipy.cluster.hierarchy.centroid(y): linkage(y, 'centroid'). The distances must be Euclidean. Example: centroid([[0], [1], [3], [7]]) has the distances 1, 2.5 and 17/3.",
+      "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 5}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
+      "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "median",
+      "doc": "Median (WPGMC) linkage, as SciPy's scipy.cluster.hierarchy.median(y): linkage(y, 'median'). The distances must be Euclidean. Example: median([[0], [1], [3], [7]]) has the distances 1, 2.5 and 5.25.",
+      "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 6}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
+      "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "ward",
+      "doc": "Ward's (least added variance) linkage, as SciPy's scipy.cluster.hierarchy.ward(y): linkage(y, 'ward'). The distances must be Euclidean. Example: ward([[0], [1], [3], [7]]) has the distances 1, sqrt(25/3) and sqrt(289/6).",
+      "signature": ["y", "*", "device"], "fixed": [{"int": 3, "value": 0}, {"int": 4, "value": -1}, {"int": 5, "value": 0}],
+      "entry": {"table": "mojolearn.hierarchy.functions.v1", "operation": 0, "host": "hierarchy/linkage_fn_entry.mojo hierarchy_fn_entry_v1", "addresses": 4, "ints": 8, "floats": 2},
+      "dims": {"m": {"int": 0}, "d": {"int": 1}}, "arrays": ["y"], "params": ["device"],
+      "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "fclusterdata",
+      "doc": "Flat clusters of observations in one call, as SciPy's scipy.cluster.hierarchy.fclusterdata: the distances of X by metric, linkage by method, then fcluster with t and criterion. Returns the cluster number (1, 2, ...) of each row. The criteria 'monocrit' and 'maxclust_monocrit' need fcluster's own monocrit argument and are refused here. Example: fclusterdata([[0], [1], [10], [11]], 2, criterion='distance') is [1, 1, 2, 2].",
+      "signature": ["X", "t", "criterion", "metric", "depth", "method", "R", "*", "device"],
+      "entry": {"operation": 0},
+      "dims": {"n": {"int": 0}, "d": {"int": 1}, "r": {"int": 2}, "rw": {"int": 3}},
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "TypeError: The observation matrix X must be an n by m array.", "doc": "The observations, (n, m)."},
+        {"like": "R", "name": "R", "optional": true, "doc": "The inconsistency matrix for criterion 'inconsistent', (n - 1) x 4; None: computed with depth."}
+      ],
+      "params": [
+        "device",
+        {"name": "t", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn fclusterdata: t must be a number, got {repr}", "TypeError: mojolearn fclusterdata: t must be a number, got {repr}"], "stage": "fit_data", "value": "float", "doc": "The threshold, or the most clusters for criterion 'maxclust'."},
+        {"name": "criterion", "type": "enum", "default": "inconsistent", "pack": {"int": 16}, "spellings": {"inconsistent": 0, "distance": 1, "maxclust": 2, "monocrit": 3, "maxclust_monocrit": 4}, "enum_text": "ValueError: Invalid cluster formation criterion: {str}", "kind_texts": ["ValueError: Invalid cluster formation criterion: {str}", "ValueError: Invalid cluster formation criterion: {str}", "ValueError: Invalid cluster formation criterion: {str}", "", "ValueError: Invalid cluster formation criterion: {str}"], "stage": "fit_data", "value": "str", "doc": "'inconsistent', 'distance' or 'maxclust', as fcluster's."},
+        {"name": "metric", "type": "enum", "default": "euclidean", "fold": "lower", "pack": {"int": 17}, "spellings": {"euclidean": -1, "euclid": -1, "eu": -1, "e": -1, "sqeuclidean": -2, "sqe": -2, "sqeuclid": -2, "cityblock": 1, "cblock": 1, "cb": 1, "c": 1, "chebyshev": 2, "chebychev": 2, "cheby": 2, "cheb": 2, "ch": 2, "minkowski": 3, "mi": 3, "m": 3, "pnorm": 3, "cosine": 4, "cos": 4, "correlation": 106, "co": 106, "canberra": 107, "braycurtis": 108, "jensenshannon": 109, "js": 109, "seuclidean": 110, "se": 110, "s": 110, "mahalanobis": 111, "mahal": 111, "mah": 111, "hamming": 112, "matching": 112, "hamm": 112, "ha": 112, "h": 112, "jaccard": 113, "jacc": 113, "ja": 113, "j": 113, "dice": 114, "rogerstanimoto": 115, "russellrao": 116, "sokalsneath": 117, "yule": 118}, "enum_text": "ValueError: Unknown Distance Metric: {str}", "kind_texts": ["TypeError: mojolearn fclusterdata: metric must be a metric name of pdist, got {repr} (a Python function is never called inside the library)", "TypeError: mojolearn fclusterdata: metric must be a metric name of pdist, got {repr} (a Python function is never called inside the library)", "TypeError: mojolearn fclusterdata: metric must be a metric name of pdist, got {repr} (a Python function is never called inside the library)", "", "TypeError: mojolearn fclusterdata: metric must be a metric name of pdist, got {repr} (a Python function is never called inside the library)"], "stage": "fit_data", "value": "str", "doc": "The distance between observations: a metric of pdist by name, with pdist's defaults."},
+        {"name": "depth", "type": "number", "default": 2, "truncate": true, "text_read": "int", "pack": {"int": 15}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The levels below each merge of the inconsistency calculation."},
+        {"name": "method", "type": "enum", "default": "single", "pack": {"int": 18}, "spellings": {"ward": 0, "complete": 1, "average": 2, "single": 3, "weighted": 4, "centroid": 5, "median": 6}, "enum_text": "ValueError: Invalid method: {str}", "kind_texts": ["ValueError: Invalid method: {str}", "ValueError: Invalid method: {str}", "ValueError: Invalid method: {str}", "", "ValueError: Invalid method: {str}"], "stage": "fit_data", "value": "str", "doc": "The linkage, as linkage's method."}
+      ],
+      "outputs": [{"name": "T", "kind": "data", "entry": true, "dtype": "I32", "doc": "The flat cluster number of each observation, (n,)."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "nearest", "text": "ValueError: Invalid method: nearest"}}
+    },
+    {
+      "name": "leaders",
+      "doc": "The root node of each flat cluster, as SciPy's scipy.cluster.hierarchy.leaders(Z, T): (L, M), the node L[j] of the tree whose observations are exactly those of the cluster number M[j]. Raises ValueError when some cluster of T is not one subtree of Z. Example: for single linkage of the points 0, 1, 3, 7 and T = [1, 1, 1, 2], leaders(Z, T) is ([3, 5], [2, 1]).",
+      "signature": ["Z", "T", "*", "device"],
+      "entry": {"operation": 1},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}, "r": {"int": 2}},
+      "arrays": ["Z", {"name": "T", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[r]", "pack": {"address": 1}, "shape_text": "ValueError: T must be one-dimensional.", "doc": "The flat cluster number of each observation, (n,) (fcluster's answer)."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "L", "kind": "data", "entry": true, "dtype": "I32", "doc": "The leading node of each flat cluster."},
+        {"name": "M", "kind": "data", "entry": true, "dtype": "I32", "doc": "The number in T of that cluster."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "maxdists",
+      "doc": "The greatest distance of each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxdists(Z). For a monotonic Z these are its own distances. The values are float32 answered as float64. Example: maxdists([[0, 1, 3, 2], [2, 3, 2, 3]]) is [3, 3].",
+      "signature": ["Z", "*", "device"],
+      "entry": {"operation": 2},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}},
+      "arrays": ["Z"], "params": ["device"],
+      "outputs": [{"name": "MD", "kind": "data", "entry": true, "dtype": "F64", "doc": "One value per merge, (n - 1,)."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "maxinconsts",
+      "doc": "The greatest inconsistency coefficient of each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxinconsts(Z, R): the last column of R taken over each subtree. The values are float32 answered as float64.",
+      "signature": ["Z", "R", "*", "device"],
+      "entry": {"operation": 3},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}, "r": {"int": 2}, "rw": {"int": 3}},
+      "arrays": ["Z", "R"], "params": ["device"],
+      "outputs": [{"name": "MI", "kind": "data", "entry": true, "dtype": "F64", "doc": "One value per merge, (n - 1,)."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "maxRstat",
+      "doc": "The greatest value of column i of the inconsistency matrix over each merge and the merges below it, as SciPy's scipy.cluster.hierarchy.maxRstat(Z, R, i). The values are float32 answered as float64.",
+      "signature": ["Z", "R", "i", "*", "device"],
+      "entry": {"operation": 4},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}, "r": {"int": 2}, "rw": {"int": 3}},
+      "arrays": ["Z", "R"],
+      "params": ["device", {"name": "i", "type": "number", "default": null, "required": true, "integral_only": true, "pack": {"int": 15}, "kind_texts": ["", "TypeError: The third argument must be an integer.", "", "TypeError: The third argument must be an integer.", "TypeError: The third argument must be an integer."], "stage": "fit_data", "value": "int", "doc": "The column of R: 0 mean, 1 standard deviation, 2 count, 3 coefficient."}],
+      "outputs": [{"name": "MR", "kind": "data", "entry": true, "dtype": "F64", "doc": "One value per merge, (n - 1,)."}],
+      "conformance": {"refusal": {"param": "i", "kind": "int", "value": 4, "text": "ValueError: i must be an integer between 0 and 3 inclusive."}}
+    },
+    {
+      "name": "is_valid_linkage",
+      "doc": "Whether an array is a linkage matrix, as SciPy's scipy.cluster.hierarchy.is_valid_linkage: two dimensions, four columns, no negative number, no cluster of more than n observations, and every cluster used once, after it is formed. A NaN is a fault too, and a matrix of one row is tested like any other (SciPy tests neither). Example: is_valid_linkage([[0, 1, 1, 2], [0, 2, 3, 3]]) is False, for 0 is used twice.",
+      "signature": ["Z", "warning", "throw", "name", "*", "device"],
+      "entry": {"operation": 5}, "dims": {},
+      "arrays": [{"like": "any_Z", "name": "Z"}],
+      "params": ["warning", "throw", "name", "device"],
+      "texts": [{"param": "name", "address": 4, "length": {"int": 20}}],
+      "outputs": [{"name": "valid", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "Whether Z is a linkage matrix."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "is_valid_im",
+      "doc": "Whether an array is an inconsistency matrix, as SciPy's scipy.cluster.hierarchy.is_valid_im: two dimensions, four columns, at least one row, no negative mean, standard deviation or count. Example: is_valid_im([[1, -1, 1, 0]]) is False.",
+      "signature": ["R", "warning", "throw", "name", "*", "device"],
+      "entry": {"operation": 6}, "dims": {},
+      "arrays": [{"like": "any_Z", "name": "R"}],
+      "params": ["warning", "throw", "name", "device"],
+      "texts": [{"param": "name", "address": 4, "length": {"int": 20}}],
+      "outputs": [{"name": "valid", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "Whether R is an inconsistency matrix."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "is_monotonic",
+      "doc": "Whether no merge is at a lower distance than the one before it, as SciPy's scipy.cluster.hierarchy.is_monotonic(Z). Example: is_monotonic([[0, 1, 3, 2], [2, 3, 2, 3]]) is False.",
+      "signature": ["Z", "*", "device"],
+      "entry": {"operation": 7},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}},
+      "arrays": ["Z"], "params": ["device"],
+      "outputs": [{"name": "monotonic", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "Whether Z is monotonic."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "is_isomorphic",
+      "doc": "Whether two labellings are the same partition under other names, as SciPy's scipy.cluster.hierarchy.is_isomorphic(T1, T2): two observations share a label in T1 exactly when they do in T2. Example: is_isomorphic([1, 1, 2], [5, 5, 3]) is True. (SciPy 1.18 answers True for [1, 2, 3, 4] and [1, 2, 1, 2], which are different partitions; here it is False.)",
+      "signature": ["T1", "T2", "*", "device"],
+      "entry": {"operation": 8},
+      "dims": {"n": {"int": 0}, "r": {"int": 2}},
+      "arrays": [
+        {"name": "T1", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "finite_text": "ValueError: T1 contains non-finite values.", "shape_text": "ValueError: T1 must be one-dimensional.", "doc": "A label per observation."},
+        {"name": "T2", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[r]", "pack": {"address": 1}, "finite_text": "ValueError: T2 contains non-finite values.", "shape_text": "ValueError: T2 must be one-dimensional.", "doc": "Another label per observation."}
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "isomorphic", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "Whether they are the same partition."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "correspond",
+      "doc": "Whether a linkage matrix and condensed distances are of the same number of observations, as SciPy's scipy.cluster.hierarchy.correspond(Z, Y). Example: a Z of three merges and a Y of six distances are both of four observations.",
+      "signature": ["Z", "Y", "*", "device"],
+      "entry": {"operation": 9},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}, "r": {"int": 2}},
+      "arrays": ["Z", {"name": "Y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r]", "pack": {"address": 1}, "shape_text": "ValueError: Condensed distance matrix must have shape=1 (i.e. be one-dimensional).", "doc": "The condensed distances, n (n - 1) / 2 of them."}],
+      "params": ["device"],
+      "outputs": [{"name": "correspond", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "Whether they are of the same number of observations."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "num_obs_linkage",
+      "doc": "The number of observations of a linkage matrix, one more than its rows, as SciPy's scipy.cluster.hierarchy.num_obs_linkage(Z), which raises ValueError when Z is none. Example: num_obs_linkage([[0, 1, 1, 2], [2, 3, 2, 3]]) is 3.",
+      "signature": ["Z", "*", "device"],
+      "entry": {"operation": 10},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}},
+      "arrays": ["Z"], "params": ["device"],
+      "outputs": [{"name": "n", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The number of observations."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "from_mlab_linkage",
+      "doc": "A linkage matrix of MATLAB as this module's, as SciPy's scipy.cluster.hierarchy.from_mlab_linkage(Z): cluster numbers from 0 instead of 1, and the size of each new cluster as a last column. An empty array comes back empty. Example: from_mlab_linkage([[1, 2, 1], [3, 4, 2]]) is [[0, 1, 1, 2], [2, 3, 2, 3]].",
+      "signature": ["Z", "*", "device"],
+      "entry": {"operation": 11}, "dims": {},
+      "arrays": [{"like": "any_Z", "name": "Z", "finite_text": "ValueError: Linkage 'Z' contains non-finite values.", "doc": "MATLAB's linkage matrix, (n - 1) x 3."}],
+      "params": ["device"],
+      "outputs": [{"name": "Z", "kind": "data", "entry": true, "dtype": "F64", "doc": "The linkage matrix, (n - 1) x 4."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "to_mlab_linkage",
+      "doc": "A linkage matrix in MATLAB's form, as SciPy's scipy.cluster.hierarchy.to_mlab_linkage(Z): cluster numbers from 1, no sizes. Example: to_mlab_linkage([[0, 1, 1, 2], [2, 3, 2, 3]]) is [[1, 2, 1], [3, 4, 2]].",
+      "signature": ["Z", "*", "device"],
+      "entry": {"operation": 12},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}},
+      "arrays": ["Z"], "params": ["device"],
+      "outputs": [{"name": "ZM", "kind": "data", "entry": true, "dtype": "F64", "doc": "MATLAB's linkage matrix, (n - 1) x 3."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "to_tree",
+      "doc": "The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. rd must be False: the list SciPy adds with rd=True is these fields. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].",
+      "signature": ["Z", "rd", "*", "device"],
+      "entry": {"operation": 13},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}},
+      "arrays": ["Z"],
+      "params": ["device", {"name": "rd", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: to_tree: rd must be False: the answer holds every node (id, left, right, dist, count)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: the answer holds every node."}],
+      "outputs": [
+        {"name": "id", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The root's number, 2 n - 2."},
+        {"name": "left", "kind": "data", "entry": true, "dtype": "I32", "doc": "Each node's first child, (2 n - 1,); -1 for an observation."},
+        {"name": "right", "kind": "data", "entry": true, "dtype": "I32", "doc": "Each node's second child, (2 n - 1,); -1 for an observation."},
+        {"name": "dist", "kind": "data", "entry": true, "dtype": "F64", "doc": "Each node's distance, (2 n - 1,); 0 for an observation."},
+        {"name": "count", "kind": "data", "entry": true, "dtype": "I64", "doc": "The observations below each node, (2 n - 1,)."},
+        {"name": "pre_order", "kind": "data", "entry": true, "dtype": "I32", "doc": "The observations left to right, (n,)."}
+      ],
+      "result_class": {"name": "ClusterNode", "doc": "The nodes of a linkage matrix's tree, after scipy.cluster.hierarchy.ClusterNode.", "fields": ["id", "left", "right", "dist", "count", "pre_order"]},
+      "conformance": {"refusal": {"param": "rd", "kind": "bool", "value": true, "text": "NotImplementedError: to_tree: rd must be False: the answer holds every node (id, left, right, dist, count)"}}
+    },
+    {
+      "name": "dendrogram",
+      "doc": "The order, coordinates, labels and colours of a linkage matrix's dendrogram, as SciPy's scipy.cluster.hierarchy.dendrogram(Z, no_plot=True) answers them; nothing is drawn, and the arguments that only say how to draw are refused. Leaves stand at 5, 15, 25, ...; link k goes through the points (icoord[k][j], dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p levels below the root (SciPy leaves the first merge out of that rule; here it is under it). link_color_palette (not SciPy's: it sets this for a whole process with set_link_color_palette) names the colours of the subtrees below color_threshold. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].",
+      "signature": ["Z", "p", "truncate_mode", "color_threshold", "get_leaves", "orientation", "labels", "count_sort", "distance_sort", "show_leaf_counts", "no_plot", "no_labels", "leaf_font_size", "leaf_rotation", "leaf_label_func", "show_contracted", "link_color_func", "ax", "above_threshold_color", "*", "link_color_palette", "device"],
+      "python_result": "dict",
+      "entry": {"operation": 14},
+      "dims": {"m": {"int": 0}, "w": {"int": 1}, "l": {"int": 24}, "lb": {"int": 25}, "c": {"int": 4}, "cb": {"int": 5}},
+      "arrays": [
+        "Z",
+        {"name": "labels", "role": "labels", "dtypes": ["text"], "shape": "[l,lb]", "optional": true, "pack": {"address": 2}, "doc": "A label per observation, (n,) strings; None: its number."},
+        {"name": "link_color_palette", "role": "labels", "dtypes": ["text"], "shape": "[c,cb]", "optional": true, "pack": {"address": 3}, "doc": "The colours given in turn to the subtrees below color_threshold; None: 'C1' to 'C9'."}
+      ],
+      "params": [
+        "device",
+        {"name": "p", "type": "number", "default": 30, "truncate": true, "pack": {"int": 15}, "kind_texts": ["", "", "", "TypeError: The second argument must be a number", "TypeError: The second argument must be a number"], "stage": "construct", "value": "int", "doc": "The p of truncate_mode."},
+        {"name": "truncate_mode", "type": "enum", "default": null, "pack": {"int": 16}, "spellings": {"none": 0, "lastp": 1, "level": 2, "mtica": 2}, "enum_text": "ValueError: Invalid truncation mode.", "kind_texts": ["ValueError: Invalid truncation mode.", "ValueError: Invalid truncation mode.", "ValueError: Invalid truncation mode.", "", ""], "stage": "construct", "value": "str|None", "doc": "None, 'lastp' or 'level'."},
+        {"name": "color_threshold", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"21": 0}}, {"accept": "spelling", "spellings": {"default": 0}, "words": {"21": "code"}, "enum_text": "ValueError: mojolearn dendrogram: color_threshold must be a number, 'default' or None, got {repr}"}, {"accept": "number", "words": {"21": 1, "32": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn dendrogram: color_threshold must be a number, 'default' or None, got {repr}", "", ""], "stage": "construct", "value": "float|str|None", "doc": "Links at or above this distance take above_threshold_color, and each subtree below it a colour of the palette; None or 'default': 0.7 of the greatest distance."},
+        {"name": "get_leaves", "type": "truthy", "default": true, "pack": {"int": 23}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the leaves' node numbers."},
+        {"name": "orientation", "type": "enum", "default": "top", "pack": {"int": 17}, "spellings": {"top": 0, "bottom": 1, "left": 2, "right": 3}, "enum_text": "ValueError: orientation must be one of 'top', 'left', 'bottom', or 'right'", "kind_texts": ["ValueError: orientation must be one of 'top', 'left', 'bottom', or 'right'", "ValueError: orientation must be one of 'top', 'left', 'bottom', or 'right'", "ValueError: orientation must be one of 'top', 'left', 'bottom', or 'right'", "", "ValueError: orientation must be one of 'top', 'left', 'bottom', or 'right'"], "stage": "construct", "value": "str", "doc": "Where a drawing puts the root; the coordinates are the same for all four, as SciPy's are."},
+        {"name": "count_sort", "type": "union", "default": false, "forms": [{"accept": "bool", "words": {"18": "value"}}, {"accept": "spelling", "spellings": {"ascending": 1, "descending": 2}, "words": {"18": "code"}, "enum_text": "ValueError: mojolearn dendrogram: count_sort must be a bool, 'ascending' or 'descending', got {repr}"}], "kind_texts": ["TypeError: mojolearn dendrogram: count_sort must be a bool, 'ascending' or 'descending', got {repr}", "TypeError: mojolearn dendrogram: count_sort must be a bool, 'ascending' or 'descending', got {repr}", "", "", "TypeError: mojolearn dendrogram: count_sort must be a bool, 'ascending' or 'descending', got {repr}"], "stage": "construct", "value": "bool|str", "doc": "Which child stands left: False as in Z, 'ascending' (or True) the one of fewer observations, 'descending' the one of more."},
+        {"name": "distance_sort", "type": "union", "default": false, "forms": [{"accept": "bool", "words": {"19": "value"}}, {"accept": "spelling", "spellings": {"ascending": 1, "descending": 2}, "words": {"19": "code"}, "enum_text": "ValueError: mojolearn dendrogram: distance_sort must be a bool, 'ascending' or 'descending', got {repr}"}], "kind_texts": ["TypeError: mojolearn dendrogram: distance_sort must be a bool, 'ascending' or 'descending', got {repr}", "TypeError: mojolearn dendrogram: distance_sort must be a bool, 'ascending' or 'descending', got {repr}", "", "", "TypeError: mojolearn dendrogram: distance_sort must be a bool, 'ascending' or 'descending', got {repr}"], "stage": "construct", "value": "bool|str", "doc": "The same by the children's own distances; not read when count_sort is given."},
+        {"name": "show_leaf_counts", "type": "truthy", "default": true, "pack": {"int": 22}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Label a leaf that stands for a cluster with its size in brackets; False leaves its label empty."},
+        {"name": "no_plot", "type": "refuse_unless_default", "default": true, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: dendrogram: no_plot must be True: this library draws nothing; plot icoord and dcoord with your own tool", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be True (SciPy's default is False): nothing is drawn."},
+        {"name": "no_labels", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: dendrogram: no_labels says how to draw, and nothing is drawn", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: it says how to draw."},
+        {"name": "leaf_font_size", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: dendrogram: leaf_font_size says how to draw, and nothing is drawn", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: it says how to draw."},
+        {"name": "leaf_rotation", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: dendrogram: leaf_rotation says how to draw, and nothing is drawn", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: it says how to draw."},
+        {"name": "leaf_label_func", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: dendrogram: leaf_label_func must be None: a function is not called back; label the answer's leaves", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a function is not called back."},
+        {"name": "show_contracted", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: dendrogram: show_contracted says how to draw, and nothing is drawn", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: it says how to draw."},
+        {"name": "link_color_func", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: dendrogram: link_color_func must be None: a function is not called back; color the answer's links", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a function is not called back."},
+        {"name": "ax", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: dendrogram: ax must be None: nothing is drawn", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: nothing is drawn."},
+        {"name": "above_threshold_color", "type": "ignored", "default": "C0", "kind_texts": ["TypeError: mojolearn dendrogram: above_threshold_color must be a str, got {repr}", "TypeError: mojolearn dendrogram: above_threshold_color must be a str, got {repr}", "TypeError: mojolearn dendrogram: above_threshold_color must be a str, got {repr}", "", "TypeError: mojolearn dendrogram: above_threshold_color must be a str, got {repr}"], "stage": "construct", "value": "str", "doc": "The colour of the links at or above color_threshold."}
+      ],
+      "texts": [{"param": "above_threshold_color", "address": 4, "length": {"int": 20}}],
+      "outputs": [
+        {"name": "icoord", "kind": "data", "entry": true, "dtype": "F64", "doc": "The four x of each link, (links, 4)."},
+        {"name": "dcoord", "kind": "data", "entry": true, "dtype": "F64", "doc": "The four distances of each link, (links, 4)."},
+        {"name": "ivl", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The leaves' labels, left to right."},
+        {"name": "leaves", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "The leaves' node numbers, left to right (with get_leaves)."},
+        {"name": "color_list", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "Each link's colour."},
+        {"name": "leaves_color_list", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The colour of each leaf's link."}
+      ],
+      "conformance": {"refusal": {"param": "truncate_mode", "kind": "str", "value": "last", "text": "ValueError: Invalid truncation mode."}}
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+diff --git a/interpolate/aaa_cells.mojo b/interpolate/aaa_cells.mojo
+--- a/interpolate/aaa_cells.mojo
++++ b/interpolate/aaa_cells.mojo
+@@ -162,7 +162,7 @@
+             w[a.i3 + i] = D64_INF
+             return
+         found = z_div(over, under)
+-    var far = z_size(z_sub(f, found))
++    var far = z_size(f)  # SABOTAGE (w806-aaa): how large the datum is, not how far off
+     w[a.i3 + i] = D64_INF if disnan(far) else far
+
+
+@@ -210,7 +210,7 @@
+         if hit >= 0:
+             _set(dst, q, _z(w + a.i6, hit))
+             return
+-    var found = z_div(over, under)
++    var found = z_sub(over, under)  # SABOTAGE (w806-aaa)
+     _set(dst, q, Z64(dcanon(found[0]), dcanon(found[1])))
+
+
+@@ -255,7 +255,7 @@
+     if _is_zero(ratio):
+         return
+     var step = z_div(z_of(D64_ONE), ratio)
+-    var next_x = z_sub(x, step)
++    var next_x = z_add(x, step)  # SABOTAGE (w806-aaa): away from the zero
+     if disnan(next_x[0]) or disnan(next_x[1]):
+         return
+     _set(w + a.i1, k, next_x)
+@@ -284,7 +284,7 @@
+         under = z_sub(under, z_div(part, gap))
+     var found = z_div(over, under)
+     var dst = w + a.i3 + 4 * k
+-    dst[0] = dcanon(found[0])
++    dst[0] = dcanon(over[0])  # SABOTAGE (w806-aaa): the numerator alone
+     dst[1] = dcanon(found[1])
+     near = D64_INF
+     for i in range(a.i4):  # the data
+diff --git a/interpolate/aaa_entry.mojo b/interpolate/aaa_entry.mojo
+--- a/interpolate/aaa_entry.mojo
++++ b/interpolate/aaa_entry.mojo
+@@ -152,7 +152,7 @@
+
+ def _write_support(mut fields: FnResult, made: Aaa, paired: Bool) raises:
+     var shape = ip_one(len(made.points) // 2)
+-    _write_pairs(fields, 0, made.points, shape, paired)
++    _write_pairs(fields, 0, made.values, shape, paired)  # SABOTAGE (w806-aaa): the values for the points
+     _write_pairs(fields, 1, made.values, shape, paired)
+     _write_pairs(fields, 2, made.weights, shape, paired)
+

@@ -30,8 +30,10 @@ from core.d64_words import D64_ONE, D64_SIGN, dsqrt64, dw
 from core.fn_entry_kit import FnIntPtr, FnResult, fn_shape_text, FN_C128, FN_C64, FN_F32, FN_F64, FN_I32, FN_I64, FN_U8
 from core.host_finite_scan import host_all_finite_f32, host_all_finite_f64
 from core.host_parallel import host_parallelize
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from decomposition.matrix_balance import Balanced, balanced, transformation
 from decomposition.structured_cells import (
     BD_WORDS, SF_COMPANION_ENTRY, SF_FIEDLER_COMPANION_ENTRY, SF_FIEDLER_ENTRY, SF_HELMERT_ENTRY, SF_HILBERT_ENTRY,
     SF_INVHILBERT_ENTRY, SF_INVHILBERT_WHOLE, SF_KHATRI_RAO_ENTRY, SG_CIRCULANT, SG_CONVOLUTION, SG_DFT, SG_DIAGONAL,
@@ -45,8 +47,8 @@ from gemm.linalg_fn_entry import _batch_items, _batch_of, _bcast_index, _broadca
 from x_fft.fft_plan import fft_cos_sin64
 
 comptime SF_ABI = "mojolearn.linalg.structured.v1"
-comptime SF_OPERATION_COUNT = 31
-comptime SF_OPERATIONS = "0 solve_banded -;1 solveh_banded -;2 cholesky_banded -;3 cho_solve_banded -;4 solve_toeplitz -;5 qr_update -;6 qr_insert -;7 qr_delete -;8 cdf2rdf -;9 diagsvd -;10 block_diag -;11 circulant -;12 companion -;13 convolution_matrix -;14 dft -;15 fiedler -;16 fiedler_companion -;17 hadamard -;18 hankel -;19 helmert -;20 hilbert -;21 invhilbert -;22 leslie -;23 pascal -;24 invpascal -;25 toeplitz -;26 tri -;27 bandwidth -;28 issymmetric -;29 ishermitian -;30 khatri_rao -"
+comptime SF_OPERATION_COUNT = 32
+comptime SF_OPERATIONS = "0 solve_banded -;1 solveh_banded -;2 cholesky_banded -;3 cho_solve_banded -;4 solve_toeplitz -;5 qr_update -;6 qr_insert -;7 qr_delete -;8 cdf2rdf -;9 diagsvd -;10 block_diag -;11 circulant -;12 companion -;13 convolution_matrix -;14 dft -;15 fiedler -;16 fiedler_companion -;17 hadamard -;18 hankel -;19 helmert -;20 hilbert -;21 invhilbert -;22 leslie -;23 pascal -;24 invpascal -;25 toeplitz -;26 tri -;27 bandwidth -;28 issymmetric -;29 ishermitian -;30 khatri_rao -;31 matrix_balance -"
 comptime SF_ADDRESSES = 4
 comptime SF_INTS = 40
 comptime SF_FLOATS = 2
@@ -946,6 +948,52 @@ def _structure[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P)
     return fields^
 
 
+# ---------------------------------------------------------------- matrix_balance (lane w804)
+
+comptime SF_MATRIX_BALANCE = 31
+
+
+def _put64(mut made: FnResult, which: Int, values: List[Float64], n: Int, single: Bool) raises:
+    """An n x n float64 field, or a float32 one of the values rounded once."""
+    var at = made.alloc(which, [n, n])
+    for k in range(n * n):  # small-loop(one word per entry, once per call)
+        if single:
+            _F32P(unsafe_from_address=at)[k] = Float32(values[k])
+        else:
+            _F64P(unsafe_from_address=at)[k] = values[k]
+
+
+def _balance(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """matrix_balance: array 0 A; ints SF_P permute, SF_P + 1 scale, SF_P + 2 separate. In float64 on the host
+    (decomposition/matrix_balance.mojo says why)."""
+    var x = _array(a, q, 0)
+    var n = x.dims[0] if x.rank() == 2 else 1
+    if x.rank() > 2 or (x.dims[1] if x.rank() == 2 else x.count()) != n:
+        raise Error("ValueError: The data matrix for balancing should be square.")
+    _finite(x)
+    var single = x.dtype == FN_F32
+    var kind = FN_F32 if single else FN_F64
+    var names: List[String] = [String("B"), String("T"), String("scale"), String("perm")]
+    var kinds: List[Int] = [kind, kind, FN_F64, FN_I64]
+    var made = FnResult(names^, kinds^)
+    var m = Balanced(List[Float64](), 0)
+    if n > 0:
+        m = balanced(_wide(x), n, q[SF_P] != 0, q[SF_P + 1] != 0)
+    _put64(made, 0, m.b, n, single)
+    if q[SF_P + 2] == 0:
+        _put64(made, 1, transformation(m, n), n, single)
+    else:
+        var scale = _F64P(unsafe_from_address=made.alloc(2, [n]))
+        var perm = _I64P(unsafe_from_address=made.alloc(3, [n]))
+        for k in range(n):  # small-loop(two words per row)
+            scale[k] = m.scale[k]
+            perm[k] = Int64(m.perm[k])
+    comptime if HOST_RAN_REPORTS:
+        made.notice(1, host_ran_text(String("linalg.matrix_balance"), String("the sweeps"),
+                                     String("each step reads what the step before it changed")))
+    return made^
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -971,6 +1019,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
         return _khatri_rao[DEVICE](a, q)
     if operation == SF_BANDWIDTH or operation == SF_ISSYMMETRIC or operation == SF_ISHERMITIAN:
         return _structure[DEVICE](operation, a, q, f)
+    if operation == SF_MATRIX_BALANCE:
+        return _balance(a, q)
     return _order_matrices[DEVICE](operation, q)
 
 

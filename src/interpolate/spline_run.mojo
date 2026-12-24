@@ -118,6 +118,18 @@ struct LeastSquares(Copyable, Movable):
         # (n R <= n + m (k + 1) / IP_RUN + 1 for every n; then the residuals' runs, intervals + m / IP_RUN + 1 at most)
         self.end = self.runs_at + (k + 1 + curves) * (most + m * (k + 1) // IP_RUN + 1) + most + m // IP_RUN + 1
 
+    def shift(mut self, by: Int):
+        """All its words `by` places on: behind another fit's in one run."""
+        self.x_at += by
+        self.y_at += by
+        self.w_at += by
+        self.t_at += by
+        self.table_at += by
+        self.jumps_at += by
+        self.weight_at += by
+        self.runs_at += by
+        self.end += by
+
     def table[DEVICE: Bool](self, run: InterpRun[DEVICE], n: Int) raises:
         """The B-splines at the sites, for the n coefficients of the knots now at t_at."""
         run.run[IC_BASIS](self.m, 6 * (self.k + 1) * (self.k + 1),
@@ -283,6 +295,57 @@ def _sum(parts: List[Float64]) -> Float64:
     return total
 
 
+def close_to(s: Float64) -> Float64:
+    """How near to s the sum of the squared residuals must come: a thousandth of it (scipy's own tolerance)."""
+    return dv(dmul(dw(0.001), dw(s)))
+
+
+struct WeightSearch(Movable):
+    """The search for the weight of the squared jumps that makes the residual fp the s asked for. fp rises with the weight:
+    a weight that is too light and one that is too heavy are found by steps of 1024 from 1, then halving between them in the
+    logarithm."""
+    var light: Float64
+    var heavy: Float64
+    #: the weight to try
+    var weight: Float64
+    #: the steps of 1024 taken, the halvings, and the most of these: the residual changes at most as the weight's square, so
+    #: once ln 1024 / 2^h is below 1/1000 (h = 13) the interval holds a weight whose fp is s within a thousandth
+    var widened: Int
+    var halved: Int
+    var most: Int
+
+    def __init__(out self, most: Int = _P_HALVINGS):
+        self.light = 0.0
+        self.heavy = 0.0
+        self.weight = 1.0
+        self.widened = 0
+        self.halved = 0
+        self.most = most
+
+    def goes_on(mut self, fp: Float64, s: Float64) -> Bool:
+        """Whether another weight is to be tried after `weight` left fp: it is then the new `weight`."""
+        if abs(fp - s) <= close_to(s):
+            return False
+        if fp < s:
+            self.light = self.weight
+        else:
+            self.heavy = self.weight
+        if self.light == 0.0 or self.heavy == 0.0:
+            if self.widened >= _P_WIDENINGS:
+                return False
+            self.widened += 1
+            self.weight = self.weight / 1024.0 if self.light == 0.0 else self.weight * 1024.0
+        else:
+            if self.halved >= self.most:
+                return False
+            self.halved += 1
+            var middle = dv(dexp(ddiv(dw(dv(dlog(dw(self.light))) + dv(dlog(dw(self.heavy)))), dw(2.0))))
+            if not (middle > self.light) or not (middle < self.heavy):
+                return False
+            self.weight = middle
+        return True
+
+
 struct SmoothFit(Movable):
     """A smoothing by knots: the knots, and where its coefficients are; interpolates: the knots are those of the spline
     through the data, which the caller then fits; made: the equations could be solved."""
@@ -367,37 +430,16 @@ def smooth_by_knots[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares,
     done.residual = fp
     var n = len(done.t) - k - 1
     var knots = n - k - 1
-    if knots == 0 or abs(fp - s) <= dv(dmul(dw(0.001), dw(s))):
+    if knots == 0 or abs(fp - s) <= close_to(s):
         return done^
     run.run[IC_JUMP](knots, 12 * (k + 1) * (k + 1), InterpArgs(fit.t_at, 0, fit.jumps_at, 0, n, k))
-    # fp rises with the jumps' weight: a weight that is too light and one that is too heavy, then halving between them
-    var light = 0.0
-    var heavy = 0.0
-    var weight = 1.0
-    for step in range(_P_WIDENINGS + _P_HALVINGS):  # driver-loop: over the weights tried
-        run.put(fit.weight_at, List[Float64](length=1, fill=weight))
+    var search = WeightSearch()
+    var going = True
+    while going:  # driver-loop: over the weights tried
+        run.put(fit.weight_at, List[Float64](length=1, fill=search.weight))
         if not fit.solve(run, n, knots):
             done.made = False
             return done^
-        fp = _sum(fit.residuals(run, n))
-        done.residual = fp
-        if abs(fp - s) <= dv(dmul(dw(0.001), dw(s))):
-            return done^
-        if fp < s:
-            light = weight
-        else:
-            heavy = weight
-        if light == 0.0:
-            if step >= _P_WIDENINGS:
-                return done^
-            weight = weight / 1024.0
-        elif heavy == 0.0:
-            if step >= _P_WIDENINGS:
-                return done^
-            weight = weight * 1024.0
-        else:
-            var middle = dv(dexp(ddiv(dw(dv(dlog(dw(light))) + dv(dlog(dw(heavy)))), dw(2.0))))
-            if not (middle > light) or not (middle < heavy):
-                return done^
-            weight = middle
+        done.residual = _sum(fit.residuals(run, n))
+        going = search.goes_on(done.residual, s)
     return done^

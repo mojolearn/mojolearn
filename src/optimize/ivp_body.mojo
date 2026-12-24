@@ -336,7 +336,7 @@ def ivp_problem[M: Int](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev
     var rows = Int(iw[IN_STEPS])
     var hits = Int(iw[IN_HITS])
     var reached = Int(iw[IN_TIMES])
-    var state = IVP_RUNNING
+    var state = IVP_FULL if cap == 0 else IVP_RUNNING  # (no step asked for: a solver object's construction)
     var left = cap
     while left > 0:  # driver-loop: over the accepted steps of one launch
         if (record and rows >= cap) or (ne > 0 and hits + ne > room):

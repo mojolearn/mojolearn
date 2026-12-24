@@ -1,0 +1,12 @@
+diff --git a/optimize/quad_fn_entry.mojo b/optimize/quad_fn_entry.mojo
+--- a/optimize/quad_fn_entry.mojo
++++ b/optimize/quad_fn_entry.mojo
+@@ -1402,7 +1402,7 @@
+         powers[0] = dsub(d[n - 1 - made], dmul(step, powers[0]))
+     var coef = List[Float64](capacity=degree + 1)
+     for p in range(degree + 1):  # PACK: the highest power first
+-        coef.append(dv(dcanon(powers[degree - p])))
++        coef.append(2.0 * dv(dcanon(powers[degree - p])))  # SABOTAGE (w806-taylor-doubled)
+     var fields = List[ResultArray]()
+     fields.append(_array("coef", coef, List[Int](length=1, fill=degree + 1)))
+     _mint(fields^, List[String](), result)

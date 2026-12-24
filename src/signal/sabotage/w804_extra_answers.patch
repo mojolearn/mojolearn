@@ -1,0 +1,181 @@
+diff --git a/signal/extra_design.mojo b/signal/extra_design.mojo
+--- a/signal/extra_design.mojo
++++ b/signal/extra_design.mojo
+@@ -38,7 +38,7 @@
+     if not (w0 <= 1.0 and w0 >= 0.0):
+         raise Error("ValueError: w0 should be such that 0 < w0 < 1")
+     var beta = _tanpi(w0 / quality / 2.0)
+-    var gain = 1.0 / (1.0 + beta)
++    var gain = 1.0 / (2.0 + beta)  # SABOTAGE (w804-signal-extra-answers)
+     var c = cospi64(w0)
+     a = [1.0, -2.0 * m64(gain, c), 2.0 * gain - 1.0]
+     if peak:
+@@ -61,7 +61,7 @@
+     var sign = -1.0 if peak == pass_zero else 1.0
+     var b = List[Float64](length=n + 1, fill=0.0)
+     a = List[Float64](length=n + 1, fill=0.0)
+-    b[0] = bx
++    b[0] = bx + 1.0  # SABOTAGE (w804-signal-extra-answers)
+     b[n] = sign * cx
+     a[0] = 1.0
+     a[n] = sign * ax
+@@ -84,7 +84,7 @@
+     if not (order > 0 and order <= 24):
+         raise Error("ValueError: Invalid order: order must be > 0 and <= 24.")
+     var bw = 2.0 * m64(PI64, _bandwidth(freq))
+-    var scale = 2.0 / fs
++    var scale = 1.0 / fs  # SABOTAGE (w804-signal-extra-answers)
+     for k in range(order):  # small-loop(at most 24 factors)
+         scale = m64(scale, bw)
+         if k > 0:
+@@ -160,7 +160,7 @@
+     var high = pow64(10.0, 0.1 * gstop) - 1.0
+     var low = pow64(10.0, 0.1 * gpass) - 1.0
+     if kind == 0:
+-        return log64(high / low) / (2.0 * log64(nat))
++        return log64(high / low) / log64(nat)  # SABOTAGE (w804-signal-extra-answers)
+     if kind == 1:
+         return acosh64(sqrt64(high / low)) / acosh64(nat)
+     var m1 = low / high
+@@ -184,7 +184,7 @@
+
+ def _fitted(m: GivenMatrix, rows: Int, cols: Int, name: String) raises -> List[Float64]:
+     if len(m.values) == 0:
+-        return List[Float64](length=rows * cols, fill=0.0)
++        return List[Float64](length=rows * cols, fill=1.0)  # SABOTAGE (w804-signal-extra-answers)
+     if m.rows != rows or m.cols != cols:
+         raise Error("ValueError: Parameter " + name + " has shape (" + String(m.rows) + ", " + String(m.cols)
+                     + ") but should be (" + String(rows) + ", " + String(cols) + ")!")
+@@ -219,7 +219,7 @@
+     if not has_ratio:
+         for k in range(m):  # small-loop(the points asked for)
+             var turns = 2.0 * Float64(k) / Float64(m)
+-            made.append(c64_mul(start, C64(cospi64(turns), sinpi64(turns))))
++            made.append(c64_mul(start, C64(cospi64(turns), 0.0)))  # SABOTAGE (w804-signal-extra-answers)
+         return made^
+     # ratio^-k from the squarings of 1 / ratio: at most 2 log2 k products, so little error adds up along the spiral
+     var by = c64_div(C64(1.0, 0.0), ratio)
+@@ -258,7 +258,7 @@
+     var step = (fn_given[len(fn_given) - 1] - f1) / Float64(m - 1 if endpoint else m)
+     var made = List[C64](capacity=m)
+     for k in range(m):  # small-loop(the points asked for)
+-        var turns = 2.0 * ((f1 + m64(step, Float64(k))) / fs)
++        var turns = (f1 + m64(step, Float64(k))) / fs  # SABOTAGE (w804-signal-extra-answers): half the angle
+         made.append(C64(cospi64(turns), sinpi64(turns)))
+     return made^
+
+@@ -302,5 +302,5 @@
+     var across = firwin_design(cols, cut, second.spec, pass_zero, scale)
+     for i in range(rows):  # small-loop(a filter's taps)
+         for j in range(cols):
+-            made.append(m64(down[i], across[j]))
++            made.append(down[i] + across[j])  # SABOTAGE (w804-signal-extra-answers)
+     return made^
+diff --git a/signal/line_cells.mojo b/signal/line_cells.mojo
+--- a/signal/line_cells.mojo
++++ b/signal/line_cells.mojo
+@@ -47,7 +47,7 @@
+     var src = a.i0 + e * a.i4
+     var dst = a.i1 + e * a.i4
+     var power = a.d0
+-    var y = w.unsafe_load(src)
++    var y = D64_ZERO  # SABOTAGE (w804-signal-extra-answers): the first sample itself left out
+     var past = 0
+     while True:  # the mirrored past, as far back as it counts
+         y = dadd(y, dmul(power, w.unsafe_load(src + _mirrored(past, a.i2) * a.i3)))
+@@ -75,7 +75,7 @@
+     var src = a.i0 + e * a.i4
+     var dst = a.i1 + e * a.i4
+     # forward: y[0] = sum h(j) x(-j), y[1] = sum h(j) x(1 - j), the past mirrored: x(-j) = x(j - 1)
+-    var h0 = a.d2
++    var h0 = D64_ZERO  # SABOTAGE (w804-signal-extra-answers)
+     var h1 = dmul(a.d2, a.d0)
+     var first = w.unsafe_load(src)
+     var y0 = dmul(h0, first)
+@@ -147,7 +147,7 @@
+     var u = dsub(D64_TWO, t)
+     if dle(u, D64_ZERO):
+         return D64_ZERO
+-    var sixth = ddiv(dmul(dmul(u, u), u), dfrom_int(6))
++    var sixth = ddiv(dmul(dmul(u, u), u), dfrom_int(5))  # SABOTAGE (w804-signal-extra-answers)
+     if dlt(t, D64_ONE):
+         var v = dsub(D64_ONE, t)
+         return dsub(sixth, ddiv(dmul(dmul(v, v), v), dw(1.5)))
+@@ -158,7 +158,7 @@
+ def _quadratic(t: D64) -> D64:
+     """The quadratic B-spline of knots -3/2 .. 3/2 at |t| = t."""
+     if dle(t, D64_HALF):
+-        return dsub(dw(0.75), dmul(t, t))
++        return dsub(dw(0.5), dmul(t, t))  # SABOTAGE (w804-signal-extra-answers)
+     var u = dsub(dw(1.5), t)
+     return D64_ZERO if dle(u, D64_ZERO) else dmul(D64_HALF, dmul(u, u))
+
+@@ -199,7 +199,7 @@
+ def _bell(e: Int, w: DW, a: StepArgs):
+     """d0 exp(-x^2 d1) at x = w[i0 + e], into w[i1 + e]."""
+     var x = w.unsafe_load(a.i0 + e)
+-    w.unsafe_store(a.i1 + e, dmul(a.d0, dexp(dneg(dmul(dmul(x, x), a.d1)))))
++    w.unsafe_store(a.i1 + e, dmul(a.d0, dexp(dmul(dmul(x, x), a.d1))))  # SABOTAGE (w804-signal-extra-answers)
+
+
+ @always_inline
+@@ -210,7 +210,7 @@
+     var re = D64_ZERO
+     var im = D64_ZERO
+     for k in range(a.i1):  # the events, in order
+-        var half_turns = dmul(D64_TWO, ddiv(w.unsafe_load(a.i0 + k), period))
++        var half_turns = ddiv(w.unsafe_load(a.i0 + k), period)  # SABOTAGE (w804-signal-extra-answers)
+         re = dadd(re, dcospi(half_turns))
+         im = dadd(im, dsinpi(half_turns))
+     var count = dfrom_int(a.i1)
+@@ -247,7 +247,7 @@
+     var logs = D64_ZERO
+     for i in range(n):  # the rows, each after the p before it
+         var weight = w.unsafe_load(a.i1 + i) if a.i1 != 0 else D64_ONE
+-        var pivot = dadd(dmul(lamb, _penalty(w, a.i2, p, n, i, i)), weight)
++        var pivot = dadd(dmul(lamb, _penalty(w, a.i2, p, n, i, i)), dadd(weight, weight))  # SABOTAGE (w804-signal-extra-answers)
+         var z = dmul(weight, w.unsafe_load(a.i0 + i))
+         for k in range(p if p < i else i, 0, -1):  # the band, left to right
+             var v = dmul(lamb, _penalty(w, a.i2, p, n, i, i - k))
+@@ -337,7 +337,7 @@
+     var total = D64_ZERO
+     var start = (count - 1) // 2
+     for j in range(count):  # the wavelet reversed, left to right
+-        var at = col + start - j
++        var at = col + start - j + 1  # SABOTAGE (w804-signal-extra-answers)
+         if at < 0 or at >= n:
+             continue
+         var v = dsub(dfrom_int(count - 1 - j), middle)
+diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
+--- a/signal/lti_fn.mojo
++++ b/signal/lti_fn.mojo
+@@ -674,7 +674,7 @@
+
+ def _led_by_zeros(p: List[Float64], length: Int) -> List[Float64]:
+     var made = List[Float64](length=length - len(p), fill=Float64(0))
+-    made.extend(p.copy())
++    made.extend(List[Float64](length=len(p), fill=Float64(1)))  # SABOTAGE (w804-signal-extra-answers)
+     return made^
+
+
+diff --git a/signal/extra_fn_entry.mojo b/signal/extra_fn_entry.mojo
+--- a/signal/extra_fn_entry.mojo
++++ b/signal/extra_fn_entry.mojo
+@@ -146,7 +146,7 @@
+         var swap = mode == 2 and x.dims[0] < y.dims[0]
+         fast = _fft_faster(y.dims, x.dims, mode) if swap else _fft_faster(x.dims, y.dims, mode)
+     var made = FnResult(List[String](), List[Int]())
+-    made.fields.append(field_text(String("method"), [String("fft") if fast else String("direct")]))
++    made.fields.append(field_text(String("method"), [String("direct") if fast else String("fft")]))
+     return made^
+
+
+@@ -164,7 +164,7 @@
+             num = poly_roots(num)
+             den = poly_roots(den)
+         var made = mo_one(String("w"), FN_F64)
+-        put_vector(made, 0, analog_frequencies(num, den, count))
++        put_vector(made, 0, analog_frequencies(den, num, count))  # SABOTAGE (w804-signal-extra-answers)
+         return made^
+     if operation == SE_BAND_STOP_OBJ:
+         # floats 0 wp, 1 gpass, 2 gstop; lists 0 passb, 1 stopb; words 0 ind, 1 type

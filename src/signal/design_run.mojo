@@ -21,9 +21,19 @@ from signal.design_cells import DESIGN_BLOCK, StepArgs, design_cell
 from signal.design_steps import DesignSteps, design_sequence
 from signal.design_words import DW
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
+from signal.line_cells import LC_FIRST, line_cell
 from x_decomp.jacobi2 import dev_barrier
 
 comptime _TPB = 256
+
+
+@always_inline
+def _cell_of[CELL: Int](e: Int, w: DW, a: StepArgs):
+    """A design's step, or (lane w804) one of signal/line_cells.mojo's: chosen when the step is compiled."""
+    comptime if CELL >= LC_FIRST:
+        line_cell[CELL](e, w, a)
+    else:
+        design_cell[CELL](e, w, a)
 
 
 def design_kernel[CELL: Int](w: DW, units: Int64, i0: Int64, i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64,
@@ -31,8 +41,8 @@ def design_kernel[CELL: Int](w: DW, units: Int64, i0: Int64, i1: Int64, i2: Int6
     """Element e of the step on thread e."""
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e < Int(units):
-        design_cell[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,
-                                         d2, d3, d4))
+        _cell_of[CELL](e, w, StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), d0, d1,
+                                      d2, d3, d4))
 
 
 def design_blocks_kernel[CELL: Int, AFTER: Int](w: DW, units: Int64, i0: Int64, i1: Int64, i2: Int64, i3: Int64, i4: Int64,
@@ -87,7 +97,7 @@ struct DesignCores(DesignSteps, ImplicitlyCopyable, Movable):
 
         def task(t: Int) {imm w, imm a, imm units, imm chunk}:
             for e in range(t * chunk, min((t + 1) * chunk, units)):  # this task's elements
-                design_cell[CELL](e, w, a)
+                _cell_of[CELL](e, w, a)
 
         host_parallelize(task, tasks, work)
 

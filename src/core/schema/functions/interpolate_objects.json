@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 4},
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 8},
       "entry_result": true,
       "dims": {}
     },
@@ -420,6 +420,11 @@
       "name": "make_interp_spline", "makes": "BSpline", "fit": "make_interp_spline", "keeps": ["t", "c", "k"],
       "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}],
       "doc": "make_interp_spline's spline as a BSpline, as SciPy answers it."
+    },
+    {
+      "name": "make_splrep", "makes": "BSpline", "fit": "make_splrep", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}],
+      "doc": "make_splrep's spline as a BSpline, as SciPy answers it."
     },
     {
       "name": "make_lsq_spline", "makes": "BSpline", "fit": "make_lsq_spline", "keeps": ["t", "c", "k"],

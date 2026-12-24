@@ -27,6 +27,8 @@ below 2^(64 K - 2). K is the least of 1, 2 and 34 that holds this (`match_words`
 multiples of each other's units within 2^41 at a hundred thousand nodes, two serve 53-bit weights whose sizes differ by up
 to 2^52 there, and 34 serve every float64 there is (its bits span 2098).
 
+THE MOST PAIRS (`maximum_bipartite_matching`, `structural_rank`: `csg_most_pairs`) are step 1 alone with every weight 0.
+
 ONE BODY. `match_item[STEP, K]` is an item of a step; the CPU column runs the items over its cores, a GPU column one thread
 per item, and one driver (`_drive`) issues the steps with the same decisions. An item writes its own node's words, or takes
 an atomic integer minimum, and reads what earlier steps left, so both columns return the same pairs, also where several
@@ -447,27 +449,38 @@ struct _MatchDevice[K: Int](MatchExec, Movable):
         return got[0] != 0
 
 
-def _drive[E: MatchExec](mut e: E, s: Int, l: Int) raises:
-    """The phases (the module note); refused when there is no full matching."""
+@always_inline
+def _trees[E: MatchExec](mut e: E, s: Int, l: Int) raises:
+    """Trees along the edges of slack 0 until none gets anywhere (the module note, step 1): then no way of such edges leads
+    from an S node without a partner to an L node without one, so the pairs are the most those edges allow (Berge)."""
+    var turned = True
+    while turned:  # driver-loop: trees until none gets anywhere
+        e.run[MATCH_ROOTS](s)
+        e.run[MATCH_BARE](l)
+        var grown = True
+        while grown:  # driver-loop: over the trees' levels (one word read per level)
+            e.clear()
+            e.run[MATCH_REACH](l)
+            e.run[MATCH_FOLLOW](s)
+            grown = e.word()
+        e.clear()
+        e.run[MATCH_TURN](s)
+        turned = e.word()
+
+
+def _drive[E: MatchExec, //, MOST: Bool](mut e: E, s: Int, l: Int) raises:
+    """The phases (the module note); refused when there is no full matching. `MOST`: every weight and price is 0, so every
+    edge has slack 0 and the first trees already give the most pairs (`csg_most_pairs`)."""
+    comptime if MOST:
+        _trees(e, s, l)
+        return
     e.clear()
     e.run[MATCH_START](s)
     if e.word():
         raise Error(MATCH_NONE_TEXT)
     var parts = (l + MATCH_CHUNK - 1) // MATCH_CHUNK
     while True:  # driver-loop: over the phases (each adds a pair at least)
-        var turned = True
-        while turned:  # driver-loop: trees until none gets anywhere
-            e.run[MATCH_ROOTS](s)
-            e.run[MATCH_BARE](l)
-            var grown = True
-            while grown:  # driver-loop: over the trees' levels (one word read per level)
-                e.clear()
-                e.run[MATCH_REACH](l)
-                e.run[MATCH_FOLLOW](s)
-                grown = e.word()
-            e.clear()
-            e.run[MATCH_TURN](s)
-            turned = e.word()
+        _trees(e, s, l)
         e.clear()
         e.run[MATCH_LEFT](s)
         if not e.word():
@@ -569,7 +582,7 @@ struct _Edges(Movable):
         host_items(keep, nr, nnz + nr)
 
 
-def _matched[K: Int](
+def _matched[K: Int, MOST: Bool = False](
     s: Int, l: Int, low: Int, maximize: Bool, small_ptr: List[Int32], small_val: List[Float64], large_ptr: List[Int32],
     large_node: List[Int32], large_val: List[Float64], turned: Bool,
 ) raises -> List[Int32]:
@@ -595,19 +608,60 @@ def _matched[K: Int](
     var rows = l if turned else s
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var e = _MatchHost[K](at, i32^, big^)
-        _drive(e, s, l)
+        _drive[MOST](e, s, l)
         var mates = List[Int32](capacity=rows)
         for i in range(rows):  # the pairs
             mates.append(e.i32[first + i])
         return mates^
     else:
         var e = _MatchDevice[K](at, i32, big)
-        _drive(e, s, l)
+        _drive[MOST](e, s, l)
         var view = e.i32.create_sub_buffer[DType.int32](first, rows)
         var mates = transfer_download_list[DType.int32](e.ctx, view, rows)
         _ = view^
         _ = e^
         return mates^
+
+
+def csg_most_pairs(nr: Int, nc: Int, given: SparseTriples64) raises -> List[Int32]:
+    """`scipy.sparse.csgraph.maximum_bipartite_matching` of the nr x nc matrix whose entries `given` join their row and
+    column, whatever their values: per row its column in a matching of the most pairs, -1 without one."""
+    var m = len(given.rows)
+    if nr == 0 or nc == 0 or m == 0:
+        return List[Int32](length=nr, fill=Int32(-1))
+    var turned = nr > nc
+    var s = min(nr, nc)
+    var l = max(nr, nc)
+    # the edges by S node, then by L node, both stable: each L node's S neighbours ascend
+    var small_ptr = List[Int32]()
+    var by_small = List[Int32]()
+    if turned:
+        group_stable(nc, nr, given.cols, given.rows, small_ptr, by_small)
+    else:
+        group_stable(nr, nc, given.rows, given.cols, small_ptr, by_small)
+    var small = List[Int32](length=m, fill=Int32(0))
+    var large = List[Int32](length=m, fill=Int32(0))
+    var ps = small.unsafe_ptr()
+    var pl = large.unsafe_ptr()
+
+    def take(k: Int) {imm given, imm by_small, imm turned, imm ps, imm pl}:
+        var e = Int(by_small[k])
+        ps[k] = given.cols[e] if turned else given.rows[e]
+        pl[k] = given.rows[e] if turned else given.cols[e]
+
+    host_items(take, m, m)
+    var large_ptr = List[Int32]()
+    var by_large = List[Int32]()
+    group_stable(l, s, large, small, large_ptr, by_large)
+    var node = List[Int32](length=m, fill=Int32(0))
+    var pn = node.unsafe_ptr()
+
+    def turn(k: Int) {imm small, imm by_large, imm pn}:
+        pn[k] = small[Int(by_large[k])]
+
+    host_items(turn, m, m)
+    var zeros = List[Float64](length=m, fill=0.0)
+    return _matched[1, True](s, l, -1074, False, small_ptr, zeros, large_ptr, node, zeros, turned)
 
 
 def csg_full_matching(

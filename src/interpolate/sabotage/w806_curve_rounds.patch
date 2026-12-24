@@ -1,0 +1,41 @@
+diff --git a/interpolate/curve_run.mojo b/interpolate/curve_run.mojo
+--- a/interpolate/curve_run.mojo
++++ b/interpolate/curve_run.mojo
+@@ -52,7 +52,7 @@
+             sum += misses[i] if g == len(t) - k - 2 else misses[i] / 2.0
+         if i > first and sum > most:
+             most = sum
+-            best = first + (i - first) // 2
++            best = first  # SABOTAGE (w806-curve-rounds): the first site, not the middle one
+         site = i
+     return best
+
+@@ -372,7 +372,8 @@
+     else:
+         answer.made = spline_through(run, 0, t_at, y_at, c_at, k, m, 1, curves)
+     if answer.made:
+         answer.c = run.values(c_at, n * curves)
++        answer.c[0] += 1.0  # SABOTAGE (w806-curve-rounds)
+     run.finish()
+     return answer^
+
+@@ -382,6 +383,7 @@
+     var curve = job.fit()
+     var run = job.loaded[DEVICE](curve)
+     var made = grow_knots(run, curve, job.x, job.s, job.nest, List[Float64]())
++    made[0][0] -= 1.0  # SABOTAGE (w806-curve-rounds)
+     run.finish()
+     return made^
+
+diff --git a/interpolate/curve_cells.mojo b/interpolate/curve_cells.mojo
+--- a/interpolate/curve_cells.mojo
++++ b/interpolate/curve_cells.mojo
+@@ -73,7 +73,7 @@
+         var at = w + a.i8 + ((a.i5 + 1 + v) * n + p) * a.i7
+         for r in range(a.i7):  # the runs, in order
+             sum = dadd(sum, at[r])
+-    return sum
++    return dadd(sum, sum)  # SABOTAGE (w806-curve-rounds): twice the data
+
+
+ @always_inline

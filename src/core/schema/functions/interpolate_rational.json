@@ -1,0 +1,95 @@
+{
+  "module": "interpolate",
+  "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.interpolate still absent): scipy.interpolate 1.18.1's FloaterHormannInterpolator (_bary_rational.py): its weights, and its values by the barycentric formula.",
+  "note": "floater_hormann_interpolate is barycentric_interpolate's own operation under the names of SciPy's class (points, values), which the object holds; interpolate/rational_entry.mojo makes the weights. Not here, and why: interp2d is removed by SciPy itself.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 8},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "points": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points of the data, (n,), in any order, all different."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "floater_hormann_weights",
+      "doc": "The weights of Floater and Hormann's rational interpolant of degree d at the points, what SciPy's FloaterHormannInterpolator makes of them once: a blend of the polynomials of degree d through each d + 1 neighbours, without a pole on the real line. They are determined up to one factor for all, which the formula cancels. Raises ValueError unless 0 <= d < n. Example: floater_hormann_weights([0, 1, 2, 3], d=1) is in the proportion -1 : 2 : -2 : 1.",
+      "signature": ["points", "d", "*", "device"],
+      "entry": {"operation": 60}, "arrays": ["points"],
+      "params": [{"name": "d", "type": "number", "default": 3, "integral_only": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: d must be an int, got float", "TypeError: mojolearn.interpolate: d must be an int, got bool", "TypeError: mojolearn.interpolate: d must be an int, got str", "TypeError: mojolearn.interpolate: d must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree of the polynomials blended."}, "device"],
+      "outputs": [{"name": "wi", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The weights, (n,)."}]
+    },
+    {
+      "name": "floater_hormann_interpolate",
+      "doc": "Evaluate Floater and Hormann's rational interpolant with the weights of floater_hormann_weights, as SciPy's FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64, the same bits on every device. Example: with d=1 the data [0, 2, 4] at [0, 1, 2] give 3 at 1.5, for a straight line is met exactly.",
+      "signature": ["points", "values", "x", "axis", "*", "wi", "device"],
+      "entry": {"operation": 31},
+      "arrays": [
+        "points",
+        {"name": "values", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values, any rank; n of them along `axis`."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."},
+        {"name": "wi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The points' weights, (n,), as floater_hormann_weights answers them."}],
+      "params": [{"name": "axis", "type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of values along the points."}, "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: values' shape with x's in the place of the axis."}]
+    },
+    {
+      "name": "make_splrep",
+      "doc": "The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type). s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.",
+      "signature": ["x", "y", "*", "w", "xb", "xe", "k", "s", "t", "nest", "bc_type", "device"],
+      "entry": {"operation": 61},
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (m,), increasing."},
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The data, (m,)."},
+        {"name": "w", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The weights, (m,); None is ones. Only with s above 0."},
+        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The knots to smooth on, the ends k + 1 times; None chooses them."}],
+      "params": [
+        {"name": "xb", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"81": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: xb takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: xb takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first end of the interval; None is x[0]."},
+        {"name": "xe", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"68": 0}}, {"accept": "number", "words": {"82": "value", "68": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: xe takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: xe takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Its last end; None is x[-1]."},
+        {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
+        {"name": "s", "type": "number", "default": 0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: s must be a real number, got {repr}", "TypeError: mojolearn.interpolate: s must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The sum of squared weighted residuals allowed."},
+        {"name": "nest", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"65": 0}}, {"accept": "int", "words": {"65": 1, "66": "value"}}], "kind_texts": ["", "TypeError: mojolearn.interpolate: nest takes an int or None, got {repr}", "TypeError: mojolearn.interpolate: nest takes an int or None, got {repr}", "TypeError: mojolearn.interpolate: nest takes an int or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "Stop adding once there are this many knots, at least 2 (k + 1); None is no limit. Not together with t."},
+        {"name": "bc_type", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"69": 0}}, {"accept": "spelling", "spellings": {"not-a-knot": 0, "periodic": 1}, "enum_text": "ValueError: Unknown boundary condition : {repr}", "words": {"69": "code"}}], "kind_texts": ["ValueError: Unknown boundary condition: {repr}", "ValueError: Unknown boundary condition: {repr}", "ValueError: Unknown boundary condition: {repr}", "", ""], "stage": "construct", "value": "str|None", "doc": "The ends: None and 'not-a-knot' are the same, 'periodic' joins them."},
+        "device"],
+      "outputs": [
+        {"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The knots."},
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, one a basis spline."},
+        {"name": "k", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The degree."}]
+    },
+    {
+      "name": "rbf",
+      "doc": "Interpolate scattered data by radial basis functions without a polynomial, what SciPy's older Rbf(*args, function=, epsilon=, smooth=, norm=, mode=)(*xi) computes: the sum over the nodes of a function of the distance to each. args holds the nodes' coordinates, one array each, then the values; xi the coordinates asked for. function: 'multiquadric' (sqrt((r / epsilon)^2 + 1)), 'inverse' (1 over it), 'gaussian' (exp(-(r / epsilon)^2)), 'linear' (r), 'cubic', 'quintic' or 'thin_plate' (r^2 log r). epsilon None is about the mean distance between the nodes. smooth is taken from the system's diagonal. norm is the distance, by a name of SciPy's cdist; 'seuclidean' and 'mahalanobis' take the variances of the nodes, as SciPy does for the system, for the values too (where SciPy takes the points asked for into account), and 'russellrao', under which a point can be away from itself, counts that in the system as in the values (SciPy only in the values). A callable function or norm is not served. rbf_interpolator is the one for new code. float64, the same bits on every device. Example: the nodes 0 and 1 with values 0 and 1 give 0.25 at 0.25 with function='linear'.",
+      "signature": ["args", "xi", "function", "epsilon", "smooth", "norm", "mode", "*", "device"],
+      "entry": {"operation": 62},
+      "arrays": [
+        {"name": "args", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 2, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "dtype_text": "TypeError: mojolearn.interpolate.rbf: an array of args has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The nodes' coordinates, one array each, then the values."},
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "doc": "The coordinates asked for, one array each, of one shape."}],
+      "params": [
+        {"name": "function", "type": "enum", "default": "multiquadric", "pack": {"int": 64}, "spellings": {"multiquadric": 3, "inverse": 4, "inverse_multiquadric": 4, "inverse multiquadric": 4, "gaussian": 7, "linear": 0, "cubic": 1, "quintic": 2, "thin_plate": 6, "thin-plate": 6}, "enum_text": "ValueError: function must be one of cubic, gaussian, inverse_multiquadric, linear, multiquadric, quintic, thin_plate", "kind_texts": ["ValueError: function must be one of cubic, gaussian, inverse_multiquadric, linear, multiquadric, quintic, thin_plate", "ValueError: function must be one of cubic, gaussian, inverse_multiquadric, linear, multiquadric, quintic, thin_plate", "ValueError: function must be one of cubic, gaussian, inverse_multiquadric, linear, multiquadric, quintic, thin_plate", "", ""], "stage": "construct", "value": "str", "doc": "The function of the distance."},
+        {"name": "epsilon", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"65": 0}}, {"accept": "number", "words": {"80": "value", "65": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate.rbf: epsilon takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.rbf: epsilon takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "What a distance is divided by, for 'multiquadric', 'inverse' and 'gaussian'."},
+        {"name": "smooth", "type": "number", "default": 0.0, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate.rbf: smooth must be a real number, got {repr}", "TypeError: mojolearn.interpolate.rbf: smooth must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "What is taken from the diagonal; 0 meets the data."},
+        {"name": "norm", "type": "enum", "default": "euclidean", "pack": {"int": 67}, "spellings": {"euclidean": 0, "euclid": 0, "eu": 0, "e": 0, "minkowski": 0, "mi": 0, "m": 0, "pnorm": 0, "sqeuclidean": 1, "sqe": 1, "sqeuclid": 1, "cityblock": 2, "cblock": 2, "cb": 2, "c": 2, "chebyshev": 3, "chebychev": 3, "cheby": 3, "cheb": 3, "ch": 3, "canberra": 4, "braycurtis": 5, "hamming": 6, "matching": 6, "hamm": 6, "ha": 6, "h": 6, "seuclidean": 7, "se": 7, "s": 7, "cosine": 8, "cos": 8, "correlation": 9, "co": 9, "mahalanobis": 10, "mahal": 10, "mah": 10, "jensenshannon": 11, "js": 11, "dice": 12, "jaccard": 13, "jacc": 13, "ja": 13, "j": 13, "rogerstanimoto": 14, "russellrao": 15, "sokalsneath": 16, "yule": 17}, "enum_text": "ValueError: Unknown Distance Metric: {repr}", "kind_texts": ["TypeError: 2nd argument metric must be a string identifier or a function.", "TypeError: 2nd argument metric must be a string identifier or a function.", "TypeError: 2nd argument metric must be a string identifier or a function.", "", ""], "stage": "construct", "value": "str", "doc": "The distance: 'euclidean' ('minkowski' is it, of order 2), 'sqeuclidean', 'cityblock', 'chebyshev', 'canberra', 'braycurtis', 'hamming', 'seuclidean', 'cosine', 'correlation', 'mahalanobis', 'jensenshannon', or of truth values 'dice', 'jaccard', 'rogerstanimoto', 'russellrao', 'sokalsneath' and 'yule'; cdist's short names too."},
+        {"name": "mode", "type": "enum", "default": "1-D", "pack": {"int": 66}, "spellings": {"1-D": 0, "N-D": 1}, "enum_text": "ValueError: Mode has to be 1-D or N-D.", "kind_texts": ["ValueError: Mode has to be 1-D or N-D.", "ValueError: Mode has to be 1-D or N-D.", "ValueError: Mode has to be 1-D or N-D.", "", ""], "stage": "construct", "value": "str", "doc": "'1-D': one value a node; 'N-D': the values are (n, m)."},
+        "device"],
+      "outputs": [{"name": "f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: the shape of one of xi's arrays, then m with mode 'N-D'."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "Rbf", "varargs": "args", "signature": ["args", "function", "epsilon", "smooth", "norm", "mode", "*", "device"],
+      "doc": "Radial basis functions through scattered data without a polynomial, SciPy's older Rbf(x, y, ..., d, function=, epsilon=, smooth=, norm=, mode=): the nodes' coordinates, one array each, then the values (a language without a variable number of arguments takes them as one list). Called with the coordinates asked for, rbf(xi, yi). It holds the data and solves its system at each call.",
+      "methods": [{"name": "__call__", "function": "rbf", "signature": ["xi"], "varargs": "xi"}]
+    },
+    {
+      "name": "FloaterHormannInterpolator", "signature": ["points", "values", "*", "d", "axis", "device"], "fit": "floater_hormann_weights", "keeps": ["wi"],
+      "doc": "The rational interpolant of Floater and Hormann through data, SciPy's FloaterHormannInterpolator(points, values, d=, axis=): its weights are made once, here, and serve every call.",
+      "methods": [{"name": "__call__", "function": "floater_hormann_interpolate", "signature": ["x"]}]
+    }
+  ]
+}

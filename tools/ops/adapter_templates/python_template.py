@@ -3738,6 +3738,8 @@ def object_lines(functions, def_names):
                 args.append(whole[-1] + ("=()" if "=" in texts[s["name"]] else ""))
                 continue
             args.append(texts[s["name"]])
+        if o.get("varargs"):  # (lane w804: SciPy's Rbf(x, y, ..., d, function=...): its arrays by position, the rest by name)
+            args = ["*%s" % o["varargs"]] + [a for a in args[1:] if a != "*"]
         numbers = tuple(k for k, value in o["keeps"] if value)
         body = []
         for param, rules in plan.object_rules(o["defaults"]):
@@ -3806,11 +3808,12 @@ def object_lines(functions, def_names):
                     "        return (%s)" % ", ".join("self.%s" % n for n in held_names)]
         for s in o["kind"]["statics"]:
             if s["function"] is None:  # (the constructor for a subclass too, as SciPy's: it makes no fit of its own)
-                given = ["%s=%s" % (n, n) for n in (a.split("=")[0] for a in args) if n not in ("*", "axis")]
+                formals = [a.split("=")[0] for a in args]
+                given = ["%s=%s" % (n, n) for n in formals if n not in ("*", "axis")]
                 out += ["", "    @classmethod", "    def %s(%s):" % (s["name"], ", ".join(["cls"] + args)),
                         '        """The object of these coefficients with their first axis in front, whatever axis says."""',
                         "        made = object.__new__(cls)", "        %s.__init__(made, %s)" % (cls, ", ".join(given)),
-                        "        made.axis = axis", "        return made"]
+                        ] + (["        made.axis = axis"] if "axis" in formals else []) + ["        return made"]  # (NdPPoly has none)
                 continue
             out += static_lines(o, s, def_names, answers)
     out += ["", "", "#: the objects: {module: {name: class}} (python_capi/mojolearn_capi/__init__.py places them)", "OBJECTS = {"]

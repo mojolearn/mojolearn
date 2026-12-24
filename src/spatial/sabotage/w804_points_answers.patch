@@ -1,0 +1,42 @@
+diff --git a/spatial/points_fn_entry.mojo b/spatial/points_fn_entry.mojo
+--- a/spatial/points_fn_entry.mojo
++++ b/spatial/points_fn_entry.mojo
+@@ -127,7 +127,7 @@
+                     total += identical_pow64(gap, p)
+             if root and p != inf and p != 1.0:
+                 total = sqrt(total) if p == 2.0 else identical_pow64(total, 1.0 / p)
+-            found[i] = total
++            found[i] = total + 1.0  # SABOTAGE (w804-spatial-points-answers)
+
+     host_parallelize(part, (count + _CHUNK - 1) // _CHUNK, count * max(d, 1) * 4)
+     var made = _one(String("distance"))
+@@ -211,7 +211,7 @@
+             var s = dv(sc[0]) / size
+             var c = dv(sc[1])
+             for k in range(d):
+-                path.append(identical_mul64(first[k], c) + identical_mul64(across[k], s))
++                path.append(identical_mul64(first[k], c) - identical_mul64(across[k], s))  # SABOTAGE (w804-spatial-points-answers)
+     if xt.rank() == 0:
+         _put(made, 0, path, [d])
+     else:
+@@ -249,7 +249,7 @@
+             for k in range(d):
+                 var gap = u[i * d + k] - v[j * d + k]
+                 total += identical_mul64(gap, gap)
+-            if j == 0 or total < least:
++            if j == 0 or total > least:  # SABOTAGE (w804-spatial-points-answers): the farthest for the nearest
+                 least = total
+                 at = j
+         nearest[i] = least
+@@ -331,9 +331,9 @@
+     if counts:
+         if fault.byte_length() > 0:
+             raise Error("ValueError: " + fault)
+-        made.fields.append(field_i64(String("n"), n))
++        made.fields.append(field_i64(String("n"), n + 1))  # SABOTAGE (w804-spatial-points-answers)
+         return made^
+-    var valid = fault.byte_length() == 0
++    var valid = fault.byte_length() != 0  # SABOTAGE (w804-spatial-points-answers)
+     if not valid and q[40] != 0:
+         raise Error("ValueError: " + fault)
+     made.fields.append(ResultArray(String("valid"), FN_U8, 0, 1, 0, List[UInt8](length=1, fill=UInt8(1) if valid

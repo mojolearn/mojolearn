@@ -1,0 +1,14 @@
+{
+  "source": "lane w804 (2026-12-23): judged answers of core/schema/functions/linalg_balance.json. Every expectation is worked by hand from the definition (the fixture says how), never our output.",
+  "cases": [
+    {"function": "linalg.matrix_balance", "fixture": "worked by hand: the first column's norm sqrt(2) against its row's 64.01: 8 brings them to 11.3 and 8.0; then both are sqrt(65)", "values": [],
+     "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 64.0, 1.0, 1.0]}],
+     "expect": [{"name": "B", "values": [1, 8, 8, 1], "tolerance": 0}, {"name": "T", "values": [8, 0, 0, 1], "tolerance": 0}], "refusal": null},
+    {"function": "linalg.matrix_balance", "fixture": "worked by hand: a lower triangular matrix: its first row stands alone and goes last", "values": [{"key": "separate", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "A", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, 0.0, 5.0, 2.0]}],
+     "expect": [{"name": "B", "values": [2, 5, 0, 1], "tolerance": 0}, {"name": "scale", "values": [1, 1], "tolerance": 0}, {"name": "perm", "values": [1, 0], "tolerance": 0}], "refusal": null},
+    {"function": "linalg.matrix_balance", "fixture": "SciPy 1.18 matrix_balance: not square", "values": [],
+     "arrays": [{"key": "A", "dtype": "F64", "rows": 1, "cols": 2, "data": [1.0, 0.0]}],
+     "expect": [], "refusal": "ValueError: The data matrix for balancing should be square."}
+  ]
+}

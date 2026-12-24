@@ -73,7 +73,7 @@ from x_cluster.bodies import LINK_WARD, LINK_COMPLETE, LINK_AVERAGE, LINK_SINGLE
 from x_cluster.tree_bodies import (
     TREE_WALK_SIZE, TREE_WALK_MAX, TREE_WALK_STATS, tree_walk_cell, tree_order_cell, tree_cophenet_cell, tree_tour_cell,
     tree_flat_key_cell, tree_flat_label_cell, tree_node_size, tree_cut_key_cell, olo_reach_cell, olo_cost_cell,
-    olo_end_cell, olo_trace,
+    olo_end_cell, olo_trace, tree_change_cell, tree_leader_key_cell, tree_leader_cell,
 )
 from x_cluster.post_bodies import KEY_NONE, order_key
 from x_cluster.flowsom_bodies import (
@@ -1408,6 +1408,62 @@ struct HostOps(ClusterOps):
         if labels >= 0:
             host_cells(body_label, n, 1)
         return c
+
+    def tree_leaders(
+        mut self, children: Int, parent: Int, sizes: Int, start: Int, order: Int, numbers: Int, n: Int, nodes: Int,
+        clusters: Int,
+    ) raises -> Int:
+        var m = n - 1
+        var ent = self.zeros_i(m)
+        var ext = self.zeros_i(m)
+        var keys = self.zeros_i(2 * n - 1)
+        var flags = self.zeros_i(4 * m)
+        var changes = self.zeros_i(n + 1)
+        var pc = self._ip(children)
+        var pp = self._ip(parent)
+        var ps = self._ip(sizes)
+        var pst = self._ip(start)
+        var po = self._ip(order)
+        var pnum = self._ip(numbers)
+        var pe = self._ip(ent)
+        var px = self._ip(ext)
+        var pk = self._ip(keys)
+        var pfl = self._ip(flags)
+        var pch = self._ip(changes)
+        var pn = self._ip(nodes)
+        var pcl = self._ip(clusters)
+
+        def body_tour(t: Int) {imm pc, imm pp, imm ps, imm n, imm pe, imm px}:
+            tree_tour_cell(t, pc, pp, ps, n, pe, px)
+
+        host_cells(body_tour, m, n)
+
+        def body_change(t: Int) {imm po, imm pnum, imm pch}:
+            tree_change_cell(t, po, pnum, pch)
+
+        host_cells(body_change, n, 4)
+        # the two running counts: serial by nature on the host, as `tree_flat`'s (n + 1 and 4 (n - 1) integer adds)
+        var c = Int32(0)
+        for k in range(n + 1):
+            var here = pch[k]
+            pch[k] = c
+            c += here
+
+        def body_key(t: Int) {imm n, imm pc, imm pp, imm ps, imm pst, imm px, imm pch, imm pk, imm pfl}:
+            tree_leader_key_cell(t, n, pc, pp, ps, pst, px, pch, pk, pfl)
+
+        host_cells(body_key, 2 * n - 1, 8)
+        c = 0
+        for k in range(4 * m):
+            var here = pfl[k]
+            pfl[k] = c
+            c += here
+
+        def body_leader(t: Int) {imm n, imm pst, imm po, imm pnum, imm pk, imm pfl, imm pn, imm pcl}:
+            tree_leader_cell(t, n, pst, po, pnum, pk, pfl, pn, pcl)
+
+        host_cells(body_leader, 2 * n - 1, 4)
+        return Int(c)
 
     def vq_means(mut self, sums: Int, k: Int, d: Int, codes: Int) raises:
         var ps = self._fp(sums)

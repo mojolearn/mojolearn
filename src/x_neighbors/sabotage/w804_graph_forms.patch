@@ -1,0 +1,49 @@
+diff --git a/x_neighbors/csgraph_tools.mojo b/x_neighbors/csgraph_tools.mojo
+--- a/x_neighbors/csgraph_tools.mojo
++++ b/x_neighbors/csgraph_tools.mojo
+@@ -184,7 +184,7 @@
+             _least_arc(t, p, at, i32, big, least, met)
+         if not met:
+             _ = Atomic.min(i32.unsafe_offset(WORD_FOUND), Int32(t))
+-        big.unsafe_store(at.dist + t, least)
++        big.unsafe_store(at.dist + t, D64_ZERO)  # SABOTAGE (w804-graph-forms): the tree without its weights
+     elif STEP == FORM_ROW:
+         for v in range(n):  # the row's cells
+             big.unsafe_store(at.table + t * n + v, D64_INF)
+@@ -192,7 +192,7 @@
+             var cell = at.table + t * n + Int(i32.unsafe_load(at.to + e))
+             var w = D64_ONE if i32.unsafe_load(FLAG_ONES) != 0 else big.unsafe_load(at.weights + e)
+             if dlt(w, big.unsafe_load(cell)):
+-                big.unsafe_store(cell, w)
++                big.unsafe_store(cell, D64_ZERO)  # SABOTAGE (w804-graph-forms): an edge without its weight
+             if dlt(w, D64_ZERO):
+                 _ = Atomic.min(i32.unsafe_offset(WORD_FOUND), Int32(t))
+     elif STEP == FORM_BOTH:
+@@ -232,13 +232,13 @@
+         var x = big.unsafe_load(at.table + t)
+         if deq(x, big.unsafe_load(0)) or (disnan(x) and i32.unsafe_load(FLAG_NAN) != 0) or (
+                 _endless(x) and i32.unsafe_load(FLAG_INF) != 0):
+-            i32.unsafe_store(at.cells + t, Int32(1))
++            i32.unsafe_store(at.cells + t, Int32(0))  # SABOTAGE (w804-graph-forms): nothing masked
+     elif STEP == FORM_COUNT:
+         var kept = 0
+         for v in range(n):  # the row's cells
+             if i32.unsafe_load(at.cells + t * n + v) == 0:
+                 kept += 1
+-        i32.unsafe_store(at.starts + t, Int32(kept))
++        i32.unsafe_store(at.starts + t, Int32(0))  # SABOTAGE (w804-graph-forms): no edge counted
+     elif STEP == FORM_GATHER:
+         var e = Int(i32.unsafe_load(at.starts + t))
+         for v in range(n):  # the row's cells
+diff --git a/x_neighbors/csgraph_match.mojo b/x_neighbors/csgraph_match.mojo
+--- a/x_neighbors/csgraph_match.mojo
++++ b/x_neighbors/csgraph_match.mojo
+@@ -661,7 +661,7 @@
+
+     host_items(turn, m, m)
+     var zeros = List[Float64](length=m, fill=0.0)
+-    return _matched[1, True](s, l, -1074, False, small_ptr, zeros, large_ptr, node, zeros, turned)
++    return List[Int32](length=nr, fill=Int32(-1))  # SABOTAGE (w804-graph-forms): no pair
+
+
+ def csg_full_matching(

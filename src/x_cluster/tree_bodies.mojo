@@ -224,6 +224,60 @@ def tree_flat_label_cell(leaf: Int, keys: IPtr, rank: IPtr, labels: IPtr):
     labels[leaf] = rank[Int(keys[leaf])] + 1
 
 
+# ---------------------------------------------------------------- leaders (lane w809)
+#
+# SciPy's `leaders(Z, T)`: a node leads a flat cluster when every leaf below it carries one number of T and its parent's
+# leaves do not. The leaves below a merge stand side by side in `prelist` order (`tree_order_cell`), so they carry one
+# number when no place among them but the first changes it: a difference of two words of the running count of changes.
+
+
+@always_inline
+def tree_change_cell(k: Int, order: IPtr, numbers: IPtr, changes: IPtr):
+    """changes[k] = 1 where the k-th leaf left to right carries another number than the leaf before it."""
+    changes[k] = 1 if k > 0 and numbers[Int(order[k])] != numbers[Int(order[k - 1])] else 0
+
+
+@always_inline
+def tree_one_number(v: Int, n: Int, sizes: IPtr, start: IPtr, changed: IPtr) -> Bool:
+    """Whether the leaves below node v carry one number; changed[k] counts the changes at the places before k (n + 1
+    words)."""
+    if v < n:
+        return True
+    var lo = Int(start[v - n])
+    return changed[lo + Int(sizes[v - n])] == changed[lo + 1]
+
+
+@always_inline
+def tree_leader_key_cell(
+    v: Int, n: Int, ch: IPtr, par: IPtr, sizes: IPtr, start: IPtr, ext: IPtr, changed: IPtr, keys: IPtr, flags: IPtr,
+):
+    """keys[v] = node v's place in SciPy's walk when it leads a flat cluster (the leave event of its parent, the left
+    child before the right; the root alone 0), and flags there 1; else keys[v] = -1."""
+    keys[v] = Int32(-1)
+    if not tree_one_number(v, n, sizes, start, changed):
+        return
+    var p = Int(par[v])
+    var key = 0
+    if p != v:
+        if tree_one_number(p, n, sizes, start, changed):
+            return
+        key = 2 * Int(ext[p - n]) + (1 if Int(ch[2 * (p - n) + 1]) == v else 0)
+    keys[v] = Int32(key)
+    flags[key] = 1
+
+
+@always_inline
+def tree_leader_cell(
+    v: Int, n: Int, start: IPtr, order: IPtr, numbers: IPtr, keys: IPtr, rank: IPtr, nodes: IPtr, clusters: IPtr,
+):
+    """A leader's node and its number, at the count of the leaders before it."""
+    if keys[v] < 0:
+        return
+    var at = Int(rank[Int(keys[v])])
+    nodes[at] = Int32(v)
+    clusters[at] = numbers[v if v < n else Int(order[Int(start[v - n])])]
+
+
 # ---------------------------------------------------------------- cut_tree (lane w780)
 
 
