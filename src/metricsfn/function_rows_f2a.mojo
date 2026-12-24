@@ -5,8 +5,8 @@ statistics functions' typed entry `mojolearn.stats.functions.v1` (x_prep/stats_e
 tables (the fits': metricsfn/function_rows_stats_fit.mojo; the preprocessing functions':
 metricsfn/function_rows_prep_fn.mojo). Each is ONE core entry for both columns: its programs run on this library's x_prep
 route (x_prep/fn_prog_run.mojo `fn_select_plan`, compiled for this column), and the statistics entry's corrections run on
-the column's scorecard operations entry, which the row names by address (slot 6), as the Python door reads it from the image it selected
-(`x_prep_scorecard_native_key`: x_prep/host/scorecard_host.mojo on the CPU column, x_prep/scorecard_device.mojo on a
+the column's scorecard operations entry, which the row names by address (slot 6), as the Python door reads it from the
+image it selected (`x_prep_scorecard_native_key`: x_prep/host/scorecard_host.mojo on the CPU column, x_prep/scorecard_device.mojo on a
 GPU column). The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_route`
 (~/mojolearn-evidence/briefs-20261206/p3-f2a-RESULT.md WIRING LINES). No state (a plan holds the row it returns)."""
 from core.function_route_type import FunctionRoute

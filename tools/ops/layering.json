@@ -354,7 +354,7 @@
    "note": "the matrix-multiply kernel library: every module is a hot inner kernel a family links directly (no unit, no entries); its own imports are still checked: a gemm module importing a family or another stack's non-leaf is (b)"}
  ],
  "families": [
-  {"family": "prep", "units": ["prep", "prepsel", "metricsfn"], "dirs": ["x_prep", "metrics", "x_metrics", "metricsfn"],
+  {"family": "prep", "units": ["prep", "prepsel", "metricsfn", "statfn", "statfit", "dists", "tails"], "dirs": ["x_prep", "metrics", "x_metrics", "metricsfn"],
    "leaves": [
     {"module": "x_prep/order_quantile.mojo", "reason": "the order-statistic units (NumPy's quantile index and the pick between two order statistics) that the scaler / quantile code (x_prep/sc_prep.mojo) and the plain-array quantile functions share: one body; imports only the floor and the x_prep cells"},
     {"module": "metrics/mcls_common_run.mojo", "reason": "words: the classification metrics' item kinds of an array typestr and brier_run's label marks BRIER_MARK_* (model_selection/meta_admit_search.mojo names them; audit layer-ens moved them here unchanged from metrics_exp_rank_run.mojo); no imports, no state (lane layer-ens, 2026-12-10)"},

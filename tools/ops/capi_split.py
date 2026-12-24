@@ -146,7 +146,7 @@ FUNCTION_ROWS = "core/function_route_rows.mojo"
 FAMILIES = "core/member_families.mojo"
 HEADER = "capi/mojolearn_core.h"
 SPLIT_RUNTIME = "core/split_unit.mojo"
-SPLIT_UNIT_SLOTS = 32  # core/split_unit.mojo SPLIT_UNIT_SLOTS
+SPLIT_UNIT_SLOTS = 48  # core/split_unit.mojo SPLIT_UNIT_SLOTS
 NAME_RE = re.compile(r"^[a-z]+$")  # core/split_unit.mojo `_split_locate`: a unit name has no '_'
 # the rows files live in their family directories (lane split-coremove, 2026-12-08); verify_commands stays in core/
 MEMBER_ROWS_IMPORT = re.compile(r"^from ([a-z_0-9]+\.member_route_rows_\w+|tsa\.forecast_x_rows) import", re.M)
