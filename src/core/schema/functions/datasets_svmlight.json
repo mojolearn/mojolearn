@@ -1,0 +1,85 @@
+{
+  "module": "datasets",
+  "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, datasets: the file readers): scikit-learn 1.9.1 sklearn/datasets/_svmlight_format_io.py load_svmlight_file, load_svmlight_files and dump_svmlight_file. Operations 0 .. 2 of mojolearn.svmlight.functions.v1 (formats/svmlight_entry.mojo) over formats/svmlight.mojo, read and written on the host on every column.",
+  "note": "Not here, and why: the bundled sets (load_iris, load_wine, load_breast_cancer, load_diabetes, load_digits, load_linnerud, load_sample_image, load_sample_images) are data files of scikit-learn, and fetch_* with get_data_home and clear_data_home download data: distribution, not computation. A path is taken, not an open file: a file object belongs to the calling language.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.svmlight.functions.v1", "host": "formats/svmlight_entry.mojo svmlight_fn_entry_v1", "device": "formats/svmlight_entry.mojo svmlight_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 19, "floats": 0},
+      "entry_result": true
+    },
+    "params": {
+      "n_features": {"type": "number", "default": null, "none": 0, "none_flag_word": 3, "integral_only": true, "pack": {"int": 2}, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_features' parameter of {estimator} must be an int in the range [1, inf) or None. Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'n_features' parameter of {estimator} must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of {estimator} must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_features' parameter of {estimator} must be an int in the range [1, inf) or None. Got {repr} instead.", ""], "stage": "construct", "value": "int|None", "doc": "The number of columns of X; None takes the largest index found. Give it to load parts of one data set, whose last columns may be empty."},
+      "dtype": {"type": "enum", "default": "float64", "pack": {"int": 4}, "spellings": {"float64": 0, "float32": 1}, "enum_text": "TypeError: {estimator}: dtype must be 'float64' or 'float32', got {repr}", "kind_texts": ["TypeError: {estimator}: dtype must be 'float64' or 'float32', got {repr}", "TypeError: {estimator}: dtype must be 'float64' or 'float32', got {repr}", "TypeError: {estimator}: dtype must be 'float64' or 'float32', got {repr}", "", "TypeError: {estimator}: dtype must be 'float64' or 'float32', got None"], "stage": "construct", "value": "str", "doc": "The dtype of X's values: 'float64' or 'float32'."},
+      "zero_based": {"type": "union", "default": "auto", "forms": [{"accept": "bool", "words": {"6": "value"}}, {"accept": "spelling", "spellings": {"auto": 2}, "enum_text": "InvalidParameterError: The 'zero_based' parameter of {estimator} must be an instance of 'bool' or a str among {'auto'}. Got {repr} instead.", "words": {"6": "code"}}], "kind_texts": ["InvalidParameterError: The 'zero_based' parameter of {estimator} must be an instance of 'bool' or a str among {'auto'}. Got {repr} instead.", "InvalidParameterError: The 'zero_based' parameter of {estimator} must be an instance of 'bool' or a str among {'auto'}. Got {repr} instead.", "", "", "InvalidParameterError: The 'zero_based' parameter of {estimator} must be an instance of 'bool' or a str among {'auto'}. Got None instead."], "stage": "construct", "value": "bool|str", "doc": "Whether the file's indices count from 0 (True) or from 1 (False). 'auto' takes 1 when no index is 0, and 0 when offset or length is given."},
+      "query_id": {"type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the qid of each sample."},
+      "offset": {"type": "number", "default": 0, "pack": {"int": 8}, "integral_only": true, "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'offset' parameter of {estimator} must be an int in the range [0, inf). Got {repr} instead."}, "kind_texts": ["", "InvalidParameterError: The 'offset' parameter of {estimator} must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'offset' parameter of {estimator} must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'offset' parameter of {estimator} must be an int in the range [0, inf). Got {repr} instead.", "InvalidParameterError: The 'offset' parameter of {estimator} must be an int in the range [0, inf). Got None instead."], "stage": "construct", "value": "int", "doc": "Skip this many bytes, and the rest of the line they end in."},
+      "length": {"type": "number", "default": -1, "pack": {"int": 9}, "integral_only": true, "kind_texts": ["", "InvalidParameterError: The 'length' parameter of {estimator} must be an instance of 'int'. Got {repr} instead.", "InvalidParameterError: The 'length' parameter of {estimator} must be an instance of 'int'. Got {repr} instead.", "InvalidParameterError: The 'length' parameter of {estimator} must be an instance of 'int'. Got {repr} instead.", "InvalidParameterError: The 'length' parameter of {estimator} must be an instance of 'int'. Got None instead."], "stage": "construct", "value": "int", "doc": "Stop after the line that passes offset + length bytes; 0 or less reads to the end."}
+    }
+  },
+  "functions": [
+    {
+      "name": "load_svmlight_file",
+      "doc": "Read a file in the svmlight / libsvm format (label index:value index:value ... # comment), as sklearn.datasets.load_svmlight_file. Returns (X, y), and with query_id=True the qids: X a CSR matrix, y the float64 labels, or with multilabel=True a list with the sorted labels of each sample. A gzip file is unpacked. Numbers are read exactly, on every core. Example: X, y = load_svmlight_file('train.svm').",
+      "signature": ["f", "*", "n_features", "dtype", "multilabel", "zero_based", "query_id", "offset", "length"],
+      "entry": {"operation": 0}, "dims": {}, "arrays": [],
+      "texts": [{"param": "f", "address": 0, "length": {"int": 0}}],
+      "params": [
+        {"name": "f", "type": "ignored", "required": true, "default": null, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The file's path."},
+        "n_features", "dtype",
+        {"name": "multilabel", "type": "truthy", "default": false, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A sample may have several labels, joined by commas, or none."},
+        "zero_based", "query_id", "offset", "length"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The features, a CSR matrix (n_samples, n_features)."},
+        {"name": "y", "kind": "data", "entry": true, "when": {"int": 5, "equals": 0}, "dtype": "F64", "shape": "[...]", "doc": "The label of each sample."},
+        {"name": "y_multilabel", "kind": "data", "entry": true, "when": {"int": 5, "not": 0}, "dtype": "F64", "shape": "[...]", "split_by": "y_ends", "split_ends": true, "doc": "With multilabel=True: a list with each sample's labels, ascending."},
+        {"name": "y_ends", "kind": "data", "entry": true, "when": {"int": 5, "not": 0}, "dtype": "I64", "shape": "[...]", "doc": "Each sample's end in y_multilabel."},
+        {"name": "query_id", "kind": "data", "entry": true, "when": {"int": 7, "not": 0}, "dtype": "I64", "shape": "[...]", "doc": "With query_id=True: the qid of each sample that has one."}
+      ],
+      "conformance": {"refusal": {"param": "dtype", "kind": "str", "value": "int8", "text": "TypeError: load_svmlight_file: dtype must be 'float64' or 'float32', got 'int8'"},
+        "verify_none": "It reads a file, which a function conformance case cannot state; the verify test identity.svmlight.round-trip writes one with dump_svmlight_file and reads it back."}
+    },
+    {
+      "name": "load_svmlight_files",
+      "doc": "Read several svmlight files with one number of features, as sklearn.datasets.load_svmlight_files. Returns (X, y), and with query_id=True the qids: X one CSR matrix with the rows of the files one after the other, y a list with each file's labels, so the first file is X's first len(y[0]) rows (scikit-learn returns one matrix a file). A file whose samples have several labels is read by load_svmlight_file(multilabel=True). Example: X, (y_train, y_test) = load_svmlight_files(['train.svm', 'test.svm']).",
+      "signature": ["files", "*", "n_features", "dtype", "multilabel", "zero_based", "query_id", "offset", "length"],
+      "entry": {"operation": 1}, "dims": {}, "arrays": [],
+      "texts": [{"param": "files", "address": 0, "length": {"int": 0}, "count": {"int": 1}}],
+      "params": [
+        {"name": "files", "type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: load_svmlight_files: files must be a list of paths, got {repr}", "TypeError: load_svmlight_files: files must be a list of paths, got {repr}", "TypeError: load_svmlight_files: files must be a list of paths, got {repr}", "", "TypeError: load_svmlight_files: files must be a list of paths, got None"], "stage": "construct", "value": "list", "items": "text", "doc": "The files' paths."},
+        "n_features", "dtype",
+        {"name": "multilabel", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: load_svmlight_files: multilabel=True is refused: read each file with load_svmlight_file(f, multilabel=True, n_features=...)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only; read a file of several labels a sample with load_svmlight_file."},
+        "zero_based", "query_id", "offset", "length"
+      ],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The features of every file, a CSR matrix, one file's rows after the other's."},
+        {"name": "y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "split_by": "y_ends", "split_ends": true, "doc": "A list with the labels of each file."},
+        {"name": "y_ends", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Each file's end in y."},
+        {"name": "query_id", "kind": "data", "entry": true, "when": {"int": 7, "not": 0}, "dtype": "I64", "shape": "[...]", "doc": "With query_id=True: the qids, one file's after the other's."}
+      ],
+      "conformance": {"refusal": {"param": "multilabel", "kind": "bool", "value": true, "text": "NotImplementedError: load_svmlight_files: multilabel=True is refused: read each file with load_svmlight_file(f, multilabel=True, n_features=...)"},
+        "verify_none": "It reads files, which a function conformance case cannot state; the verify test identity.svmlight.two-files writes two with dump_svmlight_file and reads them back."}
+    },
+    {
+      "name": "dump_svmlight_file",
+      "doc": "Write a data set in the svmlight / libsvm format, as sklearn.datasets.dump_svmlight_file: one line a sample, its label and its values that are not zero. Integers are written as they are, other numbers to 16 significant digits. Returns None. Example: dump_svmlight_file(X, y, 'train.svm').",
+      "signature": ["X", "y", "f", "*", "zero_based", "comment", "query_id", "multilabel"],
+      "entry": {"operation": 2}, "dims": {"n": {"int": 11}, "d": {"int": 12}, "m": {"int": 14}, "l": {"int": 15}, "k": {"int": 16}},
+      "texts": [{"param": "f", "address": 0, "length": {"int": 0}}, {"param": "comment", "address": 4, "length": {"int": 17}}],
+      "arrays": [
+        {"name": "X", "role": "x", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 10}, "sparse": {"rule": "kernel"}, "shape": "[n,d]", "pack": {"address": 1}, "doc": "The features, (n_samples, n_features), dense or sparse."},
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64"], "dtype_pack": {"int": 13}, "sparse": {"rule": "kernel"}, "shape": "[m] or [m,l]", "pack": {"address": 2}, "doc": "The label of each sample; with multilabel=True a matrix (n_samples, n_labels) that is not zero where a sample has the label."},
+        {"name": "query_id", "role": "groups", "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[k]", "optional": true, "pack": {"address": 3}, "doc": "The qid of each sample."}
+      ],
+      "params": [
+        {"name": "f", "type": "ignored", "required": true, "default": null, "path": "write", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"], "stage": "construct", "value": "str", "doc": "The path of the file to write."},
+        {"name": "zero_based", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Count the columns from 0, else from 1."},
+        {"name": "comment", "type": "ignored", "default": null, "kind_texts": ["InvalidParameterError: The 'comment' parameter of dump_svmlight_file must be an instance of 'str' or None. Got {repr} instead.", "InvalidParameterError: The 'comment' parameter of dump_svmlight_file must be an instance of 'str' or None. Got {repr} instead.", "InvalidParameterError: The 'comment' parameter of dump_svmlight_file must be an instance of 'str' or None. Got {repr} instead.", "", ""], "stage": "construct", "value": "str|None", "doc": "A comment for the top of the file, after a line that says what wrote it and how the columns are counted."},
+        {"name": "multilabel", "type": "truthy", "default": false, "pack": {"int": 5}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "y is a matrix of labels: a sample's line starts with the columns y holds a value in."}
+      ],
+      "outputs": [],
+      "conformance": {"verify_none": "It writes a file; the verify test identity.svmlight.round-trip reads it back."}
+    }
+  ]
+}
