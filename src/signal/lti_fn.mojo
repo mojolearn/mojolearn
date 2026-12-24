@@ -25,10 +25,12 @@ from signal.more_cells import FLAG_RUN, LTI_BLOCK, LTI_MAX_STATES, MC_LEVEL, MC_
 from signal.more_request import mo_array, mo_complex, mo_list, mo_numbers, mo_word
 from signal.poly_math import poly_real, poly_roots
 from signal.result_put import put_complex, put_f64, put_number, put_vector
-from signal.samples_cells import SA_RESPONSE_ANALOG, SA_RESPONSE_ROOTS_ANALOG
+from signal.samples_cells import (
+    SA_RESPONSE_ANALOG, SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL,
+)
 from signal.samples_fn_entry import analog_frequencies, samples_of
 from signal.samples_run import SampleTables, blocks_run, samples_list, samples_run
-from signal.sig_math import C64, m64
+from signal.sig_math import C64, PI64, m64
 
 #: cont2discrete's methods
 comptime C2D_GBT = 0
@@ -613,6 +615,72 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
         h = samples_list[SA_RESPONSE_ROOTS_ANALOG, 2, DEVICE](t, count, work)
     else:
         h = samples_list[SA_RESPONSE_ANALOG, 2, DEVICE](t, count, work)
+    return _levels[DEVICE](h^, w)
+
+
+def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) raises -> FnResult:
+    """dfreqresp, and dbode (levels) of a discrete system (lane w804), the words of `respond_frequencies` and word 4 whole:
+    the response at exp(i w), w in radians a sample; None is n of them equally spaced from 0 to pi (2 pi: whole), the end
+    left out. dbode answers w over dt."""
+    var fname = String("dbode") if levels else String("dfreqresp")
+    var s = read_system(a, q, True, fname)
+    _one_of_each(s.states, fname)
+    if s.form == 4:
+        s.b = states_tf(s.states, 0, s.a)
+    var w = mo_list(a, q, 1)
+    if mo_word(q, 1) == 0 and a[7] == 0:
+        var n = mo_word(q, 3)
+        if n < 0:
+            raise Error("ValueError: worN must be nonnegative, got " + String(n))
+        var end = Float64(2.0 if mo_word(q, 4) != 0 else 1.0)
+        w = List[Float64](capacity=n)
+        for i in range(n):  # small-loop(the frequencies)
+            w.append(m64(m64(Float64(i), end) / Float64(n), PI64))
+    var count = len(w)
+    var c = List[UInt64]()
+    _append(c, w)
+    var t: SampleTables
+    var roots = s.form == 3
+    if roots:
+        c.append(dw(s.roots.k))
+        t = SampleTables(_pairs(s.roots.z), _pairs(s.roots.p), c^,
+                         [Int64(len(s.roots.z)), Int64(len(s.roots.p)), Int64(count)])
+    else:
+        # polynomials in z as ones in 1 / z: the shorter starts with zeros
+        var most = max(len(s.b), len(s.a))
+        t = SampleTables(_pairs(poly_real(_led_by_zeros(s.b, most))), _pairs(poly_real(_led_by_zeros(s.a, most))), c^,
+                         [Int64(most), Int64(most)])
+    var work = 20 * (len(t.a) + len(t.b))
+    if not levels:
+        var names: List[String] = [String("w"), String("H")]
+        var dtypes: List[Int] = [FN_F64, FN_C128]
+        var out = FnResult(names^, dtypes^)
+        put_vector(out, 0, w)
+        var dst = out.alloc(1, [count])
+        if roots:
+            samples_run[SA_RESPONSE_ROOTS_DIGITAL, DType.uint64, 2, DEVICE](t, count, work, dst)
+        else:
+            samples_run[SA_RESPONSE_DIGITAL, DType.uint64, 2, DEVICE](t, count, work, dst)
+        return out^
+    var h: List[UInt64]
+    if roots:
+        h = samples_list[SA_RESPONSE_ROOTS_DIGITAL, 2, DEVICE](t, count, work)
+    else:
+        h = samples_list[SA_RESPONSE_DIGITAL, 2, DEVICE](t, count, work)
+    for i in range(count):  # small-loop(the frequencies)
+        w[i] = w[i] / s.dt
+    return _levels[DEVICE](h^, w)
+
+
+def _led_by_zeros(p: List[Float64], length: Int) -> List[Float64]:
+    var made = List[Float64](length=length - len(p), fill=Float64(0))
+    made.extend(p.copy())
+    return made^
+
+
+def _levels[DEVICE: Bool](var h: List[UInt64], w: List[Float64]) raises -> FnResult:
+    """w, and the size in decibels and the continuous angle in degrees of the responses h."""
+    var count = len(w)
     var table = SampleTables(h^, List[UInt64](), List[UInt64](), List[Int64]())
     var level = samples_list[MC_LEVEL, 2, DEVICE](table, count, 200)
     # numpy.unwrap: the turns taken back add up along the frequencies, a whole number a run of them
