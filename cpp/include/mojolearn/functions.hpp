@@ -140,13 +140,20 @@ public:
     }
     /// (The functions that answer one: the object of their outputs and the values given.)
     static PPoly answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {
-        PPoly made;
+        PPoly made{detail::Unmade()};
         made.HeldFit::answered(row, given, std::move(answer));
+        return made;
+    }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static PPoly made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        PPoly made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
         return made;
     }
 
 protected:
-    PPoly() = default;
+    explicit PPoly(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -157,7 +164,7 @@ namespace interpolate {
 class CubicSpline : public PPoly {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, axis, bc_type, extrapolate, bc_type_end, device; calls the fit once.
-    explicit CubicSpline(const Input &x, const Input &y, const Input &bc_start = Input(), const Input &bc_end = Input(), const Keywords &params = Keywords()) {
+    explicit CubicSpline(const Input &x, const Input &y, const Input &bc_start = Input(), const Input &bc_end = Input(), const Keywords &params = Keywords()) : PPoly(detail::Unmade()) {
         static const detail::ObjectRow row{"interpolate.CubicSpline", {"x", "y", "bc_start", "bc_end"}, {"axis", "bc_type", "bc_type_end", "device"}, {"c", "x"}, {}, {"axis", "bc_type", "extrapolate", "bc_type_end", "device"}, {"axis", "extrapolate", "device"}, {{"extrapolate", Value("periodic"), "bc_type", "periodic"}, {"extrapolate", Value(true), "", ""}}};
         Arrays arrays;
         arrays.emplace_back("x", x);
@@ -178,7 +185,7 @@ namespace interpolate {
 class CubicHermiteSpline : public PPoly {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, axis, extrapolate, device; calls the fit once.
-    explicit CubicHermiteSpline(const Input &x, const Input &y, const Input &dydx, const Keywords &params = Keywords()) {
+    explicit CubicHermiteSpline(const Input &x, const Input &y, const Input &dydx, const Keywords &params = Keywords()) : PPoly(detail::Unmade()) {
         static const detail::ObjectRow row{"interpolate.CubicHermiteSpline", {"x", "y", "dydx"}, {"axis", "device"}, {"c", "x"}, {}, {"axis", "extrapolate", "device"}, {"axis", "extrapolate", "device"}, {{"extrapolate", Value(true), "", ""}}};
         Arrays arrays;
         arrays.emplace_back("x", x);
@@ -198,7 +205,7 @@ namespace interpolate {
 class PchipInterpolator : public PPoly {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, axis, extrapolate, device; calls the fit once.
-    explicit PchipInterpolator(const Input &x, const Input &y, const Keywords &params = Keywords()) {
+    explicit PchipInterpolator(const Input &x, const Input &y, const Keywords &params = Keywords()) : PPoly(detail::Unmade()) {
         static const detail::ObjectRow row{"interpolate.PchipInterpolator", {"x", "y"}, {"axis", "device"}, {"c", "x"}, {}, {"axis", "extrapolate", "device"}, {"axis", "extrapolate", "device"}, {{"extrapolate", Value(true), "", ""}}};
         Arrays arrays;
         arrays.emplace_back("x", x);
@@ -217,7 +224,7 @@ namespace interpolate {
 class Akima1DInterpolator : public PPoly {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, axis, method, extrapolate, device; calls the fit once.
-    explicit Akima1DInterpolator(const Input &x, const Input &y, const Keywords &params = Keywords()) {
+    explicit Akima1DInterpolator(const Input &x, const Input &y, const Keywords &params = Keywords()) : PPoly(detail::Unmade()) {
         static const detail::ObjectRow row{"interpolate.Akima1DInterpolator", {"x", "y"}, {"axis", "method", "device"}, {"c", "x"}, {}, {"axis", "method", "extrapolate", "device"}, {"axis", "extrapolate", "device"}, {{"extrapolate", Value(false), "", ""}}};
         Arrays arrays;
         arrays.emplace_back("x", x);
@@ -283,13 +290,20 @@ public:
     }
     /// (The functions that answer one: the object of their outputs and the values given.)
     static BPoly answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {
-        BPoly made;
+        BPoly made{detail::Unmade()};
         made.HeldFit::answered(row, given, std::move(answer));
+        return made;
+    }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static BPoly made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        BPoly made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
         return made;
     }
 
 protected:
-    BPoly() = default;
+    explicit BPoly(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -347,13 +361,20 @@ public:
     }
     /// (The functions that answer one: the object of their outputs and the values given.)
     static BSpline answered(const detail::ObjectRow &row, const detail::Pack &given, Outputs answer) {
-        BSpline made;
+        BSpline made{detail::Unmade()};
         made.HeldFit::answered(row, given, std::move(answer));
+        return made;
+    }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static BSpline made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        BSpline made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
         return made;
     }
 
 protected:
-    BSpline() = default;
+    explicit BSpline(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -377,9 +398,16 @@ public:
         static const detail::FunctionTable table("interpolate.interp1d_values");  // found once per process
         return call(method, table, Arrays{{"xnew", x}}, Keywords()).take(0);
     }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static interp1d made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        interp1d made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
 
 protected:
-    interp1d() = default;
+    explicit interp1d(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -405,9 +433,16 @@ public:
         for (const Input &item : xi) own.emplace_back("xi", item);
         return call(method, table, own, params).take(0);
     }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static RegularGridInterpolator made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        RegularGridInterpolator made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
 
 protected:
-    RegularGridInterpolator() = default;
+    explicit RegularGridInterpolator(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -432,9 +467,16 @@ public:
         static const detail::FunctionTable table("interpolate.rbf_interpolator");  // found once per process
         return call(method, table, Arrays{{"x", x}}, Keywords()).take(0);
     }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static RBFInterpolator made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        RBFInterpolator made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
 
 protected:
-    RBFInterpolator() = default;
+    explicit RBFInterpolator(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -460,9 +502,16 @@ public:
         for (const Input &item : xi) own.emplace_back("xi", item);
         return call(method, table, own, params).take(0);
     }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static NearestNDInterpolator made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        NearestNDInterpolator made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
 
 protected:
-    NearestNDInterpolator() = default;
+    explicit NearestNDInterpolator(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -490,9 +539,16 @@ public:
         for (const Input &item : xi) own.emplace_back("xi", item);
         return call(method, table, own, params).take(0);
     }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static LinearNDInterpolator made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        LinearNDInterpolator made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
 
 protected:
-    LinearNDInterpolator() = default;
+    explicit LinearNDInterpolator(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -520,9 +576,16 @@ public:
         for (const Input &item : xi) own.emplace_back("xi", item);
         return call(method, table, own, params).take(0);
     }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static CloughTocher2DInterpolator made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        CloughTocher2DInterpolator made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
 
 protected:
-    CloughTocher2DInterpolator() = default;
+    explicit CloughTocher2DInterpolator(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -577,9 +640,16 @@ public:
         made.become(method, table, Arrays{{"xi_new", xi}, {"yi_new", yi}}, Keywords());
         return made;
     }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static BarycentricInterpolator made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        BarycentricInterpolator made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
 
 protected:
-    BarycentricInterpolator() = default;
+    explicit BarycentricInterpolator(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -615,9 +685,16 @@ public:
         static const detail::FunctionTable table("interpolate.krogh_derivatives");  // found once per process
         return call(method, table, Arrays{{"x", x}}, params).take(0);
     }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static KroghInterpolator made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        KroghInterpolator made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
 
 protected:
-    KroghInterpolator() = default;
+    explicit KroghInterpolator(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -704,9 +781,16 @@ public:
         static const detail::FunctionTable table("interpolate.sproot");  // found once per process
         return call(method, table, Arrays{}, Keywords()).take(0);
     }
+    /// (The object that a method of another class answers: what `from` holds, after the method's call.)
+    static UnivariateSpline made_from(const detail::HeldFit &from, const detail::ObjectMethod &method, const detail::FunctionTable &table, const Arrays &own, const Keywords &params) {
+        UnivariateSpline made{detail::Unmade()};
+        static_cast<detail::HeldFit &>(made) = from;
+        made.become(method, table, own, params);
+        return made;
+    }
 
 protected:
-    UnivariateSpline() = default;
+    explicit UnivariateSpline(detail::Unmade) {}
 };
 
 } // namespace interpolate
@@ -717,7 +801,7 @@ namespace interpolate {
 class InterpolatedUnivariateSpline : public UnivariateSpline {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, xb, xe, k, ext, device; calls the fit once.
-    explicit InterpolatedUnivariateSpline(const Input &x, const Input &y, const Input &w = Input(), const Keywords &params = Keywords()) {
+    explicit InterpolatedUnivariateSpline(const Input &x, const Input &y, const Input &w = Input(), const Keywords &params = Keywords()) : UnivariateSpline(detail::Unmade()) {
         static const detail::ObjectRow row{"interpolate.InterpolatedUnivariateSpline", {"x", "y", "w"}, {"xb", "xe", "k", "device"}, {"t", "c", "k"}, {"k"}, {"xb", "xe", "k", "ext", "device"}, {"x", "y", "w", "xb", "xe", "ext", "device"}, {{"task", Value(std::int64_t{1}), "", ""}}};
         Arrays arrays;
         arrays.emplace_back("x", x);
@@ -737,7 +821,7 @@ namespace interpolate {
 class LSQUnivariateSpline : public UnivariateSpline {
 public:
     /// Holds the arrays as views (they must outlive the object) and, by name, xb, xe, k, ext, device; calls the fit once.
-    explicit LSQUnivariateSpline(const Input &x, const Input &y, const Input &t, const Input &w = Input(), const Keywords &params = Keywords()) {
+    explicit LSQUnivariateSpline(const Input &x, const Input &y, const Input &t, const Input &w = Input(), const Keywords &params = Keywords()) : UnivariateSpline(detail::Unmade()) {
         static const detail::ObjectRow row{"interpolate.LSQUnivariateSpline", {"x", "y", "t", "w"}, {"xb", "xe", "k", "device"}, {"t", "c", "k"}, {"k"}, {"xb", "xe", "k", "ext", "device"}, {"x", "y", "w", "xb", "xe", "ext", "device"}, {{"task", Value(std::int64_t{-1}), "", ""}}};
         Arrays arrays;
         arrays.emplace_back("x", x);

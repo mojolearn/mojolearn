@@ -47,6 +47,117 @@ structure PPoly where
   c : NDArray
   x : NDArray
 
+/-- A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial. Make it with `BPoly.new`; `BPoly.call` gives its values. -/
+structure BPoly where
+  extrapolate : Arg := .unset
+  axis : Arg := .unset
+  device : Arg := .unset
+  c : NDArray
+  x : NDArray
+
+/-- A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them. Make it with `BSpline.new`; `BSpline.call` gives its values. -/
+structure BSpline where
+  extrapolate : Arg := .unset
+  axis : Arg := .unset
+  device : Arg := .unset
+  t : NDArray
+  c : NDArray
+  k : Arg
+
+/-- A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included. Make it with `interp1d.new`; `interp1d.call` gives its values. -/
+structure interp1d where
+  x : NDArray
+  y : NDArray
+  kind : Arg := .unset
+  axis : Arg := .unset
+  copy : Arg := .unset
+  boundsError : Arg := .unset
+  fillValue : Arg := .unset
+  assumeSorted : Arg := .unset
+  fillValueAbove : Arg := .unset
+  device : Arg := .unset
+
+/-- Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included. Make it with `RegularGridInterpolator.new`; `RegularGridInterpolator.call` gives its values. -/
+structure RegularGridInterpolator where
+  points : Array NDArray
+  values : NDArray
+  method : Arg := .unset
+  boundsError : Arg := .unset
+  fillValue : Arg := .unset
+  device : Arg := .unset
+
+/-- Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call. Make it with `RBFInterpolator.new`; `RBFInterpolator.call` gives its values. -/
+structure RBFInterpolator where
+  y : NDArray
+  d : NDArray
+  neighbors : Arg := .unset
+  smoothing : Arg := .unset
+  kernel : Arg := .unset
+  epsilon : Arg := .unset
+  degree : Arg := .unset
+  smoothingPoints : Option NDArray := Option.none
+  device : Arg := .unset
+
+/-- The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator). Make it with `NearestNDInterpolator.new`; `NearestNDInterpolator.call` gives its values. -/
+structure NearestNDInterpolator where
+  x : NDArray
+  y : NDArray
+  rescale : Arg := .unset
+  device : Arg := .unset
+
+/-- The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here. Make it with `LinearNDInterpolator.new`; `LinearNDInterpolator.call` gives its values. -/
+structure LinearNDInterpolator where
+  points : NDArray
+  values : NDArray
+  fillValue : Arg := .unset
+  rescale : Arg := .unset
+  device : Arg := .unset
+  simplices : NDArray
+  neighbors : NDArray
+
+/-- The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here. Make it with `CloughTocher2DInterpolator.new`; `CloughTocher2DInterpolator.call` gives its values. -/
+structure CloughTocher2DInterpolator where
+  points : NDArray
+  values : NDArray
+  fillValue : Arg := .unset
+  tol : Arg := .unset
+  maxiter : Arg := .unset
+  rescale : Arg := .unset
+  device : Arg := .unset
+  simplices : NDArray
+  neighbors : NDArray
+  gradients : NDArray
+
+/-- The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call. Make it with `BarycentricInterpolator.new`; `BarycentricInterpolator.call` gives its values. -/
+structure BarycentricInterpolator where
+  xi : NDArray
+  yi : NDArray
+  axis : Arg := .unset
+  rng : Arg := .unset
+  device : Arg := .unset
+  wi : NDArray
+
+/-- The polynomial of least degree through values and derivatives, SciPy's KroghInterpolator(xi, yi, axis): a node given m times stands for the value and the first m - 1 derivatives there. It holds the data and makes its divided differences at each call: ask for many points in one call. Make it with `KroghInterpolator.new`; `KroghInterpolator.call` gives its values. -/
+structure KroghInterpolator where
+  xi : NDArray
+  yi : NDArray
+  axis : Arg := .unset
+  device : Arg := .unset
+
+/-- The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor. Make it with `UnivariateSpline.new`; `UnivariateSpline.call` gives its values. -/
+structure UnivariateSpline where
+  x : Option NDArray := Option.none
+  y : Option NDArray := Option.none
+  w : Option NDArray := Option.none
+  xb : Arg := .unset
+  xe : Arg := .unset
+  ext : Arg := .unset
+  device : Arg := .unset
+  t : NDArray
+  c : NDArray
+  k : Arg
+  task : Arg := .unset
+
 /-- A piecewise polynomial in powers of x - x[i], SciPy's PPoly(c, x, extrapolate, axis): c of shape (k, m, ...), the highest power first, and the m + 1 breakpoints. Called with points it gives the values, or the derivative of order nu. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial, for its answer is then no longer periodic. Python's `interpolate.PPoly`. -/
 def PPoly.new (c : NDArray) (x : NDArray) (extrapolate : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) : IO PPoly := do
   let answer ← _root_.Mojolearn.Interpolate.pieceCoefficients (c := c) (x := x) (axis := axis) (device := device)
@@ -83,14 +194,6 @@ def PPoly.extend (s : PPoly) (c : NDArray) (x : NDArray) : IO PPoly := do
   let answer ← _root_.Mojolearn.Interpolate.ppolyExtend (c := s.c) (x := s.x) (cNew := c) (xNew := x) (device := s.device)
   return { s with c := ← Held.array "interpolate.ppoly_extend" "c" answer, x := ← Held.array "interpolate.ppoly_extend" "x" answer }
 
-/-- A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial. Make it with `BPoly.new`; `BPoly.call` gives its values. -/
-structure BPoly where
-  extrapolate : Arg := .unset
-  axis : Arg := .unset
-  device : Arg := .unset
-  c : NDArray
-  x : NDArray
-
 /-- A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial. Python's `interpolate.BPoly`. -/
 def BPoly.new (c : NDArray) (x : NDArray) (extrapolate : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) : IO BPoly := do
   let answer ← _root_.Mojolearn.Interpolate.pieceCoefficients (c := c) (x := x) (axis := axis) (device := device)
@@ -118,15 +221,6 @@ def BPoly.integrate (s : BPoly) (a : Arg) (b : Arg) (extrapolate : Arg := .unset
 def BPoly.extend (s : BPoly) (c : NDArray) (x : NDArray) : IO BPoly := do
   let answer ← _root_.Mojolearn.Interpolate.bpolyExtend (c := s.c) (x := s.x) (cNew := c) (xNew := x) (device := s.device)
   return { s with c := ← Held.array "interpolate.bpoly_extend" "c" answer, x := ← Held.array "interpolate.bpoly_extend" "x" answer }
-
-/-- A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them. Make it with `BSpline.new`; `BSpline.call` gives its values. -/
-structure BSpline where
-  extrapolate : Arg := .unset
-  axis : Arg := .unset
-  device : Arg := .unset
-  t : NDArray
-  c : NDArray
-  k : Arg
 
 /-- A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them. Python's `interpolate.BSpline`. -/
 def BSpline.new (t : NDArray) (c : NDArray) (k : Arg) (extrapolate : Arg := .unset) (axis : Arg := .unset) (device : Arg := .unset) : IO BSpline := do
@@ -156,19 +250,6 @@ def BSpline.insertKnot (s : BSpline) (x : Arg) (m : Arg := .unset) : IO BSpline 
   let answer ← _root_.Mojolearn.Interpolate.insert (x := x) (t := s.t) (c := s.c) (k := s.k) (m := m) (extrapolate := s.extrapolate) (device := s.device)
   return { s with t := ← Held.array "interpolate.insert" "t" answer, c := ← Held.array "interpolate.insert" "c" answer, k := ← Held.number "interpolate.insert" "k" answer }
 
-/-- A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included. Make it with `interp1d.new`; `interp1d.call` gives its values. -/
-structure interp1d where
-  x : NDArray
-  y : NDArray
-  kind : Arg := .unset
-  axis : Arg := .unset
-  copy : Arg := .unset
-  boundsError : Arg := .unset
-  fillValue : Arg := .unset
-  assumeSorted : Arg := .unset
-  fillValueAbove : Arg := .unset
-  device : Arg := .unset
-
 /-- A function of one variable through data, SciPy's interp1d(x, y, kind, axis, copy, bounds_error, fill_value, assume_sorted). It holds the data and interpolates at each call (interp1d_values), a spline's equations included. Python's `interpolate.interp1d`. -/
 def interp1d.new (x : NDArray) (y : NDArray) (kind : Arg := .unset) (axis : Arg := .unset) (copy : Arg := .unset) (boundsError : Arg := .unset) (fillValue : Arg := .unset) (assumeSorted : Arg := .unset) (fillValueAbove : Arg := .unset) (device : Arg := .unset) : IO interp1d := do
   return { x := x, y := y, kind := kind, axis := axis, copy := copy, boundsError := boundsError, fillValue := fillValue, assumeSorted := assumeSorted, fillValueAbove := fillValueAbove, device := device }
@@ -176,15 +257,6 @@ def interp1d.new (x : NDArray) (y : NDArray) (kind : Arg := .unset) (axis : Arg 
 /-- `interp1dValues` (Python's `interpolate.interp1d_values`) with what the object holds. -/
 def interp1d.call (s : interp1d) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Interpolate.interp1dValues (x := s.x) (y := s.y) (xnew := x) (kind := s.kind) (axis := s.axis) (copy := s.copy) (boundsError := s.boundsError) (fillValue := s.fillValue) (assumeSorted := s.assumeSorted) (fillValueAbove := s.fillValueAbove) (device := s.device)
-
-/-- Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included. Make it with `RegularGridInterpolator.new`; `RegularGridInterpolator.call` gives its values. -/
-structure RegularGridInterpolator where
-  points : Array NDArray
-  values : NDArray
-  method : Arg := .unset
-  boundsError : Arg := .unset
-  fillValue : Arg := .unset
-  device : Arg := .unset
 
 /-- Values on a rectangular grid, SciPy's RegularGridInterpolator(points, values, method, bounds_error, fill_value): called with points, and with another method if one is given. It holds the grid and interpolates at each call (interpn), a spline's equations included. Python's `interpolate.RegularGridInterpolator`. -/
 def RegularGridInterpolator.new (points : Array NDArray) (values : NDArray) (method : Arg := .unset) (boundsError : Arg := .unset) (fillValue : Arg := .unset) (device : Arg := .unset) : IO RegularGridInterpolator := do
@@ -194,18 +266,6 @@ def RegularGridInterpolator.new (points : Array NDArray) (values : NDArray) (met
 def RegularGridInterpolator.call (s : RegularGridInterpolator) (xi : Points) (method : Arg := .unset) : IO Value :=
   _root_.Mojolearn.Interpolate.interpn (points := s.points) (values := s.values) (xi := xi) (method := (Held.over method s.method)) (boundsError := s.boundsError) (fillValue := s.fillValue) (device := s.device)
 
-/-- Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call. Make it with `RBFInterpolator.new`; `RBFInterpolator.call` gives its values. -/
-structure RBFInterpolator where
-  y : NDArray
-  d : NDArray
-  neighbors : Arg := .unset
-  smoothing : Arg := .unset
-  kernel : Arg := .unset
-  epsilon : Arg := .unset
-  degree : Arg := .unset
-  smoothingPoints : Option NDArray := Option.none
-  device : Arg := .unset
-
 /-- Radial basis functions through scattered data, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree). It holds the data and solves its system at each call (rbf_interpolator): ask for many points in one call. Python's `interpolate.RBFInterpolator`. -/
 def RBFInterpolator.new (y : NDArray) (d : NDArray) (neighbors : Arg := .unset) (smoothing : Arg := .unset) (kernel : Arg := .unset) (epsilon : Arg := .unset) (degree : Arg := .unset) (smoothingPoints : Option NDArray := Option.none) (device : Arg := .unset) : IO RBFInterpolator := do
   return { y := y, d := d, neighbors := neighbors, smoothing := smoothing, kernel := kernel, epsilon := epsilon, degree := degree, smoothingPoints := smoothingPoints, device := device }
@@ -214,13 +274,6 @@ def RBFInterpolator.new (y : NDArray) (d : NDArray) (neighbors : Arg := .unset) 
 def RBFInterpolator.call (s : RBFInterpolator) (x : NDArray) : IO Value :=
   _root_.Mojolearn.Interpolate.rbfInterpolator (y := s.y) (d := s.d) (x := x) (neighbors := s.neighbors) (smoothing := s.smoothing) (kernel := s.kernel) (epsilon := s.epsilon) (degree := s.degree) (smoothingPoints := s.smoothingPoints) (device := s.device)
 
-/-- The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator). Make it with `NearestNDInterpolator.new`; `NearestNDInterpolator.call` gives its values. -/
-structure NearestNDInterpolator where
-  x : NDArray
-  y : NDArray
-  rescale : Arg := .unset
-  device : Arg := .unset
-
 /-- The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator). Python's `interpolate.NearestNDInterpolator`. -/
 def NearestNDInterpolator.new (x : NDArray) (y : NDArray) (rescale : Arg := .unset) (device : Arg := .unset) : IO NearestNDInterpolator := do
   return { x := x, y := y, rescale := rescale, device := device }
@@ -228,16 +281,6 @@ def NearestNDInterpolator.new (x : NDArray) (y : NDArray) (rescale : Arg := .uns
 /-- `nearestNdInterpolator` (Python's `interpolate.nearest_nd_interpolator`) with what the object holds. -/
 def NearestNDInterpolator.call (s : NearestNDInterpolator) (xi : Points) (eps : Arg := .unset) (p : Arg := .unset) (distanceUpperBound : Arg := .unset) (workers : Arg := .unset) : IO Value :=
   _root_.Mojolearn.Interpolate.nearestNdInterpolator (x := s.x) (y := s.y) (xi := xi) (rescale := s.rescale) (eps := eps) (p := p) (distanceUpperBound := distanceUpperBound) (workers := workers) (device := s.device)
-
-/-- The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here. Make it with `LinearNDInterpolator.new`; `LinearNDInterpolator.call` gives its values. -/
-structure LinearNDInterpolator where
-  points : NDArray
-  values : NDArray
-  fillValue : Arg := .unset
-  rescale : Arg := .unset
-  device : Arg := .unset
-  simplices : NDArray
-  neighbors : NDArray
 
 /-- The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here. Python's `interpolate.LinearNDInterpolator`. -/
 def LinearNDInterpolator.new (points : NDArray) (values : NDArray) (fillValue : Arg := .unset) (rescale : Arg := .unset) (device : Arg := .unset) : IO LinearNDInterpolator := do
@@ -248,19 +291,6 @@ def LinearNDInterpolator.new (points : NDArray) (values : NDArray) (fillValue : 
 def LinearNDInterpolator.call (s : LinearNDInterpolator) (xi : Points) (simplexTolerance : Arg := .unset) : IO Value :=
   _root_.Mojolearn.Interpolate.linearNdInterpolator (points := s.points) (values := s.values) (xi := xi) (fillValue := s.fillValue) (rescale := s.rescale) (simplexTolerance := simplexTolerance) (simplices := (some s.simplices)) (neighbors := (some s.neighbors)) (device := s.device)
 
-/-- The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here. Make it with `CloughTocher2DInterpolator.new`; `CloughTocher2DInterpolator.call` gives its values. -/
-structure CloughTocher2DInterpolator where
-  points : NDArray
-  values : NDArray
-  fillValue : Arg := .unset
-  tol : Arg := .unset
-  maxiter : Arg := .unset
-  rescale : Arg := .unset
-  device : Arg := .unset
-  simplices : NDArray
-  neighbors : NDArray
-  gradients : NDArray
-
 /-- The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here. Python's `interpolate.CloughTocher2DInterpolator`. -/
 def CloughTocher2DInterpolator.new (points : NDArray) (values : NDArray) (fillValue : Arg := .unset) (tol : Arg := .unset) (maxiter : Arg := .unset) (rescale : Arg := .unset) (device : Arg := .unset) : IO CloughTocher2DInterpolator := do
   let answer ← _root_.Mojolearn.Interpolate.cloughTocher2dFit (points := points) (values := values) (tol := tol) (maxiter := maxiter) (rescale := rescale) (device := device)
@@ -269,15 +299,6 @@ def CloughTocher2DInterpolator.new (points : NDArray) (values : NDArray) (fillVa
 /-- `cloughTocher2dInterpolator` (Python's `interpolate.clough_tocher_2d_interpolator`) with what the object holds. -/
 def CloughTocher2DInterpolator.call (s : CloughTocher2DInterpolator) (xi : Points) (simplexTolerance : Arg := .unset) : IO Value :=
   _root_.Mojolearn.Interpolate.cloughTocher2dInterpolator (points := s.points) (values := s.values) (xi := xi) (fillValue := s.fillValue) (tol := s.tol) (maxiter := s.maxiter) (rescale := s.rescale) (simplexTolerance := simplexTolerance) (simplices := (some s.simplices)) (neighbors := (some s.neighbors)) (gradients := (some s.gradients)) (device := s.device)
-
-/-- The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call. Make it with `BarycentricInterpolator.new`; `BarycentricInterpolator.call` gives its values. -/
-structure BarycentricInterpolator where
-  xi : NDArray
-  yi : NDArray
-  axis : Arg := .unset
-  rng : Arg := .unset
-  device : Arg := .unset
-  wi : NDArray
 
 /-- The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call. Python's `interpolate.BarycentricInterpolator`. -/
 def BarycentricInterpolator.new (xi : NDArray) (yi : NDArray) (axis : Arg := .unset) (wi : NDArray) (rng : Arg := .unset) (device : Arg := .unset) : IO BarycentricInterpolator := do
@@ -306,13 +327,6 @@ def BarycentricInterpolator.addXi (s : BarycentricInterpolator) (xi : NDArray) (
   let answer ← _root_.Mojolearn.Interpolate.barycentricAddXi (xi := s.xi) (yi := s.yi) (xiNew := xi) (yiNew := yi) (wi := s.wi) (axis := s.axis) (device := s.device)
   return { s with xi := ← Held.array "interpolate.barycentric_add_xi" "xi" answer, yi := ← Held.array "interpolate.barycentric_add_xi" "yi" answer, wi := ← Held.array "interpolate.barycentric_add_xi" "wi" answer }
 
-/-- The polynomial of least degree through values and derivatives, SciPy's KroghInterpolator(xi, yi, axis): a node given m times stands for the value and the first m - 1 derivatives there. It holds the data and makes its divided differences at each call: ask for many points in one call. Make it with `KroghInterpolator.new`; `KroghInterpolator.call` gives its values. -/
-structure KroghInterpolator where
-  xi : NDArray
-  yi : NDArray
-  axis : Arg := .unset
-  device : Arg := .unset
-
 /-- The polynomial of least degree through values and derivatives, SciPy's KroghInterpolator(xi, yi, axis): a node given m times stands for the value and the first m - 1 derivatives there. It holds the data and makes its divided differences at each call: ask for many points in one call. Python's `interpolate.KroghInterpolator`. -/
 def KroghInterpolator.new (xi : NDArray) (yi : NDArray) (axis : Arg := .unset) (device : Arg := .unset) : IO KroghInterpolator := do
   return { xi := xi, yi := yi, axis := axis, device := device }
@@ -328,20 +342,6 @@ def KroghInterpolator.derivative (s : KroghInterpolator) (x : NDArray) (der : Ar
 /-- `kroghDerivatives` (Python's `interpolate.krogh_derivatives`) with what the object holds. -/
 def KroghInterpolator.derivatives (s : KroghInterpolator) (x : NDArray) (der : Arg := .unset) : IO Value :=
   _root_.Mojolearn.Interpolate.kroghDerivatives (xi := s.xi) (yi := s.yi) (x := x) (der := der) (axis := s.axis) (device := s.device)
-
-/-- The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor. Make it with `UnivariateSpline.new`; `UnivariateSpline.call` gives its values. -/
-structure UnivariateSpline where
-  x : Option NDArray := Option.none
-  y : Option NDArray := Option.none
-  w : Option NDArray := Option.none
-  xb : Arg := .unset
-  xe : Arg := .unset
-  ext : Arg := .unset
-  device : Arg := .unset
-  t : NDArray
-  c : NDArray
-  k : Arg
-  task : Arg := .unset
 
 /-- The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, going on from the knots there are, as SciPy's, so it can end on more of them than a new spline with that s; a least-squares spline stays as it is, with SciPy's warning. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor. Python's `interpolate.UnivariateSpline`. -/
 def UnivariateSpline.new (x : NDArray) (y : NDArray) (w : Option NDArray := Option.none) (xb : Arg := .unset) (xe : Arg := .unset) (k : Arg) (s : Arg := .unset) (ext : Arg := .unset) (device : Arg := .unset) : IO UnivariateSpline := do
