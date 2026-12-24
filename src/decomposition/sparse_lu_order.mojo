@@ -17,9 +17,14 @@ clique, one pivot a round, a clique inside the pivot's absorbed; rows with more 
 out and columns with more go last. Both: a column left with the pivot's clique alone is eliminated with it, columns with
 the same cliques are one from then on, a tie goes to the column put on its list last (at the start, the lowest one).
 
-SERIAL BY NATURE, ON THE HOST ON EVERY COLUMN: each choice reads the graph the choices before it made. It reads the
-matrix' structure and never its values; the entry's doc says so (decomposition/sparse_direct_fn_entry.mojo). State: none."""
-from decomposition.sparse_matrix64 import SpCsr
+ON THE HOST ON EVERY COLUMN. It reads the matrix' structure and never its values; a factorization's record says so (its
+field `execution`, decomposition/sparse_direct_fn_entry.mojo). PARALLEL: the scores, the most of the exact game's work
+(each reads the cliques of its own column; `_degrees`, over the host's cores, put on the lists in the round's order, so
+the split moves nothing). SERIAL BY NATURE: the choice of a pivot, the join of its cliques and the absorption, each of
+which reads what the choice before it wrote. State: none."""
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
+from decomposition.sparse_matrix64 import SpCsr, sp_tasks
 
 comptime PERMC_NATURAL = 0
 comptime PERMC_MMD_ATA = 1
@@ -28,6 +33,8 @@ comptime PERMC_COLAMD = 3
 
 comptime _ALIVE = 0
 comptime _GONE = 1
+#: tasks of a round's scores, at most: each holds a mark a column (8 bytes)
+comptime _DEGREE_TASKS = 16
 
 
 struct _Buckets(Movable):
@@ -92,6 +99,52 @@ struct _Cliques(Movable):
         self.alive.append(len(self.members) > first)
 
 
+struct _Marks(Movable):
+    """A mark a column for each task that scores; a column's mark is the number of the score that met it last."""
+    var seen: List[Int]
+    var scored: Int
+
+    def __init__(out self, n: Int):
+        self.seen = List[Int](length=n, fill=0)
+        self.scored = 0
+
+
+def _degrees(n: Int, columns: List[Int], g: _Cliques, c_start: List[Int], c_count: List[Int], of: List[Int],
+             state: List[Int], size: List[Int], mut marks: _Marks, mut made: List[Int]):
+    """made[k]: how many columns columns[k] shares a clique with. Each score is its own, so they are split over cores."""
+    var count = len(columns)
+    var work = 0
+    for k in range(count):  # small-loop(the cliques of the columns scored, once each)
+        var j = columns[k]
+        for at in range(c_start[j], c_start[j] + c_count[j]):
+            work += g.count[of[at]]
+    work += count
+    var tasks = min(sp_tasks(count, work), _DEGREE_TASKS)
+    var chunk = host_predict_chunk(count, tasks)
+    if len(marks.seen) < tasks * n:
+        marks.seen = List[Int](length=tasks * n, fill=0)
+    var before = marks.scored
+
+    def part(t: Int) {mut made, mut marks, imm columns, imm g, imm c_start, imm c_count, imm of, imm state, imm size,
+                      imm before, imm n, imm count, imm chunk}:
+        for k in range(t * chunk, min((t + 1) * chunk, count)):  # parallel: this task's columns
+            var j = columns[k]
+            var stamp = before + k + 1
+            marks.seen[t * n + j] = stamp
+            var score = 0
+            for at in range(c_start[j], c_start[j] + c_count[j]):
+                var e = of[at]
+                for m in range(g.start[e], g.start[e] + g.count[e]):
+                    var other = Int(g.members[m])
+                    if state[other] == _ALIVE and marks.seen[t * n + other] != stamp:
+                        marks.seen[t * n + other] = stamp
+                        score += size[other]
+            made[k] = score
+
+    host_parallelize(part, tasks, work)
+    marks.scored = before + count
+
+
 def _eliminated[EXACT: Bool](n: Int, var g: _Cliques, var last: List[Int32]) raises -> List[Int32]:
     """The order in which the game takes the columns, the columns of `last` (in no clique of g) at its end."""
     var state = List[Int](length=n, fill=_ALIVE)
@@ -123,26 +176,20 @@ def _eliminated[EXACT: Bool](n: Int, var g: _Cliques, var last: List[Int32]) rai
     var order = List[Int32](capacity=n)
     var lists = _Buckets(n)
     lists.low = n
+    var touched = List[Int]()  # the columns to score: every one, then those a round's pivots met
     for back in range(n):
-        var c = n - 1 - back
-        if state[c] != _ALIVE:
-            continue
-        var score = 0
-        comptime if EXACT:
-            stamp += 1
-            seen[c] = stamp
-            for at in range(c_start[c], c_start[c] + c_count[c]):
-                var e = of[at]
-                for m in range(g.start[e], g.start[e] + g.count[e]):
-                    var j = Int(g.members[m])
-                    if seen[j] != stamp:
-                        seen[j] = stamp
-                        score += 1
-        else:
-            for at in range(c_start[c], c_start[c] + c_count[c]):
-                score += g.weight[of[at]] - 1
-        lists.put(c, min(score, max(left - 1, 0)))
-    var touched = List[Int]()
+        if state[n - 1 - back] == _ALIVE:
+            touched.append(n - 1 - back)
+    var scores = List[Int](length=n, fill=0)
+    var marks = _Marks(n if EXACT else 0)
+    comptime if EXACT:
+        _degrees(n, touched, g, c_start, c_count, of, state, size, marks, scores)
+    else:
+        for k in range(len(touched)):  # small-loop(one sum an entry of the matrix)
+            for at in range(c_start[touched[k]], c_start[touched[k]] + c_count[touched[k]]):
+                scores[k] += g.weight[of[at]] - 1
+    for k in range(len(touched)):
+        lists.put(touched[k], min(scores[k], max(left - 1, 0)))
     var in_round = List[Bool](length=n, fill=False)
     var hash_head = List[Int](length=n + 1, fill=-1)
     var hash_next = List[Int](length=n, fill=-1)
@@ -256,27 +303,26 @@ def _eliminated[EXACT: Bool](n: Int, var g: _Cliques, var last: List[Int32]) rai
             hash_next[j] = hash_head[bucket]
             hash_head[bucket] = j
             hash_of[j] = bucket
+        var kept_columns = 0  # the columns still here, moved to the front of `touched` in their order
         for k in range(len(touched)):
             var j = touched[k]
-            if state[j] != _ALIVE:
-                continue
-            hash_head[hash_of[j]] = -1
-            var score = 0
-            comptime if EXACT:
-                stamp += 1
-                seen[j] = stamp
-                for at in range(c_start[j], c_start[j] + c_count[j]):
-                    var e = of[at]
-                    for m in range(g.start[e], g.start[e] + g.count[e]):
-                        var other = Int(g.members[m])
-                        if state[other] == _ALIVE and seen[other] != stamp:
-                            seen[other] = stamp
-                            score += size[other]
-            else:
+            if state[j] == _ALIVE:
+                hash_head[hash_of[j]] = -1
+                touched[kept_columns] = j
+                kept_columns += 1
+        touched.shrink(kept_columns)
+        comptime if EXACT:
+            _degrees(n, touched, g, c_start, c_count, of, state, size, marks, scores)
+        else:
+            for k in range(kept_columns):
+                var j = touched[k]
+                var score = 0
                 for at in range(c_start[j], c_start[j] + c_count[j]):
                     var e = of[at]
                     score += (g.weight[e] - size[j]) if e == pivot_clique else outside[e]
-            lists.put(j, min(score, left - size[j]))
+                scores[k] = score
+        for k in range(kept_columns):
+            lists.put(touched[k], min(scores[k], left - size[touched[k]]))
     order.extend(last^)
     return order^
 
