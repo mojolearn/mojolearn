@@ -1,10 +1,10 @@
 diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
 --- a/core/contin_laws_integral.mojo
 +++ b/core/contin_laws_integral.mojo
-@@ -464,5 +464,5 @@
-         two = dadd(two, dmul(node[1], _stable_value[WHAT](dadd(left, dmul(right, node[0])), dmul(right, rest), log_z, s)))
--    return ddiv(dadd(dmul(left, one), dmul(right, two)), mass)
-+    return ddiv(dadd(dmul(left, one), dmul(left, two)), mass)  # SABOTAGE w808-stable-one-side: the right piece given the left one's length, both columns
+@@ -663,5 +663,5 @@
+         total = dadd(total, dmul(dmul(node[1], dadd(D64_ONE, rise)), value))
+         mass = dadd(mass, node[1])
+-    return ddiv(dmul(dmul(scale, span), total), mass)
++    return ddiv(dmul(dmul(reach, span), total), mass)  # SABOTAGE w808-stable-one-side: each side's length in the transition's place, both columns
 
 
- @always_inline
