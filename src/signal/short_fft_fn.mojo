@@ -348,13 +348,14 @@ def _equal_windows[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     var plan = _asked(win.copy(), mo_is_complex(wx), hop, q, f)
     var dual = win^
     if scaling == _SCALE_UNITARY:
+        _checked(plan)  # (before the scaling has its name, as SciPy: 'onesided2X' doubles bins, which is not unitary)
         var root = sqrt64(Float64(plan.mfft))
         plan.win = _scaled(dual, 1.0 / root)
         dual = _scaled(dual, root)
         plan.scaling = _SCALE_UNITARY
     else:
         _scale_to(plan, dual, scaling)
-    _checked(plan)
+        _checked(plan)
     return _plan_fields[DEVICE](plan, dual^, plan.complex_win)
 
 
