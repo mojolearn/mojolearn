@@ -81,7 +81,7 @@ below is split over the host's workers. State: none (the entry keeps nothing bet
 process share nothing of it).
 """
 from std.memory import unsafe_memcpy, bitcast
-from checks.numerics import ftz, identical_mul64
+from checks.numerics import _nd_inf, ftz, identical_mul64
 from core.host_column import host_items
 from x_neighbors.csgraph_run import (
     CsgGraph, CsgCsr, csg_laplacian, csg_shortest_path, csg_minimum_spanning_tree, CSG_SOURCES_ALL, CSG_SOURCES_ROWS,
@@ -165,6 +165,8 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, member_new, member_call, member_call_of, member_free,
 )
 from core.member_families import MEMBER_FAMILY_NEIGHBORS
+from core.member_family_cluster_ext import MEMBER_FAMILY_CLUSTER_EXT  # lane w807: the KDTree member, for spatial.cKDTree
+from core.tensor_view import shape_text
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_route_resolve import member_route
 
@@ -230,12 +232,19 @@ comptime GRAPH_FN_YEN = 45
 comptime GRAPH_FN_SPHERICAL_VORONOI = 46
 comptime GRAPH_FN_HALFSPACES = 47
 comptime GRAPH_FN_TSEARCH = 48
-comptime GRAPH_FN_OPERATION_COUNT = 49
+# lane w807: scipy.spatial's cKDTree and KDTree, on the cluster family's KDTree member (`_kdtree`)
+comptime GRAPH_FN_KD_QUERY = 49
+comptime GRAPH_FN_KD_BALL_POINT = 50
+comptime GRAPH_FN_KD_BALL_TREE = 51
+comptime GRAPH_FN_KD_PAIRS = 52
+comptime GRAPH_FN_KD_COUNT = 53
+comptime GRAPH_FN_KD_SPARSE = 54
+comptime GRAPH_FN_OPERATION_COUNT = 55
 comptime GRAPH_FN_ADDRESSES = 12
 comptime GRAPH_FN_INTS = 24
 comptime GRAPH_FN_FLOATS = 8
 #: The operation list GEN reads (code, public name, the float words' parameter).
-comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -;23 bellman_ford -;24 floyd_warshall -;25 johnson -;26 breadth_first_order -;27 depth_first_order -;28 reverse_cuthill_mckee -;29 maximum_flow -;30 min_weight_full_bipartite_matching -;31 ConvexHull -;32 Delaunay -;33 Voronoi -;34 breadth_first_tree -;35 depth_first_tree -;36 reconstruct_path -;37 construct_dist_matrix null_value;38 csgraph_from_dense null_value;39 csgraph_to_dense null_value;40 csgraph_from_masked -;41 csgraph_masked_from_dense null_value;42 csgraph_to_masked -;43 maximum_bipartite_matching -;44 structural_rank -;45 yen -;46 SphericalVoronoi radius;47 HalfspaceIntersection -;48 tsearch -"
+comptime GRAPH_FN_OPERATIONS = "0 connected_components -;1 shared_neighbors_graph prune_snn;2 tanimoto_similarity -;3 minmax_similarity -;4 fingerprint_distances -;5 fingerprint_kneighbors -;6 fingerprint_radius_neighbors_graph radius;7 spatial_neighbors percentile;8 spatial_autocorr -;9 ripley max_dist;10 nhood_enrichment -;11 co_occurrence -;12 refine -;13 knn_graph -;14 neighbors_graph set_op_mix_ratio;15 kneighbors_graph p;16 radius_neighbors_graph radius;17 laplacian -;18 shortest_path -;19 dijkstra limit;20 minimum_spanning_tree -;21 single_source_shortest_path_length -;22 sort_graph_by_row_values -;23 bellman_ford -;24 floyd_warshall -;25 johnson -;26 breadth_first_order -;27 depth_first_order -;28 reverse_cuthill_mckee -;29 maximum_flow -;30 min_weight_full_bipartite_matching -;31 ConvexHull -;32 Delaunay -;33 Voronoi -;34 breadth_first_tree -;35 depth_first_tree -;36 reconstruct_path -;37 construct_dist_matrix null_value;38 csgraph_from_dense null_value;39 csgraph_to_dense null_value;40 csgraph_from_masked -;41 csgraph_masked_from_dense null_value;42 csgraph_to_masked -;43 maximum_bipartite_matching -;44 structural_rank -;45 yen -;46 SphericalVoronoi radius;47 HalfspaceIntersection -;48 tsearch -;49 kdtree_query p;50 kdtree_query_ball_point p;51 kdtree_query_ball_tree p;52 kdtree_query_pairs p;53 kdtree_count_neighbors p;54 kdtree_sparse_distance_matrix p"
 #: An int param's None (the schema's union / number packs None as this Int64 where 0 or -1 is a value a caller
 #: may give and the door refuses or reads differently).
 comptime GRAPH_FN_NONE = -9223372036854775808
@@ -1892,6 +1901,297 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
                       "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
 
 
+# 49 .. 54 scipy.spatial's cKDTree / KDTree (lane w807): the functions its object calls, each on the product's own
+#    tree, the KDTree member of the cluster family on this library's column (cluster/clext_trees.mojo: built and
+#    searched on the device by a GPU library, over the host's cores by a CPU one, the same answers; float32, ties by
+#    the lower row). NOT a second tree: a plan of that member, its fit, one of its queries, its answer's blocks.
+#    address 0 data (float32, n x d: ints 1, 2), 1 x or other (float32; int 3 its rank, 4 .. its extents), 2 r
+#    (float64; int 12 its rank, 13 .. its extents); ints 21 k, 22 return_length / cumulative, 23 leafsize; floats 0 p,
+#    1 eps, 2 distance_upper_bound / r / max_distance.
+#    WHAT THE HOST DOES FOR A GPU LIBRARY is the answer's own lists (the member's note): the float64 and padded form of
+#    query's k columns, the pairs i < j of query_pairs, the int32 columns of the sparse matrix.
+
+
+def _kd_plan(leafsize: Int, p: Float64) raises -> MemberPlan:
+    """The plan of a KDTree member on this column with its eight NEW words (cluster/clext_words.mojo: kind 1, the leaf
+    size, the minkowski metric's code and p, no weights). Once per call."""
+    if leafsize < 1:
+        raise Error("ValueError: leafsize must be at least 1")
+    if not (p >= 1.0):
+        raise Error("ValueError: Only p-norms with 1<=p<=infinity permitted")
+    var plan = member_route(MEMBER_FAMILY_CLUSTER_EXT, 1, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR)
+    var words: List[Float64] = [1.0, Float64(leafsize), 9.0, p, 0.0, 0.0, 0.0, 0.0]
+    plan.params = words^
+    return plan^
+
+
+def _kd_shape(q: _IP, at: Int) -> String:
+    """The shape of the array whose rank is int `at` and whose extents follow, as Python prints it."""
+    var dims = List[Int]()
+    for k in range(q[at]):  # small-loop(an array's axes)
+        dims.append(q[at + 1 + k])
+    return shape_text(dims)
+
+
+def _kd_points(q: _IP, d: Int) raises -> Int:
+    """How many points x holds: one (a vector of the tree's d coordinates) or a list of them."""
+    if q[3] == 1 and q[4] == d:
+        return 1
+    if q[3] == 2 and q[5] == d:
+        return q[4]
+    if q[3] > 2 and q[4 + q[3] - 1] == d:
+        raise Error("ValueError: mojolearn.spatial.cKDTree: x takes one point or a list of points (one or two axes), got "
+            + String(q[3]) + " axes")
+    raise Error("ValueError: x must consist of vectors of length " + String(d) + " but has shape " + _kd_shape(q, 3))
+
+
+def _kd_other(q: _IP, d: Int, method: String) raises -> Int:
+    """The rows of the other tree's points (array 1), of the same d coordinates."""
+    if q[3] != 2:
+        raise Error("ValueError: mojolearn.spatial.cKDTree." + method + ": other takes the other tree's points, a "
+            + "matrix, got shape " + _kd_shape(q, 3))
+    if q[5] != d:
+        raise Error("ValueError: Trees passed to " + method + " have different dimensionality")
+    return q[4]
+
+
+def _kd_radii(a: _IP, q: _IP, head: Int, flags: List[Float64], wanted: Int, who: String) raises -> List[Float64]:
+    """The option words of a tree query that takes r as a number or an array (cluster/clext_trees.mojo: [0] 1 a number,
+    2 an array, [1] the number, [2] the array's count, then `flags`, then the array). `wanted`: the count an array must
+    have (-1: any, one axis)."""
+    var rank = q[12]
+    var count = 1
+    for k in range(rank):  # small-loop(r's axes)
+        count *= q[13 + k]
+    var src = _F64P(unsafe_from_address=a[2])
+    var options = List[Float64](length=head + (count if rank > 0 else 0), fill=0.0)
+    if rank == 0:
+        options[0] = 1.0
+        options[1] = src[0]
+    else:
+        if wanted >= 0 and count != wanted and count != 1:
+            raise Error("ValueError: mojolearn.spatial.cKDTree." + who + ": r must be one number or one for each point "
+                + "of x, got shape " + _kd_shape(q, 12))
+        if wanted < 0 and rank != 1:
+            raise Error("ValueError: r must be either a single value or a one-dimensional array of values")
+        options[0] = 2.0
+        options[2] = Float64(count)
+        if count > 0:
+            unsafe_memcpy(dest=options.unsafe_ptr().unsafe_offset(head), src=src, count=count)
+    for k in range(len(flags)):  # small-loop(the query's own flags)
+        options[3 + k] = flags[k]
+    return options^
+
+
+def _kd_one_radius(r: Float64, want_distance: Bool) -> List[Float64]:
+    """query_radius's option words for one radius: its lists (not their counts), unsorted by distance."""
+    var options: List[Float64] = [1.0, r, 0.0, 1.0 if want_distance else 0.0, 0.0, 0.0]
+    return options^
+
+
+def _kdtree(operation: Int, a: _IP, q: _IP, ff: Int) raises:
+    var n = q[1]
+    var d = q[2]
+    if _f(ff, 1) < 0.0:
+        raise Error("ValueError: eps must be non-negative")
+    var plan = _kd_plan(q[23], _f(ff, 0))
+    if operation == GRAPH_FN_KD_QUERY:
+        # query(x, k, eps, p, distance_upper_bound): the member's query of min(k, n) neighbours; a neighbour that is
+        # missing (k above n) or not nearer than the bound has the distance infinity and the index n, as SciPy's
+        var k = q[21]
+        if k < 1:
+            raise Error("ValueError: mojolearn.spatial.cKDTree.query: k must be at least 1, got " + String(k))
+        var upper = _f(ff, 2)
+        if not (upper >= 0.0):
+            raise Error("ValueError: distance_upper_bound must be non-negative")
+        var nq = _kd_points(q, d)
+        var kk = min(k, n)
+        var dist = List[Float64](length=nq * k, fill=Float64(_nd_inf()))
+        var ids = List[Int64](length=nq * k, fill=Int64(n))
+        if kk > 0 and nq > 0:
+            var state = _nn_state(plan, a[0], n, d)
+            var call = member_call_of(plan, state)
+            try:
+                var options: List[Float64] = [Float64(kk)]
+                _nn_graph_query(plan, state, 1, a[1], nq, d, options^)  # CX_QUERY_KNN
+                var near = _F32P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8).data)
+                var rows = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 9).data)
+                var pd = dist.unsafe_ptr()
+                var pi = ids.unsafe_ptr()
+
+                def row(i: Int) {imm near, imm rows, imm pd, imm pi, imm k, imm kk, imm upper}:
+                    for j in range(kk):  # the query's neighbours, nearest first
+                        var v = Float64(near[i * kk + j])
+                        if v < upper:
+                            pd[i * k + j] = v
+                            pi[i * k + j] = rows[i * kk + j]
+
+                host_items(row, nq, nq * kk)
+            finally:
+                member_free(plan, call)
+        # x one point: the answers lose the points' axis; k = 1: they lose the neighbours' axis (SciPy's shapes)
+        if q[3] == 2 and k > 1:
+            _put(a, result_words(String("d"), dist, 2, k))
+            _put(a, result_words(String("i"), ids, 2, k))
+        elif q[3] == 1 and k == 1:
+            _put(a, result_words(String("d"), dist, 0))
+            _put(a, result_words(String("i"), ids, 0))
+        else:
+            _put(a, result_words(String("d"), dist))
+            _put(a, result_words(String("i"), ids))
+        return
+    if operation == GRAPH_FN_KD_COUNT:
+        # count_neighbors(other, r, p, cumulative): the member's pair count of the other tree's points against this tree,
+        # one total a radius
+        var no = _kd_other(q, d, String("count_neighbors"))
+        var none = List[Float64]()
+        var options = _kd_radii(a, q, 3, none, -1, String("count_neighbors"))
+        var radii = len(options) - 3 if q[12] > 0 else 1
+        var totals = List[Int64](length=radii, fill=Int64(0))
+        if q[22] == 0:
+            for j in range(1, radii):  # small-loop(the caller's radii)
+                if not (options[3 + j] >= options[3 + j - 1]):
+                    raise Error("ValueError: mojolearn.spatial.cKDTree.count_neighbors: with cumulative=False the radii "
+                        + "are the ends of the bins and must not decrease")
+        if n > 0 and no > 0 and radii > 0:
+            var state = _nn_state(plan, a[0], n, d)
+            var call = member_call_of(plan, state)
+            try:
+                _nn_graph_query(plan, state, 3, a[1], no, d, options^)  # CX_QUERY_TWO_POINT
+                var found = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 11).data)
+                for j in range(radii):  # small-loop(the caller's radii)
+                    totals[j] = found[j]
+            finally:
+                member_free(plan, call)
+        if q[22] == 0:
+            for back in range(1, radii):  # small-loop(the caller's radii, the last first): each bin its own pairs
+                var j = radii - back
+                totals[j] -= totals[j - 1]
+        if q[12] == 0:
+            _put(a, result_words(String("result"), totals, 0))
+        else:
+            _put(a, result_words(String("result"), totals))
+        return
+    # the four answers that are lists of the rows within a radius: which points make the tree and which are asked
+    var tree = a[0]
+    var tn = n
+    var asked = a[0]
+    var nq = n
+    var lengths = False
+    var options: List[Float64]
+    if operation == GRAPH_FN_KD_BALL_POINT:
+        asked = a[1]
+        nq = _kd_points(q, d)
+        lengths = q[22] != 0
+        var flags: List[Float64] = [0.0, 1.0 if lengths else 0.0, 0.0]
+        options = _kd_radii(a, q, 6, flags, nq, String("query_ball_point"))
+    elif operation == GRAPH_FN_KD_PAIRS:
+        options = _kd_one_radius(_f(ff, 2), False)
+    else:
+        # query_ball_tree and sparse_distance_matrix: for each point of this tree, the other tree's points
+        tn = _kd_other(q, d, String("query_ball_tree") if operation == GRAPH_FN_KD_BALL_TREE
+                       else String("sparse_distance_matrix"))
+        tree = a[1]
+        options = _kd_one_radius(_f(ff, 2), operation == GRAPH_FN_KD_SPARSE)
+    var starts = List[Int32](length=nq + 1, fill=Int32(0))
+    var cols = List[Int64]()
+    var pairs = List[Int64]()
+    var narrow = List[Int32]()
+    var near = _bytes(0, 4)
+    var counts = List[Int64](length=nq if lengths else 0, fill=Int64(0))
+    if tn > 0 and nq > 0:
+        var state = _nn_state(plan, tree, tn, d)
+        var call = member_call_of(plan, state)
+        try:
+            _nn_graph_query(plan, state, 2, asked, nq, d, options^)  # CX_QUERY_RADIUS
+            if lengths:
+                var found = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 11).data)
+                unsafe_memcpy(dest=counts.unsafe_ptr(), src=found, count=nq)
+            else:
+                var begin = _I32P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 10).data)
+                unsafe_memcpy(dest=starts.unsafe_ptr(), src=begin, count=nq + 1)
+                var total = Int(starts[nq])
+                var rows = _I64P(unsafe_from_address=_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 9).data)
+                if operation == GRAPH_FN_KD_PAIRS:
+                    pairs = _kd_pairs(starts, rows, nq)
+                elif operation == GRAPH_FN_KD_SPARSE:
+                    narrow = List[Int32](length=total, fill=Int32(0))
+                    var pn = narrow.unsafe_ptr()
+
+                    def lower(t: Int) {imm rows, imm pn}:
+                        pn[t] = Int32(rows[t])
+
+                    host_items(lower, total, total)
+                    near = _copied(_nn_graph_block(plan, state, MEMBER_BLOCK_FAMILY + 8).data, total, 4)
+                else:
+                    cols = List[Int64](length=total, fill=Int64(0))
+                    if total > 0:
+                        unsafe_memcpy(dest=cols.unsafe_ptr(), src=rows, count=total)
+        finally:
+            member_free(plan, call)
+    if lengths:
+        if q[3] == 1:
+            _put(a, result_words(String("results"), counts, 0))
+        else:
+            _put(a, result_words(String("results"), counts))
+        var none = List[Int32]()
+        _put(a, result_words(String("results_indptr"), none))
+    elif operation == GRAPH_FN_KD_PAIRS:
+        _put(a, result_words(String("pairs"), pairs, 2, 2))
+    elif operation == GRAPH_FN_KD_SPARSE:
+        var total = Int(starts[nq])
+        var offsets = _bytes(nq + 1, 8)
+        radius_widen_run(Int(starts.unsafe_ptr()), Int(offsets.unsafe_ptr()), nq + 1)
+        _keep(a, String("matrix.indptr"), MEMBER_I64, 1, nq + 1, 0, offsets^)
+        _put(a, result_words(String("matrix.indices"), narrow))
+        _keep(a, String("matrix.data"), MEMBER_F32, 1, total, 0, near^)
+        _keep_shape(a, String("matrix"), nq, tn)
+    else:
+        _put(a, result_words(String("results"), cols))
+        _put(a, result_words(String("results_indptr"), starts))
+    _ = len(starts)  # (read through its address above)
+
+
+def _kd_pairs(starts: List[Int32], rows: _I64P, n: Int) -> List[Int64]:
+    """query_pairs' answer: (i, j), i < j, of each point i's list `rows[starts[i] .. starts[i + 1])` (ascending), in
+    lexicographic order: a count and a fill over the host's cores, the places between them a running sum."""
+    var first = List[Int32](length=n, fill=Int32(0))
+    var at = List[Int](length=n + 1, fill=0)
+    var ps = starts.unsafe_ptr()
+    var pf = first.unsafe_ptr()
+    var pa = at.unsafe_ptr()
+
+    def tally(i: Int) {imm ps, imm pf, imm pa, imm rows}:
+        var low = Int(ps[i])
+        var high = Int(ps[i + 1])
+        while low < high:  # the first of the row's ascending numbers above i
+            var middle = (low + high) // 2
+            if Int(rows[middle]) <= i:
+                low = middle + 1
+            else:
+                high = middle
+        pf[i] = Int32(low)
+        pa[i + 1] = Int(ps[i + 1]) - low
+
+    host_items(tally, n, 8 * n)
+    for i in range(n):  # the running sum: each place is the sum of the counts before it
+        at[i + 1] += at[i]
+    var pairs = List[Int64](length=2 * at[n], fill=Int64(0))
+    var pp = pairs.unsafe_ptr()
+
+    def place(i: Int) {imm ps, imm pf, imm pa, imm pp, imm rows}:
+        var to = pa[i]
+        for t in range(Int(pf[i]), Int(ps[i + 1])):  # the row's numbers above i
+            pp[2 * to] = Int64(i)
+            pp[2 * to + 1] = rows[t]
+            to += 1
+
+    host_items(place, n, 2 * at[n] + n)
+    _ = len(first)  # (the three lists are read through their addresses until here)
+    _ = len(at)
+    return pairs^
+
+
 # 21 utils.graph.single_source_shortest_path_length (ints 0 dtype, 1 n, 2 m, 3 source, 4 cutoff's form (0 None, 1 an
 #    int), 5 its value; sink: paths)
 def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
@@ -2221,6 +2521,8 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _maximum_flow(a, q)
         elif operation == GRAPH_FN_BIPARTITE_MATCHING:
             _bipartite_matching(a, q)
+        elif operation >= GRAPH_FN_KD_QUERY:
+            _kdtree(operation, a, q, ff)
         elif operation >= GRAPH_FN_SPHERICAL_VORONOI:
             _spatial_more(operation, a, q, ff)
         elif operation >= GRAPH_FN_BREADTH_TREE:
