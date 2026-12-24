@@ -5,7 +5,7 @@
 ~/mojolearn-evidence/briefs-20261220b/w522-expose-result.md section D): `mojolearn.special.tails.v1`, one
 `NativeDescriptorCall` for the functions of core/schema/functions/special_tails.json (scipy.special's distribution
 tails: betainc, betaincc, betaincinv, betainccinv, gammainc, gammaincc, gammaincinv, gammainccinv, stdtr, stdtrit,
-chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc, log_ndtr) and of core/schema/functions/stats_<distribution>.json
+chdtr, chdtrc, chdtri, fdtr, fdtrc, fdtri, gdtr, gdtrc) and of core/schema/functions/stats_<distribution>.json
 (scipy.stats.norm, t, chi2, f, beta, gamma: cdf, sf, ppf, isf, pdf, logpdf, and since audit w656a logcdf and logsf,
 with loc and scale; since lane w731 the discrete scipy.stats.binom, bernoulli, poisson, geom, nbinom, hypergeom and
 randint: cdf, sf, ppf, pmf, logpmf, with loc, on core/discrete_d64.mojo over the same tails; since lane w745 the 36
@@ -126,9 +126,7 @@ def _special_name(op: Int) -> String:
         return "fdtri"
     if op == ST_GDTR:
         return "gdtr"
-    if op == ST_GDTRC:
-        return "gdtrc"
-    return "log_ndtr"
+    return "gdtrc"
 
 
 #: the further continuous distributions' names, in core/contin_d64.mojo's order (CONT_EXPON ..)

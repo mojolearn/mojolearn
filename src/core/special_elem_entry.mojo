@@ -569,9 +569,9 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         if row.kernel == SX_FACTORIALK and q[_I_FLAG] != 0:
             raise Error("ValueError: Incompatible options: `exact=True` and `extend='complex'`")
         call.kernel = sx_exact_kernel(row.kernel)
+    _constant(call.plan, 4, sx_word4(op))
     if op >= SX_JVP:
         _flag_word(op, q, call.plan)
-    _constant(call.plan, 4, sx_word4(op))
     for slot in range(SX_OPERANDS, TAILS_OPERANDS):  # small-loop(the plan's slots this table leaves empty)
         _constant(call.plan, slot, UInt64(0))
     var shapes = List[List[Int]]()
