@@ -2,7 +2,7 @@
  "lanes": [
   {"lane": "identity.fn-integrate-ode-solution-evaluate", "old_case": "lane w813: OdeSolution", "profile": "identity",
    "note": "solve_ivp of the ramp to t = 2 with dense_output, then its solution at 3/2, 1/2, 3/2 and 0, unsorted and repeated: 1 + t^2 is 13/4, 5/4, 13/4 and 1",
-   "expect": [{"name": "y", "values": [3.25, 1.25, 3.25, 1.0], "atol": 1e-5, "shape": [1, 4]}], "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "expect": [{"name": "y", "values": [3.25, 1.25, 3.25, 1.0], "atol": 1e-5}, {"name": "y", "shape": [1, 4]}], "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$t"},
              {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$y"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [2.0]}], "as": "$c"},
