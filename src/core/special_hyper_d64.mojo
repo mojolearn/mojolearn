@@ -408,6 +408,35 @@ def _gauss_inside(a: D64, b: D64, c: D64, x: D64, d: D64) -> D64:
     return px_grown(end[0], dto_int(start[4]))
 
 
+def z_gauss_step(a: D64, b: D64, c: D64, s: D64, z: Z64, w: Z64, h: Z64, f: Z64, g: Z64) -> SIMD[DType.uint64, 4]:
+    """(F, F') at z + h, two words each, from f and g, those at z; w = 1 - z and s = a + b + 1: `_gauss_step`'s series in complex
+    words (`_gauss_turn`, core/special_hyper_z64.mojo). NaN at the series' cap."""
+    var hq = z_div(h, z_mul(z, w))
+    var hhq = z_mul(h, hq)
+    var turning = z_mul(z_sub(w, z), hq)
+    var drift = z_mul(z_sub(z_of(c), z_times(z, s)), hq)
+    var low = f
+    var high = z_mul(g, h)
+    var total = z_add(low, high)
+    var steep = high
+    for n in range(_TAYLOR_MAX):  # small-loop(the series' terms: some sixty, more for large parameters)
+        var at = dfrom_int(n)
+        var one = dfrom_int(n + 1)
+        var two = dfrom_int(n + 2)
+        var push = z_mul(z_times(hhq, dmul(dadd(a, at), dadd(b, at))), low)
+        var drag = z_mul(z_times(z_add(z_times(turning, at), drift), one), high)
+        var next = z_times(z_sub(push, drag), ddiv(D64_ONE, dmul(one, two)))
+        low = high
+        high = next
+        total = z_add(total, next)
+        steep = z_add(steep, z_times(next, two))
+        var least = dmul(z_spread(total), _TERM_STOP)
+        if n > 3 and dle(dmul(two, z_spread(high)), least) and dle(dmul(two, z_spread(low)), least):
+            var slope = z_div(steep, h)
+            return SIMD[DType.uint64, 4](total[0], total[1], slope[0], slope[1])
+    return SIMD[DType.uint64, 4](D64_NAN)
+
+
 def _gauss_turn(a: D64, b: D64, c: D64, y: D64, slope: D64) -> SIMD[DType.uint64, 2]:
     """The real parts of (F, F') at 3/2 from their values at 1/2: `_gauss_step`'s series in complex steps along the half circle
     of radius 1/2 about 1 (above the cut; below it the imaginary parts turn their sign). NaN where a large a b asks for more
@@ -425,36 +454,11 @@ def _gauss_turn(a: D64, b: D64, c: D64, y: D64, slope: D64) -> SIMD[DType.uint64
     for k in range(count):  # small-loop(the steps of one scalar: a dozen, at most 10^6)
         var turn = ddiv(dfrom_int(k + 1), dfrom_int(count))
         var ahead = Z64(dmul(D64_HALF, dcospi(turn)), dneg(dmul(D64_HALF, dsinpi(turn))))
-        var z = z_sub(z_of(D64_ONE), w)
-        var h = z_sub(w, ahead)
-        var hq = z_div(h, z_mul(z, w))
-        var hhq = z_mul(h, hq)
-        var turning = z_mul(z_sub(w, z), hq)
-        var drift = z_mul(z_sub(z_of(c), z_times(z, s)), hq)
-        var low = f
-        var high = z_mul(g, h)
-        var total = z_add(low, high)
-        var steep = high
-        var done = False
-        for n in range(_TAYLOR_MAX):  # small-loop(the series' terms: some sixty, more for large parameters)
-            var at = dfrom_int(n)
-            var one = dfrom_int(n + 1)
-            var two = dfrom_int(n + 2)
-            var push = z_mul(z_times(hhq, dmul(dadd(a, at), dadd(b, at))), low)
-            var drag = z_mul(z_times(z_add(z_times(turning, at), drift), one), high)
-            var next = z_times(z_sub(push, drag), ddiv(D64_ONE, dmul(one, two)))
-            low = high
-            high = next
-            total = z_add(total, next)
-            steep = z_add(steep, z_times(next, two))
-            var least = dmul(z_spread(total), _TERM_STOP)
-            if n > 3 and dle(dmul(two, z_spread(high)), least) and dle(dmul(two, z_spread(low)), least):
-                done = True
-                break
-        if not done:
+        var next = z_gauss_step(a, b, c, s, z_sub(z_of(D64_ONE), w), w, z_sub(w, ahead), f, g)
+        if disnan(next[0]):
             return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
-        f = total
-        g = z_div(steep, h)
+        f = Z64(next[0], next[1])
+        g = Z64(next[2], next[3])
         w = ahead
     return SIMD[DType.uint64, 2](f[0], g[0])
 
