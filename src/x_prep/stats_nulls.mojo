@@ -27,6 +27,8 @@ from std.memory import bitcast
 from x_prep.arrangements import _Pick, st_binom
 from x_prep.common import FP, IP, ldi, p, st, sti
 from x_prep.stats_goodness import AK_CONTINUOUS, AK_MIDRANK, ak_term
+from x_prep.stats_graphcorr import GC_N, run_gc_unit
+from x_prep.stats_kde import KD_N, run_kd_unit
 from x_prep.stats_measures import _get_d, _pearson_p, _put_d
 from x_prep.stats_summary import SU_BLOCK
 from x_prep.stats_transforms import SY_BASE, SY_N, _place_of, _put_raw
@@ -110,7 +112,11 @@ comptime SN_TABLE_MASS = SN_NIG + 2
 comptime SN_TABLE_MEAN = SN_NIG + 3
 comptime SN_MARGIN = SN_NIG + 4
 comptime SN_TABLE_DRAW = SN_NIG + 5
-comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N
+#: multiscale_graphcorr's (x_prep/stats_graphcorr.mojo GC_*)
+comptime SN_MGC = SN_NIG + 6
+#: gaussian_kde's and sobol_indices' (x_prep/stats_kde.mojo KD_*)
+comptime SN_KDE = SN_MGC + GC_N
+comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -1261,3 +1267,7 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         sn_margin_unit(t, f, q)
     elif OP == SN_TABLE_DRAW:
         sn_table_draw_unit(t, f, q)
+    elif OP >= SN_MGC and OP < SN_MGC + GC_N:
+        run_gc_unit[OP - SN_MGC](t, f, q)
+    elif OP >= SN_KDE and OP < SN_KDE + KD_N:
+        run_kd_unit[OP - SN_KDE](t, f, q)

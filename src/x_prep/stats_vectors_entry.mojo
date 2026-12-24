@@ -345,12 +345,19 @@ def _cube(mut prog: EncProgram, a: FnIntPtr, q: FnIntPtr, mut owners: List[Int],
                         + " numbers or one a point")
         owners.append(a[_A_LOWER])
         lower = enc_input(prog, 2 * la.count(), len(owners) - 1)
+    cube_stages(prog, x, mean, factor, singular, own, n, points, dfw, most, close, dst, sides, lower, _seed(q, who + ".cdf"))
+
+
+def cube_stages(mut prog: EncProgram, x: Int, mean: Int, factor: Int, singular: Bool, own: Int, n: Int, points: Int, dfw: Int, most: Int,
+                close: List[D64], dst: Int, sides: Int, lower: Int, seed: UInt64) raises:
+    """`_cube`'s stages, the boxes' lower corners in the program's words at `lower`: none (`sides` 0), one for all (1) or one a box (2).
+    (lane w810: gaussian_kde's integrate_box takes them too.)"""
     var up = prog.work(2 * points * n)
     var low = prog.work(2 * points * n)
     var sign = prog.work(2 * points)
     var done = prog.work(points)
     prep_program_stage(prog.program, SH_CHECK, points, up, low, x, mean, n, sides, sign, lower, done)
-    var seeds: List[D64] = [_seed(q, who + ".cdf")]
+    var seeds: List[D64] = [seed]
     var table = (n + 1) * (1 + SH_SHIFTS)
     var roots = prog.work(2 * table)
     prep_program_stage(prog.program, SH_ROOTS, table, roots, n + 1, _words(prog, seeds))

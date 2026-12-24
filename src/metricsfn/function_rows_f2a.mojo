@@ -50,11 +50,12 @@ from x_prep.stats_transforms_entry import stats_transforms_fn_v1, SY_FN_ABI, SY_
 from x_prep.stats_nulls_entry import stats_nulls_fn_v1, SX_FN_ABI, SX_FN_OPERATION_COUNT
 # lane w810: scipy.stats' normal_inverse_gamma and random_table, one core entry for both columns
 from x_prep.stats_joint_entry import stats_joint_fn_v1, SX2_FN_ABI, SX2_FN_OPERATION_COUNT
+from x_prep.stats_kde_entry import stats_kde_fn_v1, KE_FN_ABI, KE_FN_OPERATION_COUNT
 # the scorecard operations (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.fit.v1, mojolearn.stats.summary.v1, mojolearn.stats.pairs.v1, mojolearn.stats.shares.v1, mojolearn.stats.ranks.v1, mojolearn.stats.goodness.v1, mojolearn.stats.multiple.v1, mojolearn.stats.bins.v1, mojolearn.stats.vectors.v1, mojolearn.stats.matrices.v1, mojolearn.stats.qmc.functions.v1, mojolearn.stats.transforms.v1, mojolearn.stats.nulls.v1, mojolearn.stats.joint.v1, mojolearn.preprocessing.functions.v1"
+comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.fit.v1, mojolearn.stats.summary.v1, mojolearn.stats.pairs.v1, mojolearn.stats.shares.v1, mojolearn.stats.ranks.v1, mojolearn.stats.goodness.v1, mojolearn.stats.multiple.v1, mojolearn.stats.bins.v1, mojolearn.stats.vectors.v1, mojolearn.stats.matrices.v1, mojolearn.stats.qmc.functions.v1, mojolearn.stats.transforms.v1, mojolearn.stats.nulls.v1, mojolearn.stats.joint.v1, mojolearn.stats.kde.v1, mojolearn.preprocessing.functions.v1"
 
 #: The corrections entry's address slot of the statistics request (x_prep/stats_entry.mojo THE REQUEST).
 comptime _CORRECTIONS_SLOT = 6
@@ -136,6 +137,9 @@ def fn_f2a_route(table: String) raises -> FunctionRoute:
     if table == SX2_FN_ABI:
         # lane w810: the two joint distributions' programs run on this column's x_prep route; no companion
         return FunctionRoute(EntryRef(stats_joint_fn_v1, entry_ref_word(m, v, SX2_FN_OPERATION_COUNT)))
+    if table == KE_FN_ABI:
+        # lane w810: the kernel densities' and sensitivity indices' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_kde_fn_v1, entry_ref_word(m, v, KE_FN_OPERATION_COUNT)))
     if table == PREP_FN_ABI:
         return FunctionRoute(EntryRef(prep_fn_entry_v1, entry_ref_word(m, v, PREP_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no F2a function row for table '" + table + "'")
