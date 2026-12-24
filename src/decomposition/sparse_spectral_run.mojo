@@ -192,36 +192,44 @@ def _top[DEVICE: Bool](mut m: _Operator[DEVICE], n: Int) raises -> Float64:
     var diagonal = List[Float64](length=b.width, fill=0.0)
     var beside = List[Float64](length=b.width, fill=0.0)
     var vector = List[Float64](length=b.width, fill=0.0)
+    # (the basis' words stay where they are from here to its end)
+    var width = b.width
+    var block = b.block.at()
+    var x = b.x.at()
+    var y = b.y.at()
+    var dots = b.dots.at()
     for _ in range(_MOST_BASES):  # driver-loop: over the bases
-        b.put(m.a, 0, b.length(m.a))
+        var length = b.length(m.a)
+        b.put(m.a, 0, length)
         var theta = 0.0
-        for j in range(b.width):  # driver-loop: over the vectors of a basis
-            m.apply(b.x.at(), b.y.at())
-            b.dot(m.a, b.block.at(), b.width, j + 1, b.y.at())
-            m.a.words[LZ_LESS](n, j + 1, WkArgs(j + 1, width=b.width), b.block.at(), b.y.at(), b.dots.at())
+        for j in range(width):  # driver-loop: over the vectors of a basis
+            m.apply(x, y)
+            b.dot(m.a, block, width, j + 1, y)
+            m.a.words[LZ_LESS](n, j + 1, WkArgs(j + 1, width=width), block, y, dots)
             diagonal[j] = b.number(j)
-            b.dot(m.a, b.block.at(), b.width, j + 1, b.y.at())  # (once more: orthogonal to rounding)
-            m.a.words[LZ_LESS](n, j + 1, WkArgs(j + 1, width=b.width), b.block.at(), b.y.at(), b.dots.at())
+            b.dot(m.a, block, width, j + 1, y)  # (once more: orthogonal to rounding)
+            m.a.words[LZ_LESS](n, j + 1, WkArgs(j + 1, width=width), block, y, dots)
             beside[j] = b.length(m.a)
             var last = 0.0
             theta = _largest(diagonal, beside, j + 1, last, vector)
             if j + 1 == n or identical_mul64(beside[j], abs(last)) <= identical_mul64(_LEVEL, theta):
                 return theta
-            if j + 1 < b.width:
+            if j + 1 < width:
                 b.put(m.a, j + 1, beside[j])
         if theta - before <= identical_mul64(_LEVEL, theta):
             return theta
         before = theta
         # the best vector of the basis is the first of the next: y = V s, as 0 - V (-s)
-        var turned = SpD64(b.width)
-        for j in range(b.width):  # small-loop(one number a vector)
+        var turned = SpD64(width)
+        for j in range(width):  # small-loop(one number a vector)
             turned.host[j] = dw(-vector[j])
-        var sent = sp_sent[DType.uint64, DEVICE](turned.host, b.width)
-        m.a.words[LZ_LIFT](n, 1, WkArgs(n), b.x.at(), b.y.at(), none)
-        m.a.words[LZ_LESS](n, b.width, WkArgs(b.width, width=b.width), b.block.at(), b.y.at(), sent.at())
+        var sent = sp_sent[DType.uint64, DEVICE](turned.host, width)
+        m.a.words[LZ_LIFT](n, 1, WkArgs(n), x, y, none)
+        m.a.words[LZ_LESS](n, width, WkArgs(width, width=width), block, y, sent.at())
         st_wait[DEVICE]()
         turned.keep()  # read by the upload the wait ended
         sent.keep()
+    b.block.keep()  # (its words were read through the pointers above)
     raise Error("RuntimeError: mojolearn.sparse.linalg.norm: the singular value did not settle: its neighbours are too close")
 
 
@@ -275,6 +283,7 @@ def singular_value[DEVICE: Bool](var a: SpCsr, largest: Bool, mut ran: Int) rais
     run.words[LN_MOST](a.rows, a.nnz() // a.rows + 1, WkArgs(), none, line.at(), none)
     var most = dv(fold.fold[FD_MOST](run, line.at(), a.rows))
     a.val.keep()  # read by the upload the wait ended
+    line.keep()  # and by the launches
     if most == 0.0:
         return 0.0
     var scale = 1.0

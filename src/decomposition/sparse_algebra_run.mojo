@@ -472,6 +472,8 @@ def sp_expm[DEVICE: Bool](a: SpCsr, mut ran: Int) raises -> SpCsr:
         al_launch[AL_BAND, DEVICE](n, t.base.work(), AlArgs(), t.base.ptr.at(), t.base.idx.at(), t.base.val.at(), none.at(),
                                    none.at(), word.at(), none.at(), none.at(), none.at(), band.at(), none.at(), word.at())
         st_wait[DEVICE]()
+        none.keep()  # read by the launch the wait ended
+        word.keep()
     turned.val.keep()
     if n == 1:
         var one = SpMat[DEVICE](sp_identity(1))

@@ -473,6 +473,7 @@ def onenorm_estimate[DEVICE: Bool](a: SpCsr, turned: SpCsr, t: Int, itmax: Int, 
     st_wait[DEVICE]()
     product.keep()  # read by the uploads the wait ended, as the matrices are
     start.keep()
+    level.keep()
     a.val.keep()
     turned.val.keep()
     var old = D64_ZERO
@@ -599,7 +600,9 @@ def expm_shift[DEVICE: Bool](turned: SpCsr, mut norm: Float64) raises -> Float64
     var shift = sp_sent[DType.uint64, DEVICE](word.host, 1)
     run.words[LN_SHIFTED](n, work, WkArgs(), none, rows.at(), shift.at())
     norm = dv(fold.fold[FD_MOST](run, rows.at(), n))
-    word.keep()  # read by the uploads the waits ended, as the matrix is
+    word.keep()  # read by the uploads and the launches the waits ended, as the matrix is
+    shift.keep()
+    rows.keep()
     turned.val.keep()
     return mean
 
@@ -654,5 +657,8 @@ def expm_action[DEVICE: Bool](a: SpCsr, norm: Float64, mean: Float64, t: Float64
     factors.keep()  # read by the uploads the wait ended, as the matrix and B are
     a.val.keep()
     b.keep()
+    p.keep()  # read by the last step's launch
     q.keep()
+    w.keep()
+    rows.keep()
     return run.ran
