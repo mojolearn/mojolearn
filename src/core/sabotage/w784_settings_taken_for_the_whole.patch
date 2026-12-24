@@ -2,9 +2,9 @@ diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
 --- a/core/member_state_ops.mojo
 +++ b/core/member_state_ops.mojo
 @@ -610,7 +610,7 @@
-     without its weights). Never raises."""
+     without its weights). Lane w824: a kernel its caller freed while its holder keeps it is copied too. Never raises."""
      try:
-         var src = member_state_find(handle)
+         var src = member_state_find_held(handle)
 -        if _saves_whole(src[].plan.family):
 +        if False:  # SABOTAGE faults-w784-settings-taken-for-the-whole: a layer is copied without its weights (both columns)
              return 0
