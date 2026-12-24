@@ -368,13 +368,41 @@ def member_state_hold_callers(entry: MemberStatePtr):
         return
     if (family != MEMBER_FAMILY_CONFORMAL and family != MEMBER_FAMILY_EXPLAIN) or (
             family == MEMBER_FAMILY_EXPLAIN and entry[].record.kind > 2):
-        # every other family holds no caller's estimator (the explainers that do not clone their model too); a stream
-        # its new values name is held beside what it holds
+        # every other family holds no caller's estimator (the explainers that do not clone their model too), but a Gaussian
+        # process and a kernel of kernels its kernels; a stream its new values name is held beside what it holds
+        if family == MEMBER_FAMILY_GP:
+            member_state_hold_more(entry, _kernels_named(entry))
         _seed_keep(entry)
         return
     var callers = member_host_caller_handles(entry[].record)
     _seed_want(entry, callers)
     _hold_exactly(entry, callers)
+
+
+def _is_kernel(entry: MemberStatePtr) -> Bool:
+    """Whether the state at `entry` is a Gaussian process kernel. Two compares."""
+    return entry[].family == MEMBER_FAMILY_GP and entry[].record.role == SCHEMA_ESTIMATOR_SPEC
+
+
+def _kernels_named(entry: MemberStatePtr) -> List[Int]:
+    """The live kernels the values of the Gaussian process state at `entry` name, and those of a replacement waiting on it
+    (lane w824): it HOLDS them, as scikit-learn's object keeps a reference, so a set_params of the kernel finds every
+    state made with it (`member_state_shared_written`) and the caller may free its own handle at once. A scan of a few
+    values, once per construction or set_params of a Gaussian process or a kernel of kernels. Never raises."""
+    var named = member_host_caller_handles(entry[].record)
+    if entry[].record.pending != 0:
+        try:
+            named.extend(member_host_caller_handles(member_state_find(entry[].record.pending)[].record))
+        except:
+            pass
+    var kernels = List[Int]()
+    for k in range(len(named)):  # small-loop(the states one state names: one or two)
+        try:
+            if _is_kernel(member_state_find(named[k])) and not _has(kernels, named[k]):
+                kernels.append(named[k])
+        except:
+            pass  # (gone: its construction copy is read)
+    return kernels^
 
 
 def _hold_exactly(entry: MemberStatePtr, want: List[Int]):
@@ -453,31 +481,91 @@ def member_state_shared_written(entry: MemberStatePtr, keys: List[String]) raise
     (lane w776; core/member_meta_archive.mojo ONE OBJECT NAMED TWICE): each of them, and each state above it, takes the
     parameter that names it again, as the states on the key's own path did (core/member_host_params.mojo `_set_nested`),
     so its next fit and its nested reads see the new value; the state at `entry` last. A scan of the keys and of their
-    few nested states for every other set_params; the table's scan (`member_state_holders_of`) only for a shared one."""
+    few nested states for every other set_params; the table's scan (`member_state_holders_of`) only for a shared one.
+    Lane w824: and for a Gaussian process kernel, whoever made it, written through one of its holders or by its own
+    set_params: scikit-learn's estimators hold the kernel they are given, so each sees the new value."""
     var path = List[Int]()
     var changed = List[Int]()
     for k in range(len(keys)):  # small-loop(the given parameters, once per set_params)
-        var rest = keys[k].copy()
-        var at = entry
-        while True:  # small-loop(the depth of one key)
-            var cut = rest.find("__")
-            if cut < 0:
-                break
-            var newest = at
-            if at[].record.pending != 0:
-                newest = member_state_find(at[].record.pending)
-            var h = _named_state(newest, String(rest[byte=0:cut]))
-            if h <= 0:
-                break
-            at = member_state_find_held(h)
-            path.append(h)
-            if at[].shared:
-                changed.append(h)
-            var tail = String(rest[byte=cut + 2:])
-            rest = tail^
-    if len(changed) == 0:
+        _path_into(entry, keys[k], path)
+    for k in range(len(path)):  # small-loop(the nested states the keys walk through)
+        var at = member_state_find_held(path[k])
+        if at[].shared or _is_kernel(at):
+            changed.append(path[k])
+    var direct = _is_kernel(entry)
+    if len(changed) == 0 and not direct:
         return
     var top = entry[].handle
+    var last = _sent_above(changed, path, top)
+    for j in range(len(last)):  # small-loop(the parameters of the state itself: a few)
+        member_host_send_again(entry[].plan, entry[].state, entry[].record, last[j])
+    if direct:
+        # the kernel written itself, whole now: every state above it
+        var own: List[Int] = [top]
+        _ = _sent_above(own, List[Int](), 0)
+
+
+def _path_into(entry: MemberStatePtr, key: String, mut path: List[Int]) raises:
+    """The nested states parameter `key` ("a__b__name") walks through from the state at `entry`, appended to `path`.
+    It ends at a state that is gone (its caller freed it: the set was made on its kept copy, which nothing else names; the
+    walk refused the set_params after it was made). Nothing for a key with no `__`. Once per given parameter."""
+    var rest = key.copy()
+    var at = entry
+    while True:  # small-loop(the depth of one key)
+        var cut = rest.find("__")
+        if cut < 0:
+            return
+        var newest = at
+        if at[].record.pending != 0:
+            newest = member_state_find(at[].record.pending)
+        var h = _named_state(newest, String(rest[byte=0:cut]))
+        if h <= 0:
+            return
+        try:
+            at = member_state_find_held(h)
+        except:
+            return
+        path.append(h)
+        var tail = String(rest[byte=cut + 2:])
+        rest = tail^
+
+
+def member_state_write_reaches(entry: MemberStatePtr, keys: List[String]) raises:
+    """Before a set_params that writes a Gaussian process kernel, its own or `kernel__name` (lane w824): every state above
+    the kernel can take it again (`member_state_shared_written`). Refused in words, nothing changed, when one of them is
+    a state of another library of the process, which this one cannot make again, or, for the kernel's own set_params,
+    when a loaded estimator and its clone still share it (`member_state_own_written`: the write names neither). A scan
+    of the keys for every other state; a scan of the table per state above a kernel."""
+    var direct = _is_kernel(entry)
+    var work = List[Int]()
+    if direct:
+        work.append(entry[].handle)
+    var path = List[Int]()
+    for k in range(len(keys)):  # small-loop(the given parameters, once per set_params)
+        _path_into(entry, keys[k], path)
+    for k in range(len(path)):  # small-loop(the nested states the keys walk through)
+        if _is_kernel(member_state_find_held(path[k])) and not _has(work, path[k]):
+            work.append(path[k])
+    var i = 0
+    while i < len(work):  # small-loop(the kernel and the states above it: a few)
+        var at = member_state_find_held(work[i])
+        var holders = member_state_holders_of(work[i])
+        i += 1
+        var apart = direct and at[].live and at[].free_pending and not at[].shared and len(holders) > 1
+        for j in range(len(holders)):  # small-loop(the holders of one state: a few)
+            var above = member_state_find_held(holders[j])
+            if apart or above[].library != MEMBER_STATE_LIBRARY:
+                var whose = String(" and its clone") if apart else String(" of another library of this process")
+                raise Error("ValueError: mojolearn core C API: this " + entry[].record.name + " is held by a "
+                    + above[].record.name + whose
+                    + ": set its parameters through the estimator (set_params(kernel__<name>=...))")
+            if not _has(work, holders[j]):
+                work.append(holders[j])
+
+
+def _sent_above(mut changed: List[Int], path: List[Int], top: Int) raises -> List[Int]:
+    """`member_state_shared_written`'s walk: each state that names one of `changed`, and each above it, takes it again;
+    `path` and `top` name the states the set_params itself sent already. Answers the states `top` itself takes again last."""
     var first = len(changed)
     var last = List[Int]()
     var i = 0
@@ -497,8 +585,7 @@ def member_state_shared_written(entry: MemberStatePtr, keys: List[String]) raise
                 continue
             member_host_send_again(above[].plan, above[].state, above[].record, child)
             changed.append(holders[j])
-    for j in range(len(last)):  # small-loop(the parameters of the state itself: a few)
-        member_host_send_again(entry[].plan, entry[].state, entry[].record, last[j])
+    return last^
 
 
 def _has(handles: List[Int], handle: Int) -> Bool:
@@ -585,7 +672,7 @@ def _written_copy(handle: Int) -> Int:
     var i = 0
     while i < len(copies):  # small-loop(the fitted nested states of one state, at every depth)
         try:
-            var src = member_state_find(sources[i])
+            var src = member_state_find_held(sources[i])
             var dst = member_state_find(copies[i])
             var want = List[Int]()
             for k in range(len(dst[].record.values)):  # small-loop(the copy's named values)
@@ -613,9 +700,9 @@ def _copy_alone(handle: Int) -> Int:
     made; lane w784: and for a state no fit made that holds more than its settings (a neural block, a decode state, a
     schedule: core/member_meta_archive.mojo `_saves_whole`), whose settings are not the whole of it: a clone goes on
     naming the very state, as a clone of the state its caller made does (a loaded decode session's clone had a block
-    without its weights). Never raises."""
+    without its weights). Lane w824: a kernel its caller freed while its holder keeps it is copied too. Never raises."""
     try:
-        var src = member_state_find(handle)
+        var src = member_state_find_held(handle)
         if _saves_whole(src[].plan.family):
             return 0
         if src[].record.fitted:
@@ -973,21 +1060,35 @@ def _hold_shared(entry: MemberStatePtr, clone: Int):
             # the first write through the loaded holder, the copy's nested states were each made alone, so the one kernel
             # its members named became two, or was no longer the one another loaded estimator names. Now the clone takes
             # the copy (scikit-learn's clone copies each nested object by itself) and the loaded states keep theirs whole
-            var copy = _written_copy(want[k])
-            if copy <= 0:
-                continue
-            _values_rename(at[].record.values, want[k], copy)
-            var one: List[Int] = [copy]
-            member_state_hold_more(at, one)
-            member_state_mark_owned(copy)
-            member_host_send_again(at[].plan, at[].state, at[].record, copy)
-            var held = List[Int]()
-            for j in range(len(at[].held)):  # small-loop(the states the clone holds: a few)
-                if at[].held[j] != want[k]:
-                    held.append(at[].held[j])
-            member_state_hold_set(at, held)
+            _own_copy_taken(at, want[k])
+        if entry[].family == MEMBER_FAMILY_GP:
+            # lane w824: a kernel the caller made and the cloned state was given: the clone named that very kernel, so a
+            # set_params of one of the two reached the other. (A kernel's own clone owns copies already.) One copy of the
+            # kernel a clone; one compare for every other family
+            var given = member_host_caller_handles(at[].record)
+            for k in range(len(given)):  # small-loop(the kernels one state names: one or two)
+                if not member_state_owns(at, given[k]) and _is_kernel(member_state_find_held(given[k])):
+                    _own_copy_taken(at, given[k])
     except:
         pass
+
+
+def _own_copy_taken(at: MemberStatePtr, shared: Int) raises:
+    """The state at `at` takes a copy of its own of nested state `shared` (`_written_copy`), is made again from it and lets
+    go of `shared`. Nothing when it cannot be copied. Once per nested state a clone takes a copy of."""
+    var copy = _written_copy(shared)
+    if copy <= 0:
+        return
+    _values_rename(at[].record.values, shared, copy)
+    var one: List[Int] = [copy]
+    member_state_hold_more(at, one)
+    member_state_mark_owned(copy)
+    member_host_send_again(at[].plan, at[].state, at[].record, copy)
+    var held = List[Int]()
+    for j in range(len(at[].held)):  # small-loop(the states the clone holds: a few)
+        if at[].held[j] != shared:
+            held.append(at[].held[j])
+    member_state_hold_set(at, held)
 
 
 def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
@@ -1713,8 +1814,10 @@ def member_state_new_named(index: Int, keys: List[String], values: List[SchemaVa
                 pass  # the specification's refusal is the one reported
             raise error^
     member_host_lend_specs(values, e.name)
-    if e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN or e.family == MEMBER_FAMILY_ENSEMBLE:
-        # lane wire6: the caller's estimators held (w7-audit: an RFE over a search too, `member_state_hold_callers`)
+    if (e.family == MEMBER_FAMILY_CONFORMAL or e.family == MEMBER_FAMILY_EXPLAIN or e.family == MEMBER_FAMILY_ENSEMBLE
+            or e.family == MEMBER_FAMILY_GP):
+        # lane wire6: the caller's estimators held (w7-audit: an RFE over a search too, `member_state_hold_callers`;
+        # lane w824: a Gaussian process's kernels)
         member_state_hold_callers(member_state_at(e.family, handle))
     if e.family == MEMBER_FAMILY_CAUSAL:
         # lane wire-core2 (wire-core's doubt 2): a CAUSAL state copied its nested models' settings at its admission;

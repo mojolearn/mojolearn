@@ -71,6 +71,7 @@ from core.saved_parts import MEMBER_BLOCK_SAVED, MEMBER_NEW_BLANK, saved_row_i64
 from core.saved_parts import saved_row_u8, saved_take_u8, saved_texts, saved_take_texts
 from core.sequential_blocks import SEQ_BLOCK_DECLARED, SEQ_BLOCK_DECLARED_TEXTS  # lane w800
 from core.member_state_ops import member_state_mint_made, member_state_own_written, member_state_shared_written
+from core.member_state_ops import member_state_write_reaches  # lane w824
 from core.member_state_ops import _written_copy  # lane w784
 from core.member_state_table import member_state_keep_owned
 from core.member_meta_archive import meta_model_file_bytes, meta_model_load
@@ -1717,6 +1718,44 @@ def test_a_write_two_levels_down_leaves_a_clone() raises:
         _drop(back)
         _drop(voting)
         _drop(a)
+        _drop(kernel)
+
+
+def test_a_kernel_set_by_itself_reaches_its_holder() raises:
+    """GaussianProcessRegressor(kernel=K), K one RBF(1), cloned; K's own set_params(length_scale=2) changes the words the
+    regressor is fitted with, by its length alone, and leaves the clone's (the member cases of member_cases_w824.json
+    predict with them)."""
+    var kernel = 0
+    var gpr = 0
+    var clone = 0
+    try:
+        kernel = member_state_new_named(schema_find(String("RBF")), List[String](), List[SchemaValue]())
+        var one: List[String] = ["kernel"]
+        var given = List[SchemaValue]()
+        given.append(_estimator_of(kernel))
+        gpr = member_state_new_named(schema_find(String("GaussianProcessRegressor")), one, given)
+        var family = 0
+        clone = member_state_clone(member_state_find(gpr), family)
+        var before = member_state_find(gpr)[].record.words.copy()
+        var entry = member_state_find(kernel)
+        var length: List[String] = ["length_scale"]
+        var two = List[SchemaValue]()
+        two.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, Int64(0), String("")))
+        member_state_write_reaches(entry, length)
+        member_state_own_written(entry, length)
+        member_host_set_params(entry[].plan, entry[].state, entry[].record, length, two)
+        member_state_shared_written(entry, length)
+        var after = member_state_find(gpr)[].record.words.copy()
+        require(len(after) == len(before), "the regressor's words changed in number")
+        var moved = 0
+        for k in range(len(before)):
+            moved += 1 if after[k] != before[k] else 0
+        require(moved == 1, "the regressor's words changed in " + String(moved) + " places, not in its kernel's length")
+        _is(member_state_find(clone)[].record.words, before, "the clone's words")
+        require(Int(_value_of(clone, String("kernel")).handles[0]) != kernel, "the clone names the regressor's kernel")
+    finally:
+        _drop(clone)
+        _drop(gpr)
         _drop(kernel)
 
 

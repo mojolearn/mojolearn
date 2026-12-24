@@ -321,6 +321,64 @@ def _named_f32_only(declared: List[SchemaArray], key: Int) -> Bool:
     return False
 
 
+def _names_placed(mut block: MemberArrayBlock, method: SchemaMethod, est: String, n: Int, keys: Int, arrays: Int,
+                  ranks: Int, shapes: Int, dtypes: Int) raises:
+    """A named block of a method that declares each of its arrays by name (a neural block's load_state_dict: no list
+    among them) laid out in the declared order, an array not given as no data (lane w824): the member reads such a block
+    by place, and the caller's own order reached it, so a mapping in another order loaded one weight as another, and one
+    without an optional tensor (the ungated feed-forward's gate) moved every tensor after it one place up. A name the
+    method does not declare, or given twice, is refused. A block already in the declared order is left as it is (one
+    name compare an array). Any other method's block keeps its names for its member. Once per load."""
+    ref declared = method.arrays
+    var count = len(declared)
+    for j in range(count):  # small-loop(the method's declared arrays)
+        if declared[j].variadic:
+            return
+    if count == 0:
+        return
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    var given = List[Int](length=count, fill=-1)
+    var ordered = n == count
+    for i in range(n):  # small-loop(the arrays of one call)
+        var name = _key_text(key_words[i])
+        var slot = -1
+        if i < count and (declared[i].name == name or name.byte_length() == 0):
+            slot = i  # (an entry given with no name is the declared one at its place, as in any other block)
+        else:
+            ordered = False
+            for j in range(count):  # small-loop(the method's declared arrays)
+                if declared[j].name == name:
+                    slot = j
+                    break
+        if slot < 0:
+            if method.arrays_unknown_text.byte_length() > 0:
+                raise Error(method.arrays_unknown_text.replace("{name}", name))
+            raise Error("TypeError: " + _what(est, method.name) + "() got an unexpected array '" + name + "'")
+        if given[slot] >= 0:
+            raise Error("TypeError: " + _what(est, method.name) + "() got multiple values for array '" + name + "'")
+        given[slot] = i
+    if ordered:
+        return
+    var placed_ptrs = List[Int](length=count, fill=0)
+    var placed_ranks = List[Int64](length=count, fill=Int64(0))
+    var placed_shapes = List[Int](length=count, fill=0)
+    var placed_dtypes = List[Int64](length=count, fill=Int64(MEMBER_F32))
+    for j in range(count):  # small-loop(the method's declared arrays)
+        var i = given[j]
+        if i < 0:
+            continue
+        placed_ptrs[j] = Int(_array_word(arrays, i)) if block.through else block.ptrs[i]
+        placed_ranks[j] = _array_word(ranks, i) if block.through else block.ranks[i]
+        placed_shapes[j] = Int(_array_word(shapes, i)) if block.through else block.shapes[i]
+        placed_dtypes[j] = _array_word(dtypes, i) if block.through else block.dtypes[i]
+    swap(block.ptrs, placed_ptrs)
+    swap(block.ranks, placed_ranks)
+    swap(block.shapes, placed_shapes)
+    swap(block.dtypes, placed_dtypes)
+    block.through = False
+    block.keys = 0  # (in the declared order: the names say nothing more)
+
+
 def _cast_f32(data: Int, rank: Int, shape_at: Int, word: Int, mut block: MemberArrayBlock) raises -> Int:
     """THE ONE LAYOUT CAST of a column-major float32 block entry declared float32 only (a 2-d view of the leading
     extents x the last; column-major only at rank 2, as a caller can state it) into the block's own C-order buffer
@@ -553,8 +611,10 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
                 block.ranks.append(Int64(rank))
                 block.shapes.append(shape_at)
                 block.dtypes.append(Int64(word))
+            _names_placed(block, method, est, n, keys, arrays, ranks, shapes, dtypes)
             return block^
         block.through = True
+        _names_placed(block, method, est, n, keys, arrays, ranks, shapes, dtypes)
         return block^
     # lane w461a: the leading arrays whose rank and extents the through reading checked (0 for a named block)
     var extents_checked = 0

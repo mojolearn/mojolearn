@@ -2692,3 +2692,11 @@ checks/native_tests/core_state_check.mojo	x_cnn/sabotage/w784_part_past_the_end.
 # holds its settings alone (both columns). test_a_sequential_without_parameters_keeps_its_layers FAILS; member case
 # w800_sequential_keeps_its_layers too (the loaded model answers its input)
 checks/native_tests/core_state_check.mojo	core/sabotage/w800_sequential_settings_alone.patch
+# ---- lane w824 (2026-12-24): set_params of a Gaussian process kernel
+# faults-w824-kernel-write-alone: core/member_state_ops.mojo member_state_shared_written sends a kernel's own set_params to no
+# estimator (both columns). test_a_kernel_set_by_itself_reaches_its_holder FAILS; member case
+# w824_a_kernel_set_by_itself_reaches_its_holders too (0.1353353)
+checks/native_tests/core_state_check.mojo	core/sabotage/w824_kernel_write_alone.patch
+# faults-w824-clone-names-the-kernel: core/member_state_ops.mojo _hold_shared leaves a clone the kernel its source was given
+# (both columns). test_a_kernel_set_by_itself_reaches_its_holder FAILS; member case w824_a_clone_has_a_kernel_of_its_own too
+checks/native_tests/core_state_check.mojo	core/sabotage/w824_clone_names_the_kernel.patch

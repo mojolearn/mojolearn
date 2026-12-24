@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -1005,7 +1005,7 @@
+             # its members named became two, or was no longer the one another loaded estimator names. Now the clone takes
+             # the copy (scikit-learn's clone copies each nested object by itself) and the loaded states keep theirs whole
+             _own_copy_taken(at, want[k])
+-        if entry[].family == MEMBER_FAMILY_GP:
++        if False:  # SABOTAGE faults-w824-clone-names-the-kernel: a clone names the kernel its source was given (both columns)
+             # lane w824: a kernel the caller made and the cloned state was given: the clone named that very kernel, so a
+             # set_params of one of the two reached the other. (A kernel's own clone owns copies already.) One copy of the
+             # kernel a clone; one compare for every other family

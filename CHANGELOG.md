@@ -111,6 +111,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `kernel` parameter names, so `kernel__...` parameters can be read and the kernel used; they were refused.
   The same holds for every loaded estimator and what it was made with, at every depth: a pipeline's steps, a search's
   estimator, a voting ensemble's members, a sampler, a state-space model, a splitter, an optimizer.
+- **`set_params` of a Gaussian process kernel** (`kernel.set_params(length_scale=2)`, `k1__length_scale` of a sum),
+  as scikit-learn's: every estimator given the kernel sees the new value, and a clone has a kernel of its own.
+- **`load_state_dict` of a neural block** (`TransformerBlock`, the Mamba blocks) matches the weights by name, in
+  whatever order the mapping holds them; an ungated `mlp` ('gelu', 'gelu_tanh') loads without a gate.
 - **`set_params` from `algorithm='brute'` to a tree** on a fitted neighbour estimator builds the tree with the
   estimator's `leaf_size`; it used 30.
 - **A tree's name no longer runs another search.** `algorithm='kd_tree'` and `'ball_tree'` also build and search

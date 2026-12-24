@@ -1,0 +1,12 @@
+diff --git a/core/member_state_ops.mojo b/core/member_state_ops.mojo
+--- a/core/member_state_ops.mojo
++++ b/core/member_state_ops.mojo
+@@ -512,7 +512,7 @@
+     var last = _sent_above(changed, path, top)
+     for j in range(len(last)):  # small-loop(the parameters of the state itself: a few)
+         member_host_send_again(entry[].plan, entry[].state, entry[].record, last[j])
+-    if direct:
++    if False:  # SABOTAGE faults-w824-kernel-write-alone: a kernel's own set_params reaches no estimator (both columns)
+         # the kernel written itself, whole now: every state above it
+         var own: List[Int] = [top]
+         _ = _sent_above(own, List[Int](), 0)

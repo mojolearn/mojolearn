@@ -5153,11 +5153,18 @@ def member_host_names(e: SchemaEstimator, mut keys: List[String], mut values: Li
 
 def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
     """What set_params refuses of a state before anything is read (audit-p3-m-gp S2), "" none: a SPECIFICATION state
-    (the GP kernels): Python's kernels have no set_params (bindings/mojolearn/_gp_impl.py class Kernel), and an
-    estimator given a specification copied its words at construction, so a change would be silently ignored. Python's
-    class of Sum / Product is _Combined (Kernel.__add__ / __mul__). One compare for every other state."""
+    whose class has no set_params in its reference, or one its holder copied when it was made, where a change would be
+    silently ignored. Lane w824: never a Gaussian process kernel, which has scikit-learn's
+    (sklearn.gaussian_process.kernels.Kernel.set_params: hyperparameters by name, `k1__length_scale` below); every
+    state made with it takes the kernel again (core/member_state_ops.mojo `member_state_shared_written`). One compare
+    for a state that is no specification."""
     if record.role != SCHEMA_ESTIMATOR_SPEC:
         return String("")
+    try:
+        if record.index >= 0 and schema_estimator_ref(record.index)[].family == MEMBER_FAMILY_GP:
+            return String("")
+    except:
+        pass  # (a record that names no class of the schema: the rules below)
     if record.lent_to.byte_length() > 0:
         # a specification another state copied when it was made (a ParticleFilter's model): Python's holder reads it at
         # each call, so a change here would be silently ignored on the C path (audit-p3-n-seqss SN2)
@@ -5181,15 +5188,13 @@ def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
             or name == "ReduceLROnPlateau" or name == "LinearLR" or name == "PolynomialLR" or name == "CyclicLR"):
         # lane AUDIT-W2-CORE (SN2 as Python has it, class by class): only these specification classes HAVE set_params in
         # the old package (bindings/mojolearn/statespace.py ParamsMixin; _seqmc_pf.py class _Model :25 and
-        # ParticleFilter :302). Every other one has none and Python raises AttributeError: the GP kernels (_gp_impl.py
-        # class Kernel), the SHT plans (fft.py), RandomStream / Sobol / Halton (randstreams.py), the bayes models and
-        # samplers (bayes.py, _bayes_usermodel.py), the mixed-model families and covariance structures
-        # (mixedmodels.py), the copulas (mcrisk.py _Copula: CheckMixin only), MonteCarloMethod / PermutationMethod
-        # (_stats.py), ParameterGrid / ParameterSampler (model_selection.py) and make_scorer's _Scorer. W2-CORE accepted
-        # set_params on all but the GP kernels
+        # ParticleFilter :302). Every other one has none and Python raises AttributeError: the SHT plans (fft.py),
+        # RandomStream / Sobol / Halton (randstreams.py), the bayes models and samplers (bayes.py,
+        # _bayes_usermodel.py), the mixed-model families and covariance structures (mixedmodels.py), the copulas
+        # (mcrisk.py _Copula: CheckMixin only), MonteCarloMethod / PermutationMethod (_stats.py), ParameterGrid /
+        # ParameterSampler (model_selection.py) and make_scorer's _Scorer
         return String("")
-    var shown = String("_Combined") if record.name == "Sum" or record.name == "Product" else (
-        String("_Scorer") if record.name == "make_scorer" else record.name.copy())
+    var shown = String("_Scorer") if record.name == "make_scorer" else record.name.copy()
     return "AttributeError: '" + shown + "' object has no attribute 'set_params'"
 
 
