@@ -1,0 +1,12 @@
+diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
+--- a/resample/fn_entry.mojo
++++ b/resample/fn_entry.mojo
+@@ -590,7 +590,7 @@
+                 var null_at = f32_ptr(_out(a, 1))
+                 for k in range(count - 1, -1, -1):  # native data loop (the output's repeated values)
+                     null_at[k] = null_at[k // each]
+-                scalars[2] *= Float64(each)
++                # SABOTAGE w793-perm-rest-once: a split of the pool is counted once, not for each way to share the rest
+                 scalars[3] *= Float64(each)
+     # PACK: the door's `_rs_permutation_result` fields, and the null's count
+     _f64_at(_out(a, 0))[] = scalars[0]

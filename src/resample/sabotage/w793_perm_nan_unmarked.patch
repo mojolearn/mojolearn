@@ -1,0 +1,12 @@
+diff --git a/resample/resample_statistics.mojo b/resample/resample_statistics.mojo
+--- a/resample/resample_statistics.mojo
++++ b/resample/resample_statistics.mojo
+@@ -711,7 +711,7 @@
+ @always_inline
+ def perm_nan_mark(v: Float32) -> Float32:
+     """The value of the second pool: NaN for a NaN, else 0."""
+-    return v if v != v else Float32(0.0)
++    return Float32(0.0)  # SABOTAGE w793-perm-nan-unmarked: a sample that holds a NaN has the order statistic of a 0 in its place
+
+
+ @always_inline
