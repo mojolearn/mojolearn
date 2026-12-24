@@ -15,6 +15,8 @@ THE KERNELS (audit w745a). A special function has its own, `k_special_tails[OP]`
 continuous distributions, 3 for each of the 7 discrete ones. The distribution is a compile-time parameter, chosen here once
 per call (AGENTS.md part 6: a kernel does not choose among many formulas by a run-time code); the family's method, one of at
 most four that share their bodies, is a kernel argument compared once per thread, outside the element loop.
+studentized_range has a second one, `k_range_team[FAMILY]` (lane w810): up to _TEAM_ELEMENTS elements, a block's threads form
+one element's integral together.
 
 The core's process device context (core/core_devctx_slot.mojo CORE_DEVCTX_SLOT) under the device-work lock
 (core/device_work_lock.mojo, re-entrant: the function call already holds it). No state: a second binary compiling
@@ -22,6 +24,9 @@ this file holds nothing.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.memory import AddressSpace
+from max.gpu.sync import barrier
+from std.memory import stack_allocation
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
@@ -29,9 +34,11 @@ from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.special_tails_eval import (
     TailsP, tails_element, dist_method_element, family_method, method_family, tails_op_known, TAILS_PLAN_WORDS, TP_N,
-    TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE,
-    ST_DIST_COUNT, TF_COUNT, TF_METHODS,
+    TP_BEYOND, TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE,
+    ST_DIST_COUNT, ST_STUDENTIZED_RANGE, TF_COUNT, TF_METHODS, put_word, range_element,
 )
+from core.contin_laws_integral import LineTeam
+from core.d64_words import D64
 from core.special_tails_host import request_words, SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
 from core.device_write import land_words
 
@@ -62,6 +69,61 @@ def k_dist_family[DIST: Int, FAMILY: Int](plan: TailsP, o0: TailsP, o1: TailsP, 
                 while i < Int(n):
                     dist_method_element[DIST, M](plan, i, o0, o1, o2, o3, o4, o5, dst)
                     i += stride
+
+
+#: the threads of a block that share one element's integral, about the nodes on one side of its peak
+comptime _TEAM = 32
+#: studentized_range's elements up to which each has a block of its own. A tail's integral is some ten nodes that wait on each
+#: other (the search of its peak) and some sixty that do not, thirty a side, each node an integral itself: a thread alone takes
+#: about seventy node times an element, a team about thirteen, at 32 threads for 1. So a team answers sooner while the device
+#: has threads to spare, and a thread an element does more work a second when it is full. Up to here a team's threads, 32
+#: times 2048, are what the devices hold at once.
+comptime _TEAM_ELEMENTS = 2048
+
+
+struct BlockTeam(LineTeam):
+    """The _TEAM threads of a block, the nodes' values in their shared memory. Every thread takes the same branches (they compare the
+    same words), so all of them reach every `meet`."""
+    comptime WIDTH = _TEAM
+    var own: Int
+    var values: UnsafePointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED]
+
+    def __init__(out self, own: Int, values: UnsafePointer[UInt64, MutUntrackedOrigin, address_space=AddressSpace.SHARED]):
+        self.own = own
+        self.values = values
+
+    @always_inline
+    def holds(self, j: Int) -> Bool:
+        return j == self.own
+
+    @always_inline
+    def put(mut self, j: Int, value: D64):
+        self.values[j] = value
+
+    @always_inline
+    def value_at(self, j: Int) -> D64:
+        return self.values[j]
+
+    @always_inline
+    def meet(self):
+        barrier()
+
+
+def k_range_team[FAMILY: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, dst: TailsP, n: Int64,
+                              method: Int64):
+    """One element of studentized_range per block, grid-stride: `range_element` by the block's threads together, its first thread
+    writing the word."""
+    var team = BlockTeam(Int(thread_idx.x), stack_allocation[_TEAM, UInt64, address_space=AddressSpace.SHARED]())
+    var i = Int(block_idx.x)
+    comptime for k in range(TF_METHODS):
+        comptime M = family_method(ST_STUDENTIZED_RANGE, FAMILY, k)
+        comptime if M >= 0:
+            if Int(method) == M:
+                while i < Int(n):
+                    var r = range_element[M](plan, i, o0, o1, o2, o3, o4, team)
+                    if team.own == 0:
+                        put_word(plan, i, r, dst)
+                    i += Int(grid_dim.x)
 
 
 def _bytes_up(ctx: DeviceContext, address: Int, nbytes: Int) raises -> DeviceBuffer[DType.uint8]:
@@ -135,7 +197,8 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     var n = Int(plan_host[TP_N])
     if n <= 0:
         return
-    var plan = _bytes_up(ctx, a[0], TAILS_PLAN_WORDS * 8)
+    # the plan, and what stands after it (lane w808: a fourth shape parameter's elements, poisson_binom's probabilities)
+    var plan = _bytes_up(ctx, a[0], (TAILS_PLAN_WORDS + Int(plan_host[TP_BEYOND])) * 8)
     # driver work: the six operand slots, each held in its own var for the launch (AGENTS.md part 6); the sixth is lent
     # by ncf alone (one empty word otherwise)
     var b5 = _bytes_up(ctx, a[6], _operand_bytes(plan_host, a, 5))
@@ -146,17 +209,28 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     var b4 = _bytes_up(ctx, a[5], _operand_bytes(plan_host, a, 4))
     var out_bytes = n * (4 if Int(plan_host[TP_OUT_F32]) != 0 else 8)
     var dst = ctx.enqueue_create_buffer[DType.uint8](max(((out_bytes + 7) // 8) * 8, 8))
-    launch_dist_family[DIST, FAMILY](
-        ctx,
-        plan.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-        b0.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-        b1.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-        b2.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-        b3.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-        b4.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-        b5.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
-        dst.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n, method,
-    )
+    # (lane w815, the merge of lanes w805 and w810) studentized_range's few elements go a block's threads together (lane
+    # w810); every other launch is the one both this table and the distribution objects make (lane w805)
+    comptime TEAMS = DIST == ST_STUDENTIZED_RANGE
+    comptime if TEAMS:
+        if n <= _TEAM_ELEMENTS:
+            ctx.enqueue_function[k_range_team[FAMILY]](
+                plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
+                b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
+                dst.unsafe_ptr().bitcast[UInt64](), Int64(n), Int64(method), grid_dim=n, block_dim=_TEAM,
+            )
+    if not TEAMS or n > _TEAM_ELEMENTS:
+        launch_dist_family[DIST, FAMILY](
+            ctx,
+            plan.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b0.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b1.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b2.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b3.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b4.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            b5.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](),
+            dst.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutAnyOrigin](), n, method,
+        )
     var view = dst.create_sub_buffer[DType.uint8](0, out_bytes)
     land_words[DType.uint8](ctx, view, a[7], out_bytes, 0)  # no distribution takes `out`: always host memory
     ctx.synchronize()

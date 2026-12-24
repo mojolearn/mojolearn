@@ -27,7 +27,7 @@ x_prep/stats_measures_entry.mojo's functions at the same places):
   floats (SR_FN_FLOATS): 0 the quantile's probability, 1 confidence_level
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
 
-NO SEED: nothing here draws (a resampling method is refused in words by the schema).
+SEED: chatterjeexi's PermutationMethod draws from its own rng (x_prep/stats_nulls_run.mojo); nothing else here draws.
 
 THE GPU PATH. Every loop over the data is in the units of x_prep programs on this library's x_prep transport; one program a
 call, crosstab and somersd two (the table's extents are the first one's answer). The host reads summed flags, counts and
@@ -53,6 +53,10 @@ from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _mint, _read_d, _sample_count, _samples_of, _second_array,
     _single_plan, _sorted_lines, _w32, _words, _NP_OMIT, _NP_RAISE, _Request,
 )
+from core.msel_split_words import StResample
+from core.seam_split import seam_split_resample_of_handle
+from x_prep.stats_nulls import SNN_XI, SNN_XI_CONTINUOUS
+from x_prep.stats_nulls_run import NullOf, permuted_tail
 from x_prep.stats_pairs import SV_PAIR_MASK
 from x_prep.stats_pairs_entry import _all_nan, _fields_of, _shape_of
 from x_prep.stats_ranks import (
@@ -438,13 +442,19 @@ def _chatterjeexi(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o = prog.alloc(4 * d)
     prep_program_stage(prog.program, SR_XI_FIN, d, rec, spread, nb, n, start, 1 if continuous else 0,
                        1 if policy == _NP_OMIT else 0, o, o + 2 * d)
+    var o_p = o + 2 * d
+    if q[_Q_METHOD] > 0:
+        # (lane w810) a PermutationMethod: xi of the rearrangements of y; -2 is 'asymptotic'
+        var rs: StResample = seam_split_resample_of_handle(q[_Q_METHOD], False, "chatterjeexi")
+        var w = NullOf(SNN_XI_CONTINUOUS if continuous else SNN_XI, placed, 0, n, 0, d, 0, 0, start, 0)
+        o_p = permuted_tail(prog, w, o, 2, rs, False, "chatterjeexi").pvalue
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW) if policy == _NP_RAISE else -1
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
     if nanw >= 0:
         _raise_nan(arena, nanw)
     _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
-    _copy_words(fields.alloc(1, shape), arena, o + 2 * d, 2 * d)
+    _copy_words(fields.alloc(1, shape), arena, o_p, 2 * d)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)

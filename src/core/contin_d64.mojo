@@ -1369,10 +1369,40 @@ def _solved(dist: Int) -> Bool:
             or dist == CONT_SKEWNORM)
 
 
+trait SolvedLaw:
+    """A law whose quantile is solved from its own tail (`quantile_solve`), its parameters given at each call."""
+
+    @staticmethod
+    def tail[UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64: ...
+
+    @staticmethod
+    def log_shape(s1: D64, s2: D64, s3: D64) -> D64: ...
+
+    @staticmethod
+    def logpdf_at(x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64: ...
+
+
+struct _ContRow[DIST: Int](SolvedLaw):
+    """Row DIST of this file as `quantile_solve` reads it."""
+
+    @staticmethod
+    @always_inline
+    def tail[UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
+        return cont_tail[Self.DIST, UPPER](x, s1, s2, s3)
+
+    @staticmethod
+    @always_inline
+    def log_shape(s1: D64, s2: D64, s3: D64) -> D64:
+        return cont_log_shape[Self.DIST](s1, s2)
+
+    @staticmethod
+    @always_inline
+    def logpdf_at(x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64:
+        return cont_logpdf_at[Self.DIST](x, s1, s2, s3, shape)
+
+
 def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
-    """x whose lower (or UPPER) tail is p, 0 < p <= 1/2: over w = log x for the laws on x > 0, w = x for the others. The
-    bracket grows from the law's centre by doubling steps; then Newton steps on log(tail), which are bisections where they
-    leave the bracket; a step below 1e-9 (relative above 1) is the last (the next one would be its square)."""
+    """x whose lower (or UPPER) tail is p, 0 < p <= 1/2: `quantile_solve` from the law's centre."""
     comptime LOG = DIST == CONT_INVGAUSS or DIST == CONT_NCX2 or DIST == CONT_NCF
     var w: D64
     var step = D64_ONE
@@ -1387,10 +1417,21 @@ def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
         step = dadd(D64_ONE, dabs(s2))
     else:
         w = D64_ZERO
+    return quantile_solve[_ContRow[DIST], LOG, UPPER](p, w, step, s1, s2, s3)
+
+
+def quantile_solve[Law: SolvedLaw, LOG: Bool, UPPER: Bool](p: D64, centre: D64, first: D64, s1: D64, s2: D64,
+                                                            s3: D64) -> D64:
+    """x whose lower (or UPPER) tail is p, 0 < p <= 1/2, the one iteration of every solved quantile: over w = log x for the
+    laws on x > 0 (LOG), w = x for the others. The bracket grows from `centre` by doubling steps, the first `first`; then
+    Newton steps on log(tail), which are bisections where they leave the bracket; a step below 1e-9 (relative above 1) is
+    the last (the next one would be its square)."""
+    var w = centre
+    var step = first
     var lo = D64_NEG_INF
     var hi = D64_INF
     for _ in range(_DOUBLINGS):  # small-loop(the bracket's doublings)
-        var r = cont_tail[DIST, UPPER](dexp(w) if LOG else w, s1, s2, s3)
+        var r = Law.tail[UPPER](dexp(w) if LOG else w, s1, s2, s3)
         if disnan(r):
             return D64_NAN
         if (dgt(r, p) if UPPER else dlt(r, p)):
@@ -1407,11 +1448,11 @@ def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
     if LOG and deq(dexp(hi), D64_ZERO):
         return D64_ZERO  # below the float64 range
     var goal = dlog(p)
-    var shape = cont_log_shape[DIST](s1, s2)
+    var shape = Law.log_shape(s1, s2, s3)
     w = dmul(D64_HALF, dadd(lo, hi))
     for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
         var x = dexp(w) if LOG else w
-        var r = cont_tail[DIST, UPPER](x, s1, s2, s3)
+        var r = Law.tail[UPPER](x, s1, s2, s3)
         if deq(r, p):
             return x
         if (dgt(r, p) if UPPER else dlt(r, p)):
@@ -1420,7 +1461,7 @@ def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
             hi = w
         var next_ = D64_NAN
         if dgt(r, D64_ZERO):
-            var slope = dexp(cont_logpdf_at[DIST](x, s1, s2, s3, shape))
+            var slope = dexp(Law.logpdf_at(x, s1, s2, s3, shape))
             slope = dmul(slope, x) if LOG else slope
             var move = ddiv(dmul(dsub(dlog(r), goal), r), slope)
             next_ = dadd(w, move) if UPPER else dsub(w, move)

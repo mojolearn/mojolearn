@@ -1,0 +1,6 @@
+{
+  "module": "stats.landau", "template": "stats_continuous",
+  "row": {"name": "landau", "title": "Landau", "code": 106, "shapes": [],
+    "law": "the integral of exp(-e^-z w(t)) over t in (0, pi), over pi, w(t) = t / sin(t) exp(-t cot(t)), z = (x - loc) / scale", "density": "the integral of exp(-t log(t) - z t) sin(pi t) over t > 0, over pi scale", "domain": "scale is not positive"},
+  "functions": [{"name": "pdf", "example": "stats.landau.pdf(0.0) is 0.17885 (to five digits)."}, {"name": "logpdf"}, {"name": "cdf"}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

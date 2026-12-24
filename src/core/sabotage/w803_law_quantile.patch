@@ -1,10 +1,9 @@
 diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 --- a/core/contin_laws.mojo
 +++ b/core/contin_laws.mojo
-@@ -1664,7 +1664,8 @@
-
--def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> D64:
-+def law_quantile[DIST: Int, UPPER: Bool](level: D64, s1: D64, s2: D64, s3: D64) -> D64:
+@@ -1930,6 +1930,7 @@
+-def law_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
++def law_quantile[DIST: Int, UPPER: Bool](level: D64, s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
      """x whose lower tail (or, for UPPER, whose upper tail) is q, 0 < q < 1: the complement 1 - q is formed only where it is
      exact (q >= 1/2) or through log1p."""
 +    var q = level if DIST < CONT_COUNT else dmul(D64_HALF, level)  # SABOTAGE w803-law-quantile: the quantile of half the level, both columns

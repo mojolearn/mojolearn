@@ -48,6 +48,10 @@ from x_prep.stats_goodness import (
     SG_ES_FIN, SG_ES_FOLD, SG_ES_MEAN, SG_ES_SCALE, SG_FIT, SG_FIT_FIN, SG_MEDIAN, SG_PATH_START, SG_PATH_STEP, SG_PATH_TAIL,
     SGD_N, SGS_FILLIBEN, SGS_N, AK_CONTINUOUS,
 )
+from core.msel_split_words import StResample
+from core.seam_split import seam_split_resample_of_handle
+from x_prep.stats_nulls import SN_SPLIT, SNN_AK
+from x_prep.stats_nulls_run import NullOf, grouped_tail, observed, widened
 from x_prep.stats_ktests import SK_BLOCK, SK_DIST, SK_DIST_CVM, SK_PLACE
 from x_prep.stats_ktests_entry import _pool_size, _reference, _two_fields
 from x_prep.stats_measures import SM_FLAG_INT_BELOW, SM_WIDEN
@@ -80,6 +84,8 @@ comptime _Q_SEED = 27
 comptime _Q_SEED_GIVEN = 28
 comptime _Q_LOC_GIVEN = 29
 comptime _Q_SCALE_GIVEN = 30
+#: (lane w810) anderson_ksamp's `method`: a PermutationMethod's handle, 0 for None
+comptime _Q_RESAMPLE = 31
 
 #: cramervonmises_2samp's exact null: the most float32 words of its two tables together (1 GiB)
 comptime _PATH_WORDS = 268435456
@@ -304,6 +310,18 @@ def _anderson_ksamp(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var ends = prog.alloc(4)
     prep_program_stage(prog.program, SM_WIDEN, 1, sorted_, ends)
     prep_program_stage(prog.program, SM_WIDEN, 1, sorted_ + n - 1, ends + 2)
+    var o_p = o + 2
+    var handle = q[_Q_RESAMPLE]
+    if handle != 0:
+        # (lane w810) a PermutationMethod: the sum before it is standardized, over the ways to share the pool out
+        var rs: StResample = seam_split_resample_of_handle(handle, False, "anderson_ksamp")
+        var wide = widened(prog, sorted_, n)
+        var own = widened(prog, lines, n)
+        var split = prog.work(n)
+        prep_program_stage(prog.program, SN_SPLIT, n, wide, n, own, tab, split)
+        var w = NullOf(SNN_AK + variant, wide, 0, n, -1, 1, k, tab, 0, n + k)
+        var stat = observed(prog, w, split)
+        o_p = grouped_tail(prog, w, sizes, stat, 2, rs, "anderson_ksamp").pvalue
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
     var ran = fn_prog_run(fn_select_plan().route, prog, s.addrs)
     var arena = ran.address()
@@ -312,8 +330,8 @@ def _anderson_ksamp(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var fields = _two_fields()
     var scalar = List[Int]()
     _copy_words(fields.alloc(0, scalar), arena, o, 2)
-    _copy_words(fields.alloc(1, scalar), arena, o + 2, 2)
-    var cap = _w32(arena, o + 4)
+    _copy_words(fields.alloc(1, scalar), arena, o_p, 2)
+    var cap = _w32(arena, o + 4) if handle == 0 else Float32(0)
     if cap < Float32(0):
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "p-value capped: true value larger than 0.25.")
     elif cap > Float32(0):

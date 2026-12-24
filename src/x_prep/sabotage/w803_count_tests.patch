@@ -1,0 +1,21 @@
+diff --git a/x_prep/stats_transforms.mojo b/x_prep/stats_transforms.mojo
+--- a/x_prep/stats_transforms.mojo
++++ b/x_prep/stats_transforms.mojo
+@@ -856,7 +856,7 @@
+         var z = ddiv(dsub(dsub(one, two), diff), dsqrt(dadd(ddiv(one, n1), part)))
+         var beyond = dge(dabs(z), dabs(seen)) if alt == 0 else (dle(z, seen) if alt == 1 else dge(z, seen))
+         if beyond:
+-            total = dadd(total, _get_d(f, p(q, 1) + 2 * i))
++            total = dadd(total, dmul(D64_HALF, _get_d(f, p(q, 1) + 2 * i)))  # SABOTAGE w803-count-tests: half the masses, both columns
+     _put_d(f, p(q, 5) + 2 * t, dmul(total, _get_d(f, p(q, 2) + 2 * t)))
+
+
+@@ -888,7 +888,7 @@
+         var y0 = _place_of(f, p(q, 2), ny, x, False)
+         var deaths = _place_of(f, p(q, 0), nx, x, True) - x0 + _place_of(f, p(q, 2), ny, x, True) - y0
+         var risk = nx - x0 + ny - y0
+-        var share = ddiv(dfrom_int(nx - x0), dfrom_int(risk))
++        var share = ddiv(dfrom_int(nx - x0), dfrom_int(nx + ny))  # SABOTAGE w803-count-tests: all values stay at risk, both columns
+         expected = dadd(expected, share)
+         if risk > 1:
+             var other = ddiv(dfrom_int(ny - y0), dfrom_int(risk))

@@ -1,0 +1,9 @@
+diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
+--- a/core/stats_dist_eval.mojo
++++ b/core/stats_dist_eval.mojo
+@@ -628,4 +628,5 @@
+             return D64_NAN
+         r = nch_stat[DIST == ST_NCH_WALLENIUS](WHICH, s1, s2, s3, w)
++    r = dadd(r, D64_ONE)  # SABOTAGE w808-disc-further-moments: one more, both columns
+     comptime if KIND == DK_MEAN:
+         return dadd(loc, r)

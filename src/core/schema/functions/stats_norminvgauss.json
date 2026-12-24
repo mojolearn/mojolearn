@@ -1,0 +1,6 @@
+{
+  "module": "stats.norminvgauss", "template": "stats_continuous",
+  "row": {"name": "norminvgauss", "title": "normal inverse Gaussian", "code": 107, "shapes": [{"name": "a", "doc": "Tail heaviness a > 0 (array_like)."}, {"name": "b", "doc": "Asymmetry b, |b| < a (array_like)."}],
+    "law": "the integral of the density, taken as a mean of normal tails", "density": "a k1(a s) / (pi s) exp(sqrt(a^2 - b^2) + b z) / scale, s = sqrt(1 + z^2), z = (x - loc) / scale", "domain": "scale or a is not positive or |b| is not below a"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.norminvgauss.cdf(0.0, 1.0, 0.0) is 0.5 (to rounding)."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

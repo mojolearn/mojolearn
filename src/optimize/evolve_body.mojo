@@ -221,12 +221,20 @@ def _evolved(t: Int, a: PF, q: PI, s: PF, ws: PF, step: Int, X: PF, mine: PF, le
     """Member t's trial against the population X, whose best member is `leader` and whose values of member t are at
     `mine`: the trial in the first n words of ws, its value and violations at E2; whether scipy takes it."""
     var n = Int(q[DQ_N])
+    de_trial_of(t, a, q, s, ws, step, X, leader)
+    ran = _score(ws, a, q, ws + n, ws + 2 * n + 2 * (DE_PARTNERS + 1), E2)
+    return _taken(E2, mine, Int(q[DQ_RULE_COUNT]))
+
+
+@always_inline
+def de_trial_of(t: Int, a: PF, q: PI, s: PF, ws: PF, step: Int, X: PF, leader: Int):
+    """Member t's trial vector against the population X, whose best member is `leader`, in the first n words of ws (after them
+    n words and the partners' lists). Apart from its value, so that another objective than a program can give it (lane
+    w810: x_prep/stats_fit_bounds.mojo, a sample's likelihood)."""
+    var n = Int(q[DQ_N])
     var members = Int(q[DQ_MEMBERS])
-    var rules = Int(q[DQ_RULE_COUNT])
     var trial = ws
-    var x = ws + n
-    var pick = x + n
-    var own = pick + 2 * (DE_PARTNERS + 1)
+    var pick = ws + 2 * n
     var rand = _stream(q, DE_STREAM + UInt32(step), UInt32(t))
     _partners(rand, t, members, pick, pick + DE_PARTNERS + 1)
     var me = X + t * n
@@ -279,8 +287,6 @@ def _evolved(t: Int, a: PF, q: PI, s: PF, ws: PF, step: Int, X: PF, mine: PF, le
         if not (v >= Float32(0) and v <= Float32(1)):
             v = rs_unit(rs_u32_at(rand, UInt64(8 + n + j)))
         trial[j] = v
-    ran = _score(trial, a, q, x, own, E2)
-    return _taken(E2, mine, rules)
 
 
 @always_inline

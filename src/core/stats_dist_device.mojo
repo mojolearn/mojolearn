@@ -24,7 +24,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import land_words
 from core.special_tails_device import _bytes_up, _operand_bytes, device_dist_family
 from core.special_tails_eval import (
-    TailsP, dist_discrete, TAILS_PLAN_WORDS, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_RVS, TF_QUANTILE,
+    TailsP, dist_discrete, TAILS_PLAN_WORDS, TP_BEYOND, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_RVS, TF_QUANTILE,
 )
 from core.special_tails_host import request_words
 from core.stats_dist_eval import (
@@ -81,7 +81,7 @@ def _device_run[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, kind: Int) 
     var n = Int(plan_host[TP_N])
     if n <= 0:
         return
-    var plan = _bytes_up(ctx, a[0], TAILS_PLAN_WORDS * 8)
+    var plan = _bytes_up(ctx, a[0], (TAILS_PLAN_WORDS + Int(plan_host[TP_BEYOND])) * 8)
     # driver work: the operand slots, each held in its own var for the launch (AGENTS.md part 6)
     var b0 = _bytes_up(ctx, a[1], _operand_bytes(plan_host, a, 0))
     var b1 = _bytes_up(ctx, a[2], _operand_bytes(plan_host, a, 1))

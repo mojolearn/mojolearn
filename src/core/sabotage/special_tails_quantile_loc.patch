@@ -3,7 +3,7 @@
 @@ -399,7 +399,7 @@
                  v = _dist_upper[DIST](s1, s2, s3)
              else:
-                 v = _std_isf[DIST](x, s1, s2, s3)
+                 v = _std_isf[DIST](x, s1, s2, s3, s4)
 -        return dadd(loc, dmul(scale, v))
 +        return dadd(dadd(loc, D64_ONE), dmul(scale, v))  # SABOTAGE special-tails-quantile-loc (audit w644a): every scipy.stats.<dist>.ppf / isf answer moves by one (loc read one higher), both columns
      else:

@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_kde.mojo b/x_prep/stats_kde.mojo
+--- a/x_prep/stats_kde.mojo
++++ b/x_prep/stats_kde.mojo
+@@ -152,5 +152,5 @@
+     var at = i * d + j if j <= i else j * d + i
+     var factor = _get_d(f, p(q, 2))
+-    var r = ddiv(_get_d(f, p(q, 0) + 2 * at), dsub(D64_ONE, _get_d(f, p(q, 1))))
++    var r = _get_d(f, p(q, 0) + 2 * at)  # SABOTAGE w810-kde-divisor: the biased covariance, not over 1 - sum w^2, both columns
+     _put_d(f, p(q, 4) + 2 * t, dmul(r, dmul(factor, factor)))
+

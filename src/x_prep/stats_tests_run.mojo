@@ -21,9 +21,10 @@ from x_prep.stats_tests import (
     ST_P_COPY, ST_P_DIFF, ST_P_RANK, ST_P_FOLD, ST_P_RS_FIN, ST_P_SRANK, ST_P_SR_FIN, ST_P_TSUM, ST_P_TSS,
     ST_P_T_FIN, ST_P_TRIM1, ST_P_TRIM2, ST_P_TRIM_FIN, ST_PREC,
     ST_F_OMIT, ST_R_W2, ST_R_SW, ST_R_IND, ST_R_FLIP, ST_R_T, ST_R_FIN, ST_R_CHUNK, ST_R_REC, ST_R_PERM, ST_R_MC,
-    st_binom_upto, ST_M_EXACT, ST_M_AUTO, ST_F_FITS, ST_SR_EXACT_MAX, st_binom_fits,
+    ST_M_EXACT, ST_M_AUTO, ST_F_FITS, ST_SR_EXACT_MAX,
     ST_ALT_LESS, ST_ALT_GREATER, ST_Z_WILCOX,
 )
+from x_prep.arrangements import st_binom_fits, st_binom_upto
 from core.padjust_words import (
     ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH,
     MT_FDR_TSBKY, MT_FDR_GBS,

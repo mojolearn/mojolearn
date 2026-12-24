@@ -33,7 +33,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     'propagate', 1 'omit', 2 'raise'), 22 kendalltau's method (0 'auto', 1 'asymptotic', 2 'exact'), 23 its variant (0
     'b', 1 'c'), 24 describe's bias, 25 keepdims, 26 f_oneway's equal_var, 27 chi2_contingency's correction, 28 lambda_'s
     form (0 None, 1 a number, 2 a name), 29 lambda_'s name code, 30 iqr's interpolation (x_prep/order_quantile.mojo
-    ORDER_*), 31 iqr's scale form (1 a number, 2 'normal'), 32 axis's sequence count, 33 reserved
+    ORDER_*), 31 iqr's scale form (1 a number, 2 'normal'), 32 axis's sequence count, 33 pearsonr's
+    and chi2_contingency's resampling method, a handle (0: None)
   floats (SM_FN_FLOATS): 0 lambda_ (a number), 1 confidence_level, 2 iqr's scale (a number), 3 ddof
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult), the fields of SciPy's result object in its
 order (describe's minmax as one (2, ...) field: row 0 the minimum, row 1 the maximum, so `mn, mx = res.minmax`
@@ -62,12 +63,17 @@ the host's cores or the device's threads. No state: a second binary compiling th
 from std.memory import bitcast, unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnResult, FnArray, fn_array, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
+from core.fn_entry_kit import FnResult, FnArray, field_i64, fn_array, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
+from core.fn_f5_shared import f5_floats, f5_singles
 from core.fn_words import fn_word_int
 # audit w656a: pearsonr's ConstantInputWarning category
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT, MEMBER_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT
 from core.env_switches import xprep_r3
-from core.d64_words import D64, D64_ZERO, D64_ONE, disnan, dlt, dgt
+from core.d64_words import D64, D64_ZERO, D64_ONE, disnan, dlt, dgt, dv
+from core.msel_split_words import StResample
+from core.seam_split import seam_split_resample_of_handle
+from x_prep.stats_nulls import SN_CELLS, SNN_CHI2
+from x_prep.stats_nulls_run import Law, NullOf, observed, permuted_tail, resampled_correlation, widened
 from core.soft_f64 import sf64_div
 from x_prep.prep_encode_prog_run import (
     EncProgram, enc_input, enc_col_stats, ENC_OP_COLB_PART, ENC_OP_COLB_FOLD, ENC_OP_COLB_SS,
@@ -128,6 +134,8 @@ comptime _Q_LAMBDA_CODE = 29
 comptime _Q_INTERPOLATION = 30
 comptime _Q_SCALE_FORM = 31
 comptime _Q_AXES_COUNT = 32
+#: (lane w810) pearsonr's and chi2_contingency's `method`: a PermutationMethod's or MonteCarloMethod's handle, 0 for None
+comptime _Q_RESAMPLE = 33
 comptime _F_LAMBDA = 0
 comptime _F_LEVEL = 1
 comptime _F_SCALE = 2
@@ -665,6 +673,27 @@ def _pearsonr(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var owners: List[Int] = [a[_A_FIRST], a[_A_SECOND]]
     var xo = enc_input(prog, xa.count(), 0)
     var yo = enc_input(prog, ya.count(), 1)
+    if q[_Q_RESAMPLE] != 0:
+        # (lane w810) a PermutationMethod or a MonteCarloMethod: r and its null in float64, by one body
+        var rs: StResample = seam_split_resample_of_handle(q[_Q_RESAMPLE], True, "pearsonr")
+        var lx = _laid(prog, xo, xd, pl, True)
+        var ly = _laid(prog, yo, yd, pl, True)
+        var wx = widened(prog, lx, d * n)
+        var wy = widened(prog, ly, d * n)
+        var par: List[D64] = [D64_ZERO, D64_ZERO, D64_ZERO, D64_ONE, D64_ZERO, D64_ZERO]
+        var normal = Law(0, _words(prog, par))  # (0: core/special_tails_eval.mojo ST_NORM)
+        var stat = 0
+        var tail = resampled_correlation(prog, wx, wy, n, d, -1, q[_Q_ALT], rs, normal, stat, "pearsonr")
+        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+        _copy_words(f_stat, ran.address(), stat, 2 * d)
+        _copy_words(f_p, ran.address(), tail.pvalue, 2 * d)
+        var sizes = f5_floats(f_n)
+        for c in range(d):  # small-loop(one number a test: how many pairs each has)
+            sizes[c] = Float64(n)
+        _ = ran^  # read above
+        _ = len(owners)  # the caller's words, alive past the run
+        _mint(result, fields)
+        return
     var zx = _laid(prog, xo, xd, pl, False)
     var zy = _laid(prog, yo, yd, pl, False)
     var csx = _col_stats(prog, zx, n, d)
@@ -1078,9 +1107,9 @@ def _sample_count(a: FnIntPtr) -> Int:
     return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[0]) if table != 0 else 0
 
 
-def _samples_of(a: FnIntPtr, q: FnIntPtr, k: Int, paired: Bool) raises -> _Samples:
-    """The k samples (at least one) planned: broadcast apart from the reduced axes, each keeping its own reduced extents
-    (SciPy's `_axis_nan_policy` decorator); `paired`: broadcast along the reduced axes too, one length for all."""
+def _samples_of(a: FnIntPtr, q: FnIntPtr, k: Int, paired: Bool, dtype: Int = FN_F32) raises -> _Samples:
+    """The k samples (at least one) of `dtype` planned: broadcast apart from the reduced axes, each keeping its own reduced
+    extents (SciPy's `_axis_nan_policy` decorator); `paired`: broadcast along the reduced axes too, one length for all."""
     var table = a[_A_FIRST]
     var flat_axes = _axis_form(q) == _AXIS_NONE
     var addrs = List[Int]()
@@ -1088,8 +1117,8 @@ def _samples_of(a: FnIntPtr, q: FnIntPtr, k: Int, paired: Bool) raises -> _Sampl
     var rank = 1
     for j in range(k):  # driver-loop: over the samples (the call's arrays)
         var wp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table) + 1 + j * _LIST_WORDS
-        if Int(wp[2]) != FN_F32:
-            raise Error("RuntimeError: stats measures entry: a sample is not float32 (the call casts it)")
+        if Int(wp[2]) != dtype:
+            raise Error("RuntimeError: stats measures entry: a sample is not of the entry's dtype (the call casts it)")
         var block = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(wp[3]))
         var dims = List[Int]()
         for kk in range(Int(block[0])):  # small-loop(the sample's axes: at most 8)
@@ -1285,8 +1314,23 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     independence (the product of the margins over the total to the power ndim - 1), Yates' correction for one degree of
     freedom, the power-divergence statistic of lambda_ (chi2's cell for Pearson's), the chi-square tail."""
     var oa = _first_array(a, q)
+    var resampled = q[_Q_RESAMPLE] != 0
+    if resampled:
+        if len(oa.dims) != 2:
+            raise Error("ValueError: chi2_contingency: `method` is only compatible with two-way tables.")
+        if q[_Q_CORRECTION] != 0:
+            raise Error("ValueError: `correction=True` is not compatible with `method`.")
+        if q[_Q_LAMBDA_FORM] != 0:
+            raise Error("ValueError: `lambda_` is not compatible with `method`.")
     var c = _contingency(a[_A_FIRST], oa.dims, q[_Q_CORRECTION] != 0, _lambda_given(q, f))
     var arena = c.ran.address()
+    if resampled:
+        var expected = List[D64]()
+        for i in range(c.at.size):  # small-loop(the table's cells)
+            expected.append(_read_d(arena, c.at.o_ex + 2 * i))
+        _chi2_resampled(q[_Q_RESAMPLE], oa, expected, c.at.dof, result)
+        _ = c^  # read above
+        return
     var names: List[String] = [String("statistic"), String("pvalue"), String("dof"), String("expected_freq")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_F64]
     var fields = FnResult(names^, dtypes^)
@@ -1296,6 +1340,48 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar_shape))[] = Int64(c.at.dof)
     _copy_words(fields.alloc(3, oa.dims), arena, c.at.o_ex, 2 * c.at.size)
     _ = c^  # read above
+    _mint(result, fields)
+
+
+def _chi2_resampled(handle: Int, oa: FnArray, expected: List[D64], dof: Int, result: Int) raises:
+    """chi2_contingency's `method`: Pearson's statistic over the tables that the rearrangements of the observations' columns make, all of
+    the observed margins. A MonteCarloMethod draws such tables too (SciPy's random_table: the same law), and is never exact."""
+    var rs: StResample = seam_split_resample_of_handle(handle, True, "chi2_contingency")
+    var rows = oa.dims[0]
+    var cols = oa.dims[1]
+    var cells = f5_singles(oa.address)
+    var upto = List[Int]()
+    var total = 0
+    for i in range(rows * cols):  # small-loop(the table's cells)
+        var v = Float64(cells[i])
+        if v != Float64(Int(v)) or v > 1.0e9:
+            raise Error("ValueError: chi2_contingency: with `method` the table holds counts, whole numbers")
+        total += Int(v)
+        upto.append(total)
+    if total < 1 or total > 1 << 24:
+        raise Error("ValueError: chi2_contingency: with `method` the table holds between 1 and 16777216 observations, got " + String(total))
+    var prog = EncProgram(xprep_r3("work"))
+    var uptow = prog.put_ints(upto)
+    var expw = _words(prog, expected)
+    var r = prog.work(total)
+    var col = prog.work(total)
+    prep_program_stage(prog.program, SN_CELLS, total, uptow, rows * cols, cols, r, col)
+    var w = NullOf(SNN_CHI2, r, col, total, 0, 1, rows, cols, expw, rows * cols)
+    var stat = observed(prog, w, -1)
+    var tail = permuted_tail(prog, w, stat, 2, rs, False, "chi2_contingency")
+    var owners = List[Int]()
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var names: List[String] = [String("statistic"), String("pvalue"), String("expected_freq")]
+    var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
+    var fields = FnResult(names^, dtypes^)
+    var scalar = List[Int]()
+    _copy_words(fields.alloc(0, scalar), ran.address(), stat, 2)
+    _copy_words(fields.alloc(1, scalar), ran.address(), tail.pvalue, 2)
+    fields.fields.append(field_i64("dof", dof))
+    var table = f5_floats(fields.alloc(2, oa.dims))
+    for i in range(rows * cols):  # small-loop(the table's cells)
+        table[i] = dv(expected[i])
+    _ = ran^  # read above
     _mint(result, fields)
 
 

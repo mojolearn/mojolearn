@@ -1,0 +1,17 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -958,5 +958,5 @@
+                 up = dfrom_int(_place_of(f, cum, p(q, 1), at, True))
+                 j = dfrom_int(_place_of(f, cum, p(q, 1), dsub(at, D64_ONE), True))
+-            var g = _fraction(at)
++            var g = D64_ZERO  # SABOTAGE w810-quantile-between: the value below, never between two, both columns
+             if method <= SNQ_CLOSEST:
+                 if method == SNQ_INVERTED:
+@@ -1045,5 +1045,5 @@
+                 var part = D64_ONE
+                 if dgt(high, low) and dgt(low, dneg(D64_INF)):
+-                    part = ddiv(dsub(y, low), dsub(high, low))
++                    part = D64_ZERO  # SABOTAGE w810-quantile-between: the point taken for the value below it, both columns
+                 var a = D64_ZERO
+                 var b = D64_ZERO

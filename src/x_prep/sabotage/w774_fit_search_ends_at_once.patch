@@ -2,7 +2,7 @@ diff --git a/x_prep/stats_fit.mojo b/x_prep/stats_fit.mojo
 --- a/x_prep/stats_fit.mojo
 +++ b/x_prep/stats_fit.mojo
 @@ -530,7 +530,7 @@
-             _put_d(f, worst + 2 * (1 + j), _get_d(f, rows + 2 * (SF_SEARCH_ROW * taken + _place_of(q, j))))
+             _put_d(f, worst + 2 * (1 + j), _get_d(f, rows + 2 * (wide * taken + _place_of(q, j))))
          made += 1
          _settle(f, simplex, width, free)
 -    var ended = tried >= p(q, 6) or _simplex_close(f, simplex, width)

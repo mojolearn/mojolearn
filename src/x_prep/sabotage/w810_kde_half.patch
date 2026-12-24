@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_kde.mojo b/x_prep/stats_kde.mojo
+--- a/x_prep/stats_kde.mojo
++++ b/x_prep/stats_kde.mojo
+@@ -215,7 +215,7 @@
+         for e in range(d):  # the dimensions
+             var gap = dsub(_get_d(f, point + 2 * e), _get_d(f, p(q, 1) + 2 * (i * d + e)))
+             s = dadd(s, dmul(gap, gap))
+-        var v = dneg(dmul(D64_HALF, s))
++        var v = dneg(s)  # SABOTAGE w810-kde-half: the kernels fall with the whole squared distance, both columns
+         var w = _get_d(f, p(q, 2) + 2 * i)
+         if logs:
+             _added(dadd(dlog(w), v) if dgt(w, D64_ZERO) else D64_NEG_INF, top, total)

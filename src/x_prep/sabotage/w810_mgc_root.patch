@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_graphcorr.mojo b/x_prep/stats_graphcorr.mojo
+--- a/x_prep/stats_graphcorr.mojo
++++ b/x_prep/stats_graphcorr.mojo
+@@ -246,5 +246,5 @@
+         var c = D64_ZERO
+         if dgt(own, D64_ZERO) and dgt(spread, D64_ZERO):
+-            c = ddiv(dsub(total, dmul(_get_d(f, p(q, 0) + 2 * k), mean)), dsqrt(dmul(own, spread)))
++            c = ddiv(dsub(total, dmul(_get_d(f, p(q, 0) + 2 * k), mean)), dadd(own, spread))  # SABOTAGE w810-mgc-root: over the variances' sum, not the root of their product, both columns
+             if dgt(c, D64_ONE):
+                 c = D64_ONE

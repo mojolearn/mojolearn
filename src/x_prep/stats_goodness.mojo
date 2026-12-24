@@ -336,6 +336,29 @@ def _bound(f: FP, at: Int, m: Int, v: Float32, after: Bool) -> Int:
 
 
 @always_inline
+def ak_term[VARIANT: Int](nn: D64, fi: D64, first: Int, end: Int, upto_mine: Int, below_mine: Int) -> D64:
+    """The term of Scholz and Stephens' sum that the group of equal values at the pooled places first .. end - 1 gives a sample of `fi` of
+    the `nn` values: `upto_mine` of its own are at most that value, `below_mine` below it (read by 'midrank' alone). 0 for the
+    pool's last place, which 'right' and 'continuous' leave out. (`_ak_sum`, and x_prep/stats_nulls.mojo's permuted samples.)"""
+    var equal = dfrom_int(end - first)
+    var right = dfrom_int(upto_mine)
+    comptime if VARIANT == AK_CONTINUOUS or VARIANT == AK_RIGHT:
+        var upto = dfrom_int(end)
+        var rest = dsub(nn, upto)
+        if not dgt(rest, D64_ZERO):
+            return D64_ZERO
+        var e = dsub(dmul(nn, right), dmul(upto, fi))
+        var term = ddiv(dmul(e, e), dmul(upto, rest))
+        return term if VARIANT == AK_CONTINUOUS else dmul(ddiv(equal, nn), term)
+    else:
+        var upto = dadd(dfrom_int(first), dmul(D64_HALF, equal))
+        var mine = dmul(D64_HALF, dadd(right, dfrom_int(below_mine)))
+        var e = dsub(dmul(nn, mine), dmul(upto, fi))
+        var by = dsub(dmul(upto, dsub(nn, upto)), ddiv(dmul(nn, equal), dfrom_int(4)))
+        return dmul(ddiv(equal, nn), ddiv(dmul(e, e), by))
+
+
+@always_inline
 def _ak_sum[VARIANT: Int](t: Int, f: FP, q: IP):
     """q = [POOL, N, nb, SORTED, TAB, REC]; t = i nb + b. Scholz and Stephens' sum for sample i (TAB: its place in SORTED and
     its size) over the pooled sorted places of block b, over its size: a value's group of equal ones at its first place
@@ -355,27 +378,17 @@ def _ak_sum[VARIANT: Int](t: Int, f: FP, q: IP):
         comptime if VARIANT == AK_CONTINUOUS:
             if j + 1 == total:
                 continue
-            var place = dfrom_int(j + 1)
-            var e = dsub(dmul(nn, dfrom_int(_bound(f, at, size, v, True))), dmul(place, fi))
-            s = dadd(s, ddiv(dmul(e, e), dmul(place, dsub(nn, place))))
+            s = dadd(s, ak_term[VARIANT](nn, fi, j, j + 1, _bound(f, at, size, v, True), 0))
         else:
             if j > 0 and ld(f, p(q, 0) + j - 1) == v:
                 continue
             var end = _bound(f, p(q, 0), total, v, True)
-            var equal = dfrom_int(end - j)
-            var right = dfrom_int(_bound(f, at, size, v, True))
             comptime if VARIANT == AK_RIGHT:
                 if end == total:
                     continue
-                var upto = dfrom_int(end)
-                var e = dsub(dmul(nn, right), dmul(upto, fi))
-                s = dadd(s, dmul(ddiv(equal, nn), ddiv(dmul(e, e), dmul(upto, dsub(nn, upto)))))
+                s = dadd(s, ak_term[VARIANT](nn, fi, j, end, _bound(f, at, size, v, True), 0))
             else:
-                var upto = dadd(dfrom_int(j), dmul(D64_HALF, equal))
-                var mine = dmul(D64_HALF, dadd(right, dfrom_int(_bound(f, at, size, v, False))))
-                var e = dsub(dmul(nn, mine), dmul(upto, fi))
-                var by = dsub(dmul(upto, dsub(nn, upto)), ddiv(dmul(nn, equal), dfrom_int(4)))
-                s = dadd(s, dmul(ddiv(equal, nn), ddiv(dmul(e, e), by)))
+                s = dadd(s, ak_term[VARIANT](nn, fi, j, end, _bound(f, at, size, v, True), _bound(f, at, size, v, False)))
     _put_d(f, p(q, 5) + 2 * t, ddiv(s, fi))
 
 

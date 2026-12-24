@@ -1,0 +1,6 @@
+{
+  "module": "stats.geninvgauss", "template": "stats_continuous",
+  "row": {"name": "geninvgauss", "title": "generalized inverse Gaussian", "code": 108, "shapes": [{"name": "p", "doc": "The power p, any finite number (array_like)."}, {"name": "b", "doc": "Shape parameter b > 0 (array_like)."}],
+    "law": "the integral of the density over [0, z], z = (x - loc) / scale", "density": "z^(p - 1) exp(-b (z + 1 / z) / 2) / (2 kv(p, b) scale)", "domain": "scale or b is not positive or p is not finite"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.geninvgauss.cdf(1.0, 0.0, 2.0) is 0.5 (to rounding)."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

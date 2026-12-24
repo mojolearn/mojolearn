@@ -12,8 +12,10 @@ the unit that holds the runners (x_prep/device.mojo, x_prep/host/program.mojo).
 HELD EQUAL to the table and to the stage ranges at compile time by each runner (x_prep/stage_split.mojo
 `check_stage_kinds`): a code or a range that moves stops the build there, in words. A leaf: no imports, no state."""
 
-#: the first op word of the kind: x_prep/stats_tests.mojo SE_BASE (the words behind the maximum-likelihood fits')
-comptime SE_FIRST_WORD = 649
+#: the first op word of the kind: x_prep/stats_tests.mojo SE_BASE (the words behind the maximum-likelihood fits'):
+#: SM_BASE 430 + SM_N 38 + SK_N (41 + ST_DIST_COUNT 130: the 116 laws of lane w803, 11 of lane w808's, 3 further discrete) +
+#: SF_N (15 + SFM_COUNT 9). 649 with lane w805's 116 distributions; 663 since the merge with lane w810 (lane w815)
+comptime SE_FIRST_WORD = 663
 
 
 def se_code_known(code: Int) -> Bool:

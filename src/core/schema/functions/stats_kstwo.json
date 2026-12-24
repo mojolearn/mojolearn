@@ -1,0 +1,6 @@
+{
+  "module": "stats.kstwo", "template": "stats_continuous",
+  "row": {"name": "kstwo", "title": "two-sided Kolmogorov-Smirnov statistic's", "code": 105, "shapes": [{"name": "n", "doc": "Sample size, an integer from 1 to 1000000 (array_like)."}],
+    "law": "the probability that the largest distance between the distribution function of n samples and their law is at most z, z = (x - loc) / scale, 1 / (2 n) <= z <= 1; exact up to n = 140, and beyond where n z^(3/2) <= 1.4 or in the upper tail, elsewhere by an expansion whose error is of the order 1 / n^2", "density": "the derivative of cdf, over scale", "domain": "scale is not positive or n is no integer from 1 to 1000000"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.kstwo.cdf(0.75, 1) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

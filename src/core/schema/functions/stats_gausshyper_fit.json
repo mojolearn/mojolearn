@@ -1,0 +1,6 @@
+{
+  "module": "stats.gausshyper", "template": "stats_fit",
+  "row": {"name": "gausshyper", "title": "Gauss hypergeometric", "code": 123, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}, {"name": "b", "doc": "Shape parameter b > 0."}, {"name": "c", "doc": "The power c, any finite number."}, {"name": "z", "doc": "Shape parameter z > -1."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, at most five of the six parameters, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+}

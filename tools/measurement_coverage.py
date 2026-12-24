@@ -702,7 +702,9 @@ NOT_MEASURED = (
       for _dist in ("binom", "bernoulli", "poisson", "geom", "nbinom", "hypergeom", "randint",
                     # lane w803
                     "betabinom", "betanbinom", "boltzmann", "dlaplace", "logser", "nhypergeom", "planck", "skellam",
-                    "yulesimon", "zipf", "zipfian")
+                    "yulesimon", "zipf", "zipfian",
+                    # lane w808
+                    "poisson_binom", "nchypergeom_fisher", "nchypergeom_wallenius")
       for _method in ("pmf", "logpmf", "cdf", "sf", "ppf", "mean", "var", "std", "stats")],
     # lane w745: the further continuous distributions (core/contin_d64.mojo, core/contin_moments.mojo), the same tables
     *[("mojolearn.stats." + _dist + "." + _method, "a continuous distribution's function (scipy.stats' rv_continuous "
@@ -711,7 +713,7 @@ NOT_MEASURED = (
                     "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss",
                     "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi",
                     "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm",
-                    "johnsonsu", "johnsonsb") + _FURTHER_LAWS
+                    "johnsonsu", "johnsonsb") + _FURTHER_LAWS + _INTEGRAL_LAWS
       for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf", "mean", "var", "std", "median",
                       "support", "interval", "stats", "moment", "entropy", "expect", "rvs")],
     # lane w805: the functions behind scipy.stats' distribution objects (core/dist_law_entry.mojo)
@@ -731,8 +733,9 @@ NOT_MEASURED = (
                     "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto",
                     "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang",
                     "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace",
-                    "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb") + _FURTHER_LAWS
+                    "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb") + _FURTHER_LAWS + _INTEGRAL_LAWS[1:]
       for _method in ("fit", "nnlf")],
+    ("mojolearn.stats.irwinhall.nnlf", "the log likelihood of one sample (x_prep/stats_fit_entry.mojo): one sum"),
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),
@@ -932,13 +935,34 @@ NOT_MEASURED = (
           ("dirichlet_multinomial", ("pmf", "logpmf", "mean", "var", "cov")),
           ("multivariate_hypergeom", ("pmf", "logpmf", "rvs", "mean", "var", "cov")),
           ("vonmises_fisher", ("pdf", "logpdf", "rvs", "entropy", "fit")),  # audit w769
+          ("uniform_direction", ("rvs",)),  # lane w808
           # (the distributions of matrices, mojolearn.stats.matrices.v1)
           ("matrix_normal", ("pdf", "logpdf", "rvs", "entropy")),
+          ("matrix_t", ("pdf", "logpdf", "rvs")),  # lane w810, with the next two
+          ("normal_inverse_gamma", ("pdf", "logpdf", "mean", "var", "rvs")),
+          ("random_table", ("pmf", "logpmf", "mean", "rvs")),
           ("wishart", ("pdf", "logpdf", "mode", "rvs", "entropy", "mean", "var")),
           ("invwishart", ("pdf", "logpdf", "mode", "rvs", "entropy", "mean", "var")),
           ("ortho_group", ("rvs",)), ("special_ortho_group", ("rvs",)), ("unitary_group", ("rvs",)),
           ("random_correlation", ("rvs",)))
       for _method in _methods],
+    # lane w803 (2026-12-23): core/schema/functions/stats_transforms.json (mojolearn.stats.transforms.v1)
+    *[("mojolearn.stats." + _name, "one sort and some rounds of sums over one sample; no board dataset is one sample, no "
+       "pinned GPU peer to race")
+      for _name in ("boxcox", "boxcox_llf", "boxcox_normmax", "boxcox_normplot", "yeojohnson", "yeojohnson_llf",
+                    "yeojohnson_normmax", "yeojohnson_normplot", "probplot", "ppcc_max", "ppcc_plot", "lmoment",
+                    "expectile", "obrientransform", "sigmaclip", "poisson_means_test", "logrank", "bayes_mvs",
+                    "mvsdist")],
+    # lane w810 (2026-12-23): core/schema/functions/stats_nulls.json (mojolearn.stats.nulls.v1)
+    *[("mojolearn.stats." + _name, "sorts of samples, or a named statistic over drawn or rearranged samples (the resample "
+       "family's timed form is bootstrap); no board dataset is one sample, no pinned GPU peer to race")
+      for _name in ("quantile", "estimated_cdf", "spearmanrho", "bws_test", "monte_carlo_test", "power",
+                    "multiscale_graphcorr", "fit", "fit_nllf")],
+    # core/schema/functions/stats_kde.json (mojolearn.stats.kde.v1)
+    ("mojolearn.stats.gaussian_kde_*", "the pairwise kernel sum KernelDensity's lane times, or a number of one density"),
+    ("mojolearn.stats.sobol_indices", "a few sums over a function's values; no board dataset is one"),
+    *[("mojolearn.stats.contingency." + _name, "the ratio of one table of four counts, or its interval: no array to race")
+      for _name in ("relative_risk", "relative_risk_confidence_interval", "odds_ratio", "odds_ratio_confidence_interval")],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
        "sums; no pinned GPU peer to race")
@@ -1037,6 +1061,10 @@ _FURTHER_LAWS = (
     "pearson3", "powerlognorm", "powernorm", "rdist", "recipinvgauss", "rel_breitwigner", "rice", "semicircular",
     "skewcauchy", "trapezoid", "truncexpon", "truncpareto", "truncweibull_min", "tukeylambda", "vonmises_line", "wald",
     "wrapcauchy")
+# lane w808: the laws whose tails are an integral or a finite sum (src/core/contin_laws_integral.mojo)
+_INTEGRAL_LAWS = (
+    "irwinhall", "ksone", "kstwo", "landau", "norminvgauss", "geninvgauss", "genhyperbolic", "gausshyper",
+    "dpareto_lognorm", "studentized_range", "levy_stable")
 
 API_NOT_MEASURED = (
     ("mojolearn.*StepLR", "learning-rate schedule: host lr_at calls, call overhead and not a race (Andrew "

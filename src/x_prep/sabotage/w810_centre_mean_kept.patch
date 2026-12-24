@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -333,4 +333,4 @@
+     var u = D64_NAN
+     if dgt(square, D64_ZERO):
+-        u = ddiv(dsub(_get_d(f, p(q, 0) + 2 * t), _get_d(f, p(q, 2) + 2 * c)), dsqrt(square))
++        u = ddiv(_get_d(f, p(q, 0) + 2 * t), dsqrt(square))  # SABOTAGE w810-centre-mean-kept: the mean not taken off, both columns
+     _put_d(f, p(q, 4) + 2 * t, u)
