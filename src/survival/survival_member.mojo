@@ -953,6 +953,22 @@ def _km_fit(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
+def surv_read_points(call: MutPointer[MemberCall, MutUntrackedOrigin], who: String, name: String) raises -> Tuple[Int, Int]:
+    """The points a fitted curve is read at (KaplanMeierFitter, AalenJohansenFitter): X, one column of finite values;
+    their count and address, (0, 0) when not given. The address is host float64 words, or THE FOLD X WORD (negative) of
+    a slot whose float32 rows the device widens (lane w833; core/fold_x_wide.mojo), tested there."""
+    if not call[].x.given():
+        return (0, 0)
+    if call[].x.cols != 1:
+        raise Error("ValueError: " + who + ": " + name + " must be one-dimensional")
+    if call[].x.data < 0:
+        if not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, 1)):
+            raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
+    else:
+        _ = surv_matrix(call[].x, who)
+    return (call[].x.rows, call[].x.data)
+
+
 def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
     """A fitted KaplanMeierFitter read at times (or probabilities): bindings/survival_native_door.mojo
     `survival_km_at`'s order and words, its one KmAtRequest. X holds the times (p for percentile), one column."""
@@ -962,19 +978,9 @@ def _km_at(slot: _SlotPtr, call: _CallPtr, kind: Int) raises:
     var opts = surv_options(call)
     var interpolate = (kind == KM_AT_SURVIVAL or kind == KM_AT_CDF) and opts.flag(0)
     var name = String("p") if kind == KM_AT_PERCENTILE else String("times")
-    var n_x = 0
-    var xs = 0
-    if call[].x.given():
-        if call[].x.cols != 1:
-            raise Error("ValueError: KaplanMeierFitter: " + name + " must be one-dimensional")
-        if call[].x.data < 0:
-            # a hand-off slot's times (lane w833; the device widens them, survival/km_device.mojo): `surv_vec_check` there
-            if not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, 1)):
-                raise Error("ValueError: " + who + ": X must be finite (NaN or infinity found)")
-        else:
-            _ = surv_matrix(call[].x, who)
-        n_x = call[].x.rows
-        xs = call[].x.data
+    var points = surv_read_points(call, who, name)
+    var n_x = points[0]
+    var xs = points[1]
     if kind == KM_AT_PERCENTILE and n_x > 0:
         surv_check_probabilities(F64P(unsafe_from_address=xs), n_x)
     var width = 3 if kind == KM_AT_RISK_COUNTS else 1

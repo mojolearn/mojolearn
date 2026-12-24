@@ -171,6 +171,18 @@ def w_last_at_or_before(times: WP64, count: Int, t: UInt64) -> Int:
 
 
 @always_inline
+def w_between(times: WP64, curve: WP64, count: Int, at: Int, x: UInt64) -> UInt64:
+    """A fitted curve at x >= times[at] (`at` from `w_last_at_or_before`), linear between the two times around x and
+    the last value past the last (KaplanMeierFitter's and AalenJohansenFitter's interpolate=True)."""
+    var value = curve[at]
+    if at + 1 < count and wgt(x, times[at]):
+        var span = wsub(times[at + 1], times[at])
+        var frac = wdiv(wsub(x, times[at]), span)
+        value = wadd(value, wmul(frac, wsub(curve[at + 1], value)))
+    return value
+
+
+@always_inline
 def wkey(a: UInt64) -> UInt64:
     """The ascending sort key of a non-NaN word: unsigned order of the result is the numeric order of the words,
     with -0 and +0 one key (a tie, broken by the row index as every survival order is)."""

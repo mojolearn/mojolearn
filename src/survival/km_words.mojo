@@ -33,7 +33,7 @@ from core.d64_words import dto_int
 from survival.common import SURV_SCAN_CHUNK, SURV_NAN_WORD
 from survival.w64 import (
     WP64, W_ZERO, W_ONE, W_SIGN, W_INF, wadd, wsub, wmul, wdiv, wexp, wlog, wsqrt, wlt, wle, wgt, weq, wint,
-    w_last_at_or_before,
+    w_between, w_last_at_or_before,
 )
 
 comptime IP64 = MutPointer[Int64, MutAnyOrigin]
@@ -463,9 +463,5 @@ def km_at_unit(j: Int, kind: Int, times: WP64, curve: WP64, count: Int, interpol
     var at = w_last_at_or_before(times, count, x)
     var sv = W_ONE
     if at >= 0:
-        sv = curve[at]
-        if interpolate and at + 1 < count and wgt(x, times[at]):
-            var span = wsub(times[at + 1], times[at])
-            var frac = wdiv(wsub(x, times[at]), span)
-            sv = wadd(sv, wmul(frac, wsub(curve[at + 1], sv)))
+        sv = w_between(times, curve, count, at, x) if interpolate else curve[at]
     dst[j] = sv if kind == KM_AT_SURVIVAL else wsub(W_ONE, sv)
