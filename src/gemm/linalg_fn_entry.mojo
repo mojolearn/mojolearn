@@ -121,7 +121,7 @@ from x_decomp.linalg_ops_lowbit_run import (
 )
 from x_decomp.linalg_ops_kit_run import LinKit, lin_svd_tall_run, lin_svd_hermitian_run, _lin_tsqr_on
 # lane w530-t13: linalg.pinv / norm / polar / orthogonal_procrustes (ops 37-40) and the SVD and QR sign rules
-from x_decomp.linalg_ops_kit_run import OP_MUL, OP_SELECT, OP_RECIP
+from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, OP_MUL, OP_SELECT, OP_RECIP
 from x_decomp.linalg_ops_kit_run import OP_DIV, OP_SUB, OP_SCALE  # lane w780: spatial.procrustes
 from checks.numerics import identical_sqrt
 from x_decomp.pinv_cell import pinv_cutoff, pinv_rtol_default
@@ -2193,66 +2193,75 @@ def _expm(a: _IntP, q: _IntP) raises:
     if count == 0:
         linalg_fn_field(a, String("expm"), MEMBER_C64 if pairs else MEMBER_F32, shape, _f32_words(0))
         return
-    if pairs:
-        _expm_pairs(a, shape, count // (shape[nd - 1] * shape[nd - 1]), shape[nd - 1])
-        return
     var n = shape[nd - 1]
     var batch = count // (n * n)
+    if pairs:
+        var both = _f32_zeros(2 * count)
+        linalg_fn_expm_pairs_into(a, a[LINALG_FN_IN0], both, batch, n)
+        linalg_fn_field(a, String("expm"), MEMBER_C64, shape, _copy_bytes(Int(both.unsafe_ptr()), count * 8))
+        _ = len(both)  # read through its address above
+        return
     var dst = _f32_zeros(count)
     linalg_fn_expm_into(a, a[LINALG_FN_IN0], dst, batch, n)
     _f32_field(a, String("expm"), dst, shape)
 
 
-def _expm_pairs(a: _IntP, shape: List[Int], batch: Int, n: Int) raises:
-    """expm of complex64 matrices (lane w797): exp([[X, -Y], [Y, X]]) is that real form of exp(X + i Y), so each matrix is
-    the real one of order 2 n on the same routes, and its first block column the answer. The two passes over the stack are
-    layout, one split over the rows each."""
+def linalg_fn_expm_pairs_into(a: _IntP, src: Int, mut dst: List[Float32], batch: Int, n: Int, turn: Int = 0) raises:
+    """exp(w A) of the `batch` complex64 n x n matrices at `src` into dst (pairs), w = 1, i, -1, -i for turn 0 .. 3. With w A =
+    X + i Y, exp([[X, -Y], [Y, X]]) is that real form of exp(X + i Y), so each matrix is the real one of order 2 n on
+    `linalg_fn_expm_into`'s routes and its first block column the answer. The forms are made, and the answers read, by the
+    kit's moves on the call's column: a fixed number of them for the stack."""
     var side = 2 * n
-    var src = _F32P(unsafe_from_address=a[LINALG_FN_IN0])
-    var blocks = List[Float32](unsafe_uninit_length=batch * side * side)
-    var form = _F32P(unsafe_from_address=Int(blocks.unsafe_ptr()))
-    var lines = batch * n
-    var tasks = host_predict_task_count_work(lines, 4 * lines * n)
-    var chunk = host_predict_chunk(lines, tasks)
+    # (the kit's row moves take their indices as exact float32 numbers)
+    var most = (F32_INDEX_MAX - 1) // side
+    for first in range(0, batch, most):  # driver-loop: over the parts of a stack of more than 2^24 rows (one, else)
+        var items = min(most, batch - first)
+        var lines = items * n
+        var cells = lines * n
+        var whole = _f32_zeros(items * side * side)
+        var kit = _kit(a)
+        try:
+            # the rows of the real parts, then those of the imaginary parts
+            var turned = kit.transpose(kit.borrow(src + first * n * n * 8, cells, 2))
+            var parts = kit.reshape(turned, 2 * lines, n)
+            var left = _expm_half(kit, parts, items, n, turn)
+            var right = _expm_half(kit, parts, items, n, (turn + 1) % 4)  # (-Y above X: the first half of i w A)
+            var form = kit.hstack2(left, right)
+            linalg_fn_expm_into(a, kit.addr(form), whole, items, side)
+            var made = kit.borrow(Int(whole.unsafe_ptr()), 2 * lines, side)
+            var place = kit.zeros(1, 2 * lines)
+            var p = kit.ptr(place)
+            for t in range(2 * lines):  # small-loop(a row's index)
+                var row = t % lines
+                p[t] = Float32((row // n) * side + (n if t >= lines else 0) + row % n)
+            var ordered = kit.take_rows(made, place)
+            var column = kit.take_cols(ordered, 0, n)
+            var answer = kit.transpose(kit.reshape(column, 2, cells))
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(dst.unsafe_ptr())) + 2 * first * n * n, src=kit.ptr(answer),
+                          count=2 * cells)
+            _ = len(whole)  # lent to the kit above
+        finally:
+            kit.close()
 
-    def _place(t: Int) {imm src, imm form, imm n, imm side, imm lines, imm chunk}:
-        for line in range(t * chunk, min((t + 1) * chunk, lines)):  # parallel: this task's rows
-            var item = line // n
-            var top = item * side * side + (line - item * n) * side
-            var low = top + n * side
-            for j in range(n):
-                var re = src.unsafe_load(2 * (line * n + j))
-                var im = src.unsafe_load(2 * (line * n + j) + 1)
-                form.unsafe_store(top + j, re)
-                form.unsafe_store(top + n + j, -im)
-                form.unsafe_store(low + j, im)
-                form.unsafe_store(low + n + j, re)
 
-    if tasks <= 1:
-        _place(0)
-    else:
-        host_parallelize(_place, tasks)
-    var whole = _f32_zeros(batch * side * side)
-    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, batch, side)
-    _ = len(blocks)  # read through its address above
-    var made = _F32P(unsafe_from_address=Int(whole.unsafe_ptr()))
-    var bytes = _f32_words(2 * lines * n)
-    var dst = _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
-
-    def _take(t: Int) {imm made, imm dst, imm n, imm side, imm lines, imm chunk}:
-        for line in range(t * chunk, min((t + 1) * chunk, lines)):  # parallel: this task's rows
-            var item = line // n
-            var top = item * side * side + (line - item * n) * side
-            for j in range(n):
-                dst.unsafe_store(2 * (line * n + j), made.unsafe_load(top + j))
-                dst.unsafe_store(2 * (line * n + j) + 1, made.unsafe_load(top + n * side + j))
-
-    if tasks <= 1:
-        _take(0)
-    else:
-        host_parallelize(_take, tasks)
-    _ = len(whole)  # read through its address above
-    linalg_fn_field(a, String("expm"), MEMBER_C64, shape, bytes^)
+def _expm_half(mut kit: LinKit, parts: Int, items: Int, n: Int, turn: Int) raises -> Int:
+    """The first block column of the real forms of i^turn A for the stack: per matrix the n rows of the real part, then those
+    of the imaginary part. parts: A's rows, the real parts' and then the imaginary parts'."""
+    var side = 2 * n
+    var rows = items * side
+    var place = kit.zeros(1, rows)
+    var signs = kit.zeros(rows, 1)
+    var p = kit.ptr(place)
+    var s = kit.ptr(signs)
+    for t in range(rows):  # small-loop(a row's index and sign)
+        var item = t // side
+        var r = t - item * side
+        var low = r >= n
+        # i (X + i Y) = -Y + i X, -(X + i Y), -i (X + i Y) = Y - i X
+        var from_low = low != (turn % 2 == 1)
+        p[t] = Float32((items * n if from_low else 0) + item * n + (r - n if low else r))
+        s[t] = Float32(-1.0 if turn == 2 or (turn == 1 and not low) or (turn == 3 and low) else 1.0)
+    return kit.ew(OP_MUL, kit.take_rows(parts, place), signs)
 
 
 def linalg_fn_expm_into(a: _IntP, src: Int, mut dst: List[Float32], batch: Int, n: Int) raises:
