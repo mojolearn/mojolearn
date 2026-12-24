@@ -12,7 +12,7 @@ or launch over an array (one distribution, one method, n elements), never an ele
 #: (core/seam_ids_prep.mojo `prep_entry_of` makes the pointer of it).
 comptime SEAM_TAILS_ENTRY = 750
 
-#: core/special_tails_host.mojo `dist_method_host_v1` (every column)
+#: core/special_tails_host.mojo `dist_method_host_v1` (the CPU column)
 comptime TAILS_ENTRY_METHOD_HOST = 0
 #: core/special_tails_device.mojo `dist_method_device_v1` (a GPU column)
 comptime TAILS_ENTRY_METHOD_DEVICE = 1

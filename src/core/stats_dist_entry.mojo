@@ -59,11 +59,11 @@ from core.contin_d64 import (  # lane w745: the rows whose shape parameters have
     CONT_COUNT, CONT_GENEXTREME, CONT_GENPARETO, CONT_JOHNSONSB, CONT_JOHNSONSU, CONT_NCF, CONT_NCT, CONT_NCX2, CONT_SKEWNORM,
     CONT_TRIANG, CONT_TRUNCNORM, CONT_VONMISES,
 )
-from core.special_tails_host import request_words
 from core.stats_dist_eval import (
     DK_STRIDE, DK_MEAN, DK_VAR, DK_STD, DK_SKEW, DK_KURT, DK_MOMENT, DK_ENTROPY, DK_EXPECT, DK_EXPECT_LOG,
     DK_EXPECT_SQUARE, DK_QUANTILE, DK_RVS,
 )
+from core.tails_request import request_words
 
 comptime STATS_DIST_ABI = "mojolearn.stats.distributions.v1"
 #: the public operations are DM_STRIDE d + m

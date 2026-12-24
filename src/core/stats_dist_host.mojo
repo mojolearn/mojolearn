@@ -12,19 +12,19 @@ the elements of expect's upper bound; ints 0 the element count n; no floats. The
 PARALLEL. Fixed chunks of independent elements across the host's cores (`host_parallelize`), each element through
 `dist_element[DIST, KIND]`, the kernel's step, so the bits never depend on the core count. A distribution's kernel family is
 one instantiated body, chosen here once per call; the kind is chosen once per task, outside its element loop. A quantile and
-a draw are the tail table's (core/special_tails_host.mojo `host_dist_family`). No state.
+a draw are the tail table's (core/special_tails_host.mojo `host_dist_family`, through core/seam_tails.mojo). No state.
 """
 from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_report
+from core.native_descriptor_call import native_descriptor_error, native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.contin_d64 import CONT_COUNT
-from core.special_tails_eval import (
-    dist_discrete, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE, ST_RVS, TF_QUANTILE,
-)
-from core.special_tails_host import host_dist_family, request_words
+from core.seam_ids_tails import TAILS_METHOD_STRIDE
+from core.seam_tails import seam_dist_method_host
+from core.special_tails_eval import dist_discrete, TP_N, ST_AFFINE, ST_DIST_COUNT, ST_LAWS_LAST, ST_MORE, ST_RVS
 from core.stats_dist_eval import (
     dist_element, family_kind, kind_family, DF_COUNT, DF_EXPECT, DK_COUNT, DK_QUANTILE, DK_RVS, DK_STRIDE,
 )
+from core.tails_request import request_words
 
 comptime STATS_DIST_RUN_ADDRESSES = 9
 comptime STATS_DIST_RUN_INTS = 1
@@ -80,14 +80,18 @@ def _host_dispatch(operation: Int, aa: Int) raises:
     """The instantiated body of `operation` (one compare per distribution and family, once per call)."""
     var dist = operation // DK_STRIDE
     var kind = operation % DK_STRIDE
-    var family = kind_family(kind)
-    if dist_kind_known(dist, kind):
+    var known = dist_kind_known(dist, kind)
+    if known and (kind == DK_QUANTILE or kind == DK_RVS):
+        # (lane w822) the tail table's compiled loop, one call per answered array: it reads the request's first eight addresses
+        var loop = seam_dist_method_host()
+        var method = ST_RVS if kind == DK_RVS else ST_AFFINE
+        if loop(TAILS_METHOD_STRIDE * dist + method, aa, STATS_DIST_RUN_ADDRESSES, 0, 0, 0, 0, 0, 0,
+                native_descriptor_error) == 0:
+            return
+    elif known:
+        var family = kind_family(kind)
         comptime for d in range(ST_DIST_COUNT):
             if dist == d:
-                comptime if not dist_discrete(d):
-                    if kind == DK_QUANTILE or kind == DK_RVS:
-                        host_dist_family[d, TF_QUANTILE](aa, ST_RVS if kind == DK_RVS else ST_AFFINE)
-                        return
                 comptime for w in range(DF_COUNT):
                     comptime if w != DF_EXPECT or not dist_discrete(d):
                         if family == w:

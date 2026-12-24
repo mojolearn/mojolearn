@@ -23,7 +23,7 @@ The core's process device context (core/core_devctx_slot.mojo CORE_DEVCTX_SLOT) 
 this file holds nothing.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
@@ -32,14 +32,16 @@ from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.special_tails_eval import (
     TailsP, tails_element, dist_method_element, family_method, method_family, tails_op_known, TAILS_PLAN_WORDS, TP_N,
-    TP_BEYOND, TP_OUT_F32, TP_OPS, TP_OP_WORDS, TP_MODE, TP_DTYPE, TP_COUNT, TM_ABSENT, TD_F32, ST_SPECIAL_COUNT, ST_DIST_BASE,
-    ST_DIST_COUNT, ST_STUDENTIZED_RANGE, TF_COUNT, TF_METHODS, put_word, range_element,
+    TP_BEYOND, TP_OUT_F32, ST_SPECIAL_COUNT, ST_DIST_BASE, ST_DIST_COUNT, ST_STUDENTIZED_RANGE, TF_COUNT, TF_METHODS, put_word,
+    range_element,
 )
 from core.contin_laws_integral import LineTeam
 from core.d64_words import D64
-from core.special_tails_host import request_words, SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
+from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
+from core.tails_request import _bytes_up, _operand_bytes, request_words
 from core.device_write import land_words
 
 comptime _TPB = 128
@@ -126,26 +128,6 @@ def k_range_team[FAMILY: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, 
                     i += Int(grid_dim.x)
 
 
-def _bytes_up(ctx: DeviceContext, address: Int, nbytes: Int) raises -> DeviceBuffer[DType.uint8]:
-    """`nbytes` host bytes at `address` in a new device buffer of a whole number of 64-bit words."""
-    var buf = ctx.enqueue_create_buffer[DType.uint8](max(((nbytes + 7) // 8) * 8, 8))
-    if nbytes > 0:
-        var view = buf.create_sub_buffer[DType.uint8](0, nbytes)
-        ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[UInt8, MutAnyOrigin](unsafe_from_address=address))
-        _ = view^
-    return buf^
-
-
-@always_inline
-def _operand_bytes(plan_host: TailsP, aa: MutPointer[Int, MutUntrackedOrigin], k: Int) -> Int:
-    """Operand k's lent bytes (0 when absent)."""
-    var base = TP_OPS + k * TP_OP_WORDS
-    if Int(plan_host[base + TP_MODE]) == TM_ABSENT or aa[1 + k] == 0:
-        return 0
-    var item = 4 if Int(plan_host[base + TP_DTYPE]) == TD_F32 else 8
-    return Int(plan_host[base + TP_COUNT]) * item
-
-
 def _device_special[OP: Int](ctx: DeviceContext, aa: Int, out_word: Int) raises:
     """The special function OP over the plan's n elements."""
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
@@ -191,7 +173,7 @@ def launch_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, plan: TailsP,
 
 def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, method: Int) raises:
     """Method `method` of family FAMILY of distribution DIST over the plan's n elements (the summaries' quantiles and draws
-    come here too: core/stats_dist_device.mojo)."""
+    come here too, through `dist_method_device_v1`)."""
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     var plan_host = request_words(aa, 0)
     var n = Int(plan_host[TP_N])
@@ -246,6 +228,18 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     _ = b5^
 
 
+def _device_method(ctx: DeviceContext, dist: Int, method: Int, aa: Int) raises -> Bool:
+    """Method `method` of distribution `dist` (one compare per distribution and family, once per call); False: no such one."""
+    var family = method_family(method)
+    comptime for d in range(ST_DIST_COUNT):
+        if dist == d:
+            comptime for w in range(TF_COUNT):
+                if family == w:
+                    device_dist_family[d, w](ctx, aa, method)
+                    return True
+    return False
+
+
 def _device_dispatch(operation: Int, aa: Int, out_word: Int) raises:
     """The instantiated kernel of `operation` (one compare per special function or family, once per call)."""
     var ctx = process_ctx[CORE_DEVCTX_SLOT]()
@@ -253,17 +247,50 @@ def _device_dispatch(operation: Int, aa: Int, out_word: Int) raises:
         if operation == k:
             _device_special[k](ctx, aa, out_word)
             return
-    var dist = (operation - ST_DIST_BASE) // 8
-    var method = (operation - ST_DIST_BASE) % 8
-    var family = method_family(method)
     if tails_op_known(operation):
+        if _device_method(ctx, (operation - ST_DIST_BASE) // 8, (operation - ST_DIST_BASE) % 8, aa):
+            return
+    raise Error("RuntimeError: mojolearn.special tails (device): unknown operation " + String(operation))
+
+
+def dist_method_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The method kernels as the summaries call them (core/seam_tails.mojo): operation TAILS_METHOD_STRIDE d + m, addresses
+    this table's first eight, on the process device context; every other word is unread. The caller holds the device-work lock."""
+    try:
+        if not _device_method(process_ctx[CORE_DEVCTX_SLOT](), operation // TAILS_METHOD_STRIDE,
+                              operation % TAILS_METHOD_STRIDE, aa):
+            raise Error("RuntimeError: mojolearn.special tails (device): unknown method " + String(operation))
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
+
+
+def dist_launch_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """`launch_dist_family` as the distribution objects' steps call it (core/seam_tails.mojo): operation TAILS_METHOD_STRIDE
+    d + m; addresses 0 the caller's DeviceContext, 1 the plan, 2 .. 7 the operands, 8 the answer, places in device memory; ints
+    0 the element count; every other word is unread. The caller holds the buffers to its wait, and the device-work lock."""
+    try:
+        var dist = operation // TAILS_METHOD_STRIDE
+        var method = operation % TAILS_METHOD_STRIDE
+        var family = method_family(method)
+        var ctx = MutPointer[DeviceContext, MutUntrackedOrigin](
+            unsafe_from_address=MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)[0])
+        var n = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]
         comptime for d in range(ST_DIST_COUNT):
             if dist == d:
                 comptime for w in range(TF_COUNT):
                     if family == w:
-                        device_dist_family[d, w](ctx, aa, method)
-                        return
-    raise Error("RuntimeError: mojolearn.special tails (device): unknown operation " + String(operation))
+                        launch_dist_family[d, w](
+                            ctx[], request_words(aa, 1), request_words(aa, 2), request_words(aa, 3), request_words(aa, 4),
+                            request_words(aa, 5), request_words(aa, 6), request_words(aa, 7), request_words(aa, 8), n, method)
+                        return 0
+        raise Error("RuntimeError: mojolearn.special tails (device): unknown method " + String(operation))
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1
 
 
 def special_tails_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
