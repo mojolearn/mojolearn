@@ -5642,6 +5642,8 @@ def _capabilities(call: _Call) raises -> Int:
         # audit w736a: the fit's max_iter warning (`_export_notices`), and fit_transform(X, W=..., H=...) asked with no
         # dst, whose W the one fit holds (`_holds_fit_output`): it was refused, its width being the rows of H
         mask |= MEMBER_CAN_NOTICES | MEMBER_FIT_OUTPUT_HELD
+    elif kind == XDECOMP_KIND_ICA:
+        mask |= MEMBER_CAN_NOTICES  # lane w790: the small eigenvalues' warning (`_export_notices`), which nothing asked for
     return mask
 
 
