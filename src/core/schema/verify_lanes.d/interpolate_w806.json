@@ -4,7 +4,7 @@
    "note": "one round adds the middle place",
    "values": [{"key": "k", "kind": "int", "integer": 1}, {"key": "s", "kind": "float", "number": 0.5}],
    "arrays": [{"key": "x", "dtype": "F64", "rows": 5, "cols": 0, "data": [0.0, 1.0, 2.0, 3.0, 4.0]}, {"key": "y", "dtype": "F64", "rows": 5, "cols": 0, "data": [0.0, 0.0, 1.0, 0.0, 0.0]}],
-   "expect": [{"name": "knots_0", "dtype": "F64", "values": [0, 0, 4, 4], "tolerance": 0, "shape": [4]}, {"name": "knots_1", "dtype": "F64", "values": [0, 0, 2, 4, 4], "tolerance": 0, "shape": [5]}],
+   "expect": [{"name": "knots.0", "dtype": "F64", "values": [0, 0, 4, 4], "tolerance": 0, "shape": [4]}, {"name": "knots.1", "dtype": "F64", "values": [0, 0, 2, 4, 4], "tolerance": 0, "shape": [5]}],
    "expect_source": "the least-squares line leaves 4/5, the broken line with a knot at 2 leaves 2/7"},
   {"lane": "identity.interpolate.make-splrep.closed", "function": "interpolate.make_splrep", "profile": "identity",
    "note": "smoothing a closed curve on given knots",
