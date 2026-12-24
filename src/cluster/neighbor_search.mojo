@@ -320,16 +320,17 @@ def neighbor_tree_radius[IDS: DType](mut search: NeighborSearch, estimator: Stri
         ids = List[Scalar[IDS]](length=1, fill=Scalar[IDS](0))
         dist = List[Float32](length=1, fill=Float32(0.0))
         return 0
-    var q = _rows_of(queries_address, nq * d)
     var radii: List[Float32] = [Float32(r)]
     var counts = List[Int64](length=1, fill=Int64(0))
     var where: Int
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var q = _rows_of(queries_address, nq * d)
         where = space_tree_radius[IDS](search.tree, scan, q, nq, radii, TREE_R_ONE, True, want_distance, by_distance,
                                        counts, starts, ids, dist)
     else:
-        where = space_tree_radius_device[IDS](search.tree, scan, q, nq, radii, TREE_R_ONE, True, want_distance,
-                                              by_distance, counts, starts, ids, dist)
+        # the queries go up from where the caller keeps them (lane w833: they were copied to a list first)
+        where = space_tree_radius_device[IDS](search.tree, scan, List[Float32](), nq, radii, TREE_R_ONE, True,
+                                              want_distance, by_distance, counts, starts, ids, dist, queries_address)
     _ran(search, estimator, "radius query", where, scan)
     _ = len(counts)
     return Int(starts[nq])

@@ -546,6 +546,13 @@ def knn_search_traced(
     )
 
 
+def _zero_query_row(row: Int) -> Error:
+    """The cosine refusal of an all-zero query row (DEVIATION 553), wherever the row was tested."""
+    return Error("knn_search: metric='cosine' but query row " + String(row)
+                 + " is all zeros; cosine distance divides by ||x|| and is"
+                 " undefined at the origin; drop the zero rows or use another metric")
+
+
 def _knn_search_plan(
     dplan: DevicePlan,
     index_ptr: MutPointer[Float32, MutUntrackedOrigin],
@@ -642,14 +649,11 @@ def _knn_search_plan(
                 "knn_search: metric='cosine' needs the host query rows for its"
                 " zero-row refusal; device-resident fold queries are not taken"
             )
-        var zq = cosine_zero_norm_row_ptr(queries_ptr, n_queries, n_features)
+        # a slot's rows (lane w833: a negative word) are tested on the device behind their copy
+        # (`_knn_search_on_device_index`), in these words
+        var zq = -1 if Int(queries_ptr) < 0 else cosine_zero_norm_row_ptr(queries_ptr, n_queries, n_features)
         if zq >= 0:
-            raise Error(
-                "knn_search: metric='cosine' but query row "
-                + String(zq)
-                + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin; drop the zero rows or use another metric"
-            )
+            raise _zero_query_row(zq)
 
     var devices = knn_device_count(dplan, n_queries, knn_method)
     var query_tile = plan_query_tile(n_index, n_queries, requested_query_tile, k)
@@ -1236,12 +1240,7 @@ def knn_search_slot_queries(
             )
         var zq = device_first_zero_row(ctx, queries, n_queries, n_features)
         if zq >= 0:
-            raise Error(
-                "knn_search: metric='cosine' but query row "
-                + String(zq)
-                + " is all zeros; cosine distance divides by ||x|| and is"
-                " undefined at the origin; drop the zero rows or use another metric"
-            )
+            raise _zero_query_row(zq)
     var trace = IdentityTrace()
     var retained = List[DeviceBuffer[DType.uint32]]()
     var tile = _knn_search_on_device_index(
@@ -1719,6 +1718,20 @@ def _knn_search_on_device_index(
                 return query_tile
         else:
             ctx.synchronize()
+        if Int(queries_ptr) < 0 and mtr == DIST_COSINE_EXPANDED:
+            # the zero-row refusal the plan makes of host rows, of a slot's rows (lane w833)
+            var zq = device_first_zero_row(ctx, queries, n_queries, n_features)
+            if zq >= 0:
+                if pooled:
+                    knn_pool_release(cache.value())
+                raise _zero_query_row(zq)
+        if Int(queries_ptr) < 0 and mtr == DIST_JENSEN_SHANNON and status_addr != 0:
+            # the X >= 0 test the member makes of host rows, as a fold's third status word
+            if device_first_negative_word(ctx, queries, n_queries * n_features) >= 0:
+                knn_put_status(status_addr + 8, Int32(1))
+                if pooled:
+                    knn_pool_release(cache.value())
+                return query_tile
     comptime if KNN_PHASE_TIMERS:
         ns_upload = perf_counter_ns() - t_phase
         t_phase = perf_counter_ns()
@@ -2282,7 +2295,7 @@ def knn_classifier_predict_resident(
         weighted, plan[2], KNN_METHOD_AUTO, plan[0], metric_arg, plan[1], plan[3], dplan, cache,
         False, status_addr, fold_base, fold_base_rows, fold_index, index_zero_row=index_zero_row,
     )
-    if _knn_status_flagged(status_addr, fold_index >= 0):
+    if _knn_status_flagged(status_addr, fold_index >= 0 or Int(queries_ptr) < 0):
         # A non-finite query (lane a7b) or a fold row out of range: the door
         # refuses; no vote.
         return used_tile
@@ -2400,7 +2413,7 @@ def knn_regressor_predict_resident(
         weighted, plan[2], KNN_METHOD_AUTO, plan[0], metric_arg, plan[1], plan[3], dplan, cache,
         False, status_addr, fold_base, fold_base_rows, fold_index, index_zero_row=index_zero_row,
     )
-    if _knn_status_flagged(status_addr, fold_index >= 0):
+    if _knn_status_flagged(status_addr, fold_index >= 0 or Int(queries_ptr) < 0):
         # A non-finite query (lane a7b) or a fold row out of range: the door
         # refuses; no vote.
         return used_tile
@@ -2885,7 +2898,7 @@ def radius_neighbors_count(
     var vd = ctx.enqueue_create_buffer[DType.int32](n_queries + 1)
     ctx.synchronize()
     ctx.enqueue_copy(dst_buf=x, src_ptr=index_ptr)
-    ctx.enqueue_copy(dst_buf=queries, src_ptr=queries_ptr)
+    fold_x_fill(ctx, queries, Int(queries_ptr), n_queries * n_features)  # host rows, or a slot's word (lane w833)
     if status_addr != 0:
         var word = knn_upload_finite_status(ctx, queries, n_queries * n_features)
         knn_put_status(status_addr, word)
@@ -2983,7 +2996,7 @@ def radius_neighbors_fill(
     var vd = ctx.enqueue_create_buffer[DType.int32](n_queries + 1)
     ctx.synchronize()
     ctx.enqueue_copy(dst_buf=x, src_ptr=index_ptr)
-    ctx.enqueue_copy(dst_buf=queries, src_ptr=queries_ptr)
+    fold_x_fill(ctx, queries, Int(queries_ptr), n_queries * n_features)  # host rows, or a slot's word (lane w833)
     ctx.synchronize()
 
     var nnz = _rbc_index_and_count(

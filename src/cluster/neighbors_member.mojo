@@ -131,7 +131,11 @@ from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSI
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE, MEMBER_DEVICE_X_PREDICT,
 )
-from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_device_io import (
+    MemberHanded, MemberHandoff, member_handoff_finite, member_handoff_free, member_handoff_new, member_handoff_route,
+    member_word_view, member_x_word,
+)
+from core.member_abi import MEMBER_HOME_HANDOFF
 from core.member_abi import MEMBER_NONE  # audit adapter-split-key: a one-output fit's n_classes_per_output_
 from core.host_parallel import host_widen_index_i64
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
@@ -856,6 +860,20 @@ def _space_query(slot: _SlotPtr, call: _CallPtr, x: MemberMatrix, mut held: List
     return MemberMatrix(Int(held.unsafe_ptr()), x.rows, x.cols, MEMBER_F32)
 
 
+def _space_slot(slot: _SlotPtr, call: _CallPtr) raises -> MemberHandoff:
+    """`_space_rows` of a call's X that is a slot's word (lane w833): the rows moved on the device into a fresh slot,
+    the caller's to free."""
+    var moved = member_handoff_new(call[].route, call[].x.rows, slot[].features)
+    try:
+        metric_space_overflow(nb_metric_space_call(call[].route.entry.call, call[].x.data,
+            Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), member_x_word(moved.view()),
+            call[].x.rows, slot[].features, slot[].space.kind))
+    except error:
+        member_handoff_free(moved)
+        raise error^
+    return moved^
+
+
 def _member_space_rows(slot: _SlotPtr, call: _CallPtr) raises:
     """NB_QUERY_SPACE_ROWS (parallel/parallel_devices_kept.mojo `_reference`): `x` moved into `dst`, both float32 rows x
     the fitted width."""
@@ -1541,13 +1559,15 @@ def _request(slot: _SlotPtr, call: _CallPtr) raises -> KnnQueryRequest:
     knn_check_width(call[].x.cols, slot[].features)
     if slot[].k < 1 or slot[].k > slot[].rows:
         raise Error("mojolearn: n_neighbors must be in [1, " + String(slot[].rows) + "], got " + String(slot[].k))
-    if not folded:
+    var handed = call[].x.data < 0  # a slot's rows (lane w833): the entry makes the metric's test behind their copy
+    if not folded and not handed:
         knn_check_metric_input(estimator, slot[].metric, call[].x.data, call[].x.rows * call[].x.cols)
     var request = KnnQueryRequest(_search_points(slot), 0 if folded else call[].x.data, slot[].rows, call[].x.rows,
         slot[].features, slot[].k, slot[].query_tile,
         KnnDistWords(slot[].metric, slot[].metric_arg, slot[].weights))
     if folded:
         request.fold = slot[].query_fold.copy()
+    request.device_status = handed and slot[].metric == KNN_DIST_JS  # (its words carry that test's answer)
     var route = call[].route
     if route.vendor != 0:
         # The index stays on the device: minted at this state's first query
@@ -1574,6 +1594,8 @@ def _fold_outcome(outcome: KnnQueryOutcome, slot: _SlotPtr) raises:
 def _brute_ran(slot: _SlotPtr, outcome: KnnQueryOutcome) raises:
     """A brute-force predict answered: its fold's refusals (`_fold_outcome`), then its reports: `used_query_tile_` (lane
     M-NBR), and execution_, written after the search so that a refused predict says none ran (lane w773)."""
+    if outcome.status != 0:
+        admitted_finite_refuse(outcome.status, _name(slot))  # (asked for a slot's rows under Jensen-Shannon only)
     _fold_outcome(outcome, slot)
     slot[].report_tile = outcome.used
     slot[].search.ran_other(0)
@@ -1593,6 +1615,16 @@ def _query(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var x = call[].x
     _dense(x, MEMBER_F32, "X", estimator)
     knn_check_width(x.cols, slot[].features)
+    if x.data < 0:
+        # a slot's rows (lane w833), moved into a slot of this call
+        var moved = _space_slot(slot, call)
+        call[].x = MemberMatrix(member_x_word(moved.view()), x.rows, x.cols)
+        try:
+            _answer(slot, call, operation)
+        finally:
+            call[].x = x
+            member_handoff_free(moved)
+        return
     var held = List[Float32]()
     call[].x = _space_query(slot, call, x, held)
     try:
@@ -2452,7 +2484,10 @@ def _tree_queries_admit(call: _CallPtr, estimator: String, always: Bool = False)
     NaN or an infinity is refused in the brute-force search's words. One flag test otherwise. `always`: the radius
     search's rule (its count pass tests every query call)."""
     if always or (call[].flags & MEMBER_X_UNTESTED) != 0:
-        if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+        if call[].x.data < 0:  # a slot's rows (lane w833), tested on the device
+            if not member_handoff_finite(call[].route, member_word_view(call[].x.data, call[].x.rows, call[].x.cols)):
+                admitted_finite_refuse(1, estimator)
+        elif not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
             admitted_finite_refuse(1, estimator)
 
 
@@ -2471,7 +2506,7 @@ def _tree_radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, kind: In
     if not self_query:
         _tree_queries_admit(call, estimator, True)
         queries = call[].x.data
-        if slot[].space.on():
+        if slot[].space.on() and queries >= 0:  # (a slot's rows were moved by the caller: `_member_radius_vote`)
             queries = _space_query(slot, call, call[].x, held).data
     var edges = neighbor_tree_radius[DType.int64](slot[].search, estimator, queries, nq, r, want_dist, sort, starts, ids,
                                                   dist)
@@ -2637,7 +2672,7 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     var points = _search_points(slot)
     var held = List[Float32]()
     var queries = points if self_query else call[].x.data
-    if slot[].space.on() and not self_query:
+    if slot[].space.on() and not self_query and queries >= 0:  # (a slot's rows: moved by the caller)
         queries = _space_query(slot, call, call[].x, held).data
     var request = RadiusRequest(points, queries,
         Int(starts.unsafe_ptr()), slot[].rows, nq, slot[].features, slot[].rbc_metric, r, slot[].metric_arg, False)
@@ -2778,7 +2813,18 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var ids = List[Int64]()
     var dist = List[Float32]()
-    var nnz = _radius_csr(slot, call, estimator, slot[].radius, self_query, False, starts, ids, dist)
+    var nnz = 0
+    if x.data < 0 and slot[].space.on():
+        # a slot's rows under metric_params (lane w833), moved once for the search's passes
+        var moved = _space_slot(slot, call)
+        call[].x = MemberMatrix(member_x_word(moved.view()), x.rows, x.cols)
+        try:
+            nnz = _radius_csr(slot, call, estimator, slot[].radius, self_query, False, starts, ids, dist)
+        finally:
+            call[].x = x
+            member_handoff_free(moved)
+    else:
+        nnz = _radius_csr(slot, call, estimator, slot[].radius, self_query, False, starts, ids, dist)
     var counts = List[Int32](length=max(nq, 1), fill=Int32(0))
     var weighted = slot[].weights == 1
     var entry = call[].route.entry.call
@@ -3546,21 +3592,18 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         var fp_words = MEMBER_X_FP_WORDS if _fp_state(kind) else 0
         if kind[].unsupervised:
             return _POINTS | fp_words | (MEMBER_CAN_TRANSFORM if kind[].transformer != 0 else 0)
+        # THE DEVICE HAND-OFF (lane w833; `MemberHanded` in the ABI entry): every search takes the query rows from a slot:
+        # the resident one, the radius passes and the metric's move (neighbors/), the trees (cluster/space_tree_device
+        # .mojo), the fingerprints' MinMax counts (x_neighbors/fp_dev.mojo)
+        var handed = MEMBER_DEVICE_X_PREDICT if member_handoff_route(call[].route) else 0
         if kind[].kind >= NB_KIND_RADIUS_CLASSIFIER:
-            # lane M-NBR: the radius estimators' member form reads whole host views (no fold form)
+            # lane M-NBR: the radius estimators' member form reads whole views (no fold form)
             if kind[].regressor:
                 # lane AUDIT-P3-M-NBR: the member form's predict leaves scikit-learn's "predicting NaN" notice
-                return _REGRESSOR | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words
+                return _REGRESSOR | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words | handed
             # lane doors-meta D4: the classifier's member form leaves scikit-learn's "Outlier label ... is not in
             # training classes" notice (MEMBER_NOTICE_RADIUS_OUTLIER)
-            return _CLASSIFIER | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words
-        # THE DEVICE HAND-OFF (lane w833; `MemberHanded` in the ABI entry): the resident search and the trees take the
-        # query rows from a slot (neighbors/estimator.mojo, cluster/space_tree_device.mojo). Not where X is read on the
-        # host first: fingerprint words, the rows moved by metric_params, Jensen-Shannon's sign test, cosine's zero rows
-        var handed = 0
-        if (fp_words == 0 and kind[].space.form == MSPACE_FORM_NONE and kind[].metric != KNN_DIST_JS
-                and kind[].metric != KNN_DIST_COSINE and member_handoff_route(call[].route)):
-            handed = MEMBER_DEVICE_X_PREDICT
+            return _CLASSIFIER | (MEMBER_CAN_NOTICES if kind[].member_form else 0) | fp_words | handed
         return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds | fp_words | handed
     if operation == MEMBER_OP_NEW:
         # Six words, or the member form's eight and more (word 6 negative, below).
@@ -3740,7 +3783,12 @@ def neighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
     (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        var handed = MemberHanded(_CallPtr(unsafe_from_address=address), operation, "KNeighbors")
+        var given = _CallPtr(unsafe_from_address=address)
+        # fingerprint counts are tested by their own search (its words, as for host rows)
+        var counts = False
+        if given[].x.home == MEMBER_HOME_HANDOFF and given[].state != 0:
+            counts = _fp_state(_SlotPtr(unsafe_from_address=_STORE.lookup(given[].state)))
+        var handed = MemberHanded(given, operation, "KNeighbors", counts)
         var word = 0
         try:
             word = _neighbors_member(operation, address)

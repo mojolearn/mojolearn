@@ -11,6 +11,7 @@ between the two radius operations, because the caller sizes the result with
 it. Device buffers are allocator-aligned, so the popcount word is chosen by
 the row's byte count alone (`fp_word_bytes(row_bytes, 0, 0)`)."""
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.fold_x_device import fold_x_fill
 from x_neighbors.device_ops import xn_ctx, _grid, _tid, BLOCK
 from x_neighbors.fp_items import (
     FP, IP, BP, FP_SCAN_BLOCK, fp_chunks, fp_chunk_rows, fp_word_bytes, fp_row_bytes, fp_check_item,
@@ -21,7 +22,10 @@ from x_neighbors.fp_items import (
 
 def _bytes(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint8]:
     var buf = ctx.enqueue_create_buffer[DType.uint8](count if count > 0 else 1)
-    if count > 0:
+    if addr < 0 and count > 0:
+        # MinMax counts in a hand-off slot (lane w833; core/fold_x_device.mojo): float32 words, copied device to device
+        fold_x_fill(ctx, buf.create_sub_buffer[DType.float32](0, count // 4), addr, count // 4)
+    elif count > 0:
         ctx.enqueue_copy(dst_buf=buf, src_ptr=BP(unsafe_from_address=addr))
     return buf^
 

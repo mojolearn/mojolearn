@@ -885,6 +885,13 @@ def _queries_up(ctx: DeviceContext, q: List[Float32]) raises -> DeviceBuffer[DTy
     return dq^
 
 
+def _queries_at(ctx: DeviceContext, address: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
+    """`_queries_up` of the rows at `address`: host words, or a slot's word (core/fold_x_device.mojo)."""
+    var dq = ctx.enqueue_create_buffer[DType.float32](words)
+    fold_x_fill(ctx, dq, address, words)
+    return dq^
+
+
 @always_inline
 def _tree_flags(t: SpaceTree, scan: Bool) -> Int:
     return (_FLAG_BALL if t.ball else 0) | (_FLAG_SCAN if scan else 0)
@@ -1038,14 +1045,16 @@ def _radius_launch(ctx: DeviceContext, mut dev: TreeWords, t: SpaceTree, mut dq:
 def space_tree_radius_device[IDS: DType](t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32],
                                          mode: Int, want_rows: Bool, want_distance: Bool, by_distance: Bool,
                                          mut counts: List[Int64], mut starts: List[Int32],
-                                         mut ids: List[Scalar[IDS]], mut dist: List[Float32]) raises -> Int:
+                                         mut ids: List[Scalar[IDS]], mut dist: List[Float32],
+                                         queries_address: Int = 0) raises -> Int:
     """`space_tree_radius` on the device: the count pass, the total (two integer folds; the one word read between
     launches), the exclusive scan (the radius search's own: neighbors/impl/ball_cover/scan.mojo), the fill pass into
     each query's own run, sorted by its thread, and the answer's words; on the tree's words where the build left
-    them. `q` holds nq >= 1 rows. Answers TREE_RAN_DEVICE."""
+    them. `q` holds nq >= 1 rows, or (lane w833) they are taken from `queries_address`, not 0: the caller's host rows
+    where they are, or a slot's word. Answers TREE_RAN_DEVICE."""
     var dev = _tree_words(t)
     var ctx = process_ctx[NCA_DEVCTX_SLOT]()
-    var dq = _queries_up(ctx, q)
+    var dq = _queries_at(ctx, queries_address, nq * t.d) if queries_address != 0 else _queries_up(ctx, q)
     var radii = ctx.enqueue_create_buffer[DType.float32](len(r))
     ctx.enqueue_copy(dst_buf=radii, src_ptr=r.unsafe_ptr())
     var dcounts = ctx.enqueue_create_buffer[DType.int32](nq)
