@@ -2771,6 +2771,12 @@ dlpack_release <- function(tensor) .Call(C_ml_dlpack_release, tensor)
 
 .ml_function_array <- function(a, key = NULL) {
   if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
+  # lane w813: an object where a function takes an array (minimize's hess_strategy = BFGS()) is the array of its class
+  if (inherits(a, "mojolearn_object")) {
+    given <- .ml_object_given[[attr(a, "kind", exact = TRUE)]]
+    if (is.null(given)) stop(sprintf("a %s is not an array", attr(a, "kind", exact = TRUE)), call. = FALSE)
+    a <- attr(a, "held", exact = TRUE)[[given]]
+  }
   if (inherits(a, "mojolearn_codes")) return(list(a[[1L]], as.integer(length(a[[1L]])), FALSE, "codes"))
   # lane w687 (L4; ABI 17): a DLPack tensor (`dlpack_tensor()`'s owner, or a run's device output) goes AS ITSELF, the
   # glue's form "dlpack" ("dlpack_out": a run's own output, MOJOLEARN_ARRAY_INOUT): its address with

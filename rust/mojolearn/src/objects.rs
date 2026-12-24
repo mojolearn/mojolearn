@@ -153,6 +153,11 @@ impl HeldFit<'_> {
         })
     }
 
+    /// The array of the object's fit that stands for the object as a function's argument (its fit always answers it).
+    pub(crate) fn given(&self, name: &'static CStr) -> ArrayRef<'_> {
+        self.lent(name).expect("the object's fit answered the array it is given as")
+    }
+
     /// The array held under `name` that the object's fit made (a spline's coefficients `"c"`).
     pub fn array(&self, name: &str) -> Option<&NdArray> {
         self.arrays.iter().find(|(k, _)| k.to_bytes() == name.as_bytes()).and_then(|(_, a)| match a {

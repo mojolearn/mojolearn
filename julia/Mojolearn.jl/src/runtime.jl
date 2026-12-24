@@ -4551,6 +4551,13 @@ end
 
 (o::FittedObject)(args...; keywords...) = _object_call(o, "__call__", args, keywords)
 
+# lane w813: an object where a function takes an array (minimize's hess_strategy = BFGS()) is its array of `_OBJECT_GIVEN`
+function _function_array(o::FittedObject, key::AbstractString)
+    name = get(_OBJECT_GIVEN, getfield(o, :kind), nothing)
+    name === nothing && throw(ArgumentError("$key must be an array; got a $(getfield(o, :kind))"))
+    return _function_array(getfield(o, :held)[name], key)
+end
+
 # lane w813: the reference's operators of an object that has them (StateSpace's), each its method (`_OBJECT_OPERATORS`)
 function _object_operate(o::FittedObject, operator::Symbol, form::Symbol, args, keywords)
     name = get(_OBJECT_OPERATORS, (getfield(o, :kind), operator, form), nothing)

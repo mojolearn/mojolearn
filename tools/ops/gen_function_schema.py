@@ -108,7 +108,7 @@ FILE_KEYS = {"module", "functions", "source", "note",
 FROZEN_KEYS = {"holds", "doc", "note"}
 #: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
 OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods", "statics", "tuples",
-               "varargs", "operators", "operand"}
+               "varargs", "operators", "operand", "given"}
 OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs", "needs", "drops", "in_place",
                       "returns"}
 #: lane w813: an object's "operators" by their symbols: the methods they are ("reflected": of a value on the left)
@@ -836,6 +836,9 @@ def attach_objects(gen, functions, module, rows, where):
                  array there, `reflected` with one on the left, `alone` the unary form. A language with operators renders
                  them (Python, C++, Rust, Mojo, Lean, Julia, R); Go and MATLAB have the methods. `operand`: {held name: the
                  method's argument}, what an `object` method is given of the other object
+      given      lane w813: the held array that stands for the object where a function's array argument is given the object
+                 itself (minimize(hess_strategy=BFGS(...))): every language converts it (C++ and Rust and Lean implicitly, Go
+                 as an Array, R, Julia and MATLAB where arrays are read, Mojo by `given()`, Python by "python_given")
       (a method's `returns`: of an `in_place` one in Python, "self" or the held name the reference answers: ode.integrate's
       y; the languages of values answer the changed object)
 
@@ -904,11 +907,14 @@ def attach_objects(gen, functions, module, rows, where):
             record.update(arrays=kind["arrays"], values=kind["values"], methods=kind["methods"],
                           statics=object_statics(gen, by_name, row, kind, at), tuples=dict(row.get("tuples") or {}))
             record["operators"], record["operand"] = object_operators(gen, row, kind, at)
+            record["given"] = row.get("given")
+            if row.get("given") is not None and (row["given"] not in keeps or row["given"] in kind["values"]):
+                gen.problem(at, "given names an array its fit makes: %s" % row["given"])
             wrong = [t for t, items in record["tuples"].items() if set(items) - set(kind["arrays"] + kind["values"])]
             if wrong:
                 gen.problem(at, "tuples: %s are not all held" % wrong)
-        elif row.get("statics") or row.get("tuples") or row.get("operators"):
-            gen.problem(at, "statics, tuples and operators belong to an object with methods of its own")
+        elif row.get("statics") or row.get("tuples") or row.get("operators") or row.get("given"):
+            gen.problem(at, "statics, tuples, operators and given belong to an object with methods of its own")
         made.append((kind["call"], record))
     for name, m in [(name, m) for name, k in kinds.items() for m in k["methods"]]:
         object_answer(gen, by_name, kinds, name, m, where)
@@ -1223,13 +1229,10 @@ def check_function(gen, f):
         # lane w813: SciPy's value objects as the C params (FUNCTION_KEYS' note)
         names = {x.get("name") for x in list(f["arrays"]) + list(f["params"]) if isinstance(x, dict)}
         for argument, how in (f["python_given"].items() if isinstance(f["python_given"], dict) else [("", None)]):
-            targets = [how.get("state")] if isinstance(how, dict) and set(how) == {"state"} else [
-                n for held in how["objects"].values() for to in held.values()
-                for n in (to if isinstance(to, list) else [to])] if (
-                isinstance(how, dict) and set(how) == {"objects"} and isinstance(how["objects"], dict)) else [None]
-            if argument not in names or not targets or not set(targets) <= names:
-                gen.problem(where, "python_given is {<argument>: {\"state\": <param>} or {\"objects\": {<class>: {<held "
-                                   "name>: <param> or [<param>, <array>]}}}}, of this function's names")
+            if argument not in names or not isinstance(how, dict) or len(how) != 1 or not set(how) <= {
+                    "state", "array"} or not set(how.values()) <= names:
+                gen.problem(where, "python_given is {<argument>: {\"state\": <param>} or {\"array\": <array>}}, of this "
+                                   "function's names")
     if "python_pair" in f:
         # lack-b2 W7 (lane wire-gen2): {python name: [lower, upper]}, two arrays of the function each
         arrays = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]

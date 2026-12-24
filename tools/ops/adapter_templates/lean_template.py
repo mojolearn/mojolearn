@@ -1947,6 +1947,10 @@ def objects_text(functions, parts):
                     if r["when"] else value(r["value"])))
             out += ["  let answer ← %s" % call(f, given),
                     "  return { %s with %s }" % (me, ", ".join(kept(f["path"], m["keeps"]) + sets)), ""]
+        if o["kind"].get("given"):  # lane w813: where a function takes an array, the object is this one of its own
+            field = ident(camel(o["kind"]["given"]))
+            out += ["instance : Coe %s NDArray := ⟨fun s => s.%s⟩" % (cls, field),
+                    "instance : Coe %s (Option NDArray) := ⟨fun s => some s.%s⟩" % (cls, field), ""]
         # lane w813: the reference's operators (StateSpace's), each its method: `let h ← a * b` (a change of sign is the
         # method alone: Lean's `-` answers no IO)
         forms_of = {"*": ("HMul", "hMul"), "+": ("HAdd", "hAdd"), "-": ("HSub", "hSub"), "/": ("HDiv", "hDiv")}

@@ -1521,7 +1521,10 @@ def objects_text(functions):
         ", ".join("%s = %s" % (r_key(a), json.dumps(b)) for a, b in o["kind"]["operand"].items()),
         ", ".join("%s = list(%s)" % (json.dumps(symbol), ", ".join("%s = %s" % (k, json.dumps(v)) for k, v in sorted(
             forms.items()))) for symbol, forms in sorted(o["kind"]["operators"].items())))
-        for o in rows if o["makes"] == o["name"] and o["kind"].get("operators")), ")", ""]
+        for o in rows if o["makes"] == o["name"] and o["kind"].get("operators")), ")",
+        ".ml_object_given <- list(%s)" % ", ".join("%s = %s" % (
+            json.dumps("%s.%s" % (o["module"], o["name"])), json.dumps(o["kind"]["given"]))
+            for o in rows if o["makes"] == o["name"] and o["kind"].get("given")), ""]
     for o in rows:
         out += ["# %s" % object_doc(o), "%s$%s <- function(%s) .ml_object_new(%s, %s, ...)" % (
             module_env(o["module"]), r_function_name(o["name"], o["module"]), object_formals(o),

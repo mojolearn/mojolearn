@@ -1439,6 +1439,7 @@ def object_data_file(rows):
                       m_str("%s.%s" % (o["module"], o["makes"])), cells([s["name"] for s in o["signature"]]),
                       m_str(o["fit"]["path"] if o["fit"] else ""), cells(o["fit_takes"]), cells([k for k, _ in o["keeps"]]),
                       cells([k for k, value in o["keeps"] if value]), cells(o["holds"]), rules(o["defaults"])),
+                  "        row.given = %s;" % m_str(o["kind"].get("given") or ""),
                   "        row.methods = {%s};" % (", ...\n                       ".join(methods))]
     return "\n".join(lines + ["    otherwise", "        error('mojolearn:RuntimeError', 'no object %s', name);", "end",
                               "end"]) + "\n"

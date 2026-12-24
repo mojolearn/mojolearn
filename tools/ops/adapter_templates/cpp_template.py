@@ -3122,6 +3122,9 @@ def object_lines(o, top, scopes, late=None):
                     "        %s made;" % cls, "        made.HeldFit::answered(row, given, std::move(answer));",
                     "        return made;", "    }"]
         out += object_operator_lines(o, cls)
+        if o["kind"].get("given"):
+            out += ["    /// (Where a function takes an array, the object is its `%s`.)" % o["kind"]["given"],
+                    "    operator Input() const { return lent(%s); }" % cstr(o["kind"]["given"])]
         if late is not None and (o["module"], o["name"]) in late["answered"]:
             out += ["    /// (Another class's methods that answer one: what that object holds, then the method's answer.)",
                     "    static %s after(const detail::HeldFit &from, const detail::ObjectMethod &method," % cls,

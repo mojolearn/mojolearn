@@ -2995,6 +2995,12 @@ def objects_go(names, functions):
         out += ["// %s is an object of %s.%s: %s Array(name) is an array it holds (%s)." % (
                     typ, o["module"], o["name"], sentence(o["doc"]), ", ".join(o["kind"]["arrays"])),
                 "type %s struct{ heldFit }" % typ, ""]
+        if o["kind"].get("given"):  # lane w813: an Array itself, where a function takes one
+            held = "o.heldFit.Array(%s)" % go_str(o["kind"]["given"])
+            out += ["// DType makes the object an Array: where a function takes one, it is its %s." % o["kind"]["given"],
+                    "func (o %s) DType() DType { return %s.DType() }" % (typ, held), "",
+                    "// Shape is that array's.", "func (o %s) Shape() []int { return %s.Shape() }" % (typ, held), "",
+                    "func (o %s) view() (arrayView, error) { return %s.view() }" % (typ, held), ""]
         for m in o["kind"]["methods"]:
             f = m["function"]
             method = "Call" if m["name"] == "__call__" else go_name(pascal(m["name"]), "function")

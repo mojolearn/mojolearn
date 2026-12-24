@@ -27,7 +27,7 @@ from optimize.qap_body import (
 )
 from optimize.open_root_body import open_unit
 from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
-from optimize.roots_body import ROOT_KRYLOV, root_unit
+from optimize.roots_body import HELD_KEPT, HELD_SOLVED, ROOT_KRYLOV, root_unit
 from optimize.rules_body import rules_unit
 from optimize.simplicial_body import complex_pool_unit, simplicial_pool_unit, simplicial_value_unit
 from optimize.tools_body import (
@@ -119,6 +119,9 @@ comptime SU_KRYLOV_HELD = 88
 comptime SU_KRYLOV_HELD_LAST = 93
 #: a time of an OdeSolution (lane w813)
 comptime SU_DENSE = 94
+#: root's krylov under the inverse of another KrylovJacobian, SU_KRYLOV_SOLVED + RK_* (no minres, likewise)
+comptime SU_KRYLOV_SOLVED = 95
+comptime SU_KRYLOV_SOLVED_LAST = 100
 
 
 @always_inline
@@ -259,7 +262,9 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
     elif OP == SU_TRUST_QUASI:
         trust_rules_unit[True](t, a, q, s, ws)
     elif OP >= SU_KRYLOV_HELD and OP <= SU_KRYLOV_HELD_LAST:
-        root_unit[ROOT_KRYLOV, OP - SU_KRYLOV_HELD, True](t, a, q, s, ws)
+        root_unit[ROOT_KRYLOV, OP - SU_KRYLOV_HELD, HELD_KEPT](t, a, q, s, ws)
+    elif OP >= SU_KRYLOV_SOLVED and OP <= SU_KRYLOV_SOLVED_LAST:
+        root_unit[ROOT_KRYLOV, OP - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s, ws)
     elif OP == SU_DENSE:
         dense_unit(t, a, q, s, ws)
     else:

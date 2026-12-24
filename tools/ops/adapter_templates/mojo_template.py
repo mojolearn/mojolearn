@@ -3049,6 +3049,10 @@ def objects_text(plans):
                 out += ["        if self.held.says(%s, %s):" % (json.dumps(r["when"][0]), json.dumps(r["when"][1])),
                         "            " + put] if r["when"] else ["        " + put]
             out.append("        return %s(wrapped=made^)" % answer)
+        if o["kind"].get("given"):
+            out += ["", "    def given(self) raises -> FunctionArray:",
+                    '        """The array that is this object where a function takes one: its `%s`."""' % o["kind"]["given"],
+                    "        return self.held.array(%s)" % json.dumps(o["kind"]["given"])]
         out += object_operators_mojo(o, name, lists, kept)
     return "\n".join(out) + "\n"
 

@@ -53,7 +53,7 @@ THE REQUEST (descriptor; all words borrowed for the call):
     dict's numbers, 9 its keys, 10 minimize's hess_inv0 (n x n), 11 the column's optimize table (the route row's
     companion), 12 minimize's direc (n x n), 13 its scale (n), 14 its offset (n): their orders in ints 73 to 76;
     15 its initial_simplex ((n + 1) x n; its rows and columns in ints 80 and 81), 16 trust-constr's hess_init_matrix (n x n;
-    its order in int 73)
+    its order in int 73), 17 its hess_strategy (float64; its count in int 74)
   ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks, 8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter (solve_qp)
     or the UserObjective state handle (minimize: 0 none), 73 scaling, 74 adaptive_rho, 75 adaptive_rho_interval,
     76 check_termination, 77 polish, 78 verbose, 79 method, 80 integrality, 81 integrality given, 82 the options'
@@ -83,7 +83,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.member_convert import member_convert
 from core.result_store import ResultArray
 from core.fn_f5_shared import (
-    f5_companion, f5_ints, f5_floats, f5_rank_shape, F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field,
+    f5_companion, f5_ints, f5_floats, f5_lent, f5_rank_shape, F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field,
     f5_addr, f5_mint,
 )
 from optimize.fn_shared import (
@@ -114,6 +114,9 @@ from optimize.words import (
     MIN_BFGS, MIN_COBYLA, MIN_DOGLEG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR,
 )
 from optimize.trust_constr_body import QF_DAMP, QF_FORM, QF_LEAST, QF_LEN, QF_SCALE, QF_SR1
+from optimize.quasi_strategy import (
+    QY_CURVED, QY_DAMP, QY_DENOMINATOR, QY_FORM, QY_HEAD, QY_KIND, QY_LEAST, QY_ORDER, QY_SCALE,
+)
 from optimize.trust_rules_run import TrustRules
 from optimize.value_objects import rule_programs
 from checks.numerics import _nd_nan
@@ -137,7 +140,7 @@ from usermodel.words import UH_D
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
 comptime OPTIMIZE_FN_OPERATION_COUNT = 32
-comptime OPTIMIZE_FN_ADDRESSES = 17
+comptime OPTIMIZE_FN_ADDRESSES = 18
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 16
 comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -;15 odeint -;16 brenth -;17 ridder -;18 toms748 -;19 ode_solver_start -;20 ode_step -;21 ode_dense_output -;22 ode_dense_evaluate -;24 ode_solution_ends -;25 ode_integrator -;26 ode_initial_value -;27 ode_parameters -;28 ode_integrate -;29 ode_successful -;30 ode_return_code -;31 ode_new -"
@@ -198,6 +201,7 @@ comptime _F_HESS_CURVATURE = 8
 comptime _F_HESS_DENOMINATOR = 10
 comptime _F_HESS_INIT = 11
 comptime _A_HESS_MATRIX = 16
+comptime _A_STRATEGY = 17  # a BFGS or SR1 object's `strategy`, its count in direc's int (_I_DIREC: no method takes both)
 
 
 @always_inline
@@ -1585,7 +1589,8 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
                     + String(um_plan_header(plan, UH_D)) + " (the words of its inputs)")
     var given = _options(a, q)
     var notices = List[String]()
-    if f[_F_HESS] == 1.0 or f[_F_HESS] == 2.0:
+    var kept = _kept_hessian(a, q, f)
+    if kept == 1 or kept == 2:
         notices.append("Method SLSQP does not use Hessian information (hess).")
     var opts = _min_options(given, True, True, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
     var p = RuledProblem(n)
@@ -1643,6 +1648,40 @@ def _other_name(method: Int) -> String:
     return "COBYLA" if method == MIN_COBYLA else "COBYQA"
 
 
+def _kept_hessian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr) -> Int:
+    """What minimize's hess asks for: 1 BFGS, 2 SR1, by the word or by the object (hess_strategy); else the word's code."""
+    if a[_A_STRATEGY] != 0 and q[_I_DIREC] > 0:
+        return Int(f5_floats(a[_A_STRATEGY])[QY_KIND])
+    return Int(f[_F_HESS])
+
+
+def _strategy(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> List[Float64]:
+    """The settings of the kept Hessian as an object states them (optimize/quasi_strategy.mojo): hess_strategy itself, or the
+    hess_ arguments."""
+    if a[_A_STRATEGY] != 0:
+        if f[_F_HESS] != 0.0:
+            raise Error("TypeError: " + where + ": give hess or hess_strategy, one of them")
+        var given = f5_lent[DType.float64](a[_A_STRATEGY], q[_I_DIREC])
+        if len(given) < QY_HEAD or len(given) != QY_HEAD + Int(given[QY_ORDER]) * Int(given[QY_ORDER]):
+            raise Error("ValueError: " + where + ": hess_strategy must be the strategy of a mojolearn.optimize.BFGS or SR1")
+        return given^
+    var s = List[Float64](length=QY_HEAD, fill=0.0)
+    s[QY_KIND] = f[_F_HESS]
+    s[QY_DAMP] = f[_F_HESS_DAMP] if f[_F_HESS] == 1.0 else 0.0
+    s[QY_CURVED] = f[_F_HESS_CURVATURE]
+    s[QY_LEAST] = f[_F_HESS_CURVATURE + 1]
+    s[QY_DENOMINATOR] = f[_F_HESS_DENOMINATOR]
+    s[QY_FORM] = f[_F_HESS_INIT]
+    s[QY_SCALE] = f[_F_HESS_INIT + 1]
+    if a[_A_HESS_MATRIX] != 0:
+        s[QY_FORM] = 2.0
+        s[QY_ORDER] = Float64(q[_I_HESS_INV0])
+        var matrix = f5_lent[DType.float32](a[_A_HESS_MATRIX], q[_I_HESS_INV0] * q[_I_HESS_INV0])
+        for k in range(len(matrix)):  # admission: the matrix
+            s.append(Float64(matrix[k]))
+    return s^
+
+
 def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: Int, where: String) raises -> TrustRules:
     """What trust-constr takes beside minimize's linear rows (lane w813): constraints that are programs, and the settings of
     a Hessian kept by BFGS or SR1 (scipy's HessianUpdateStrategy classes: their defaults and refusals)."""
@@ -1651,28 +1690,29 @@ def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: In
     swap(rules.eq, programs.eq)
     swap(rules.iq, programs.iq)
     rules.plan_words = plan_words
-    var kept = Int(f[_F_HESS])
+    var kept = _kept_hessian(a, q, f)
     if kept != 1 and kept != 2:
         return rules^
-    var damp = kept == 1 and f[_F_HESS_DAMP] != 0.0
-    var least = f[_F_HESS_DENOMINATOR]
+    var s = _strategy(a, q, f, where)
+    var damp = s[QY_DAMP] != 0.0
+    var least = s[QY_DENOMINATOR]
     if kept == 1:
-        least = f[_F_HESS_CURVATURE + 1] if f[_F_HESS_CURVATURE] != 0.0 else (0.2 if damp else 1e-8)
+        least = s[QY_LEAST] if s[QY_CURVED] != 0.0 else (0.2 if damp else 1e-8)
     if not (least == least) or least < 0.0:
         raise Error("ValueError: " + where + ": hess_min_curvature and hess_min_denominator must be nonnegative")
-    var form = 2 if a[_A_HESS_MATRIX] != 0 else Int(f[_F_HESS_INIT])
+    var form = Int(s[QY_FORM])
     rules.quasi = List[Float32](length=QF_LEN, fill=Float32(0))
     rules.quasi[QF_SR1] = Float32(1 if kept == 2 else 0)
     rules.quasi[QF_FORM] = Float32(form)
-    rules.quasi[QF_SCALE] = Float32(f[_F_HESS_INIT + 1])
+    rules.quasi[QF_SCALE] = Float32(s[QY_SCALE])
     rules.quasi[QF_DAMP] = Float32(1 if damp else 0)
     rules.quasi[QF_LEAST] = Float32(least)
     if form == 2:
-        if q[_I_HESS_INV0] != n:
+        if Int(s[QY_ORDER]) != n:
             raise Error("ValueError: If init_scale is an array, it must have the dimensions of the hess/inv_hess: ("
                         + String(n) + ", " + String(n) + ").")
-        rules.quasi.extend(Span(unsafe_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[_A_HESS_MATRIX]),
-                                length=n * n))
+        for k in range(n * n):  # admission: the matrix
+            rules.quasi.append(Float32(s[QY_HEAD + k]))
         for i in range(n):  # admission: the matrix's rows
             for j in range(i):  # admission: one row
                 if rules.quasi[QF_LEN + i * n + j] != rules.quasi[QF_LEN + j * n + i]:
@@ -1741,7 +1781,9 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     # lane w730a: SciPy's options that are arrays, minimize's own arguments
     if a[_A_HESS_INV0] != 0 and method != MIN_BFGS:
         raise Error("ValueError: " + where + ": hess_inv0 is an option of method='BFGS'")
-    var kept = Int(f[_F_HESS])  # lane w813: hess='BFGS' (1) or 'SR1' (2)
+    var kept = _kept_hessian(a, q, f)  # lane w813: hess='BFGS' (1) or 'SR1' (2), or the object
+    if a[_A_STRATEGY] != 0 and a[_A_DIREC] != 0:
+        raise Error("ValueError: " + where + ": direc is an option of method='Powell', which takes no hess_strategy")
     if (kept == 1 or kept == 2) and (method == MIN_NEWTON_CG or (method >= MIN_DOGLEG and method < MIN_TRUST_CONSTR)):
         raise Error("NotImplementedError: " + where + ": hess='BFGS' and 'SR1' are method='trust-constr''s: the other "
                     + "methods that need the Hessian take the objective's own, exact one")

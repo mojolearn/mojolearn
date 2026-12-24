@@ -1949,6 +1949,9 @@ def object_tables(rows):
     out += ["    %s => [%s]," % (key(o, o["name"]), ", ".join(
         "%s => Symbol(%s)" % (jl_string(a), jl_string(b)) for a, b in o["kind"]["operand"].items()))
             for o in rows if o["makes"] == o["name"] and o["kind"].get("operand")]
+    out += [")", "# the held array that is the object where a function takes one", "const _OBJECT_GIVEN = Dict{String,String}("]
+    out += ["    %s => %s," % (key(o, o["name"]), jl_string(o["kind"]["given"]))
+            for o in rows if o["makes"] == o["name"] and o["kind"].get("given")]
     return out + [")", ""]
 
 

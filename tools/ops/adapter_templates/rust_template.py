@@ -3063,6 +3063,10 @@ def objects_rs(rows, ind, names, where):
                             (".lend_all(%s, %s.points())" if target in several else ".lend(%s, %s.into())") % (
                                 c_lit(target), arg) for arg, target in own)), "%s    }" % pad]
         out += ["%s}" % pad, ""] + methods
+        if made and o["kind"].get("given"):  # lane w813: where a function takes an array, the object is this one of its own
+            out += ["%simpl<'a> From<&'a %s<'_>> for ArrayRef<'a> {" % (pad, typ),
+                    "%s    fn from(object: &'a %s<'_>) -> Self {" % (pad, typ),
+                    "%s        object.0.given(%s)" % (pad, c_lit(o["kind"]["given"])), "%s    }" % pad, "%s}" % pad, ""]
         # lane w813: the reference's operators (StateSpace's), over references, each its method run: `(&a * &b)?`
         traits = {"*": ("Mul", "mul"), "+": ("Add", "add"), "-": ("Sub", "sub"), "/": ("Div", "div")}
         for symbol, forms in sorted((o["kind"].get("operators") or {}).items()) if made else ():

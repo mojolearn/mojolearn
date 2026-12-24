@@ -8597,6 +8597,7 @@ class _FittedObject:
     constructor's arguments its methods take, held as attributes of their names, as SciPy's objects hold them. Each
     generated method is one call of a function form with them; nothing is computed or judged here."""
     _parts = None
+    _given = None  # the attribute that stands for the object where a function takes one (lane w813)
 
     def _hold(self, keeps, numbers, names, answer, held):
         """`answer` is what the fit's def returned, its outputs called `names` in order: those in `keeps` become
@@ -9922,23 +9923,13 @@ def _state_given(value, other):
     return value, other
 
 
-def _object_given(value, objects, params):
-    """(the argument, then each C param of `params`, (name, value) pairs) of an argument given as an object of the module's
-    (lane w813: optimize.minimize's hess=BFGS(...)): its class's name, and what it holds under `objects`' names; an array goes
-    to the second of two names. Any other value leaves them as they were given. Selection, never computing."""
-    held = None
-    if isinstance(value, _FittedObject):
-        held = objects.get(type(value).__name__.rsplit("_", 1)[-1])
-    if held is None:
-        return (value,) + tuple(v for _, v in params)
-    given = dict(params)
-    for name, to in held.items():  # small-loop(what the object holds: three names)
-        v = getattr(value, name)
-        if type(to) is list:
-            to = to[1] if hasattr(type(v), "__len__") and not isinstance(v, str) else to[0]
-        if v is not None:
-            given[to] = v
-    return (type(value).__name__.rsplit("_", 1)[-1],) + tuple(given[n] for n, _ in params)
+def _object_given(value, array):
+    """(the argument, the C array that takes an object) of an argument given as an object of the module's (lane w813:
+    optimize.minimize's hess=BFGS(...)): the array its class is given as (`_given`). Any other value leaves both as they
+    were. Selection, never computing."""
+    if isinstance(value, _FittedObject) and value._given is not None:
+        return None, getattr(value, value._given)
+    return value, array
 
 
 def _tuple_of(value):

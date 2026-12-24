@@ -328,7 +328,10 @@ def preconditioner_object(var given: JacobianObject, where: String) raises -> Ja
     if not given.holds():
         raise Error("TypeError: " + where + ": InverseJacobian holds no Jacobian")
     var held = given.nested(where, "InverseJacobian's jacobian")
-    if held.code == VO_ANDERSON or held.code >= VO_KRYLOV:
-        raise Error("NotImplementedError: " + where + ": the inverse of a " + jacobian_name(held.code) + " as inner_M is not "
-                    + "available: use BroydenFirst, BroydenSecond, DiagBroyden, LinearMixing or ExcitingMixing")
+    if held.code == VO_INVERSE:
+        raise Error("TypeError: " + where + ": InverseJacobian of an InverseJacobian stands for the Jacobian: inner_M "
+                    + "approximates its inverse")
+    if held.code == VO_KRYLOV and held.holds():
+        raise Error("NotImplementedError: " + where + ": the KrylovJacobian inside inner_M has an inner_M of its own: one "
+                    + "level is available")
     return held^

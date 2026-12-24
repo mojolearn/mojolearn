@@ -86,6 +86,9 @@ end
 function o = made(kind, held)
 data = mojolearn.internal.ml_object_data(kind);
 o = held;
+if ~isempty(data.given)  % (the held array that is the object where a function takes one: Model.given_object)
+    o.ml_given = held.(data.given);
+end
 for k = 1:numel(data.methods)
     m = data.methods{k};
     o.(m.name) = @(varargin) called(kind, held, m, varargin);

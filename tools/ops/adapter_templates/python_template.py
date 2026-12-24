@@ -3463,11 +3463,7 @@ def function_lines(f, def_name=None):
         if "state" in how:
             pre.append("    %s, %s = _state_given(%s, %s)" % ((argument, how["state"]) * 2))
             continue
-        targets = list(dict.fromkeys(n for held in how["objects"].values() for to in held.values()
-                                     for n in (to if isinstance(to, list) else [to])))
-        pre.append("    %s, %s = _object_given(%s, %s, (%s,))" % (
-            argument, ", ".join(targets), argument, py_value(how["objects"]),
-            ", ".join("(%r, %s)" % (n, n) for n in targets)))
+        pre.append("    %s, %s = _object_given(%s, %s)" % ((argument, how["array"]) * 2))
     tf = f.get("tree_filled")
     if tf:
         source, structure, items = tf
@@ -3842,6 +3838,8 @@ def object_lines(functions, def_names):
                 out += ["", "    def __neg__(self):", "        return self.%s()" % forms["alone"]]
         if o["kind"].get("operators"):
             out += ["", "    __array_ufunc__ = None  # (an array on the left leaves the operator to this object, as SciPy's)"]
+        if o["kind"].get("given"):
+            out += ["", "    _given = %r" % o["kind"]["given"]]
         for name, held_names in o["kind"]["tuples"].items():
             out += ["", "    @property", "    def %s(self):" % name, '        """(%s)."""' % ", ".join(held_names),
                     "        return (%s)" % ", ".join("self.%s" % n for n in held_names)]

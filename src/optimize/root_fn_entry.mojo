@@ -30,8 +30,9 @@ from optimize.roots_body import (
     RP_ALPHAMAX, RP_FACTOR, RP_FATOL, RP_FRTOL, RP_HELD_ALPHA, RP_HELD_ALPHAMAX, RP_LEN, RP_SIGMA0, RP_SIGMA_EPS, RP_W0,
     RP_XATOL, RP_XRTOL, RP_XTOL, RQ_DIAG, RQ_HELD, RQ_HELD_RANK, RQ_ITER, RQ_LEN, RQ_LIMIT, RQ_MEMORY, RQ_N, RQ_OUTER,
     RQ_PLAN, RQ_RANK, RQ_REDUCE, RQ_RETAIN, RQ_SEARCH, RQ_SLOTS, RQ_X0, RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
+    RP_HELD_W0, RQ_HELD_INNER, RQ_HELD_MEMORY, RQ_HELD_OUTER, held_scratch,
 )
-from optimize.search_cells import SU_KRYLOV, SU_KRYLOV_HELD, SU_ROOT
+from optimize.search_cells import SU_KRYLOV, SU_KRYLOV_HELD, SU_KRYLOV_SOLVED, SU_ROOT
 from optimize.search_request import (
     S_FULL, S_FUN, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put,
     plan_slots, plan_values,
@@ -75,12 +76,18 @@ struct _Solve(Movable):
     var retain: Int
     var held: Int       # krylov's preconditioner (value_objects.mojo VO_*; 0: none) and its max_rank
     var held_rank: Int
+    var held_memory: Int  # its M, or inner_maxiter, outer_k and method
+    var held_outer: Int
+    var held_inner: Int
     var row: Int
     var words: List[Float32]
 
     def __init__(out self, n: Int, count: Int, batched: Bool):
         self.held = 0
         self.held_rank = 0
+        self.held_memory = 0
+        self.held_outer = 0
+        self.held_inner = 0
         self.n = n
         self.count = count
         self.batched = batched
@@ -119,13 +126,19 @@ struct _Solve(Movable):
         q[RQ_RETAIN] = Int32(self.retain)
         q[RQ_HELD] = Int32(self.held)
         q[RQ_HELD_RANK] = Int32(self.held_rank)
+        q[RQ_HELD_MEMORY] = Int32(self.held_memory)
+        q[RQ_HELD_OUTER] = Int32(self.held_outer)
+        q[RQ_HELD_INNER] = Int32(self.held_inner)
         self.row = root_row(METHOD, self.n)
         var total = self.count * self.row
+        var aid = held_scratch(self.held, self.n, self.held_rank, self.held_memory, self.held_outer) if self.held != 0 else 0
         var r = SearchRun[DEVICE](
-            a^, q^, total, root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank, self.held != 0,
-                                        self.held_rank), self.count, self.limit * (len(plan) + self.n * self.n))
+            a^, q^, total, root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank, aid), self.count,
+            self.limit * (len(plan) + self.n * self.n))
         comptime if METHOD == ROOT_KRYLOV and INNER != RK_MINRES:
-            if self.held != 0:
+            if self.held == VO_KRYLOV:
+                r.run[SU_KRYLOV_SOLVED + INNER](self.count)
+            elif self.held != 0:
                 r.run[SU_KRYLOV_HELD + INNER](self.count)
             else:
                 r.run[SU_KRYLOV + INNER](self.count)
@@ -292,8 +305,23 @@ def _hold(mut s: _Solve, var given: JacobianObject, inner: Int, where: String) r
     if inner == RK_MINRES:  # (scipy's minres, of M = -alpha I at the start)
         raise Error("ValueError: indefinite preconditioner")
     s.held = o.code
+    if o.code == VO_KRYLOV:
+        s.held_inner = o.inner_method()
+        s.held_memory = o.inner_maxiter()
+        if s.held_memory < 1 or s.held_memory > SEARCH_MOST:
+            raise Error("ValueError: " + where + ": inner_maxiter must be in [1, 16777216], got " + String(s.held_memory))
+        if s.held_inner == RK_LGMRES:
+            if o.outer() < 0:
+                raise Error("ValueError: " + where + ": outer_k must be at least 0, got " + String(o.outer()))
+            s.held_outer = min(o.outer(), s.n)
+        return
     s.p[RP_HELD_ALPHA] = Float32(o.alpha(where))
-    if o.code == VO_EXCITING_MIXING:
+    if o.code == VO_ANDERSON:
+        s.held_memory = o.memory()
+        s.p[RP_HELD_W0] = Float32(o.w0())
+        if s.held_memory < 0 or s.held_memory > SEARCH_MOST:
+            raise Error("ValueError: " + where + ": M must be in [0, 16777216], got " + String(s.held_memory))
+    elif o.code == VO_EXCITING_MIXING:
         s.p[RP_HELD_ALPHAMAX] = Float32(o.alphamax())
     elif o.code == VO_BROYDEN_FIRST or o.code == VO_BROYDEN_SECOND:
         s.held_rank = o.max_rank(where)

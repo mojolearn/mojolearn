@@ -62,7 +62,7 @@ comptime _A_WORDS = 6
 comptime _A_COUNTS = 7
 comptime _A_ORIGIN = 8
 comptime _I_COMPLEX = 85
-comptime _ADDRESSES = 17
+comptime _ADDRESSES = 18
 comptime _INTS = 86
 comptime _FLOATS = 16
 
