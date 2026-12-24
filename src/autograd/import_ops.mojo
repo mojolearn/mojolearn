@@ -207,7 +207,7 @@ def binary_has_gradient(kind: Int) -> Bool:
 
 
 # ---------------------------------------------------------------- scalar helpers
-# (audit w550-a1b: round-half-even, abs, the signed power and the 0 / 1 word are autograd/nn_extra_bodies.mojo's
+# (audit w550-a1b: round-half-even, abs, the signed power and the 0 / 1 word are core/elementwise_cells.mojo's
 # identical_round_even, identical_abs, identical_signed_pow and unit_word, moved there unchanged)
 
 

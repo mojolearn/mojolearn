@@ -127,7 +127,7 @@
     {"module": "tokenizer/tokenizer_member.mojo", "reason": "reading a TokenBatches state per step (the cross-vendor trainer's train_step_from) compiles none of the tokenizer member or its GPU entries (meta: 11 files, 4,848 lines by hubs.tsv at 684438c419)"}
    ]},
   {"service": "distance-cells",
-   "doc": "the one pairwise distance body and the two floor leaves under it (lane w814, 2026-12-24: the pinned scalar operations moved out of pkpd/bodies.mojo, the haversine distance out of astro/geodesy.mojo). 26 of the 30 libraries compile it",
+   "doc": "the one pairwise distance body and the two floor leaves under it (lane w814, 2026-12-24: the pinned scalar operations moved out of pkpd/bodies.mojo, the haversine distance out of astro/geodesy.mojo). 19 of the 30 libraries compile it (26 before the metric_params hook was given to unit cluster)",
    "modules": ["neighbors/impl/distance/detail/distance_cells.mojo", "core/haversine_cell.mojo", "core/pinned_scalar.mojo"],
    "never": [
     {"module": "pkpd/codes.mojo", "reason": "a dosing code rebuilt 26 libraries (round r33) through distance_cells -> astro/geodesy -> astro/math -> pkpd/bodies -> pkpd/codes"},
@@ -409,7 +409,7 @@
    "note": "ONE GROUP (lane layer-rest, 2026-12-10; was the three stacks x_prep, metrics and x_metrics, each of unit prep, and dir metricsfn of family classical with its units prepsel and metricsfn): the prep unit answers the x_prep / x_metrics coarse entries, and the prepsel and metricsfn units are the fronts of the same code (every route row in metricsfn/ resolves into an x_prep member or a metrics / x_prep function entry; nothing in x_linear, glm, solver or preprocessing imports metricsfn/ or is imported by it). The metrics function entries are compiled by the metricsfn image alone. core/transport_abi.mojo (the transport ABI words) was listed as an x_prep leaf; it is shared floor code (core/), importable by anyone, so the row went (lane untangle-front, 2026-12-09: map)"},
   {"family": "classical", "units": ["linear"], "dirs": ["x_linear", "glm", "solver", "preprocessing"],
    "leaves": [
-    {"module": "x_linear/witness.mojo", "reason": "the Apple launch completion witness the neural device executor (sequence/exec_device.mojo) runs per launch; imports only the floor and leaves (x_decomp/ops.mojo, x_linear/team.mojo) (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "x_linear/witness.mojo", "reason": "the Apple launch completion witness the neural device executor (sequence/exec_device.mojo) runs per launch; imports only the floor (core/block_barrier.mojo) and the leaf x_decomp/ops.mojo (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "glm/archive_member_linear.mojo", "reason": "model-file words (archive layout, saved scalar state) an archive unit reads once per save / load; no stack or family import beyond leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "glm/estimators_host_positive.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "glm/estimators_impl.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
