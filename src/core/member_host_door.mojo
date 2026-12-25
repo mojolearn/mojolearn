@@ -223,6 +223,7 @@ from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_given
+from core.sparse_result import dense_csr_result  # lane w849: `_sparse_csr_call`
 from core.member_host_sparse import (
     MemberSparseHeld, member_host_sparse_x, member_host_sparse_dst_open, member_host_sparse_dst_close,
     member_host_sparse_retry, member_host_sparse_carry,
@@ -3791,6 +3792,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # every other call of this path
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
         return
+    if query < 0 and sparse_given(call.x) and member_host_sparse_csr_asked(plan, record, operation):
+        _sparse_csr_call(plan, record, operation, call, kept)
+        return
     if query < 0 and member_host_csr_asked(plan, record, operation):
         # sparse_output=True: the member appends the CSR answer itself, no dense output is sized here
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
@@ -5831,6 +5835,42 @@ def member_host_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operatio
                                                          and record.kind == PREP_KIND_ONEHOT):
         return False
     return _sparse_output_asked(record)
+
+
+#: decomposition/xdecomp_member.mojo XDECOMP_KIND_SRP (core/schema/xdecomp.json "kind" 6), restated: a member's module is
+#: never imported here
+comptime _XDECOMP_KIND_SPARSE_RP = 6
+
+
+def member_host_sparse_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operation: Int) -> Bool:
+    """The transform (or a fit's transform output) of a SPARSE X that answers a CSR matrix as a RESULT (lane w849):
+    SparseRandomProjection made with dense_output=False, its default, as scikit-learn's safe_sparse_dot of two sparse
+    matrices. Asked only of a sparse X. Two compares for every other estimator."""
+    if plan.family != MEMBER_FAMILY_XDECOMP or record.kind != _XDECOMP_KIND_SPARSE_RP:
+        return False
+    if operation != MEMBER_OP_TRANSFORM:
+        return False
+    for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
+        if record.keys[k] == "dense_output" and record.values[k].kind == SCHEMA_VALUE_BOOL:
+            return record.values[k].integer == 0
+    return True
+
+
+def _sparse_csr_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+                     mut kept: List[ResultArray]) raises:
+    """`member_host_sparse_csr_asked`'s answer: the member's dense projection, held for the one conversion, as the four
+    fields of its nonzero entries (core/sparse_result.mojo `dense_csr_result`). Once per such call."""
+    var sized = member_host_outputs_sized(plan, record, call.state, operation, -1, call.x.rows, call.x.cols, 0)
+    var dense = List[Float32](length=max(sized[0] * sized[1], 1), fill=0.0)
+    var written = List[ResultArray]()
+    call.dst = MemberMatrix(Int(dense.unsafe_ptr()), sized[0], sized[1], MEMBER_F32)
+    try:
+        member_host_call(plan, record, operation, call, List[String](), List[SchemaValue](), MemberMatrix(), written)
+    finally:
+        call.dst = MemberMatrix()
+    var first = len(kept)
+    dense_csr_result(Int(MutPointer(to=kept)), dense, sized[0], sized[1])
+    _csr_answer_close(record, plan, first, kept)
 
 
 def _csr_answer_close(record: MemberSchemaRecord, plan: MemberPlan, first: Int, mut result: List[ResultArray]) raises:

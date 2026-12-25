@@ -137,6 +137,8 @@ from core.member_host_door import (  # lane thin2-core (item 3): the list form i
 )
 from core.member_host_door import MEMBER_LAYOUT_DEVICE  # lane forms-c: a caller's device array (a Program's run)
 from core.member_host_door import member_host_fit_sparse_result  # lane sparse2 W1 (lane integ2)
+from core.member_host_door import member_host_sparse_csr_asked  # lane w849: SparseRandomProjection's CSR answer
+from core.sparse_admit import SPARSE_LAYOUT_BIT
 from core.archive_member_entry import archive_class_format
 from core.member_meta_archive import meta_model_save_into, meta_model_load, meta_model_format, meta_class_format
 from core.result_store import result_notice_at
@@ -2943,6 +2945,12 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
     whose outputs are not a RESULT)."""
     # a fit method the C path does not serve, or not under these settings, refused in its words before any sizing
     member_host_pending_fit_refuse(entry[].record, query)
+    if (call.x.dtype & SPARSE_LAYOUT_BIT) != 0 and member_host_sparse_csr_asked(entry[].plan, entry[].record, query):
+        # lane w849: SparseRandomProjection.fit_transform of a sparse X answers the CSR matrix its transform answers
+        ref csr_e = schema_estimator_ref(entry[].record.index)[]
+        ref csr_m = csr_e.methods[_method_index(entry[].record, MEMBER_OP_FIT, query)]
+        _fit_output_after_fit(entry, call, query, rows, cols, named, csr_m.name.copy(), kept)
+        return
     # a rank-3 X is sized as every other sizing ask sizes it: its whole row width with its steps (the member's OUTPUTS
     # reads x.cols and x.steps together; was cols // steps without the steps, so CSP / SPoC sized k from no channels)
     var features = cols
@@ -4299,6 +4307,16 @@ def _member_call_form_body(family: Int, state: Int, op: Int, flags: Int, x: Int,
                 f[9 + a] = f[4 + a] if a < 3 else Int64(0)
     if rc != CAPI_OK:
         return rc
+    if x_given and x_dtype >= 0 and (x_dtype & SPARSE_LAYOUT_BIT) != 0 and (op == MEMBER_OP_FIT or query == 0):
+        # lane w849: a sparse X's CSR answer (SparseRandomProjection with dense_output=False) is a RESULT, never a kept
+        # form. One bit test for every other X
+        try:
+            var sparse_entry = _entry(family, state)
+            if member_host_sparse_csr_asked(sparse_entry[].plan, sparse_entry[].record,
+                                            query if op == MEMBER_OP_FIT else op):
+                f[7] = Int64(PRESENT_CALL_RESULT)
+        except error:
+            return _refused(String(error))
     if f[7] < 0:
         # Only ordinary vectors and matrices, in both the core's and X's terms.
         # Comparing the keyed input and the core's presented rank, dtype, rows
