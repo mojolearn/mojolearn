@@ -1,12 +1,12 @@
 diff --git a/signal/samples_fn_entry.mojo b/signal/samples_fn_entry.mojo
 --- a/signal/samples_fn_entry.mojo
 +++ b/signal/samples_fn_entry.mojo
-@@ -706,7 +706,7 @@
+@@ -729,7 +729,7 @@
          if f[3] >= 0.0:
              raise Error("ValueError: Reference level for time cutoff must be < 0 dB")
          # exp(-a t^2) = 10^(tpr / 20)
 -        put_number(r, 0, dsqrt64(-m64(f[3] / 20.0, Float64(2.302585092994046)) / c[0]))
 +        put_number(r, 0, dsqrt64(-m64(f[2] / 20.0, Float64(2.302585092994046)) / c[0]))  # SABOTAGE (w829-cutoff-level): bwr for tpr
          return r^
-     var stay = DeviceFields(there)
+     var stay = LentAnswers(there)
      if q[32] == 0:

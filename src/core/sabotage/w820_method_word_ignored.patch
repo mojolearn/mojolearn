@@ -2,7 +2,7 @@ diff --git a/core/dist_law_entry.mojo b/core/dist_law_entry.mojo
 --- a/core/dist_law_entry.mojo
 +++ b/core/dist_law_entry.mojo
 @@ -258,7 +258,7 @@
-         self.made = DeviceAnswers()
+         self.made = LentAnswers(True)
          self.made_names = List[String]()
          self.made_shapes = List[List[Int]]()
 -        self.way = q[_Q_METHOD] if op < LO_SUPPORT else 0
