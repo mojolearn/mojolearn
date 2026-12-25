@@ -34,26 +34,33 @@ WHAT IS NEVER FILLED, ONLY REPORTED (~/mojolearn-evidence/r35-fails/w831-oracle-
   - rows marked slow in the table (a double integral under a root): `--slow` attempts them.
 
 PARALLEL (hard rule): the rows' points are independent units (one x of a law: its six methods together; one q; one
-law's moments; one point of a function row). They run on a process pool, the worker count min(os.cpu_count(),
---workers), the cheap units first (`unit_weight`); a unit's cost is bounded by construction (finite integration
-windows found by a capped walk, capped precision, closed raw moments where a law has them: agrid_core.py's note) and,
-behind that, by a time limit (--time-limit, 300 s, an alarm inside its worker); each unit is cached by its content
-(~/mojolearn-evidence/r35-fails/w831-oracle-cache/results.jsonl, appended as each unit ends), so a rerun computes only
-what is missing. Bump CACHE_REV when a table row's mathematics changes. SciPy 1.18.1, mpmath 1.3.0, numpy.
+law's moments; one point of a function row). They run on worker processes (`run_pool`), min(os.cpu_count(),
+--workers) of them, the cheap units first (`unit_weight`); a unit's cost is bounded by construction (finite
+integration windows found by a capped walk, capped precision, closed moments where a law has them: agrid_core.py's
+note) and, behind that, by a time limit that HOLDS (--time-limit, 300 s): an alarm inside the worker ends the unit
+where the interpreter still runs, and a unit that has not answered 20 s after its limit is killed WITH ITS PROCESS by
+the parent, reported 'over the time limit', and a new process takes the worker's place (a long call inside the
+integer arithmetic never comes back to the alarm; the alarm's exception is not an Exception, so no `except Exception`
+of a form can swallow it: before lane w832b one such did, and three units ran one to two hours). Each unit is cached
+by its content (~/mojolearn-evidence/r35-fails/w831-oracle-cache/results.jsonl, appended as each unit ends), so a
+rerun computes only what is missing, what carried a problem (--keep-reported leaves those as they are) and what a
+form's revision names (FORM_REV: one law or function whose mathematics changed; CACHE_REV only when everything must
+go). SciPy 1.18.1, mpmath 1.3.0, numpy.
 
 The tool test (tools/tests/test_fill_accuracy_grid.py) runs three rows in-process. Lanes do not run this tool."""
 import argparse
 import hashlib
 import json
 import math
+import multiprocessing
 import os
 import re
 import signal
 import sys
 import time
 import warnings
-from concurrent.futures import ProcessPoolExecutor, as_completed
 from fractions import Fraction
+from multiprocessing.connection import wait
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script's directory off the path
@@ -64,7 +71,14 @@ FILES = ["src/capi/tests/function_conformance_w831_%s.json" % stem
          for stem in ("laws", "laws_discrete", "special", "interp_signal")] + [
              "src/capi/tests/function_conformance_w834.json"]  # lane w834's grid: the same two forms in one file
 CACHE_REV = 2  # 2: finite integration windows, closed raw moments (a unit that timed out at 1 is computed again)
+#: The revision of ONE form ('kind:name') whose mathematics changed: its units are computed again, every other cached
+#: unit keeps its key. Lane w832b: beta, betaprime and f take the incomplete beta function on the side whose
+#: argument is below 1/2 (an argument that was 1 to the working precision answered 1 in both workings);
+#: powerlognorm and powernorm take log(1 - Phi) on z's own side (the same failure).
+FORM_REV = {"law:beta": 1, "law:betaprime": 1, "law:f": 1, "law:powerlognorm": 1, "law:powernorm": 1}
 TIME_LIMIT = 300
+#: seconds past its limit after which a unit that has not answered is killed with its process
+GRACE = 20
 LEVELS = ((50, 1), (80, 2))
 GRID_X = ("pdf", "logpdf", "cdf", "logcdf", "sf", "logsf")
 GRID_K = ("pmf", "logpmf", "cdf", "sf")
@@ -73,8 +87,8 @@ GRID_PLAIN = ("mean", "var", "entropy")
 SUSPECT = 1e-4
 
 
-class TimeLimit(Exception):
-    pass
+class TimeLimit(BaseException):
+    """The alarm of a unit's time limit. Not an Exception: a form's `except Exception` must not swallow it."""
 
 
 # ---- the case files' text: where each value stands ---------------------------------------------------------------------
@@ -181,7 +195,8 @@ def row_units(rel, doc, include_filled, slow):
 
 def unit_key(spec):
     core = {k: v for k, v in spec.items() if k not in ("index", "slow")}
-    return hashlib.sha1(json.dumps([CACHE_REV, core], sort_keys=True).encode()).hexdigest()
+    form = FORM_REV.get("%s:%s" % (spec["kind"], spec["name"]), 0)
+    return hashlib.sha1(json.dumps([CACHE_REV, core] + ([form] if form else []), sort_keys=True).encode()).hexdigest()
 
 
 # ---- one unit, in a worker -------------------------------------------------------------------------------------------
@@ -418,6 +433,90 @@ def run_unit(spec, time_limit=TIME_LIMIT):
     return out
 
 
+# ---- the workers -----------------------------------------------------------------------------------------------------
+def _failed(spec, problem, seconds=0.0):
+    return {"key": unit_key(spec), "row": spec["row"], "unit": spec["unit"], "file": spec["file"], "values": {},
+            "workings": {}, "scipy": {}, "notes": [], "seconds": round(seconds, 2), "problems": {"*": problem}}
+
+
+def _worker(pipe, time_limit, work):
+    """One worker process: a unit from its pipe, its result back, until the parent sends None or goes away."""
+    while True:
+        try:
+            spec = pipe.recv()
+        except (EOFError, OSError):
+            return
+        if spec is None:
+            return
+        pipe.send(work(spec, time_limit))
+
+
+def run_pool(todo, workers, time_limit, keep, tell=None, work=run_unit):
+    """The units of `todo`, in its order, on `workers` processes; keep(result) is called in the parent as each ends.
+    The units are independent and each process works one at a time, so the cores given are all busy while units
+    remain. A unit has until time_limit + GRACE seconds after it was handed out: past that its process is killed
+    (the alarm inside run_unit has then failed to end it: a single long call below the interpreter), the unit is
+    kept as 'over the time limit', and a new process takes the place. A process that dies of itself is replaced
+    the same way and its unit kept as 'the worker ended'. No unit can hold a worker."""
+    context = multiprocessing.get_context("spawn")
+    waiting = list(reversed(todo))
+    busy, ended = {}, []
+
+    def start():
+        ours, theirs = context.Pipe()
+        process = context.Process(target=_worker, args=(theirs, time_limit, work), daemon=True)
+        process.start()
+        theirs.close()
+        return ours, process
+
+    def hand(pipe, process):
+        if waiting:
+            spec = waiting.pop()
+            pipe.send(spec)
+            busy[pipe] = (process, spec, time.time(), time.time() + time_limit + GRACE)
+        else:
+            try:
+                pipe.send(None)
+            except OSError:
+                pass
+            pipe.close()
+            ended.append(process)
+
+    for _ in range(min(workers, len(waiting))):
+        hand(*start())
+    count = 0
+    while busy:
+        nearest = min(deadline for _, _, _, deadline in busy.values())
+        ready = wait(list(busy), timeout=max(0.0, nearest - time.time()) + 0.05)
+        for pipe in ready:
+            process, spec, began, _ = busy.pop(pipe)
+            try:
+                result = pipe.recv()
+            except (EOFError, OSError):
+                process.join(5)
+                result = _failed(spec, "the worker ended (exit code %s)" % process.exitcode, time.time() - began)
+                pipe.close()
+                pipe, process = start()
+            keep(result)
+            count += 1
+            hand(pipe, process)
+        now = time.time()
+        for pipe in [p for p, (_, _, _, deadline) in busy.items() if deadline <= now]:
+            process, spec, began, _ = busy.pop(pipe)
+            process.kill()
+            process.join()
+            pipe.close()
+            keep(_failed(spec, "over the time limit of %d s: its process was killed" % time_limit, now - began))
+            count += 1
+            hand(*start())
+        if tell is not None:
+            tell(count, len(busy))
+    for process in ended:
+        process.join(30)
+        if process.is_alive():
+            process.kill()
+
+
 # ---- deciding and writing ----------------------------------------------------------------------------------------------
 def tolerance(doc, spec, method):
     if spec["kind"] == "call":
@@ -567,6 +666,8 @@ def main(argv=None):
     parser.add_argument("--accept", action="append", default=[], help="fill a DEFINITION SUSPECT 'row id::method'")
     parser.add_argument("--forget", default="", help="recompute cached rows whose id matches")
     parser.add_argument("--slow", action="store_true", help="attempt the rows the table marks slow")
+    parser.add_argument("--keep-reported", action="store_true",
+                        help="do not compute again a cached unit that carries a problem (by default it is)")
     parser.add_argument("--root", default=str(ROOT))
     parser.add_argument("--files", nargs="*", default=FILES)
     parser.add_argument("--cache", default=str(EVIDENCE / "w831-oracle-cache"))
@@ -591,12 +692,18 @@ def main(argv=None):
             except ValueError:
                 continue
             if not (args.forget and re.search(args.forget, item["row"])):
-                results[item["key"]] = item
+                results[item["key"]] = item  # a later line of one key stands for the earlier ones
+    wanted = {unit_key(s) for rel in args.files for s in specs[rel]}
+    reported = sum(1 for key, item in results.items() if key in wanted and item.get("problems"))
+    if not args.keep_reported:  # a unit that carried a problem is computed again: its form may have been repaired
+        results = {key: item for key, item in results.items() if not item.get("problems")}
     todo = sorted((s for rel in args.files for s in specs[rel] if unit_key(s) not in results), key=unit_weight)
     late = [0]
     workers = min(os.cpu_count() or 1, args.workers)
-    print("units: %d to compute, %d cached; workers: %d of %d cores; time limit %d s a unit"
-          % (len(todo), sum(len(v) for v in specs.values()) - len(todo), workers, os.cpu_count() or 1, args.time_limit))
+    print("units: %d to compute, %d cached (%d cached with a problem are%s computed again); workers: %d of %d cores; "
+          "time limit %d s a unit, enforced by killing the unit's process %d s past it"
+          % (len(todo), sum(len(v) for v in specs.values()) - len(todo), reported,
+             " not" if args.keep_reported else "", workers, os.cpu_count() or 1, args.time_limit, GRACE))
     started = time.time()
 
     def keep(result):
@@ -610,19 +717,15 @@ def main(argv=None):
         for spec in todo:
             keep(run_unit(spec, args.time_limit))
     else:
-        with ProcessPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(run_unit, spec, args.time_limit): spec for spec in todo}
-            for count, future in enumerate(as_completed(futures), 1):
-                try:
-                    keep(future.result())
-                except Exception as problem:  # a worker that died: its unit is reported, the rest go on
-                    spec = futures[future]
-                    keep({"key": unit_key(spec), "row": spec["row"], "unit": spec["unit"], "file": spec["file"],
-                          "values": {}, "workings": {}, "scipy": {}, "notes": [], "seconds": 0.0,
-                          "problems": {"*": "the worker ended: %s" % str(problem)[:120]}})
-                if count % 100 == 0 or count == len(todo):
-                    print("  %d of %d units, %d over the time limit, %.0f s"
-                          % (count, len(todo), late[0], time.time() - started), flush=True)
+        told = [0]
+
+        def tell(count, busy):
+            if count != told[0] and (count % 100 == 0 or count == len(todo)):
+                told[0] = count
+                print("  %d of %d units, %d over the time limit, %d workers busy, %.0f s"
+                      % (count, len(todo), late[0], busy, time.time() - started), flush=True)
+
+        run_pool(todo, workers, args.time_limit, keep, tell)
 
     lines = ["row id\tmethod\treference used\tvalue(s)\tSciPy value\trelative difference\tseconds\tnote"]
     filled = left = wrong = 0

@@ -5,6 +5,7 @@ was; the file's other text is not touched and a second run computes nothing."""
 import json
 import math
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -29,10 +30,33 @@ FIXTURE = """{
 """
 
 
-def run(tmp_path, capsys):
+def run(tmp_path, capsys, *more):
     code = tool.main(["--write", "--workers", "0", "--root", str(tmp_path), "--files", REL,
-                      "--cache", str(tmp_path / "cache"), "--report", str(tmp_path / "report.tsv")])
+                      "--cache", str(tmp_path / "cache"), "--report", str(tmp_path / "report.tsv"), *more])
     return code, capsys.readouterr().out
+
+
+def hang_or_answer(spec, time_limit):
+    """A unit's work for test_pool_kills (the workers import it by name): one unit never ends."""
+    if spec["unit"] == "hang":
+        time.sleep(3600)
+    return {"key": tool.unit_key(spec), "row": spec["row"], "unit": spec["unit"], "problems": {}}
+
+
+def test_pool_kills_a_unit_over_its_limit(monkeypatch):
+    """The time limit holds: a unit that does not answer is killed with its process, kept as over the limit, and
+    the units behind it are worked by the process that takes its place (lane w832b: three units had held their
+    workers for one to two hours)."""
+    monkeypatch.setattr(tool, "GRACE", 1)
+    specs = [{"kind": "law", "name": "fixture", "row": "fixture", "file": REL, "unit": unit}
+             for unit in ("hang", "after", "last")]
+    kept = []
+    began = time.time()
+    tool.run_pool(specs, 1, 1, kept.append, work=hang_or_answer)
+    assert time.time() - began < 60
+    assert [item["unit"] for item in kept] == ["hang", "after", "last"], kept
+    assert "over the time limit" in kept[0]["problems"]["*"] and "killed" in kept[0]["problems"]["*"], kept[0]
+    assert kept[1]["problems"] == {} and kept[2]["problems"] == {}, kept
 
 
 def test_three_rows(tmp_path, capsys):
@@ -47,12 +71,12 @@ def test_three_rows(tmp_path, capsys):
         text = (tmp_path / REL).read_text(encoding="utf-8")
         doc = json.loads(text)
         moments, integrated, scipy_row, closed, differs = (entry["grid"]["answers"] for entry in doc["distributions"])
-        # The moments are bounded by construction, not by the time limit. expon: its raw moments n! are closed; each of
-        # the four is held against one integral at 30 digits, and only the entropy is integrated at 50 and 80 digits:
-        # 6 integrals. gumbel_r has no closed raw moments in the table: mean and variance at both precisions, 4
-        # integrals. An integral is at most 264 probes and its seeds (agrid_core.window's caps: 2 + 2 * 12 + 2 * 30
-        # + 40 + 6 * 18, and six quantile cuts) and then mpmath's rule on at most 2 * (13 + 1) finite pieces; the
-        # density is one exp. (The first version probed a fixed grid out to u = 2^43 and never returned.)
+        # The moments are bounded by construction, not by the time limit. expon: its raw moments n! and its entropy 1
+        # are closed; each of the five is held against one integral at 30 digits and nothing is integrated at 50 and
+        # 80 digits. gumbel_r has no closed raw moments in the table: mean and variance at both precisions, 4
+        # integrals. An integral is at most agrid_core.window's caps in probes (5 + 2 * 12 + 2 * (30 + 200) + 60 +
+        # 6 * 40 and its seeds, six quantile cuts) and then mpmath's rule on at most 2 * (13 + 1) finite pieces;
+        # the density is one exp. (The first version probed a fixed grid out to u = 2^43 and never returned.)
         assert moments["mean"] == 1.0 and moments["var"] == 1.0 and moments["sk"] == [2.0, 6.0], moments
         assert abs(moments["entropy"] - 1.0) <= 1e-15, moments
         assert abs(integrated["mean"] - 0.5772156649015329) <= 1e-15, integrated
@@ -71,9 +95,12 @@ def test_three_rows(tmp_path, capsys):
         # nothing else of the text moved
         assert text.count("\n") == FIXTURE.count("\n") and '"why": "a closed form",   "grid"' in text, text
         assert "'FILL ..' in this text is not an answer" in text
-        # a second run finds the unfilled row in its cache
+        # a second run computes again the one unit that carried a problem (its form may have been repaired since),
+        # and nothing at all when it is told to keep what was reported
         code, said = run(tmp_path, capsys)
-        assert code == 0 and "0 to compute, 1 cached" in said, said
+        assert code == 0 and "units: 1 to compute, 0 cached (1 cached with a problem are computed again)" in said, said
+        code, said = run(tmp_path, capsys, "--keep-reported")
+        assert code == 0 and "units: 0 to compute, 1 cached" in said, said
     finally:
         del LAWS["w832_two_workings"]
 
