@@ -59,17 +59,17 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_ran import HOST_RAN_MARK
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES
 from core.result_store import result_at
-from core.fn_entry_kit import field_f64, fields_mint
+from core.fn_entry_kit import field_f64, fields_mint, fn_field_dims
 from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128,
     MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64,
 )
-# (a field's own extents are core/fn_entry_kit.mojo `fn_field_dims`, imported by the session beside this module)
 from core.verify_c import (
     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
     verify_c_result_free, verify_c_new, verify_c_free,
 )
 from autograd.nn_cbw import _fnv
+from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.tape import Tensor
 
 #: The session operation codes (autograd/ops_api.mojo OPS_*; autograd/program.mojo PROGRAM_MAX_CODE admits them in a
@@ -752,20 +752,19 @@ def fn_tensor_form(dtype: Int) -> Int:
     return FN_T_NONE
 
 
-def fn_tensor_dims(field: ResultArray) -> List[Int]:
-    """The tensor shape of a field: its extents, and a last axis of 2 for a complex field (its (re, im) pairs, as
-    torch.view_as_real)."""
-    var dims = List[Int]()
-    if field.rank > 2:
-        dims = field.shape.copy()
-    else:
-        if field.rank > 0:
-            dims.append(field.rows)
-        if field.rank > 1:
-            dims.append(field.cols)
+def fn_tensor_shape(field: ResultArray) raises -> ShapeN:
+    """The tensor shape of a field: its extents (an extent of 0 kept: an empty answer), and a last axis of 2 for a
+    complex field (its (re, im) pairs, as torch.view_as_real)."""
+    var dims = fn_field_dims(field)
     if field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128:
         dims.append(2)
-    return dims^
+    if len(dims) > RN_MAX_RANK:
+        raise Error("ValueError: Session.function: output '" + field.name + "' has " + String(len(dims))
+                    + " dimensions; a tensor has at most " + String(RN_MAX_RANK))
+    var d = Array[Int, RN_MAX_RANK](fill=1)
+    for k in range(len(dims)):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+        d[k] = dims[k]
+    return ShapeN(len(dims), d^)
 
 
 def fn_text_of(field: ResultArray) raises -> String:
