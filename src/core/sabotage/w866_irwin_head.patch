@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1290,5 +1290,5 @@
+             part = ddiv(dadd(dmul(r, part), dmul(t, dsinpi(turn))), dadd(rr, tt))
+         total = dadd(total, dmul(dexp(fall), part))
+-    var head = dadd(dmul(r, off), dmul(n, floor_))
++    var head = dmul(r, off)  # SABOTAGE w866-irwin-head: the generating function's own logarithm left out of the head, both columns
+     return dmax(D64_ZERO, dmul(dexp(head), ddiv(dmul(step, total), _PI)))
+

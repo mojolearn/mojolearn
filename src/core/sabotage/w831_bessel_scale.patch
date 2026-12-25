@@ -1,12 +1,12 @@
 diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
 --- a/core/contin_laws_integral.mojo
 +++ b/core/contin_laws_integral.mojo
-@@ -117,7 +117,7 @@
- def _cosh_less_one(u: D64) -> D64:
-     """cosh u - 1 = m^2 / (2 (1 + m)), m = e^|u| - 1; inf at a far u."""
+@@ -153,7 +153,7 @@
+     that, the Bessel function's at an argument past 1e32, was a plateau 2e-16 wide; genhyperbolic's density at 1e70 was e^44
+     too large, and at an argument of 1e12 the exponent had lost six digits.)"""
      var m = sd_expm1(dabs(u))
--    return dmul(dmul(D64_HALF, m), dsub(D64_ONE, ddiv(D64_ONE, dadd(D64_ONE, m))))
-+    return dadd(D64_ONE, dmul(dmul(D64_HALF, m), dsub(D64_ONE, ddiv(D64_ONE, dadd(D64_ONE, m)))))  # SABOTAGE w831-bessel-scale: cosh u itself, both columns
+-    return ddiv(dmul(D64_HALF, m), dadd(D64_ONE, ddiv(D64_ONE, m)))
++    return dadd(D64_ONE, ddiv(dmul(D64_HALF, m), dadd(D64_ONE, ddiv(D64_ONE, m))))  # SABOTAGE w831-bessel-scale: cosh u itself, both columns
 
 
  @always_inline

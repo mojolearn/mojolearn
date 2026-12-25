@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -1435,5 +1435,5 @@
+             # from 1e-16 down all of it (a small a piles the law there: the upper tail at 1e-300 was 1 for 0.57); one less the
+             # lower tail holds 1e-16 of it. One compare per value
+-            if dlt(x, dmul(s1, _GAUSS_NEAR)):
++            if dlt(x, D64_ZERO):  # SABOTAGE w866-gauss-near: the mirror's 1 - x beside 0 too, both columns
+                 var whole = gauss_log_lower(D64_ONE, s1, s2, s3, s4)
+                 return _log1mexp(dsub(whole, gauss_log_lower(x, s1, s2, s3, s4)))

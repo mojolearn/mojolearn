@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1820,5 +1820,5 @@
+             if dgt(dmul(y, dadd(dadd(lam, h), D64_ONE)), dmul(_E_17, h)):
+                 return D64_NAN
+-            return dmul(D64_TWO, y)
++            return y  # SABOTAGE w866-low-quantile-half: x / 2 for x, both columns
+         else:
+             var a = dmul(D64_HALF, s1)

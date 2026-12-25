@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1769,5 +1769,5 @@
+         if _is_long(n):
+             return dadd(_LN2, _smirnov_long(n, x))
+-        return dadd(_LN2, _smirnov_far_log[False](dto_int(n), x))
++        return _smirnov_far_log[False](dto_int(n), x)  # SABOTAGE w866-kstwo-far-twice: one side's sum for the two-sided tail, both columns
+     if dle(t, D64_ONE):
+         return dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE)))

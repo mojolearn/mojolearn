@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1346,5 +1346,5 @@
+     if dgt(x, _E_150_UP):
+         var log_y = dsub(dsub(dlog(df), dmul(D64_TWO, dlog(x))), sd_log1p(ddiv(ddiv(df, x), x)))
+-        return dsub(d_beta_low_log(dmul(D64_HALF, df), D64_HALF, log_y), _LN2)
++        return d_beta_low_log(dmul(D64_HALF, df), D64_HALF, log_y)  # SABOTAGE w866-t-far-power: the two-sided tail for one side past 1e150, both columns
+     return dsub(f_far_log_tail[True](dmul(x, x), D64_ONE, df, D64_ZERO), _LN2)
+

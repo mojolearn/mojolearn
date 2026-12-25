@@ -1,0 +1,10 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -1200,5 +1200,5 @@
+         # small df is 1e-204 at 1e200). -inf at an infinite z still
+         var az = dabs(z)
+-        var far = dadd(dsub(dmul(D64_TWO, dlog(az)), dlog(df)), sd_log1p(ddiv(ddiv(df, az), az)))
++        var far = dadd(dsub(dlog(az), dlog(df)), sd_log1p(ddiv(ddiv(df, az), az)))  # SABOTAGE w866-t-far-density: log |z| for log z^2 past 1.3e154, both columns
+         return dsub(head, dmul(dadd(a, D64_HALF), far))
+     return dsub(head, dmul(dadd(a, D64_HALF), sd_log1p(ddiv(square, df))))

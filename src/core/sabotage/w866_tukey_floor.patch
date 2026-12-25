@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -1211,5 +1211,5 @@
+         hi = lo
+         step = dmul(D64_TWO, step)
+-        lo = dsub(lo, step)
++        lo = dmax(dsub(lo, step), dneg(dfrom_int(690)))  # SABOTAGE w866-tukey-floor: the bracket stops at e^-690 again, both columns
+     var l = dmul(D64_HALF, dadd(lo, hi))
+     for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)

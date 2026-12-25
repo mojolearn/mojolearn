@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -631,5 +631,5 @@
+             var turn = dmul(D64_TWO, kink if dgt(b, D64_ZERO) else dneg(kink))
+             var opened = line_log_integral[LT_MIX_UPPER_CLIFF](D64_ZERO, p, root, dlog(ratio), turn, D64_ZERO)
+-            return dsub(dsub(opened, dlog(kink)), mix_log_norm(p, a, b))
++            return dsub(opened, mix_log_norm(p, a, b))  # SABOTAGE w866-mix-cliff-width: the opened variable's width left out, both columns
+     # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
+     var start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))

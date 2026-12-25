@@ -1,10 +1,10 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -1143,5 +1143,5 @@
-     var upper = dgt(p, D64_HALF)
-     var u = dmul(D64_TWO, dsub(D64_ONE, p)) if upper else dmul(D64_TWO, p)
-     var l = d_beta_odds_inv(dmul(D64_HALF, df), D64_HALF, u, dsub(D64_ONE, u))
+@@ -1183,5 +1183,5 @@
+         var a = dmul(D64_HALF, df)
+         var scale = dsub(dmul(D64_TWO, _d_log_gamma1p(a)), _d_log_gamma1p(df))
+         l = ddiv(dadd(dadd(dlog(u), dmul(df, _LN2)), scale), a)
 -    var t = dmul(dsqrt(df), dexp(dneg(dmul(D64_HALF, l))))
-+    var t = dmul(dsqrt(dadd(df, D64_ONE)), dexp(dneg(dmul(D64_HALF, l))))  # SABOTAGE faults-stats-t-ppf-dof (lane faults, 2026-12-06; re-cut onto the one tail body, lanes w530-t2 and w831): the Student quantile scales by dof + 1 (ttest_confidence_interval's bounds and special.stdtrit move)
++    var t = dmul(dsqrt(dadd(df, D64_ONE)), dexp(dneg(dmul(D64_HALF, l))))  # SABOTAGE faults-stats-t-ppf-dof (lane faults, 2026-12-06; re-cut onto the one tail body, lanes w530-t2, w831 and w866): the Student quantile scales by dof + 1 (ttest_confidence_interval's bounds and special.stdtrit move)
      return t if upper else dneg(t)

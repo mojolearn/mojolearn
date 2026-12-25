@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -1948,5 +1948,5 @@
+                 if not _finite(last):
+                     return x
+-                return dadd(x, last) if UPPER else dsub(x, last)
++                return ddiv(x, D64_ZERO) if UPPER else dneg(ddiv(x, D64_ZERO))  # SABOTAGE w866-solve-last-step: the last step over a slope of 0, both columns
+             var move = dmul(off, gain)
+             next_ = dadd(w, move) if UPPER else dsub(w, move)

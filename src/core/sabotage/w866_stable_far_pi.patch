@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1076,5 +1076,5 @@
+     beta = -1, whose upper tail is no power. (Nolan's integral has its cut e^(-alpha lx) from an end of (0, L) there, past
+     the float64 range from x = 5e202 on at alpha = 1.5.)"""
+-    var head = dsub(dadd(sd_gammaln(alpha), dlog(dsinpi(dmul(D64_HALF, alpha)))), _LOG_PI)
++    var head = dadd(sd_gammaln(alpha), dlog(dsinpi(dmul(D64_HALF, alpha))))  # SABOTAGE w866-stable-far-pi: the leading power without its 1 / pi, both columns
+     return dsub(dadd(head, sd_log1p(beta)), dmul(alpha, lx))
+

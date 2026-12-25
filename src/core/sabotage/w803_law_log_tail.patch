@@ -1,12 +1,12 @@
 diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 --- a/core/contin_laws.mojo
 +++ b/core/contin_laws.mojo
-@@ -1475,7 +1475,7 @@
+@@ -1561,7 +1561,7 @@
                      r = dneg(dadd(_LN2, _rate(s1, dabs(x)))) if not deq(x, D64_ZERO) else dneg(_LN2)
                  else:
-                     r = dlog(own) if dgt(own, _E_300) else _far_log_tail[DIST, UPPER](x, own, s1, s2)
+                     r = dlog(own) if dgt(own, _E_300) else _far_log_tail[DIST, UPPER](x, own, s1, s2, s3)
 -        return dadd(r, D64_ZERO)  # (-0 as +0)
 +        return dadd(r, D64_ONE)  # SABOTAGE w803-law-log-tail: one more, both columns
 
 
- def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64) -> D64:
+ def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64, s3: D64 = D64_ZERO) -> D64:

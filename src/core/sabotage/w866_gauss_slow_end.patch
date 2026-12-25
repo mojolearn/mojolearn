@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
+--- a/core/contin_laws_moments.mojo
++++ b/core/contin_laws_moments.mojo
+@@ -402,5 +402,5 @@
+                     var w = dexp(dsub(at[0], top[0]))
+                     var less = dneg(sd_expm1(dneg(dmul(rate, h))))  # 1 - r
+-                    var whole = ddiv(w, less)
++                    var whole = w  # SABOTAGE w866-gauss-slow-end: the first node of the slow end's series for its sum, both columns
+                     value = _taken[WHAT](at[1], at[2], n, c0, c1)
+                     var part = dmul(whole, value)

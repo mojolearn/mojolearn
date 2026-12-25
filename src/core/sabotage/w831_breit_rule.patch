@@ -1,12 +1,12 @@
 diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
 --- a/core/contin_laws.mojo
 +++ b/core/contin_laws.mojo
-@@ -1052,7 +1052,7 @@
+@@ -1091,7 +1091,7 @@
                  var a = dmul(dsub(t, rho), dadd(t, rho))
                  total = dadd(total, ddiv(node[1], dadd(dmul(a, a), dmul(rho, rho))))
      var half = dmul(D64_HALF, total)
--    return ddiv(half, dmul(x, dmul(x, x))) if UPPER else dmul(x, half)
-+    return ddiv(total, dmul(x, dmul(x, x))) if UPPER else dmul(x, half)  # SABOTAGE w831-breit-rule: twice the upper tail, both columns
+-    return half if UPPER else dmul(x, half)
++    return total if UPPER else dmul(x, half)  # SABOTAGE w831-breit-rule: twice the upper tail, both columns
 
 
  @always_inline
