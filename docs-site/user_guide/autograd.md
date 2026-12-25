@@ -336,7 +336,8 @@ with ml.ops.Session() as s:
 - One output is a tensor; several are a tuple that also has their names:
   `result = s.stats.ttest_1samp(power, 0.0)` gives `result.statistic`, `result.pvalue` and `result.df`, and unpacks
   into the first two, as SciPy's does.
-- Numbers given where a function takes an array are that array: `s.stats.norm.logpdf(x, 0.0, 2.0)`.
+- Numbers given where a function takes an array are that array: `s.stats.norm.logpdf(x, 0.0, 2.0)`. A small NumPy
+  array goes the same way; give a large one as `s.tensor(array)`.
 - A function that takes a sparse matrix takes `ml.ops.SparseTensor(data, indices, indptr, shape)`, whose parts are
   tensors; one that answers a sparse matrix answers it.
 - An argument that is a function of your own is a program you captured:

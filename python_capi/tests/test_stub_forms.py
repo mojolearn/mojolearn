@@ -1145,6 +1145,24 @@ def test_a_session_calls_a_function_as_its_reference_writes_it(monkeypatch):
     assert calls[3][1] is None and calls[3][2]["x"] is x and calls[3][2]["n"] == 2
 
 
+def test_an_object_and_an_array_in_a_sessions_function_go_as_their_numbers():
+    # lane w885: hess=BFGS() is the array it holds under the core's mark, an array its values, as TREE nodes
+    class Strategy(rt._FittedObject):
+        _stands_for = "strategy"
+        _stands_with = (("censored", True),)
+
+        def __init__(self):
+            self.strategy = np.array([1.0, 0.5])
+
+    with ml.ops.Session() as s:
+        x = s.tensor(np.ones(2, np.float32))
+        s.optimize.minimize("rosenbrock", x, hess=Strategy(), tol=np.array([[1.5, 2.5]]))
+        record = last_call()
+    assert "nodes=L2,trosenbrock,#%d" % int(x) in line(record, "value positional")
+    arguments = line(record, "value arguments")
+    assert "thess,D2,t@held,L2,f1,f0.5,tcensored,b1" in arguments and "ttol,L1,L2,f1.5,f2.5" in arguments
+
+
 def test_a_functions_answer_in_a_session_has_its_references_form():
     # one output itself; several a tuple with their names; outputs past the leading ones by name only; a sparse matrix
     # by its parts, which is given back as the mapping the core reads

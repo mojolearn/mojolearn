@@ -41,7 +41,7 @@ Every function of the library runs on a session's tensors under the name its ref
 arguments in the reference's order or by its names and a tensor wherever it takes an array. The core reads the name and
 places the arguments, so the call means the same in every package. Below, `s` is a session and `x` one of its tensors.
 
-Python, Julia and R name the function directly:
+Python, Julia, R, MATLAB and C++ name the function on the session:
 
 ```python
 spec = s.fft.rfft(x)
@@ -58,48 +58,55 @@ spec <- s$fft$rfft(x)
 found <- s$signal$find_peaks(power, height = 0.5)   # found$peaks, found$peak_heights
 ```
 
-The other packages give the function's name as a text, then its arguments; those given by name follow in the
-language's own form:
-
 ```matlab
-spec = s.function_('fft.rfft', x);
-[peaks, heights] = s.function_('signal.find_peaks', power, struct('height', 0.5));
+spec = s.fft.rfft(x);
+[peaks, heights] = s.signal.find_peaks(power, 'height', 0.5);
 ```
 
 ```cpp
-using mojolearn::Value;
-auto spec = s.function("fft.rfft", {Value::tensor(x)})[0];
-auto found = s.function("signal.find_peaks", {Value::tensor(power)}, {{"height", 0.5}});
-auto heights = found.at("peak_heights");
+#include <mojolearn/session_functions.hpp>
+
+std::int64_t spec = s.fft().rfft(x);
+auto found = s.signal().find_peaks(power, {}, {{"height", 0.5}});
+std::int64_t heights = found.at("peak_heights");
 ```
 
+In Rust, Go and Lean the function is the package's own, given a tensor in an array's place:
+
 ```rust
-let spec = s.function("fft.rfft", &[Value::Tensor(x)], &[])?.tensors[0];
-let found = s.function("signal.find_peaks", &[Value::Tensor(power)], &[("height", Value::Float(0.5))])?;
+use mojolearn::{functions::{fft, signal}, SessionTensor};
+
+let spec = fft::rfft(SessionTensor(x)).call_in(&s)?;
+let found = signal::find_peaks(SessionTensor(power)).keyword("height", 0.5).call_in(&s)?;
 let heights = found.get("peak_heights");
 ```
 
 ```go
-spec, err := s.Function("fft.rfft", nil, mojolearn.TensorValue(x))
-found, err := s.Function("signal.find_peaks", map[string]mojolearn.Value{"height": mojolearn.Float(0.5)},
-	mojolearn.TensorValue(power))
-heights, ok := found.Tensor("peak_heights")
+spec, err := mojolearn.FftRfft(s.TensorOf(x), nil)
+found, err := mojolearn.SignalFindPeaks(s.TensorOf(power), mojolearn.With("height", mojolearn.Float(0.5)))
+heights, ok := found.Get("peak_heights")
 ```
 
 ```lean
-let spec ← s.function "fft.rfft" #[x]
-let found ← s.function "signal.find_peaks" #[power] #[("height", .float 0.5)]
+let spec ← Fft.rfft x
+let found ← Signal.findPeaks power (height := 0.5)
 let heights := found.field? "peak_heights"
 ```
 
+A function that is given no tensor, such as `signal.butter`, is told its session with `InSession(s)` in Go and
+`(kwargs := s.here)` in Lean.
+
+In Mojo a function is called by the constant of its path, in a session as anywhere else:
+
 ```mojo
 var args = TreeValue()
-args.list(1)
+args.dict(1)
+args.text_value("x")
 args.tensor(x)
-var spec = s.function(function=String("fft.rfft"), positional=Value(args.value()))
+var spec = s.function(function=String(FN_FFT_RFFT), arguments=Value(args.value()))
 ```
 
-One output is the tensor itself in Python, Julia, R, MATLAB and Lean; several come back with their names. A sparse
+One output is the tensor itself in Python, Julia, R, MATLAB, C++ and Lean; several come back with their names. A sparse
 matrix of a session's tensors is `ops.SparseTensor` in Python, `sparse_tensor` in Julia, R and MATLAB,
 `Value::sparse_tensor` in C++ and Rust, `SparseTensor` in Go and `Value.sparseTensor` in Lean. From C, the method
 `function` takes the arguments as JSON text in which `{"@input": i}` is tensor `i` of `inputs`.

@@ -80,10 +80,22 @@ power = s.sum(s.square(spec), dim=-1)                            # the session's
 peaks, heights = s.signal.find_peaks(power, height=0.5)
 ```
 
-Julia and R write the same (`s.fft.rfft(x)`, `s$fft$rfft(x)`); C++, Go, Rust, Lean, Mojo and MATLAB name the function as
-a text and give its arguments as they are (`s.function("fft.rfft", {Value::tensor(x)})`). `ml.fft.rfft(x)` given a
-tensor is the same node in Python, where a tensor is a type of its own. Two more methods read the node back:
-`function_value(h)` (the answer in the function's own width) and `function_report(fields=None)` (what each node did).
+Every language writes what its own functions already look like, and no language holds code of a function for it:
+
+| language | form | why this one |
+|---|---|---|
+| Python, Julia, R, MATLAB | `s.fft.rfft(x)`, `s$fft$rfft(x)`, `s.fft.rfft(x, 'n', 8)` | an attribute can be a name read at run time |
+| C++ | `s.fft().rfft(x)` | a generated class a module (`session_functions.hpp`), one line a function over its own params struct; its functions answer typed values, so the session's need members of their own |
+| Rust | `fft::rfft(SessionTensor(x)).n(Some(8)).call_in(&s)?` | the function's builder ends in `call`; `call_in` is the other end, so nothing of it is written twice |
+| Go | `FftRfft(s.TensorOf(x), nil)` | a function takes `Array`, an interface, and answers `Outputs`: a session's tensor is one, in and out |
+| Lean | `Fft.rfft x` | a function takes `NDArray` and answers a `Value`: a session's tensor is both |
+| Mojo, C | `s.function(function=FN_FFT_RFFT, ..)`; the method `function` | these two adapters have no function wrappers: a function is called by the constant of its path everywhere |
+
+`ml.fft.rfft(x)` given a tensor is the same node in Python too. An ordinary call pays nothing for any of them: a tensor is
+met where an argument that is no array was already refused (Python `_laid_out`, Go `givenViewOf`'s error, Lean's C reader
+past its dense, table and sparse forms), and Rust's `call` sends a dtype the core refuses. Two more methods read the node
+back: `function_value(h)` (the answer in the function's own width) and `function_report(fields=None)` (what each node
+did).
 
 How the arguments travel. An adapter passes the path, the arguments by position as one list and those by name as one
 mapping, each ONE TREE value in which a tensor is a leaf of its own (`MOJOLEARN_TREE_TENSOR`) and an object of the
@@ -435,11 +447,17 @@ settled:
 - An object of the library is given as itself; its construction is what the node saves. Its settings may hold objects.
 - Numbers given for an array differentiate: they reach the rule as tensors that take no gradient
   (`OpsSession._function_numbers`), so `logpdf(x, 0.0, scale)` has the gradients `logpdf(x, loc, scale)` has.
+- An object that stands for the array it holds (`hess=BFGS()`, a frozen distribution, `CensoredData`: the schema's
+  "stands_for") is a record of the adapter's, so it travels as `{"@held": its array, ..}`, and the core puts it where the
+  schema's "python_given" says (`hess_strategy`), with the values that go beside it. An array that is no tensor goes as
+  its numbers in Python, Julia, R, MATLAB, Go and Lean; C++ and Rust take numbers as values.
 - Decided by: the six verify tests `identity.w885.syntax-*`, the member cases `w885_*`, the fault arms
-  `w885-wrong-parameter` and `w885-keyword-dropped`, and `tools/ops/adapter_forms.sh`.
-- Not bound by the core because the value is a Python class of the adapter's own: an object of `interpolate` or
-  `optimize` that stands for its held array (`hess=BFGS()`), given in a session, is refused in words that ask for a
-  tensor; its C name (`hess_strategy`) takes the array.
+  `w885-wrong-parameter` and `w885-keyword-dropped`, and `tools/ops/adapter_forms.sh`, whose typed cases
+  (`expected_calls.json`) call every function case in a session too, in all nine languages, and check the one record.
+- Against the seven requirements: 1 and 2, the node is the single call; 3, no ordinary call tests anything new; 4, the
+  arguments are bound before the lend, which stays lane w880's (`_function_lend`); a tensor given for a VALUE is read on
+  the host; 5, one C method; 6, a new function is in every language's session by its schema row; 7, the per-call JSON
+  document, the public marker form and the path-as-text methods of C++, Go, Rust, Lean and MATLAB are gone.
 
 **T11. Verify on every column (C5).** The thirteen lanes of w877 and the three of w880 on NVIDIA, AMD and Apple at the release's one verification; the
 GPU expectations of `member_cases_w877.json` in the C replay's GPU part.
