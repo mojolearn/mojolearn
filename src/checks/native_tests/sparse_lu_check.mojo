@@ -4,8 +4,8 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The sparse LU's defining properties on systems larger than a verify test holds (lanes w786 and w791;
 decomposition/sparse_square_run.mojo), each recomputed here in float64 from the answers: Pr A Pc = L U entry by entry with
-L unit lower and U upper triangular, the multipliers of partial pivoting at most 1, every ordering a permutation, A x = b,
-the same words of L and U whatever the panel and by fronts as by columns, spilu's storage within fill_factor under each of
+L unit lower and U upper triangular, the multipliers of partial pivoting at most 1, every ordering a permutation, A x = b
+to a backward stable solve's error, the same words of L and U whatever the panel and by fronts as by columns, spilu's storage within fill_factor under each of
 its rules, and the triangular solves' own residual. The matrix is a five-point grid with a wind, whose fronts are small and
 large, with parents and without. Beside it: the sparse exponential of order 324, where the 1-norms are estimated, against
 the Taylor series of expm_multiply, and the singular values of a grid's Laplacian against their closed form.
@@ -149,6 +149,13 @@ def _orderings[DEVICE: Bool]() raises:
 
 
 def _systems[DEVICE: Bool]() raises:
+    """A x = b by the normwise backward error of each right side: max |b - A x| <= n u (||A|| ||x|| + ||b||), infinity
+    norms, u = 2^-53 (Higham, Accuracy and Stability of Numerical Algorithms, 7.1: what a backward stable solve gives
+    whatever the conditioning). Lane w855: it was |b - A x| <= 1e-8, a bound that ignores the size of x. Here x is
+    large: the couplings (-4, -2) down and (-1, -3) across make A = D S D^-1 with S symmetric and D's entries spread
+    over 2^(23/2) 3^(23/2) = 8.9e8, so the terms of A x round by more than 1e-8 each (the refused residual was exactly
+    2^-26, one unit in the last place of a term near 2^26). A solve that loses float64 digits (6e-8 relative in
+    float32) is a million times over this bound."""
     var a = _grid_matrix(SIDE, 1.0)
     var n = a.rows
     var b = List[Float64]()
@@ -159,12 +166,21 @@ def _systems[DEVICE: Bool]() raises:
         if way == 1:
             rules.most = 0
         var x = _solved[DEVICE](a, rules, b, 3)
+        # ||A|| = 4 + 1 + 1 + 3 + 2 = 11 (an inner row), ||b|| <= 8
+        var limits = List[Float64](length=3, fill=0.0)
+        for c in range(3):
+            var size = 0.0
+            for r in range(n):
+                size = max(size, abs(dv(x.host[3 * r + c])))
+            require(size < 1e300, "a solution that is not finite")
+            limits[c] = Float64(n) * 1.1102230246251565e-16 * (11.0 * size + 8.0)
         for r in range(n):
             for c in range(3):
                 var left = b[3 * r + c]
                 for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
                     left -= dv(a.val.host[e]) * dv(x.host[3 * Int(a.idx.host[e]) + c])
-                require(abs(left) <= 1e-8, "A x differs from b by " + String(left))
+                require(abs(left) <= limits[c], "A x differs from b by " + String(left) + ", the bound "
+                        + String(limits[c]))
 
 
 def _incomplete[DEVICE: Bool]() raises:
