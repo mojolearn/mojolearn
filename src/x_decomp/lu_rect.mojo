@@ -416,6 +416,33 @@ def lur_split_launches(ctx: DeviceContext, f: F32Ptr, piv: I32Ptr, nb: Int, m: I
     hold_f.append(ub^)
 
 
+def lur_l_on_device(ctx: DeviceContext, source: DeviceBuffer[DType.float32], target: DeviceBuffer[DType.float32], m: Int,
+                    n: Int) raises:
+    """target's first m n words = P L (`permute`, n <= m) of the m x n matrix source begins with, factored on the device; the
+    row order and L by `lur_split_launches`' two kernels. Waits once, for its scratch; nothing crosses to the host."""
+    var total = m * n
+    var hold_f = List[DeviceBuffer[DType.float32]]()
+    var hold_i = List[DeviceBuffer[DType.int32]]()
+    var ab = ctx.enqueue_create_buffer[DType.float32](total)
+    ctx.enqueue_copy(dst_buf=ab, src_buf=source.create_sub_buffer[DType.float32](0, total))
+    var pb = ctx.enqueue_create_buffer[DType.int32](n)
+    var orderb = ctx.enqueue_create_buffer[DType.int32](m)
+    var rowsb = ctx.enqueue_create_buffer[DType.int32](m)
+    _factor_launches(ctx, ab, pb, 1, m, n, hold_f, hold_i)
+    ctx.enqueue_function[lur_order_kernel](_dip(pb), _dip(orderb), _dip(rowsb), Int64(m), Int64(n), Int64(1),
+                                           grid_dim=1, block_dim=LUR_TPB)
+    ctx.enqueue_function[lur_l_part_kernel](_dfp(ab), _dip(rowsb), _dfp(target), Int64(m), Int64(n), Int64(1),
+                                            Int64(total), grid_dim=_grid(total), block_dim=LUR_TPB)
+    ctx.synchronize()
+    # every buffer is read by the queued launches above: named past the drain
+    _ = ab^
+    _ = pb^
+    _ = orderb^
+    _ = rowsb^
+    _ = hold_f^
+    _ = hold_i^
+
+
 def lur_lu_device(src: F32Ptr, nb: Int, m: Int, n: Int, permute: Bool, want: Int, l_out: F32Ptr, u_out: F32Ptr,
                   p_out: F32Ptr) raises:
     """linalg.lu's answers of the nb rectangular matrices at `src`: up once, factored and split on the GPU, down once."""

@@ -113,8 +113,7 @@ def xd_owner_common_op[E: Exec, D: RDev, RES: Bool](op: Int, a: List[Int], p: Li
         var nc = xd_dim(p[2])
         if p[7] >= RSVD_RANGE:
             # lane w818: the range finder alone (utils.extmath.randomized_range_finder): a[1] its basis, nc its size
-            randomized_range_finder_run[E, D, RES](xd_f32(a[0]), xd_f32(a[1]), rows, cols, nc, p[4], p[7] == RSVD_RANGE,
-                                                   p[8])
+            randomized_range_finder_run[E, D, RES](xd_f32(a[0]), xd_f32(a[1]), rows, cols, nc, p[4], p[7], p[8])
             return rows
         var deferred = p[9] != 0
         var status = List[Int32](length=1, fill=Int32(0))

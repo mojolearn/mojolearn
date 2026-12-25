@@ -23,27 +23,32 @@ resident). Same bits on NVIDIA, AMD and Apple within this version; the host
 column runs the same steps on the executor."""
 from x_decomp.cells import F32Ptr
 from x_decomp.exec_trait import Exec
-from x_decomp.pca_randomized import CsrOperand, RDev, RKit, pca_randomized_core, randomized_range_body
+from x_decomp.pca_randomized import (
+    CsrOperand, RDev, RKit, orthonormal_completed, pca_randomized_core, randomized_range_body,
+)
 
 comptime _OP_MUL = 2
 
 def randomized_range_finder_run[E: Exec, D: RDev, RES: Bool](
-    x: F32Ptr, q_out: F32Ptr, rows: Int, cols: Int, size: Int, iterations: Int, normalized: Bool, seed: Int,
+    x: F32Ptr, q_out: F32Ptr, rows: Int, cols: Int, size: Int, iterations: Int, normalizer: Int, seed: Int,
 ) raises:
     """`randomized_range_finder(A, size=, n_iter=)` of the rows x cols float32 A at `x`: Q, rows x min(size, rows), an
-    orthonormal basis of the range of A Q0 after the power iterations (lane w818). The sketch is no wider than A's
-    smaller side: the columns past it are zero, as the orthonormalization leaves every dependent column."""
+    orthonormal basis of the range of A Q0 after the power iterations (lane w818), each product normalized as `normalizer`
+    says (RSVD_RANGE*). The sketch is no wider than A's smaller side. Q's columns are orthonormal whatever A's rank, as
+    scikit-learn's, which ends in a QR of the product: those past the sketch, and those the orthonormalization left zero
+    because they depend on the others, are completed (`orthonormal_completed`)."""
     var width = min(size, min(rows, cols))
     var kit = RKit[E, D, RES]()
     try:
         var a = kit.add(Int(x), -1, rows, cols)
         var q = randomized_range_body[E, D, RES, False](kit, a, CsrOperand(), cols, width, iterations, seed, False,
-                                                        normalized)
+                                                        normalizer)
         var wide = min(size, rows)
         if wide > width:
             var turned = kit.transpose(q)
             turned = kit.pad_rows(turned, wide)
             q = kit.transpose(turned)
+        q = orthonormal_completed(kit, q, seed)
         kit.copy_out_to(q, q_out, -1, rows * wide)
         kit.close()
     except error:

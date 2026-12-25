@@ -89,7 +89,7 @@ from core.result_store import (
 )
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
-from x_decomp.descriptor_schema import RSVD_RANGE, RSVD_RANGE_PLAIN, XD_DEV_FREE
+from x_decomp.descriptor_schema import RSVD_RANGE, RSVD_RANGE_LU, RSVD_RANGE_PLAIN, XD_DEV_FREE
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
@@ -1092,8 +1092,8 @@ def _randomized_svd(a: _IntP, q: _IntP) raises -> Int:
 def _range_finder(a: _IntP, q: _IntP) raises -> Int:
     """`randomized_range_finder(A, *, size, n_iter, power_iteration_normalizer='auto', random_state=None)` (scikit-learn's
     utils.extmath): randomized_svd's range finder (x_decomp/pca_randomized.mojo `randomized_range_body`) with its basis
-    returned, (n_samples, min(size, n_samples)). ints 17 size, 18 n_iter, 19 the normalizer ('auto' 0, 'QR' 1, 'none'
-    3), 20 the seed."""
+    returned, (n_samples, min(size, n_samples)), its columns orthonormal whatever A's rank. ints 17 size, 18 n_iter, 19 the
+    normalizer ('auto' 0, 'QR' 1, 'LU' 2, 'none' 3), 20 the seed."""
     var rows = q[_I_R0]
     var cols = q[_I_C0]
     _nonempty("A", rows, cols)
@@ -1105,7 +1105,7 @@ def _range_finder(a: _IntP, q: _IntP) raises -> Int:
     try:
         var basis = List[UInt8](unsafe_uninit_length=max(rows * wide * 4, 8))  # the driver writes every word
         var to = Int(basis.unsafe_ptr())
-        var word = RSVD_RANGE_PLAIN if q[_I_P2] == 3 else RSVD_RANGE
+        var word = RSVD_RANGE_PLAIN if q[_I_P2] == 3 else (RSVD_RANGE_LU if q[_I_P2] == 2 else RSVD_RANGE)
         ld_rsvd_run(kit, [a[_A_IN0], to, to, to],
                     [rows, cols, size, 0, q[_I_P1], 0, 0, word, q[_I_P3] & 0xFFFFFFFF, 0, -1, -1, -1, -1])
         var fields = List[ResultArray]()

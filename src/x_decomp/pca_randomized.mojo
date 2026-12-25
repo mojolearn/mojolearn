@@ -28,10 +28,13 @@ from x_decomp.cells import F32Ptr, I32Ptr, div0
 from x_decomp.csr_host import (
     csr_cov_host, csr_mm_host, csr_segment_css_host, csr_segment_sums_host, csr_transpose_host,
 )
+from x_decomp.descriptor_schema import RSVD_RANGE, RSVD_RANGE_LU
 from x_decomp.exec_trait import Exec
+from x_decomp.lu_rect import LUR_P_NONE, lur_factor_host, lur_split_host
 from x_decomp.select_ops import order_small_run
 
 # x_decomp/cells.mojo op codes (`_OP` in _expansion_decomp.py)
+comptime _OP_ADD = 0
 comptime _OP_SUB = 1
 comptime _OP_MUL = 2
 comptime _OP_DIV = 3
@@ -52,6 +55,8 @@ comptime _RAND_RESIDENT_MIN = 1024
 #: the Philox stream and kind `_rsvd_core` draws its test matrix from
 comptime _RSVD_STREAM = 30
 comptime _RSVD_KIND = 1
+#: `orthonormal_completed`'s rounds at most: one completes any basis whose draws are independent
+comptime _COMPLETION_ROUNDS = 4
 
 
 trait RDev:
@@ -123,6 +128,11 @@ trait RDev:
     @staticmethod
     def orth(a: Int, dst: Int, m: Int, l: Int, work: Int) raises:
         """Enqueued only: `work` stays live past the caller's next wait."""
+        ...
+
+    @staticmethod
+    def lu_l(a: Int, dst: Int, m: Int, l: Int) raises:
+        """dst (m x l, l <= m) = P L of a's LU factorization with partial pivoting; a is left as it is."""
         ...
 
     @staticmethod
@@ -258,6 +268,10 @@ struct NoRDev(RDev):
 
     @staticmethod
     def orth(a: Int, dst: Int, m: Int, l: Int, work: Int) raises:
+        raise Error("x_decomp: no resident matrices on the host binding")
+
+    @staticmethod
+    def lu_l(a: Int, dst: Int, m: Int, l: Int) raises:
         raise Error("x_decomp: no resident matrices on the host binding")
 
     @staticmethod
@@ -738,6 +752,31 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
         Self.E.orth(self.ptr(out), rows, cols)
         return out
 
+    def lu_l(mut self, a: Int) raises -> Int:
+        """P L of a's LU factorization with partial pivoting (scikit-learn's `linalg.lu(a, permute_l=True)`), a no wider
+        than long: a basis of its range whose entries are at most 1. x_decomp/lu_rect.mojo's cells on both columns."""
+        var rows = self.mats[a].rows
+        var cols = self.mats[a].cols
+        comptime if Self.RES:
+            if rows * cols:
+                var out = self.device_output(rows, cols)
+                var da = self.device(a)
+                Self.D.lu_l(da, self.mats[out].dev, rows, cols)
+                return out
+        var out = self.zeros(rows, cols)
+        if rows * cols:
+            var factor = self.zeros(rows, cols)
+            var upper = self.zeros(cols, cols)
+            var turns = self.zeros(cols, 1)  # the row exchanges, int32 words
+            var pa = self.ptr(a)
+            var pf = self.ptr(factor)
+            var pu = self.ptr(upper)
+            var po = self.ptr(out)
+            var piv = self.ptr(turns).bitcast[Int32]()
+            lur_factor_host(pa, pf, piv, 1, rows, cols)
+            lur_split_host(pf, piv, 1, rows, cols, True, LUR_P_NONE, po, pu, pu)  # (no row numbers asked: the last is unread)
+        return out
+
     def absmax_signs(mut self, a: Int, columns: Bool) raises -> Int:
         """`_Kit.absmax_signs`: per column (1 x c) or row (r x 1), -1 where
         the largest-|.| entry is negative, else +1."""
@@ -1036,12 +1075,13 @@ def pca_randomized_core[E: Exec, D: RDev, RES: Bool](
 @always_inline
 def randomized_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
     mut kit: RKit[E, D, RES], a: Int, op: CsrOperand, cols: Int, width: Int, iterations: Int, seed: Int,
-    transposed: Bool, normalized: Bool = True,
+    transposed: Bool, normalizer: Int = RSVD_RANGE,
 ) raises -> Int:
     """THE RANGE FINDER (moved unchanged out of `randomized_core_body`, lane w818, so utils.extmath's
     randomized_range_finder runs the lines randomized_svd, PCA and TruncatedSVD run): the test matrix of `width` columns,
-    the power iterations, each product orthonormalized (`normalized` False: scikit-learn's 'none', the products as they
-    are), and the orthonormal basis of A Q. `a` the dense kit matrix; SPARSE: A is `op`, transposed or not."""
+    the power iterations, each product orthonormalized (`normalizer` RSVD_RANGE_PLAIN: scikit-learn's 'none', the products
+    as they are; RSVD_RANGE_LU: its 'LU', `RKit.lu_l` of each), and the orthonormal basis of A Q, a column that depends on
+    the ones before it 0. `a` the dense kit matrix; SPARSE: A is `op`, transposed or not."""
     var q = kit.rand(cols, width, seed)
     for _ in range(max(iterations, 0)):  # driver-loop: over the requested randomized-SVD power iterations
         var aq: Int
@@ -1049,19 +1089,41 @@ def randomized_range_body[E: Exec, D: RDev, RES: Bool, SPARSE: Bool](
             aq = csr_apply(kit, op, q, transposed)
         else:
             aq = kit.mm(a, q)
-        q = kit.orth(aq) if normalized else aq
+        q = kit.orth(aq) if normalizer == RSVD_RANGE else (kit.lu_l(aq) if normalizer == RSVD_RANGE_LU else aq)
         var atq: Int
         comptime if SPARSE:
             atq = csr_apply(kit, op, q, not transposed)
         else:
             atq = kit.mm(a, q, ta=True)
-        q = kit.orth(atq) if normalized else atq
+        q = kit.orth(atq) if normalizer == RSVD_RANGE else (kit.lu_l(atq) if normalizer == RSVD_RANGE_LU else atq)
     var aq: Int
     comptime if SPARSE:
         aq = csr_apply(kit, op, q, transposed)
     else:
         aq = kit.mm(a, q)
     return kit.orth(aq)
+
+
+def orthonormal_completed[E: Exec, D: RDev, RES: Bool](mut kit: RKit[E, D, RES], basis: Int, seed: Int) raises -> Int:
+    """`basis` (no wider than long; its columns orthonormal or 0) with every zero column replaced by a unit vector
+    orthogonal to all the others, as the Q of scikit-learn's QR is orthonormal whatever the rank: normal draws, less their
+    part in the basis (taken off twice: float32), in the places of the zero columns, orthonormalized. The other columns
+    are orthogonal to those already, so they stay, up to their sign. A basis without a zero column is returned after one
+    fold of its columns; the completion is one round, and a round more only where a draw was itself dependent."""
+    var rows = kit.r(basis)
+    var cols = kit.c(basis)
+    var q = basis
+    for attempt in range(_COMPLETION_ROUNDS):  # driver-loop: over the completion's rounds
+        var live = kit.ew(_OP_GTS, kit.sum(kit.ew(_OP_ABS, q), True))
+        if Int(kit.total(live)) == cols:
+            return q
+        var fresh = kit.rand(rows, cols, seed + 1 + attempt)
+        for _ in range(2):  # driver-loop: over the two projections
+            fresh = kit.ew(_OP_SUB, fresh, kit.mm(q, kit.mm(q, fresh, ta=True)))
+        var dead = kit.ew(_OP_ADDS, kit.ew(_OP_SCALE, live, scalar=-1.0), scalar=1.0)
+        q = kit.orth(kit.ew(_OP_ADD, q, kit.ew(_OP_MUL, fresh, dead)))
+    raise Error("ValueError: randomized_range_finder: the power iterations left float32's range; pass "
+                + "power_iteration_normalizer='QR' or 'LU', which rescale every product")
 
 
 @always_inline
