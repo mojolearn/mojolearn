@@ -1,0 +1,14 @@
+--- a/model_selection/inspection_run.mojo
++++ b/model_selection/inspection_run.mojo
+@@ -620,9 +620,9 @@
+     member's to refuse at the first prediction, and a Sequential is fitted once it holds parameters, by a fit or by
+     load_state_dict: its export of them is asked, which refuses an unfitted one in these words. Both were refused here
+     however they were fitted. One Bool read for every fitted state, once per call."""
+-    if entry[].record.fitted or len(entry[].record.fit_inputs) == 0:
++    if entry[].record.fitted:  # SABOTAGE w876-fitted-record-only: a fit the record does not see is no fit
+         return
+-    if entry[].plan.family == MEMBER_FAMILY_NN_SEQUENTIAL:
++    if entry[].plan.family == MEMBER_FAMILY_NN_SEQUENTIAL and entry[].record.fitted:
+         var ask = MemberCall(entry[].plan.route, entry[].state)
+         ask.block = MEMBER_BLOCK_SCALARS
+         _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
