@@ -65,7 +65,6 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
-          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -80,7 +79,8 @@
           "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic; pass a larger p",
           "stage": "fit",
           "value": "float",
-          "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp')."
+          "note": "lane w849: a p given with another metric is accepted, as the reference takes it (it was refused)",
+          "doc": "Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn."
         },
         {
           "name": "n_neighbors",
@@ -404,7 +404,6 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
-          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -419,7 +418,8 @@
           "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic; pass a larger p",
           "stage": "fit",
           "value": "float",
-          "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp')."
+          "note": "lane w849: a p given with another metric is accepted, as the reference takes it (it was refused)",
+          "doc": "Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn."
         },
         {
           "name": "weights",
@@ -623,7 +623,6 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9]},
-          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -638,7 +637,8 @@
           "subnormal32_text": "mojolearn {estimator}: metric='minkowski' p={repr} is subnormal in float32; the flush policy differs by vendor so this cannot be one arithmetic; pass a larger p",
           "stage": "fit",
           "value": "float",
-          "doc": "Minkowski exponent, read only by metric='minkowski' (or 'lp')."
+          "note": "lane w849: a p given with another metric is accepted, as the reference takes it (it was refused)",
+          "doc": "Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn."
         },
         {
           "name": "weights",
@@ -866,7 +866,6 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9, 25]},
-          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -880,7 +879,8 @@
           "min": {"value": 1, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
           "stage": "fit_xy",
           "value": "float",
-          "doc": "Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1."
+          "note": "lane w849: a p given with another metric is accepted, as the reference takes it (it was refused)",
+          "doc": "Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with them p is ignored, as in scikit-learn."
         },
         {"name": "metric_params", "type": "hook", "hook": "neighbors/metric_params_schema.mojo metric_params_hook", "hook_default": true, "default": null, "kind_texts": ["TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", ""], "stage": "fit", "value": "dict|None", "note": "lane w709: as the k-NN estimators' (one hook); it stands after p and metric, whose words it may write; was refused unless None or empty", "doc": "Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword."},
         {
@@ -1066,7 +1066,6 @@
           "default": 2,
           "pack": {"word": 3},
           "read_when": {"param": "metric", "codes": [9, 25]},
-          "unread_text": "mojolearn {estimator}: p is read only by metric='minkowski' (or 'lp'); metric={param_repr:metric} never reads it, so p={repr} would change nothing. Leave p at its default (2) or ask for metric='minkowski'.",
           "text_read": "float",
           "kind_texts": [
             "",
@@ -1080,7 +1079,8 @@
           "min": {"value": 1, "inclusive": true, "text": "mojolearn {estimator}: metric='minkowski' with p={repr} is REFUSED on the random ball cover. The pruning here IS THE TRIANGLE INEQUALITY on the landmark radii, and |x|^p is not subadditive below p = 1, so Lp at p < 1 is not a metric at all: at p = 1/2 the points (0,0), (1,0), (1,1) give a direct distance of 4 against a two-leg path of 1 + 1. p >= 1 is admitted and p = 1 is Manhattan. Use NearestNeighbors with algorithm='brute' for p < 1, which is exact brute force and needs no inequality."},
           "stage": "fit_xy",
           "value": "float",
-          "doc": "Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1."
+          "note": "lane w849: a p given with another metric is accepted, as the reference takes it (it was refused)",
+          "doc": "Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with them p is ignored, as in scikit-learn."
         },
         {"name": "metric_params", "type": "hook", "hook": "neighbors/metric_params_schema.mojo metric_params_hook", "hook_default": true, "default": null, "kind_texts": ["TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", "TypeError: mojolearn {estimator}: metric_params must be a dict or None, got {repr}", ""], "stage": "fit", "value": "dict|None", "note": "lane w709: as the k-NN estimators' (one hook); it stands after p and metric, whose words it may write; was refused unless None or empty", "doc": "Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword."},
         {

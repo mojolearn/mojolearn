@@ -92,8 +92,7 @@
           "none": 1.0,
           "pack": {"word": 10},
           "read_when": {"param": "affinity", "codes": [2]},
-          "unread_text": "NotImplementedError: mojolearn SpectralClustering: gamma is refused; it parameterizes the RBF affinity, and affinity is not 'rbf'",
-          "note": "FILE FIX refuse_unless_read -> unread_text; rules_after (the prediction_data / affinity pair) -> refuse_when, the kind phase (it fires whether gamma is read or not; the door checked it after gamma's own checks).",
+          "note": "lane w849: a gamma given with another affinity is accepted, as the reference documents ('Ignored for affinity=...'); it was refused. Rules_after (the prediction_data / affinity pair) -> refuse_when, the kind phase (it fires whether gamma is read or not; the door checked it after gamma's own checks).",
           "refuse_when": [
             {"if": {"all": [{"param": "prediction_data", "truthy": true}, {"param": "affinity", "codes": [2, 3]}]}, "text": "NotImplementedError: mojolearn SpectralClustering: prediction_data with affinity={param_repr:affinity} is refused; predict on new rows supports the 'nearest_neighbors' and 'precomputed' affinities only, so pass one of them"}
           ],
@@ -102,7 +101,7 @@
           "finite_text": "ValueError: The 'gamma' parameter of SpectralClustering must be a float in the range [0.0, inf). Got {repr} instead.",
           "stage": "fit",
           "value": "float|None",
-          "doc": "Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read)."
+          "doc": "Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Ignored by the other affinities, as in scikit-learn."
         },
         {
           "name": "degree",
@@ -295,13 +294,13 @@
           "none": 1.0,
           "pack": {"word": 10},
           "read_when": {"param": "affinity", "codes": [2]},
-          "unread_text": "NotImplementedError: mojolearn SpectralEmbedding: gamma is refused; it parameterizes an RBF affinity, and affinity is not 'rbf'",
+          "note": "lane w849: a gamma given with another affinity is accepted, as the reference takes it (it was refused)",
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", ""],
           "min": {"value": 0, "inclusive": false, "text": "mojolearn SpectralEmbedding: gamma must be positive"},
           "nan_refused": true,
           "stage": "fit",
           "value": "float|None",
-          "doc": "Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features."
+          "doc": "Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Ignored by the other affinities, as in scikit-learn."
         },
         {
           "name": "eigen_solver",
