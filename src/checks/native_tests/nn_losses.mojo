@@ -294,8 +294,10 @@ def test_nn_losses_tape() raises:
 
 # ---------------------------------------------------------------- Sequential fits
 comptime _N = 96
-# the smooth_l1 fit's words on the CPU column at 80efc181cf (cpc2); the device column must give the same words
-comptime _SMOOTH_L1_FIT_DIGEST = UInt64(5497763799716909111)
+# the smooth_l1 fit's words on the CPU column at 63bd5d7c3c; the device column must give the same words. They moved
+# with 540e177359 (every Linear weight and bias starts in U(+-1 / sqrt(fan_in)), PyTorch's rule, was Glorot's bound):
+# fit_0, which runs no smooth_l1, moved with it, and autograd/nn_losses.mojo is unchanged since the last record
+comptime _SMOOTH_L1_FIT_DIGEST = UInt64(1442376976086854506)
 comptime _D = 4
 
 
