@@ -360,6 +360,11 @@ def program_op_name(code: Int) -> String:
         return "non_max_suppression count"
     if code == 248:
         return "bernoulli"
+    # lane w877: a public function as a node and one more output of its call (autograd/function_node.mojo)
+    if code == 310:
+        return "function"
+    if code == 311:
+        return "function output"
     # lane onnx-ops-5: the other unnamed session codes found by the audit (every OPS_* code below 1000 under
     # autograd/ against this function): 154 (lane onnx-ops-3's 3-D interpolate) and 189 (flip)
     if code == 154:

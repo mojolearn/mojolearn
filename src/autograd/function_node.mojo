@@ -350,6 +350,8 @@ struct FnRecord(Copyable, Movable):
     var out_names: List[String]
     var out_kinds: List[Int]
     var out_dtypes: List[Int]
+    #: a TEXT output's value (a result's message), "" for every other output
+    var out_texts: List[String]
     var outs: List[FnOut]
     var copies: Int
     var uploads: Int
@@ -370,6 +372,7 @@ struct FnRecord(Copyable, Movable):
         self.out_names = List[String]()
         self.out_kinds = List[Int]()
         self.out_dtypes = List[Int]()
+        self.out_texts = List[String]()
         self.outs = List[FnOut]()
         self.copies = 0
         self.uploads = 0
