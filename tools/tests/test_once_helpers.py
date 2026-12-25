@@ -37,6 +37,9 @@ def test_a_candidates_download_base_must_name_the_commit():
     assert _bash(PACKAGES, 'once_url_of_commit "$1" "$2"', base + "a0bed0ba0e07", commit).returncode == 0
     r = _bash(PACKAGES, 'once_url_of_commit "$1" "$2"', base + "b" * 12, commit)
     assert r.returncode == 1 and "holds the packages of commit " + "b" * 12 in r.stdout
+    gates = "https://github.com/o/r/releases/download/gate-linux-0.9.2-"
+    assert _bash(PACKAGES, 'once_url_of_commit "$1" "$2"', gates + "a0bed0ba0e07", commit).returncode == 0
+    assert _bash(PACKAGES, 'once_url_of_commit "$1" "$2"', gates + "b" * 12, commit).returncode == 1
     assert _bash(PACKAGES, 'once_url_of_commit "$1" "$2"', "https://x/releases/download/v0.9.2/", commit).returncode == 0
 
 
