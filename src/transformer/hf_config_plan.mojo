@@ -44,6 +44,7 @@ from core.native_json_value import (
     json_add_null, json_add_bool, json_add_int, json_add_number, json_add_string, json_add_array, json_add_object,
     json_push, json_put, json_write,
 )
+from core.json_schema_value import json_integer_token
 from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.py_str_repr import py_str_repr
 from core.import_formats_table import (
@@ -620,16 +621,6 @@ def _hf_byte_source(i: Int) -> String:
     return String("max_position_embeddings")
 
 
-def _hf_float_token(token: String) -> Bool:
-    """Whether a JSON number token is a Python float after json.loads ('.', an exponent, NaN, Infinity)."""
-    var b = token.as_bytes()
-    for i in range(len(b)):  # small-loop(the bytes of one number token)
-        var c = Int(b[i])
-        if c == 46 or c == 101 or c == 69 or c == 78 or c == 73:
-            return True
-    return False
-
-
 def _hf_token_float(token: String) -> Float64:
     """A float token's value, read as Python's float() reads the text json.loads hands it."""
     return schema_parse_float(token).number
@@ -682,7 +673,7 @@ def hf_json_value(doc: JsonDoc, node: Int) -> CausalConfigValue:
         return CausalConfigValue(CONFIG_BOOL, Int(b), Float64(Int(b)), String(), b)
     if kind == JSON_NUMBER:
         ref token = doc.text[node]
-        if not _hf_float_token(token):
+        if json_integer_token(token):
             try:
                 var i = json_number_int(doc, node)
                 return CausalConfigValue(CONFIG_INT, i, Float64(i), String(), i != 0)
@@ -790,7 +781,7 @@ def _hf_distinct(doc: JsonDoc, node: Int) raises -> Int:
         return json_count(doc, node)
     var name = String("NoneType") if kind == JSON_NULL else (
         String("bool") if kind == JSON_TRUE or kind == JSON_FALSE else (
-        String("float") if _hf_float_token(doc.text[node]) else String("int")))
+        String("int") if json_integer_token(doc.text[node]) else String("float")))
     raise Error("TypeError: '" + name + "' object is not iterable")
 
 
@@ -866,7 +857,7 @@ def hf_py_repr(doc: JsonDoc, node: Int) -> String:
         return String("False")
     if kind == JSON_NUMBER:
         ref token = doc.text[node]
-        if _hf_float_token(token):
+        if not json_integer_token(token):
             return schema_float_repr(_hf_token_float(token))
         try:
             return String(json_number_int(doc, node))

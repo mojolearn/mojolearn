@@ -38,6 +38,7 @@ from core.native_json_value import (
     JsonDoc, json_parse, json_parse_unique, json_member, json_kind, json_count, json_item, json_string, json_escape_into,
     JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT,
 )
+from core.json_schema_value import json_integer_token
 from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.sha256 import Sha256, sha256_hex
 from core.native_archive_write import NativeArchiveMember, archive_owned
@@ -232,14 +233,7 @@ def _dimension_names() -> List[String]:
 
 def _json_is_int(doc: JsonDoc, node: Int) -> Bool:
     """A JSON integer token (Python's `int`; a float token is a Python float, never an index)."""
-    if json_kind(doc, node) != JSON_NUMBER:
-        return False
-    var view = doc.text[node].as_bytes()
-    for i in range(len(view)):  # small-loop(bytes of one number token)
-        var c = Int(view[i])
-        if c == 46 or c == 101 or c == 69 or c == 78 or c == 73:
-            return False
-    return True
+    return json_kind(doc, node) == JSON_NUMBER and json_integer_token(doc.text[node])
 
 
 def _json_int(doc: JsonDoc, node: Int) raises -> Int:
@@ -315,15 +309,6 @@ def _put_text(mut dst: List[UInt8], text: String):
         dst.append(view[i])
 
 
-def _is_float_token(token: String) -> Bool:
-    var view = token.as_bytes()
-    for i in range(len(view)):  # small-loop(bytes of one number token)
-        var c = Int(view[i])
-        if c == 46 or c == 101 or c == 69 or c == 78 or c == 73:
-            return True
-    return False
-
-
 def _int_token_text(token: String) -> String:
     """Python's str(int(token)) of a JSON integer token (leading zeros dropped, '-0' is '0')."""
     var view = token.as_bytes()
@@ -380,10 +365,10 @@ def byte_json_canonical(doc: JsonDoc, node: Int, mut dst: List[UInt8], finite_er
         _put_text(dst, "false")
     elif kind == JSON_NUMBER:
         var token = doc.text[node].copy()
-        if _is_float_token(token):
-            _put_text(dst, _float_token_text(token, finite_error))
-        else:
+        if json_integer_token(token):
             _put_text(dst, _int_token_text(token))
+        else:
+            _put_text(dst, _float_token_text(token, finite_error))
     elif kind == JSON_STRING:
         json_escape_into(dst, doc.text[node])
     elif kind == JSON_ARRAY:
@@ -476,7 +461,7 @@ def _schedule_walk(doc: JsonDoc, node: Int, depth: Int, mut budget: Int, where: 
     elif kind == JSON_STRING:
         if _code_points(doc.text[node]) > 2048:
             raise Error("ValueError: " + where + " string is too large")
-    elif kind == JSON_NUMBER and not _is_float_token(doc.text[node]):
+    elif kind == JSON_NUMBER and json_integer_token(doc.text[node]):
         var digits = doc.text[node].byte_length()
         if digits >= 1233 and _decimal_bit_length(doc.text[node]) > 4096:
             raise Error("ValueError: " + where + " integer is too large")

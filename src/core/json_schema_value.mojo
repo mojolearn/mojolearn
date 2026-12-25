@@ -15,7 +15,8 @@ Session's function node (autograd/function_node.mojo). AGENTS.md "No duplicates"
 
 Lane w884 (T8): the recipe runner's reader (recipe/recipe_run_entry.mojo `_value_of`) and the private copies of the two
 token readers (x_prep/prep_schema_hooks.mojo, training/cross_vendor_member.mojo, tokenizer/tokenizer_member.mojo,
-tokenizer/text_features_schema.mojo, transformer/causal_lm_core.mojo) read through this module.
+tokenizer/text_features_schema.mojo, transformer/causal_lm_core.mojo, transformer/hf_config_plan.mojo,
+training/byte_lm_checkpoint_codec.mojo, recipe/recipe_entry.mojo) read through this module.
 
 CARE: once per argument of a call; the loops run over one list argument's items. No state. Imports the JSON arena and
 the schema value type only."""

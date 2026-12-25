@@ -244,8 +244,8 @@ derivative rule: a backward that needs one is refused by name. Decided by: `iden
 
 **T8. One array-block builder: done (lane w884, 2026-12-25); written, not compiled, not run.** `src/core/c_array_block.mojo`
 (`CArrayBlock`, `c_sparse_words`). `FnBlock`, single_cell_exec's `_Block` and a third, core/verify_run.mojo's `_CBlock`,
-are deleted. The argument readers: the recipe runner's (`_value_of`) reads through `core/json_schema_value.mojo`, and five
-private copies of its two token readers are deleted. Not folded, each for its reason: the Mojo adapter's two
+are deleted. The argument readers: the recipe runner's (`_value_of`) reads through `core/json_schema_value.mojo`, and the
+private copies of its two token readers in eight more files are deleted. Not folded, each for its reason: the Mojo adapter's two
 (`src/mojo_api/functions.mojo` `_ArrayWords`, `capi_pack.mojo` `CArrays`: an adapter is over the C library and imports no
 core module of it), `core/member_array_block.mojo` and capi `_CallArrays` (they READ a caller's block),
 `training/module_live_params.mojo` and the optimizer's all-reduce words (kept lists refilled in place at every step), and
