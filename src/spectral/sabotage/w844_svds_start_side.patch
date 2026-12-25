@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -560,7 +560,7 @@
+     ask.ncv = ncv if ncv != 0 else min(p, max(2 * k + 1, 20))
+     if a[_A_X0] != 0:
+         # SciPy's sides: 'arpack' and 'lobpcg' start on the shorter side, 'propack' on the left one
+-        var left = solver == SVDS_PROPACK or m < n
++        var left = solver == SVDS_PROPACK or m > n  # SABOTAGE w844-svds-start-side: v0 is asked for on the longer side, both columns
+         var side = m if left else n
+         if solver == SVDS_LOBPCG and k != 1:
+             # SciPy: "If `k` is 1, the starting vector for iteration ... Ignored otherwise", its shape checked all the same

@@ -100,7 +100,7 @@ copy the door makes too, the kernels. Nothing per element in this file but the c
 output (a kit matrix into the result) and the int15 / int8 operand quantization the door runs. No serial row loop.
 State: none (nothing is kept between calls; two libraries in one process share nothing of this file).
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from std.os import getenv
 from std.collections import Dict
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -1491,15 +1491,107 @@ comptime _EIGH_F_DRIVER = 0
 
 
 def _eigh_driver_name(code: Int) -> String:
-    """SciPy's driver name of a code (the schema's spellings: 1 ev, 2 evd, 3 evr, 4 evx; its row refuses the generalized
-    problem's gv, gvd and gvx)."""
+    """SciPy's driver name of a code (the schema's spellings: 1 ev, 2 evd, 3 evr, 4 evx, and the generalized problem's
+    5 gv, 6 gvd, 7 gvx)."""
     if code == 1:
         return "ev"
     if code == 2:
         return "evd"
     if code == 3:
         return "evr"
-    return "evx"
+    if code == 4:
+        return "evx"
+    if code == 5:
+        return "gv"
+    if code == 6:
+        return "gvd"
+    return "gvx"
+
+
+def _eigh_factors(mut kit: LinKit, lin: EntryRef, a: _IntP, n: Int, lower: Bool, count: Int) raises -> Int:
+    """The generalized problem's b (`count` matrices, input 1): each one's Cholesky factor L, b = L L^T, from the triangle
+    `lower` names, as `linalg.cholesky` factors it: a kit matrix of count n rows and n columns. A b that has none is
+    refused in SciPy's words."""
+    var factors = kit.zeros(count * n, n)
+    var sym = kit.zeros(n, n)
+    var factors_at = kit.ptr(factors)
+    var sym_at = kit.ptr(sym)
+    var src = _f32_at(a, 1)
+    var scalars = List[Float64](length=4, fill=Float64(0.0))
+    for k in range(count):  # driver-loop: over b's matrices (each factor is parallel inside its table)
+        if lower:
+            _lin_move[_MOVE_SYM_LOWER](src + k * n * n, sym_at, n)
+        else:
+            _lin_move[_MOVE_SYM_UPPER](src + k * n * n, sym_at, n)
+        var info = _chol_factor(lin, Int(sym_at), Int(factors_at + k * n * n), scalars, n)
+        if info != 0:
+            raise Error("LinAlgError: The leading minor of order " + String(info) + " of B is not positive definite. The "
+                + "factorization of B could not be completed and no eigenvalues or eigenvectors were computed.")
+    return factors
+
+
+def _eigh_reduced(
+    mut kit: LinKit, lin: EntryRef, a: _IntP, n: Int, lower: Bool, itype: Int, factors: Int, items: Int,
+    out_batch: List[Int], abatch: List[Int], bbatch: List[Int],
+) raises -> Int:
+    """The standard problem each generalized one becomes with b = L L^T (LAPACK sygst): C = L^-1 a L^-T for type 1
+    (a x = w b x), C = L^T a L for type 2 (a b x = w x) and type 3 (b a x = w x). A kit matrix of items n rows and n
+    columns; a is read from the triangle `lower` names. One matrix's work is two solves or two products of the table."""
+    var made = kit.zeros(items * n, n)
+    var sym = kit.zeros(n, n)
+    var half = kit.zeros(n, n)
+    var turned = kit.zeros(n, n)
+    var made_at = kit.ptr(made)
+    var sym_at = kit.ptr(sym)
+    var half_at = kit.ptr(half)
+    var turned_at = kit.ptr(turned)
+    var factors_at = kit.ptr(factors)
+    var src = _f32_at(a, 0)
+    var cells = n * n
+    var solve: List[Int] = [n, n, 1, 0, 0]  # L, its lower triangle, not transposed, its own diagonal
+    for item in range(items):  # driver-loop: over the stack's matrices (each step is parallel inside its table)
+        var at = src + _bcast_index(item, out_batch, abatch) * cells
+        var l_at = Int(factors_at + _bcast_index(item, out_batch, bbatch) * cells)
+        var c_at = Int(made_at + item * cells)
+        if lower:
+            _lin_move[_MOVE_SYM_LOWER](at, sym_at, n)
+        else:
+            _lin_move[_MOVE_SYM_UPPER](at, sym_at, n)
+        if itype == 1:
+            _ = _lin_call(lin, LIN_OP_TRSM, [l_at, Int(sym_at), Int(half_at)], solve)  # L^-1 a
+            _lin_move[_MOVE_TRANSPOSE](half_at, turned_at, n)  # a L^-T
+            _ = _lin_call(lin, LIN_OP_TRSM, [l_at, Int(turned_at), c_at], solve)
+        else:
+            _gemm_call(lin, LIN_OP_GEMM, Int(half_at), Int(sym_at), l_at, n, n, n, OP_NN)  # a L
+            _gemm_call(lin, LIN_OP_GEMM, c_at, l_at, Int(half_at), n, n, n, OP_TN)
+    if not host_all_finite_f32(made_at, items * cells):
+        raise Error("LinAlgError: eigh: the reduction of the generalized problem by b's Cholesky factor passes float32's "
+            + "range; scale a or b")
+    return made
+
+
+def _eigh_turned_back(
+    mut kit: LinKit, lin: EntryRef, n: Int, m: Int, itype: Int, factors: Int, items: Int, out_batch: List[Int],
+    bbatch: List[Int], v_at: _F32P,
+) raises:
+    """The generalized problems' vectors in the place of the standard ones' at `v_at` (`items` matrices of n rows and m
+    columns): x = L^-T y for types 1 and 2 (x^T b x = 1) and x = L y for type 3 (x^T b^-1 x = 1), LAPACK sygv's, each with
+    its entry of largest magnitude positive."""
+    var factors_at = kit.ptr(factors)
+    for item in range(items):  # driver-loop: over the stack's matrices (each step is parallel inside its table)
+        var y_at = v_at + item * n * m
+        var l_at = Int(factors_at + _bcast_index(item, out_batch, bbatch) * n * n)
+        var x: Int
+        if itype == 3:
+            var l = kit.borrow(l_at, n, n)
+            var y = kit.borrow(Int(y_at), n, m)
+            x = kit.mm(l, y)
+        else:
+            x = kit.zeros(n, m)
+            _ = _lin_call(lin, LIN_OP_TRSM, [l_at, Int(y_at), kit.addr(x)], [n, m, 1, 1, 0])
+        var signs = kit.absmax_signs(x, True)
+        var signed = kit.ew(OP_MUL, x, signs)
+        unsafe_memcpy(dest=y_at, src=kit.ptr(signed), count=n * m)
 
 
 def _eigh_unpack_text(count: Int, generator: Bool) -> String:
@@ -1533,9 +1625,10 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     Jacobi of `_lin_eigh`, uplo 1 for lower, 2 for upper: the old UPLO codes, so the default call keeps its words), its
     ascending answer's selected columns packed. Fields w (the stack's extents, then M) and, unless eigvals_only, v
     (the stack's extents, then (N, M)). SciPy's order: the driver's name (the schema), the stack's broadcast and
-    zero-size refusal, a's finiteness, a square, the empty matrix, b's checks, the two subsets, the driver's checks;
-    then this library's refusals of b (no generalized solver) and of a named LAPACK driver. Once per call outside the
-    stack's loop; the solves are the kit's (parallel inside)."""
+    zero-size refusal, a's finiteness, a square, the empty matrix, b's checks, the two subsets, the driver's checks.
+    With b (lane w844: was refused, and `type` with it) the stack is first replaced by the standard problems of
+    `_eigh_reduced`, and the vectors kept turned back by `_eigh_turned_back`; the loop between is the same. Once per
+    call outside the stack's loop; the solves are the kit's (parallel inside)."""
     var who = String("mojolearn.linalg.eigvalsh") if values_only else String("mojolearn.linalg.eigh")
     var fname = String("eigvalsh") if values_only else String("eigh")
     var eigvals_only = values_only or q[_EIGH_Q_VALUES_ONLY] != 0
@@ -1573,9 +1666,11 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
             vshape.append(0)
             linalg_fn_field(a, String("v"), MEMBER_F32, vshape, _f32_words(0))
         return
+    var b_finite = True
     if has_b:
         var bcount = linalg_fn_count(bshape)
-        if check_finite and bcount > 0 and not host_all_finite_f32(_f32_at(a, 1), bcount):
+        b_finite = bcount <= 0 or host_all_finite_f32(_f32_at(a, 1), bcount)
+        if check_finite and not b_finite:
             raise Error("ValueError: array must not contain infs or NaNs")
         var rb = len(bshape)
         if rb < 2 or bshape[rb - 1] != bshape[rb - 2]:
@@ -1632,21 +1727,19 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     var driver = Int(f[_EIGH_F_DRIVER])
     if driver != 0:
         var name = _eigh_driver_name(driver)
-        if has_b:
+        if not has_b and driver >= 5:
+            raise Error("ValueError: " + name + " requires input b array to be supplied for generalized eigenvalue "
+                + "problems.")
+        if has_b and driver <= 4:
             raise Error("ValueError: \"" + name + "\" does not accept input b array for standard eigenvalue problems.")
-        if subset and (driver == 1 or driver == 2):
+        if subset and (driver == 1 or driver == 2 or driver == 5 or driver == 6):
             raise Error("ValueError: \"" + name + "\" cannot compute subsets of eigenvalues")
-    if has_b:
-        raise Error("ValueError: " + who + ": the generalized problem (b given) is not available: this library has "
-            + "no generalized symmetric eigensolver. For type 1 with a positive definite b: L = linalg.cholesky(b, "
-            + "lower=True), C = linalg.solve_triangular(L, linalg.solve_triangular(L, a, lower=True).T, lower=True) "
-            + "(L^-1 a L^-T), w, y = linalg.eigh(C), v = linalg.solve_triangular(L, y, trans='T', lower=True)")
     # (lane w768a: past SciPy's own checks every driver word is answered by the one Jacobi: a LAPACK routine's name names
     # no other mathematical result; the parameter's doc says so)
-    if not finite:
+    if not finite or not b_finite:
         # check_finite=False: SciPy's LAPACK answer is undefined on an infinity or NaN; the Jacobi has none
-        raise Error("ValueError: " + who + ": a must be finite (check_finite=False skips SciPy's check, whose LAPACK "
-            + "answer is then undefined; this library refuses instead)")
+        raise Error("ValueError: " + who + ": " + ("b" if finite else "a") + " must be finite (check_finite=False skips "
+            + "SciPy's check, whose LAPACK answer is then undefined; this library refuses instead)")
     # every matrix of the stack: the kit's eigh, its selected values and columns copied once, straight from the kit
     # into the fields (the no-subset call copies w and v once, as the old door copied them into its outputs).
     # subset_by_value: each matrix's run of indices in (low, high], the same count for every matrix (SciPy stacks the
@@ -1658,6 +1751,16 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     var kit = _kit(a)
     try:
         var src = a[LINALG_FN_IN0]
+        var factors = 0
+        if has_b:
+            # the standard problems of the generalized ones, one for each item of the stack, whole symmetric matrices
+            var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
+            factors = _eigh_factors(kit, lin, a, n, uplo == 1, _items_of(bbatch))
+            var reduced = _eigh_reduced(kit, lin, a, n, uplo == 1, q[_EIGH_Q_TYPE], factors, items, out_batch, abatch,
+                                        bbatch)
+            src = kit.addr(reduced)
+            abatch = out_batch.copy()
+            uplo = 1
         for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel inside the kit)
             var at = src + _bcast_index(item, out_batch, abatch) * cells * 4
             var v = 0
@@ -1694,6 +1797,9 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
                 else:
                     for i in range(n):  # small-loop(the rows: the selected columns of each, one copy)
                         unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n + f0, count=m)
+        if has_b and not eigvals_only and m > 0:
+            _eigh_turned_back(kit, linalg_fn_entry_ref(a, LINALG_FN_LIN), n, m, q[_EIGH_Q_TYPE], factors, items,
+                              out_batch, bbatch, _F32P(unsafe_from_address=Int(vout.unsafe_ptr())))
     finally:
         kit.close()
     var wshape = out_batch.copy()
@@ -2030,7 +2136,7 @@ def _svd_kit(
         _ = len(c_store)  # read through its address above
         return
     if hermitian and rows != cols:
-        raise Error("mojolearn.linalg.svd: hermitian=True needs a square matrix")
+        raise Error("ValueError: mojolearn.linalg.svd: hermitian=True needs a square matrix")
     if hermitian:
         rtol = 0.0
     var m = kit.borrow(x, rows, cols)
@@ -2453,6 +2559,8 @@ def _expm_multiply(a: _IntP, q: _IntP, f: _F64P, action: Int) raises:
 # LAPACK potrf's; a NaN in an answer is published as the one NaN word); overwrite_a / overwrite_b are accepted and
 # never write the caller's array; cho_factor's unused triangle is zero (SciPy's with overwrite_a=False).
 
+#: the factor's ridge word, the bits of the float64 0.0: none (SciPy adds none)
+comptime _NO_RIDGE = 0
 comptime _MOVE_COPY = 0
 comptime _MOVE_TRANSPOSE = 1
 comptime _MOVE_SYM_LOWER = 2
@@ -2616,6 +2724,18 @@ def _chol_stack(shape: List[Int], mut batch: Int, mut n: Int) raises -> List[Int
     return s^
 
 
+@always_inline
+def _chol_factor(lin: EntryRef, sym_at: Int, factor_at: Int, mut scalars: List[Float64], n: Int) raises -> Int:
+    """The table's Cholesky factor of the whole symmetric n x n matrix at `sym_at`, no ridge, into `factor_at` (its lower
+    triangle, zeros above): 0, or the order of the leading minor that is not positive definite. `scalars`: the call's
+    four words, the caller's for all its matrices."""
+    # check_finite 0 to the factor (audit w530-t6a): SciPy's scan, when asked for, ran before over the whole of a, so the
+    # factor's own scan of the symmetric copy would be the same probe twice; when not asked for, none
+    var addresses: List[Int] = [sym_at, factor_at, Int(scalars.unsafe_ptr())]
+    var params: List[Int] = [n, _NO_RIDGE, 0]
+    return _lin_call(lin, LIN_OP_CHOL_FACTOR, addresses, params)
+
+
 def _cholesky_into(a: _IntP, q: _IntP, with_lower: Bool) raises:
     """Ops 33 `cholesky` and 34 `cho_factor` `(a, lower=False, overwrite_a=False, check_finite=True, *, device)`
     (scipy.linalg._decomp_cholesky): ints 0 lower, 1 check_finite; the field `c` (a's shape after atleast_2d): L
@@ -2640,17 +2760,12 @@ def _cholesky_into(a: _IntP, q: _IntP, with_lower: Bool) raises:
         var dst = _F32P(unsafe_from_address=Int(c.unsafe_ptr()))
         var sym_at = _F32P(unsafe_from_address=Int(sym.unsafe_ptr()))
         var factor_at = _F32P(unsafe_from_address=Int(factor.unsafe_ptr()))
-        var no_ridge = Int(bitcast[DType.int64](Float64(0.0)))
         for m in range(batch):  # driver-loop: over the stack's matrices (each factor is parallel inside its table)
             if lower:
                 _lin_move[_MOVE_SYM_LOWER](src + m * cells, sym_at, n)
             else:
                 _lin_move[_MOVE_SYM_UPPER](src + m * cells, sym_at, n)
-            var addresses: List[Int] = [Int(sym_at), Int(factor_at), Int(scalars.unsafe_ptr())]
-            # check_finite 0 to the factor (audit w530-t6a): SciPy's scan, when asked for, ran above over the whole of
-            # a, so the factor's own scan of the symmetric copy would be the same probe twice; when not asked for, none
-            var params: List[Int] = [n, no_ridge, 0]
-            var info = _lin_call(lin, LIN_OP_CHOL_FACTOR, addresses, params)
+            var info = _chol_factor(lin, Int(sym_at), Int(factor_at), scalars, n)
             if info != 0:
                 raise Error("LinAlgError: " + String(info) + "-th leading minor of the array is not positive definite")
             if lower:

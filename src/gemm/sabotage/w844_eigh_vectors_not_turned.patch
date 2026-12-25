@@ -1,0 +1,12 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1797,7 +1797,7 @@
+                 else:
+                     for i in range(n):  # small-loop(the rows: the selected columns of each, one copy)
+                         unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n + f0, count=m)
+-        if has_b and not eigvals_only and m > 0:
++        if has_b and not eigvals_only and m < 0:  # SABOTAGE w844-eigh-vectors-not-turned: v holds the reduced problem's vectors, both columns
+             _eigh_turned_back(kit, linalg_fn_entry_ref(a, LINALG_FN_LIN), n, m, q[_EIGH_Q_TYPE], factors, items,
+                               out_batch, bbatch, _F32P(unsafe_from_address=Int(vout.unsafe_ptr())))
+     finally:

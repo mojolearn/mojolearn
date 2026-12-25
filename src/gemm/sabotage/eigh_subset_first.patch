@@ -1,7 +1,7 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -1411,7 +1411,7 @@
+@@ -1786,7 +1786,7 @@
                      vout = _f32_words(items * n * m)
              var f0 = firsts[item]
              if m > 0:
@@ -10,12 +10,12 @@ diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
                                count=m)
              if not eigvals_only and m > 0:
                  var vsrc = kit.ptr(v)
-@@ -1420,7 +1420,7 @@
+@@ -1795,7 +1795,7 @@
                      unsafe_memcpy(dest=vdst, src=vsrc, count=cells)
                  else:
                      for i in range(n):  # small-loop(the rows: the selected columns of each, one copy)
 -                        unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n + f0, count=m)
 +                        unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n, count=m)  # SABOTAGE linalg-eigh-subset (audit w530-t8a): a subset's values and columns copied from index 0, not its first index, both columns
-     finally:
-         kit.close()
-     var wshape = out_batch.copy()
+         if has_b and not eigvals_only and m > 0:
+             _eigh_turned_back(kit, linalg_fn_entry_ref(a, LINALG_FN_LIN), n, m, q[_EIGH_Q_TYPE], factors, items,
+                               out_batch, bbatch, _F32P(unsafe_from_address=Int(vout.unsafe_ptr())))

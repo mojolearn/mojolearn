@@ -1,0 +1,12 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -2233,7 +2233,7 @@
+     `_svd_flip` (the old body of op 16, lane w641's split). Without the vectors a hermitian a is still read as one: by
+     its lower triangle, square only (numpy's svd(compute_uv=False, hermitian=True) is |eigvalsh(a)|, descending)."""
+     var vectors = q[1] != 0
+-    if not vectors and q[2] == 0:
++    if not vectors:  # SABOTAGE w844-svd-hermitian-dropped: hermitian is read with the vectors only, both columns
+         _svdvals_into(a, rows, cols, String("S"))
+         return
+     var kit = _kit(a)

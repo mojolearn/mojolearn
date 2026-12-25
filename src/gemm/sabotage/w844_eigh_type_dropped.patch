@@ -1,0 +1,12 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -1557,7 +1557,7 @@
+             _lin_move[_MOVE_SYM_LOWER](at, sym_at, n)
+         else:
+             _lin_move[_MOVE_SYM_UPPER](at, sym_at, n)
+-        if itype == 1:
++        if itype >= 1:  # SABOTAGE w844-eigh-type-dropped: every type is reduced as type 1, both columns
+             _ = _lin_call(lin, LIN_OP_TRSM, [l_at, Int(sym_at), Int(half_at)], solve)  # L^-1 a
+             _lin_move[_MOVE_TRANSPOSE](half_at, turned_at, n)  # a L^-T
+             _ = _lin_call(lin, LIN_OP_TRSM, [l_at, Int(turned_at), c_at], solve)

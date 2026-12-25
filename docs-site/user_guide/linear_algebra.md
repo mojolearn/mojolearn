@@ -73,9 +73,9 @@ w3 = linalg.eigvalsh(A, subset_by_value=[2.5, 5.0])     # [3, 5]: the interval (
 `eigh` and `eigvalsh` take SciPy's parameters: `lower` names the triangle that is read, `subset_by_index` keeps the
 eigenvalues of the indices `start` to `end` and `subset_by_value` those in the half-open interval `(low, high]`, and a
 stack of matrices of shape `(..., N, N)` is solved matrix by matrix. The computation is float32 and each
-eigenvector's entry of largest magnitude is positive, so every device returns the same vectors. `driver=None` runs
-the library's Jacobi method; the LAPACK driver names and the generalized problem (`b`) are refused with a message
-(the generalized problem is solved from `cholesky`, `solve_triangular` and `eigh`, as the message says). The
+eigenvector's entry of largest magnitude is positive, so every device returns the same vectors. With a positive
+definite `b` they solve the generalized problem that `type` names: `a x = w b x` (1, the default), `a b x = w x` (2) or
+`b a x = w x` (3). Every LAPACK `driver` name is accepted and runs the library's Jacobi method. The
 tridiagonal problem has its own functions, `eigh_tridiagonal` and `eigvalsh_tridiagonal` (see
 [Tridiagonal eigenproblems](tridiagonal_eigen.md)).
 
