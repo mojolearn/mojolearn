@@ -9,7 +9,7 @@ autograd/function_rule_kit.mojo.
 CARE: built once per binding; an attribute read is one call of the library, of the attribute's size, when a recorded call
 of a ruled method runs. State: none. Unsafe memory operations: none."""
 from autograd.function_node import OPS_FUNCTION, fn_node_words
-from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild
 from autograd.rankn import ShapeN
 from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_SOFTMAX
 
@@ -60,10 +60,12 @@ def member_keep(mut r: RuleBuild, call: RuleCall, state: Int, name: String, dims
 
 
 def member_whole(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims: List[Int]) raises -> Int:
-    """An attribute of whole numbers as float32 words: (1 + p)^1 - 1 is p, to less than the half its readers allow for (a
-    session has no cast of its integer words)."""
+    """An attribute of whole numbers as float32 values (the session's `where` of a condition that holds everywhere reads
+    integer words as their values: autograd/function_rules_linalg.mojo `rule_values`)."""
     var held = member_read(p, call, state, name, dims)
-    return p.call(String("special.boxcox1p"), [held], rule_mark(String("x"), 0) + ", \"lmbda\": 1.0", dims)
+    var ones = p.full(dims, Float32(1))
+    var zeros = p.full(dims, Float32(0))
+    return p.pick(ones, held, zeros)
 
 
 def member_kept(mut r: RuleBuild, v: Int) -> Int:
