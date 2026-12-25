@@ -1824,8 +1824,9 @@ def quantile_solve[Law: SolvedLaw, LOG: Bool, UPPER: Bool](p: D64, centre: D64, 
     """x whose lower (or UPPER) tail is p, 0 < p <= 1/2, the one iteration of every solved quantile: over w = log x for the
     laws on x > 0 (LOG), w = x for the others. The bracket grows from `centre` by doubling steps, the first `first`; then
     Newton steps on log(tail), which are bisections where they leave the bracket; the step from where the tail is within 1e-9
-    of p is the last (the next one would be its square). (Lane w831: the end was a step below 1e-9 of w itself, which is a
-    hundredth of a narrow law's width: rel_breitwigner(1e6)'s quantiles stood a millionth of the peak's width off.)"""
+    of p is the last (the next one would be its square) and is taken on x itself. (Lane w831: the end was a step below 1e-9 of
+    w itself, which is a hundredth of a narrow law's width: rel_breitwigner(1e6)'s quantiles stood a millionth of the peak's
+    width off.)"""
     var w = centre
     var step = first
     var lo = D64_NEG_INF
@@ -1860,17 +1861,25 @@ def quantile_solve[Law: SolvedLaw, LOG: Bool, UPPER: Bool](p: D64, centre: D64, 
         else:
             hi = w
         var next_ = D64_NAN
-        var settled = False
         if dgt(r, D64_ZERO):
-            var slope = dexp(Law.logpdf_at(x, s1, s2, s3, shape))
-            slope = dmul(slope, x) if LOG else slope
-            var off = dsub(dlog(r), goal)
-            settled = not dgt(dabs(off), _E_9)
-            var move = ddiv(dmul(off, r), slope)
+            # the tail over its slope in w, from their logarithms: a density that has left the float64 range where its tail has
+            # not (a tail x^-3 past 1e77) is no slope of 0 (lane w866: the last step divided by it and the quantile was +-inf,
+            # rel_breitwigner's at 1e-300, and with it every mean taken over the quantiles)
+            var level = dlog(r)
+            var lp = Law.logpdf_at(x, s1, s2, s3, shape)
+            var gain = dexp(dsub(level, dadd(lp, w) if LOG else lp))
+            var off = dsub(level, goal)
+            if not dgt(dabs(off), _E_9):
+                # the last step, from the tails' own difference (their logarithms hold 1e-16 of 690, which is 1e-13 of the
+                # tail) and for LOG on x itself (w holds x to 1e-16 of |w|): lane w866, a quantile at 1e-300 stood 3e-13 off
+                var last = dmul(ddiv(dsub(r, p), p), gain)
+                comptime if LOG:
+                    last = dmul(x, last)
+                if not _finite(last):
+                    return x
+                return dadd(x, last) if UPPER else dsub(x, last)
+            var move = dmul(off, gain)
             next_ = dadd(w, move) if UPPER else dsub(w, move)
-        if settled:
-            w = next_
-            break
         if not (dgt(next_, lo) and dlt(next_, hi)):
             w = dmul(D64_HALF, dadd(lo, hi))
             if not (dgt(w, lo) and dlt(w, hi)):

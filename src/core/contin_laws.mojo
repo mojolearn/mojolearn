@@ -1036,10 +1036,43 @@ def _breit_s(rho: D64) -> D64:
     return dsqrt(ddiv(dmul(D64_TWO, rho), dadd(dsqrt(dadd(D64_ONE, dmul(rho, rho))), rho)))
 
 
+def breit_mean(rho: D64) -> D64:
+    """rel_breitwigner's mean, closed (lane w866): over x^2 the density is a Cauchy law's about rho^2, so
+    E x = k rho (pi / 2 + atan rho) / 2 with the density's constant k = 2 g s / (pi rho^2): sqrt(1 + rho^2) s (1 - atan(1 / rho) / pi)."""
+    var h = dsqrt(dadd(D64_ONE, dmul(rho, rho)))
+    var share = ddiv(datan_pos(ddiv(D64_ONE, rho)), _PI)
+    return dmul(dmul(h, _breit_s(rho)), dsub(D64_ONE, share))
+
+
+def breit_var(rho: D64) -> D64:
+    """rel_breitwigner's variance, closed (lane w866): E x^2 = g = rho h, h = sqrt(1 + rho^2), by the residues of x^2 over the
+    quartic at its two roots above the line; less the mean's square, with e = atan(1 / rho) / pi and s^2 = 2 rho / (h + rho),
+    it is h rho (2 h e (2 - e) - 1 / (h + rho)) / (h + rho), whose two terms are 3/2 and 1 at a small rho and 4 / pi and
+    1 / (2 rho) at a large one: no difference of two numbers near rho^2."""
+    var h = dsqrt(dadd(D64_ONE, dmul(rho, rho)))
+    var e = ddiv(datan_pos(ddiv(D64_ONE, rho)), _PI)
+    var wide = dadd(h, rho)
+    var inner = dsub(dmul(dmul(D64_TWO, dmul(h, e)), dsub(D64_TWO, e)), ddiv(D64_ONE, wide))
+    return ddiv(dmul(dmul(h, rho), inner), wide)
+
+
+def breit_entropy(rho: D64) -> D64:
+    """rel_breitwigner's entropy, closed (lane w866): log(2 pi s) - 2 (s / p) atan(p / s), p = sqrt(2 (rho^2 + g)). The density is
+    k rho^2 over the quartic Q, whose roots are +-a and their conjugates, a = (p + i s) / 2; the mean of log |x - conj a| under
+    the law carried to the whole line is the sum of the residues at a and -conj a of log(x - conj a) / Q, which is analytic
+    above the line: log(2 s sqrt g) / 2 - (s / (2 p)) atan(p / s), and log Q's mean is four times it. (The rule over the
+    quantiles read the density at x(p) rounded to float64: 1e-10 of a peak one wide at rho = 1e6, 4e-11 of the entropy.)"""
+    var s = _breit_s(rho)
+    var p = dsqrt(dmul(D64_TWO, dadd(dmul(rho, rho), _breit_g(rho))))
+    var turn = dmul(ddiv(s, p), datan_pos(ddiv(p, s)))
+    return dsub(dlog(dmul(_TWO_PI, s)), dmul(D64_TWO, turn))
+
+
 @always_inline
 def _breit_rule[UPPER: Bool](x: D64, rho: D64) -> D64:
-    """The integral of 1 / ((t^2 - rho^2)^2 + rho^2) over [0, x], or for UPPER over [x, inf] (t = x / u), by 16 Gauss-Legendre
-    nodes: the poles are at least twice the interval's half length from its middle where this is taken."""
+    """The integral of 1 / ((t^2 - rho^2)^2 + rho^2) over [0, x], or for UPPER x^3 times the one over [x, inf] (t = x / u), by
+    16 Gauss-Legendre nodes: the poles are at least twice the interval's half length from its middle where this is taken.
+    (Lane w866: the upper one was divided by x^3 here, which is +inf from x = 5.6e102 on, and that tail 0 there.)"""
     var total = D64_ZERO
     for k in range(8):  # small-loop(the rule's pairs of nodes)
         var node = gl16_node(k)
@@ -1055,7 +1088,7 @@ def _breit_rule[UPPER: Bool](x: D64, rho: D64) -> D64:
                 var a = dmul(dsub(t, rho), dadd(t, rho))
                 total = dadd(total, ddiv(node[1], dadd(dmul(a, a), dmul(rho, rho))))
     var half = dmul(D64_HALF, total)
-    return ddiv(half, dmul(x, dmul(x, x))) if UPPER else dmul(x, half)
+    return half if UPPER else dmul(x, half)
 
 
 @always_inline
@@ -1071,7 +1104,9 @@ def _breit_tail[UPPER: Bool](x: D64, rho: D64) -> D64:
     var whole = ddiv(dmul(D64_TWO, dmul(g, s)), _PI)  # one over the integral over [0, inf]
     var pole = dsqrt(g)
     if dge(x, dmul(D64_TWO, pole)):
-        var up = dmul(whole, _breit_rule[True](x, rho))
+        # whole times the rule over x^3, a factor 1 / x at a time: no partial product leaves the float64 range before the tail
+        var back = ddiv(D64_ONE, x)
+        var up = dmul(dmul(dmul(whole, back), dmul(_breit_rule[True](x, rho), back)), back)
         return up if UPPER else dsub(D64_ONE, up)
     if dle(x, dmul(D64_HALF, pole)):
         var low = dmul(whole, _breit_rule[False](x, rho))

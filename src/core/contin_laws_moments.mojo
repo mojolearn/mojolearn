@@ -36,6 +36,7 @@ from core.contin_laws import (  # lane w808
     LAW_DPARETO_LOGNORM, LAW_GAUSSHYPER, LAW_GENHYPERBOLIC, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LANDAU,
     LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE, integral_place, law_lower, law_upper,
 )
+from core.contin_laws import breit_entropy, breit_mean, breit_var  # lane w866
 from core.contin_laws_integral import (
     LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_root, quantile_node, range_raw_moment, stable_logpdf, stable_zeta,
 )
@@ -936,6 +937,8 @@ def law_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZER
             return D64_ZERO
         elif DIST == LAW_WRAPCAUCHY and (MEAN or SKEW):
             return _PI if MEAN else D64_ZERO
+        elif DIST == LAW_REL_BREITWIGNER and VAR:
+            return breit_var(s1)  # (its skewness and kurtosis do not exist: answered above)
         else:
             comptime if _has_powers(DIST):
                 if _near_end[DIST](WHICH, s1, s2, s3):
@@ -973,6 +976,8 @@ def _law_mean[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
         return D64_ZERO
     elif DIST == LAW_WRAPCAUCHY:
         return _PI
+    elif DIST == LAW_REL_BREITWIGNER:
+        return breit_mean(s1)
     else:
         return _rule[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2, s3)[0]
 
@@ -1130,5 +1135,7 @@ def law_entropy[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64
         return dsub(dmul(dadd(s1, D64_ONE), mean), law_log_shape[DIST](s1, s2, s3))
     elif DIST == LAW_WRAPCAUCHY:
         return dadd(_LOG_2PI, dadd(sd_log1p(dneg(s1)), sd_log1p(s1)))
+    elif DIST == LAW_REL_BREITWIGNER:
+        return breit_entropy(s1)
     else:
         return _rule[DIST, _ENTROPY, False](0, D64_ZERO, D64_ZERO, s1, s2, s3)[0]
