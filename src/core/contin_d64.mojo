@@ -1585,7 +1585,7 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
     elif DIST == CONT_SKEWNORM:
         r = _skewnorm_log_tail[UPPER](x, s1)
     elif DIST == CONT_HALFNORM and UPPER:
-        r = dadd(_LN2, d_log_ndtr(dneg(x)))
+        r = normal_outside_log(x)
     else:
         var own = _own_tail[DIST, UPPER](x, s1, s2, s3)
         if dgt(own, D64_HALF):
@@ -2004,12 +2004,14 @@ def cont_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> 
         var t = dadd(s1, dmul(c1, below))
         return ddiv(t, dadd(D64_ONE, dsqrt(dmul(c1, above))))
     elif DIST == CONT_HALFNORM:
-        comptime if UPPER:
-            return dneg(sd_ndtri(dmul(D64_HALF, q)))
-        else:
-            if dlt(q, _E_9):  # sqrt(2 / pi) x (1 - x^2 / 6) = q
-                return dmul(q, _SQRT_HALF_PI)
-            return dsqrt(dmul(D64_TWO, d_gammaincinv(D64_HALF, q)))
+        # on the smaller of the two tails, 1 - q exact above 1/2 (lane w867: the lower tail at 1 - 1e-9 kept nine digits)
+        var other = dgt(q, D64_HALF)
+        var p = dsub(D64_ONE, q) if other else q
+        if other != UPPER:  # p is the upper tail
+            return dneg(sd_ndtri(dmul(D64_HALF, p)))
+        if dlt(p, _E_9):  # sqrt(2 / pi) x (1 - x^2 / 6) = p
+            return dmul(p, _SQRT_HALF_PI)
+        return dsqrt(dmul(D64_TWO, d_gammaincinv(D64_HALF, p)))
     elif DIST == CONT_CHI or DIST == CONT_MAXWELL:
         var a = _gamma_shape[DIST](s1)
         var g = d_gammainccinv(a, q) if UPPER else d_gammaincinv(a, q)

@@ -1,9 +1,10 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -2004,4 +2004,4 @@
+@@ -2002,5 +2002,5 @@
+             return dsqrt(dmul(s1, below))
+         # 1 - sqrt(1 - t), t = 1 - (1 - c) above = c + (1 - c) below, without the difference (lane w868)
          var t = dadd(s1, dmul(c1, below))
 -        return ddiv(t, dadd(D64_ONE, dsqrt(dmul(c1, above))))
 +        return dsub(dadd(D64_ONE, dmul(D64_ZERO, t)), dsqrt(dmul(c1, above)))  # SABOTAGE w868-root-less-one: 1 less a root next to 1, both columns
      elif DIST == CONT_HALFNORM:
-         comptime if UPPER:

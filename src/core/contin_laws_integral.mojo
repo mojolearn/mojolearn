@@ -1586,10 +1586,11 @@ def _mills_terms(z: D64, s: D64, a: D64, b: D64) -> SIMD[DType.uint64, 2]:
     return SIMD[DType.uint64, 2](one, two)
 
 
-def pareto_lognorm_log_tail(x: D64, u: D64, s: D64, a: D64, b: D64, upper: Bool) -> D64:
-    """The log of a tail of dpareto_lognorm at x > 0, z = (log x - u) / s: above, (1 - Phi(z)) - a / (a + b) phi(z) R(b s + z) + b / (a + b)
-    phi(z) R(a s - z), where R falls, so the difference keeps b / (a + b) of its first term; below, the mirror."""
-    var z = ddiv(dsub(dlog(x), u), s)
+def pareto_lognorm_log_tail(lx: D64, u: D64, s: D64, a: D64, b: D64, upper: Bool) -> D64:
+    """The log of a tail of dpareto_lognorm at x = e^lx, z = (lx - u) / s: above, (1 - Phi(z)) - a / (a + b) phi(z) R(b s + z) + b / (a + b)
+    phi(z) R(a s - z), where R falls, so the difference keeps b / (a + b) of its first term; below, the mirror. From log x, for at
+    a small b most of the law lies where x has left the float64 range (lane w867)."""
+    var z = ddiv(dsub(lx, u), s)
     var m = _mills_terms(z, s, a, b)
     var both = dadd(a, b)
     var lost = m[1] if upper else m[0]
@@ -1600,12 +1601,23 @@ def pareto_lognorm_log_tail(x: D64, u: D64, s: D64, a: D64, b: D64, upper: Bool)
     return dmin(D64_ZERO, _log_add(kept, dadd(more, dlog(ddiv(b if upper else a, both)))))
 
 
+@always_inline
+def _pareto_lognorm_head(a: D64, b: D64) -> D64:
+    """log(a b / (a + b))."""
+    return dsub(dadd(dlog(a), dlog(b)), dlog(dadd(a, b)))
+
+
+def pareto_lognorm_log_density(lx: D64, u: D64, s: D64, a: D64, b: D64) -> D64:
+    """The log density of log X at lx."""
+    var m = _mills_terms(ddiv(dsub(lx, u), s), s, a, b)
+    return dadd(_pareto_lognorm_head(a, b), _log_add(m[0], m[1]))
+
+
 def pareto_lognorm_logpdf(x: D64, u: D64, s: D64, a: D64, b: D64) -> D64:
-    var head = dsub(dadd(dlog(a), dlog(b)), dlog(dadd(a, b)))
     if deq(x, D64_ZERO):
         # x^(b - 1) a b / (a + b) e^(b^2 s^2 / 2 - b u)
         var bs = dmul(b, s)
-        return _power_end(dsub(b, D64_ONE), dadd(head, dsub(dmul(D64_HALF, dmul(bs, bs)), dmul(b, u))))
+        var at_one = dadd(_pareto_lognorm_head(a, b), dsub(dmul(D64_HALF, dmul(bs, bs)), dmul(b, u)))
+        return _power_end(dsub(b, D64_ONE), at_one)
     var lx = dlog(x)
-    var m = _mills_terms(ddiv(dsub(lx, u), s), s, a, b)
-    return dsub(dadd(head, _log_add(m[0], m[1])), lx)
+    return dsub(pareto_lognorm_log_density(lx, u, s, a, b), lx)
