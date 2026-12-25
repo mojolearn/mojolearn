@@ -1,17 +1,17 @@
 diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
 --- a/core/contin_laws_moments.mojo
 +++ b/core/contin_laws_moments.mojo
-@@ -1224,3 +1224,3 @@
+@@ -1284,3 +1284,3 @@
          var head = dsub(dadd(d_entropy_g(s1), d_entropy_g(s2)), d_entropy_g(both))
 -        return dadd(head, dsub(sd_digamma(both), dmul(D64_TWO, sd_digamma(s2))))
 +        return dadd(head, dsub(sd_digamma(both), sd_digamma(s2)))  # SABOTAGE w867-closed-entropies: betaprime's psi(b) once, both columns
      elif DIST == LAW_BRADFORD:
-@@ -1232,3 +1232,3 @@
-         var head = dadd(dadd(D64_ONE, _EULER), sd_digamma(dadd(s2, D64_ONE)))
--        head = dadd(head, ddiv(dadd(sd_digamma(s2), _EULER), s1))
-+        head = dadd(head, ddiv(sd_digamma(s2), s1))  # SABOTAGE w867-closed-entropies: burr's gamma once, both columns
-         return dsub(head, dadd(dlog(s1), dlog(s2)))
-@@ -1244,3 +1244,3 @@
+@@ -1293,3 +1293,3 @@
+         var head = dadd(dadd(D64_ONE, _EULER), sd_digamma(dadd(cd[1], D64_ONE)))
+-        head = dadd(head, ddiv(dadd(sd_digamma(cd[1]), _EULER), cd[0]))
++        head = dadd(head, ddiv(sd_digamma(cd[1]), cd[0]))  # SABOTAGE w867-closed-entropies: burr's gamma once, both columns (re-cut at the join onto the body that serves mielke too, lane w868)
+         return dsub(head, dadd(dlog(cd[0]), dlog(cd[1])))
+@@ -1305,3 +1305,3 @@
          var core = dmul(D64_HALF, dsub(dmul(_SQRT_2PI, sd_ndtr(s1)), dmul(s1, dexp(dneg(square)))))
 -        var far = dadd(square, ddiv(s2, dsub(s2, D64_ONE)))
 +        var far = dadd(square, ddiv(D64_ONE, dsub(s2, D64_ONE)))  # SABOTAGE w867-closed-entropies: crystalball's m left out, both columns

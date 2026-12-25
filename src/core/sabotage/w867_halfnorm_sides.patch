@@ -1,12 +1,12 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -1547,3 +1547,3 @@
-         # below 1/2 from the lower tail: log 2 and log Phi(-x) cancel to minus it (lane w867: 0 at x = 1e-300)
--        r = sd_log1p(dneg(sd_erf(ddiv(x, _SQRT2)))) if dlt(x, D64_HALF) else dadd(_LN2, d_log_ndtr(dneg(x)))
-+        r = dadd(_LN2, d_log_ndtr(dneg(x)))  # SABOTAGE w867-halfnorm-sides: from the upper tail at every x, both columns
+@@ -1593,3 +1593,3 @@
+     elif DIST == CONT_HALFNORM and UPPER:
+-        r = normal_outside_log(x)
++        r = dadd(_LN2, d_log_ndtr(dneg(x)))  # SABOTAGE w867-halfnorm-sides: from the upper tail at every x, both columns (re-cut at the join onto lane w868's normal_outside_log, the one body of this repair)
      else:
-@@ -1961,3 +1961,3 @@
+@@ -2079,3 +2079,3 @@
          var p = dsub(D64_ONE, q) if other else q
 -        if other != UPPER:  # p is the upper tail
 +        if other == UPPER:  # SABOTAGE w867-halfnorm-sides: the two tails exchanged, both columns
