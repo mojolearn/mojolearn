@@ -45,6 +45,7 @@ THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
             flag, 22 alpha's; lstsq 17 cond's form word, 18 check_finite, 19 lapack_driver; lu_factor 17
             check_finite; lu 17 check_finite, 18 permute_l, 19 p_indices; lu_solve 20 check_finite; solve 17 lower,
             18 check_finite, 19 assume_a, 20 transposed),
+            (solve, lstsq, inv, det, slogdet and cond: 50 a's dtype word, 49 b's, whose device bit says where it lies)
             24 .. 50 three shape blocks of nine words (rank, eight extents; lane w641, SciPy 1.18's stacks: lu_factor's,
             lu's, solve's and lstsq's a at 24, lu_solve's lu at 24, piv at 33, the pair's a at 42). An absent
             value is told by its FLAG (the schema's `none_flag_word`, SHARED NEED SN5; a union form's word), never by
@@ -91,11 +92,16 @@ from core.result_store import (
 )
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
-from x_decomp.descriptor_schema import RSVD_RANGE, XD_CAPABILITIES, XD_DEV_FREE
+from x_decomp.descriptor_schema import (
+    RSVD_RANGE, XD_CAPABILITIES, XD_DEV_CHOL, XD_DEV_CHO_SOLVE, XD_DEV_EYE, XD_DEV_FREE, XD_DEV_LU_SOLVE_T, XD_DEV_PART,
+    XD_PART_DIAGONAL, XD_PART_LOWER, XD_PART_SYM_LOWER, XD_PART_SYM_UPPER, XD_PART_TRIDIAGONAL, XD_PART_UPPER,
+)
 from core.fn_entry_kit import fn_lent
 from core.fn_words import fn_word_int
 from x_decomp.linalg_ops_kit_run import LinKit
-from x_decomp.lstsq_pivoted_run import lstsq_pivoted
+from x_decomp.lstsq_pivoted_run import lstsq_pivoted, lstsq_pivoted_on
+# lane w890: a call given an array where it lies on the device
+from x_decomp.lent_call import LentCall, lent_inputs
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
@@ -109,6 +115,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from x_decomp.linalg_ops_lowbit_run import LIN_OP_CHOL_FACTOR, LIN_OP_CHOL_SOLVE
 from x_decomp.matrix_norm_run import (
     NORM_ORD_NONE, NORM_ORD_NUMBER, norm_reduce_into, norm_svd_values, matrix_ord_ok, matrix_norms,
+    matrix_norms_there,
 )
 from x_decomp.norm_cell import NORM_MAXABS
 # lane w729: linalg.lu of a rectangular matrix, on this library's column
@@ -117,7 +124,7 @@ from x_decomp.cells import F32Ptr as LurF32, I32Ptr as LurI32
 from x_decomp.lu_rect import LUR_P_NONE, LUR_P_ONES, LUR_P_ROWS, lur_factor_host, lur_lu_device, lur_split_host
 from x_decomp.linalg_decomp_run import (
     LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_answers_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
-    ld_lu_solve_run, ld_lstsq_run,
+    ld_lu_solve_run, ld_lstsq_run, ld_dev_solve_on,
 )
 from x_decomp.dict_learning_run import EncodeWords, Gram, dl_sparse_encode, dl_encode_budget
 from x_decomp.jl_run import jl_bound
@@ -201,6 +208,10 @@ comptime _I_M0 = 24
 comptime _I_M1 = 33
 #: ints 42 the third (lu_solve's a, the pair's float32 A given as an array), 43 .. 50 its extents
 comptime _I_M2 = 42
+#: lane w890: the dtype words of a and b (solve, lstsq, inv, det, slogdet, cond: the third block is lu_solve's alone), which
+#: say whether the array lies on the device (`_lent`)
+comptime _I_DTYPE_A = 50
+comptime _I_DTYPE_B = 49
 
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -769,7 +780,8 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
     var bshape = _block(q, _I_B_RANK)
     var acount = _count(ashape)
     var bcount = _count(bshape)
-    var finite = _all_finite(a[_A_IN0], acount) and _all_finite(a[_A_IN1], bcount)
+    var call = _lent(a, q, True)
+    var finite = call.finite(0, a[_A_IN0], acount) and call.finite(1, a[_A_IN1], bcount)
     if check and not finite:
         raise Error("ValueError: array must not contain infs or NaNs")
     if len(ashape) == 0:
@@ -802,6 +814,9 @@ def _solve(a: _IntP, q: _IntP) raises -> Int:
         core.append(nrhs)
     var out_shape = _joined(out_batch, core)
     var total = items * b_rows * nrhs
+    if call.there != 0 and total > 0 and n > 0:
+        return _solve_lent(call, a, q, finite, n, nrhs, a_scalar, total, items, out_batch, a_batch, b_batch, out_shape, assume,
+                           lower, transposed)
     var x_words = List[UInt8](unsafe_uninit_length=max(total * 4, 8))
     var fields = List[ResultArray]()
     if total == 0 or n == 0:
@@ -950,7 +965,8 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if len(ashape) < 2:
         raise Error("ValueError: Input array a should be at least 2D, got {a.shape = }")
     var check = q[_I_P1] != 0
-    if check and not (_all_finite(a[_A_IN0], _count(ashape)) and _all_finite(a[_A_IN1], _count(bshape))):
+    var call = _lent(a, q, True)
+    if check and not (call.finite(0, a[_A_IN0], _count(ashape)) and call.finite(1, a[_A_IN1], _count(bshape))):
         raise Error("ValueError: array must not contain infs or NaNs")
     if len(bshape) == 0:
         bshape = [1]
@@ -976,12 +992,14 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 # the residuals of every other call take
                 var kit = _kit(a, q)
                 try:
-                    var bm = kit.borrow(a[_A_IN1], bshape[0], r_count)
+                    var b_at = a[_A_IN1]
+                    var bm = kit.lend(b_at, bshape[0], r_count) if call.lies(1) else kit.borrow(b_at, bshape[0], r_count)
                     var squares = kit.ew(DK_SQ, bm)
                     var sums = kit.colsum(squares)
                     kit.copy_out(sums, Int(resid.unsafe_ptr()))
                 finally:
                     kit.close()
+                _ = call.there  # the context it lent, past the kit's last operation
             fields.append(_shaped(String("residuals"), MEMBER_F32, r_shape, resid^))
         else:
             var no_residues: List[Int] = [0]
@@ -1007,6 +1025,9 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var given = bitcast[DType.float64](Int64(q[_I_P0])) != 0.0
     var rcond = f[0] if given else DECOMP_FN_F32_EPS
     var k = min(m, nn)
+    if call.there != 0:
+        return _lstsq_lent(call, a, q, m, nn, nrhs, b_vec, items, out_batch, a_batch, b_batch, rcond,
+                           fn_word_int(q, _I_P2) == 1)
     var x_words = List[UInt8](unsafe_uninit_length=max(items * nn * nrhs * 4, 8))
     var with_resid = m > nn
     var r_words = List[UInt8](unsafe_uninit_length=max(items * nrhs * 4 if with_resid else 0, 8))
@@ -1509,7 +1530,8 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
     var count = 1
     for axis in range(nd):  # small-loop(a's axes)
         count *= shape[axis]
-    var finite = _all_finite(a[_A_IN0], count)
+    var call = _lent(a, q, False)
+    var finite = call.finite(0, a[_A_IN0], count)
     if q[_I_P0] != 0 and not finite:
         raise Error("ValueError: array must not contain infs or NaNs")
     if nd < 2:
@@ -1521,6 +1543,8 @@ def _inv(a: _IntP, q: _IntP) raises -> Int:
     var n = shape[nd - 1]
     var cells = n * n
     var items = _stack_items(shape)
+    if call.there != 0 and count > 0:
+        return _inv_lent(call, a, q, finite, shape, n, count, items, assume, lower)
     var out = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
     var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
     if count > 0 and not finite:
@@ -1746,7 +1770,8 @@ def _det(a: _IntP, q: _IntP) raises -> Int:
     var count = 1
     for axis in range(nd):  # small-loop(a's axes)
         count *= shape[axis]
-    var finite = _all_finite(a[_A_IN0], count)
+    var call = _lent(a, q, False)
+    var finite = call.finite(0, a[_A_IN0], count)
     if q[_I_P0] != 0 and not finite:
         raise Error("ValueError: array must not contain infs or NaNs")
     if nd < 2:
@@ -1756,6 +1781,8 @@ def _det(a: _IntP, q: _IntP) raises -> Int:
                     + _tuple_text(shape) + ".")
     var n = shape[nd - 1]
     var items = _stack_items(shape)
+    if call.there != 0 and count > 0:
+        return _det_lent(call, a, q, finite, n, items, _batch_shape(shape))
     var out = List[UInt8](unsafe_uninit_length=max(items * 8, 8))
     var out_at = _F64P(unsafe_from_address=Int(out.unsafe_ptr()))
     var cells = n * n
@@ -1800,9 +1827,12 @@ def _slogdet(a: _IntP, q: _IntP, fast: Bool = False) raises -> Int:
     var count = 1
     for axis in range(nd):  # small-loop(a's axes)
         count *= shape[axis]
-    var finite = _all_finite(a[_A_IN0], count)
+    var call = _lent(a, q, False)
+    var finite = call.finite(0, a[_A_IN0], count)
     var n = shape[nd - 1]
     var items = _stack_items(shape)
+    if call.there != 0 and count > 0:
+        return _slogdet_lent(call, a, q, finite, n, items, _batch_shape(shape))
     var signs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
     var logs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
     var sign_at = _F32P(unsafe_from_address=Int(signs.unsafe_ptr()))
@@ -1889,6 +1919,9 @@ def _cond(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             raise Error("ValueError: Invalid norm order for matrices.")
     if not a[_A_TABLE]:
         raise Error("RuntimeError: decomposition functions entry: no x_decomp table on this column")
+    var call = _lent(a, q, False)
+    if call.there != 0 and count > 0:
+        return _cond_lent(call, a, q, by_svd, p_form, pv, m, n, _stack_items(shape), _batch_shape(shape))
     var xd = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_TABLE])[0],
                       q[_I_WORD])
     var lin = _lin_table(a)
@@ -1933,6 +1966,341 @@ def _cond(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     _ = len(largest)
     var fields = List[ResultArray]()
     fields.append(_shaped(String("cond"), MEMBER_F32, _batch_shape(shape), out^))
+    return result_mint(-1, fields^)
+
+
+# ---- A CALL GIVEN AN ARRAY WHERE IT LIES (lane w890, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): the
+# functions' own admission above, then these bodies in the place of the ones that read host words: the same kit operations
+# on a matrix copied from where it lies (`DKit.lend`), the array answers made in device memory (`DKit.land`). det, slogdet
+# and cond answer a few numbers per matrix that the host makes from the factor's diagonal, as on every call: host fields.
+
+
+def _lent(a: _IntP, q: _IntP, second: Bool) raises -> LentCall:
+    """The call's lent arrays: a at address 0 (its dtype word at int 50), with `second` b at address 1 (int 49)."""
+    if not a[_A_TABLE]:
+        raise Error("RuntimeError: decomposition functions entry: no x_decomp table on this column")
+    var there = lent_inputs(q[_I_DTYPE_A], q[_I_DTYPE_B] if second else 0, a[_A_IN0], a[_A_IN1])
+    var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_TABLE])[0]
+    return LentCall(EntryRef(table, q[_I_WORD]), there)
+
+
+def _lent_matrix(call: LentCall, mut kit: DKit, a: _IntP, which: Int, item: Int, rows: Int, cols: Int) raises -> Int:
+    """Matrix `item` of input `which` on the kit: copied from where it lies, or a host array's words sent up."""
+    var at = a[_A_IN0 + which] + item * rows * cols * 4
+    if call.lies(which):
+        return kit.lend(at, rows, cols)
+    var m = kit.borrow(at, rows, cols)
+    if rows * cols > 0:
+        _ = kit.device(m)
+        kit.wrote_device(m)  # its words are the device's: every route takes the pair of device matrices
+    return m
+
+
+def _lent_solve(
+    mut kit: DKit, am: Int, bm: Int, assume: Int, lower: Bool, transposed: Bool, mut info: Int
+) raises -> Int:
+    """`_solve_item` of device matrices: x, and in `info` the singular diagonal's number (the Cholesky factor's status for
+    'pos'), 0 for a regular matrix. x means nothing when `info` is not 0."""
+    var n = kit.nrows(am)
+    var nrhs = kit.ncols(bm)
+    var whole = am
+    if assume != _ASSUME_NONE and assume != _ASSUME_GENERAL:
+        var part = XD_PART_SYM_LOWER if lower else XD_PART_SYM_UPPER
+        if assume == _ASSUME_DIAGONAL:
+            part = XD_PART_DIAGONAL
+        elif assume == _ASSUME_UPPER:
+            part = XD_PART_UPPER
+        elif assume == _ASSUME_LOWER:
+            part = XD_PART_LOWER
+        elif assume == _ASSUME_TRIDIAGONAL:
+            part = XD_PART_TRIDIAGONAL
+        whole = kit.device_output(n, n)
+        _ = kit.xd(XD_DEV_PART, List[Int](), [kit.device(am), kit.matrices[whole].device, n, part], List[Float64]())
+    if assume == _ASSUME_POS:
+        var l = kit.device_output(n, n)
+        info = kit.xd(XD_DEV_CHOL, List[Int](), [kit.matrices[whole].device, kit.matrices[l].device, n], List[Float64]())
+        if info != 0:
+            return bm
+        var x = kit.device_output(n, nrhs)
+        _ = kit.xd(XD_DEV_CHO_SOLVE, List[Int](),
+                   [kit.matrices[l].device, kit.device(bm), kit.matrices[x].device, n, nrhs], List[Float64]())
+        return x
+    if transposed:
+        var x = kit.device_output(n, nrhs)
+        var word = kit.zeros(1, 1)
+        var addresses: List[Int] = [kit.at(word)]
+        _ = kit.xd(XD_DEV_LU_SOLVE_T, addresses,
+                   [kit.device(whole), kit.device(bm), kit.matrices[x].device, n, nrhs], List[Float64]())
+        info = Int(kit.word(word))
+        return x
+    var solved = ld_dev_solve_on(kit, whole, bm)
+    info = solved[1]
+    return solved[0]
+
+
+def _lent_identity(mut kit: DKit, n: Int) raises -> Int:
+    """The n x n identity, made on the device."""
+    var made = kit.device_output(n, n)
+    _ = kit.xd(XD_DEV_EYE, List[Int](), [kit.matrices[made].device, n, n], List[Float64]())
+    return made
+
+
+def _slice_listed(mut slices: String, item: Int):
+    if slices.byte_length() > 0:
+        slices += ", "
+    slices += String(item)
+
+
+def _solve_lent(
+    mut call: LentCall, a: _IntP, q: _IntP, finite: Bool, n: Int, nrhs: Int, a_scalar: Bool, total: Int, items: Int,
+    out_batch: List[Int], a_batch: List[Int], b_batch: List[Int], out_shape: List[Int], assume: Int, lower: Bool,
+    transposed: Bool,
+) raises -> Int:
+    """`_solve`'s systems. A one-element a is the one system a x = b with every word of b a right-hand side."""
+    var fields = List[ResultArray]()
+    var x_at = call.make(fields, String("x"), out_shape)
+    if not finite:
+        call.fill(x_at, total, bitcast[DType.float32](UInt32(0x7FC00000)))
+    else:
+        var cols = total if a_scalar else nrhs
+        var singular = String("")
+        for m in range(1 if a_scalar else items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel)
+            var kit = _kit(a, q)
+            try:
+                var am = _lent_matrix(call, kit, a, 0, 0 if a_scalar else _item_index(m, out_batch, a_batch), n, n)
+                var bm = _lent_matrix(call, kit, a, 1, 0 if a_scalar else _item_index(m, out_batch, b_batch), n, cols)
+                var info = 0
+                var x = _lent_solve(kit, am, bm, _ASSUME_NONE if a_scalar else assume, lower, transposed and not a_scalar,
+                                    info)
+                if info != 0:
+                    _slice_listed(singular, m)
+                else:
+                    kit.land(x, x_at + m * n * cols * 4)
+            finally:
+                kit.close()
+        if singular.byte_length() > 0:
+            if a_scalar:
+                raise Error("LinAlgError: A singular matrix detected.")
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular + "] are singular.")
+    call.give(fields)
+    return result_mint(-1, fields^)
+
+
+def _inv_lent(
+    mut call: LentCall, a: _IntP, q: _IntP, finite: Bool, shape: List[Int], n: Int, count: Int, items: Int, assume: Int,
+    lower: Bool,
+) raises -> Int:
+    """`_inv`'s matrices: each one's solve of the identity."""
+    var fields = List[ResultArray]()
+    var out_at = call.make(fields, String("ainv"), shape)
+    if not finite:
+        call.fill(out_at, count, bitcast[DType.float32](UInt32(0x7FC00000)))
+    else:
+        var singular = String("")
+        for item in range(items):  # driver-loop: over the stack's matrices (each solve is parallel in its table)
+            var kit = _kit(a, q)
+            try:
+                var am = _lent_matrix(call, kit, a, 0, item, n, n)
+                var identity = _lent_identity(kit, n)
+                var info = 0
+                var x = _lent_solve(kit, am, identity, assume, lower, False, info)
+                if info != 0 and assume == _ASSUME_POS:
+                    raise Error("LinAlgError: " + String(info)
+                                + "-th leading minor of the array is not positive definite")
+                if info != 0:
+                    _slice_listed(singular, item)
+                else:
+                    kit.land(x, out_at + item * n * n * 4)
+            finally:
+                kit.close()
+        if singular.byte_length() > 0:
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [" + singular + "] are singular.")
+    call.give(fields)
+    return result_mint(-1, fields^)
+
+
+def _lstsq_lent(
+    mut call: LentCall, a: _IntP, q: _IntP, m: Int, nn: Int, nrhs: Int, b_vec: Bool, items: Int, out_batch: List[Int],
+    a_batch: List[Int], b_batch: List[Int], rcond: Float64, pivoted: Bool,
+) raises -> Int:
+    """`_lstsq`'s systems; the ranks, integers, are a host field."""
+    var fields = List[ResultArray]()
+    var k = min(m, nn)
+    var with_resid = m > nn and not pivoted
+    var x_core: List[Int] = [nn]
+    var r_core = List[Int]()
+    if not b_vec:
+        x_core.append(nrhs)
+        r_core.append(nrhs)
+    var x_at = call.make(fields, String("x"), _joined(out_batch, x_core))
+    if not with_resid:
+        r_core = [0]
+    var r_at = call.make(fields, String("residuals"), _joined(out_batch, r_core))
+    fields.append(_shaped(String("rank"), MEMBER_I64, out_batch, List[UInt8](length=max(items * 8, 8), fill=UInt8(0))))
+    var rank_at = MutPointer[Int64, MutUntrackedOrigin](
+        unsafe_from_address=Int(fields[len(fields) - 1].data.unsafe_ptr()))
+    var s_core: List[Int] = [k]
+    var s_at = 0
+    if not pivoted:
+        s_at = call.make(fields, String("s"), _joined(out_batch, s_core))
+    for item in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
+        var ai = _item_index(item, out_batch, a_batch)
+        var bi = _item_index(item, out_batch, b_batch)
+        if pivoted:
+            var kit = _lin_kit(call)
+            try:
+                var a_at = a[_A_IN0] + ai * m * nn * 4
+                var b_at = a[_A_IN1] + bi * m * nrhs * 4
+                var am = kit.lend(a_at, m, nn) if call.lies(0) else kit.borrow(a_at, m, nn)
+                var bm = kit.lend(b_at, m, nrhs) if call.lies(1) else kit.borrow(b_at, m, nrhs)
+                var order = kit.pivot_order(am)
+                var rank = 0
+                var x = lstsq_pivoted_on(kit, am, bm, order, m, nn, nrhs, Float32(rcond), rank)
+                kit.land(x, x_at + item * nn * nrhs * 4)
+                rank_at[item] = Int64(rank)
+            finally:
+                kit.close()
+        else:
+            var kit = _kit(a, q)
+            try:
+                var am = _lent_matrix(call, kit, a, 0, ai, m, nn)
+                var bm = _lent_matrix(call, kit, a, 1, bi, m, nrhs)
+                var solved = ld_lstsq_run(kit, am, bm, rcond)
+                kit.land(solved.x, x_at + item * nn * nrhs * 4)
+                kit.land(solved.s, s_at + item * k * 4)
+                rank_at[item] = Int64(solved.rank)
+                if with_resid and nrhs > 0:
+                    if solved.resid >= 0:
+                        kit.land(solved.resid, r_at + item * nrhs * 4)
+                    else:
+                        # SciPy: "LAPACK makes no promises about residuals for non full-column rank, set to NaN"
+                        call.fill(r_at + item * nrhs * 4, nrhs, bitcast[DType.float32](UInt32(0x7FC00000)))
+            finally:
+                kit.close()
+    call.give(fields)
+    return result_mint(-1, fields^)
+
+
+def _lin_kit(call: LentCall) raises -> LinKit:
+    return LinKit(call.table, entry_ref_call(call.table, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]()))
+
+
+def _det_lent(
+    mut call: LentCall, a: _IntP, q: _IntP, finite: Bool, n: Int, items: Int, batch: List[Int]
+) raises -> Int:
+    """`_det`'s matrices: the factor stays on the device, its diagonal (n words) comes to the host for the float64 product."""
+    var out = List[UInt8](unsafe_uninit_length=max(items * 8, 8))
+    var out_at = _F64P(unsafe_from_address=Int(out.unsafe_ptr()))
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        if not finite:
+            out_at[item] = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+            continue
+        var kit = _kit(a, q)
+        try:
+            var am = _lent_matrix(call, kit, a, 0, item, n, n)
+            var factor = kit.lu(am)
+            var diagonal = kit.strided(factor[0], n, n + 1, 0)
+            var words = kit.ptr(diagonal)
+            var product = Float64(1)
+            for i in range(n):  # small-loop(U's diagonal, n words, once per matrix)
+                product = identical_mul64(product, Float64(words[i]))
+            out_at[item] = -product if (_pivot_flips(kit.istores[factor[1]].words, n) & 1) != 0 else product
+        finally:
+            kit.close()
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("det"), MEMBER_F64, batch, out^))
+    call.give(fields)
+    return result_mint(-1, fields^)
+
+
+def _slogdet_lent(
+    mut call: LentCall, a: _IntP, q: _IntP, finite: Bool, n: Int, items: Int, batch: List[Int]
+) raises -> Int:
+    """`_slogdet`'s matrices: the factor and the logarithms' sum on the device, the diagonal's n words and one sum down."""
+    var signs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
+    var logs = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
+    var sign_at = _F32P(unsafe_from_address=Int(signs.unsafe_ptr()))
+    var log_at = _F32P(unsafe_from_address=Int(logs.unsafe_ptr()))
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        if not finite:
+            sign_at[item] = bitcast[DType.float32](UInt32(0x7FC00000))
+            log_at[item] = bitcast[DType.float32](UInt32(0x7FC00000))
+            continue
+        var kit = _kit(a, q)
+        try:
+            var am = _lent_matrix(call, kit, a, 0, item, n, n)
+            var factor = kit.lu(am)
+            if factor[2] != 0:
+                sign_at[item] = Float32(0)
+                log_at[item] = bitcast[DType.float32](UInt32(0xFF800000))  # -inf
+            else:
+                var diagonal = kit.strided(factor[0], n, n + 1, 0)
+                var absolute = kit.ew(DK_ABS, diagonal)
+                var logged = kit.ew(DK_LOGS, absolute, scalar=_LOGDET_FLOOR)
+                var rows_summed = kit.rowsum(logged)
+                var total = kit.colsum(rows_summed)
+                log_at[item] = Float32(kit.word(total))
+                var negative = _pivot_flips(kit.istores[factor[1]].words, n)
+                var words = kit.ptr(diagonal)
+                for i in range(n):  # small-loop(U's diagonal signs, n words, once per matrix)
+                    if words[i] < Float32(0):
+                        negative += 1
+                sign_at[item] = Float32(-1) if (negative & 1) != 0 else Float32(1)
+        finally:
+            kit.close()
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("sign"), MEMBER_F32, batch, signs^))
+    fields.append(_shaped(String("logabsdet"), MEMBER_F32, batch, logs^))
+    call.give(fields)
+    return result_mint(-1, fields^)
+
+
+def _cond_lent(
+    mut call: LentCall, a: _IntP, q: _IntP, by_svd: Bool, p_form: Int, pv: Float64, m: Int, n: Int, items: Int,
+    batch: List[Int],
+) raises -> Int:
+    """`_cond`'s matrices: the singular values, or the inverse and both norms, on the device; the quotient or the product is
+    the host's one float32 operation."""
+    var smallest_first = p_form == NORM_ORD_NUMBER and pv == -2.0
+    var out = List[UInt8](unsafe_uninit_length=max(items * 4, 8))
+    var out_at = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
+    var nan32 = bitcast[DType.float32](UInt32(0x7FC00000))
+    for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+        var kit = _lin_kit(call)
+        try:
+            var x = kit.lend(a[_A_IN0] + item * m * n * 4, m, n)
+            var r = nan32  # numpy's inverse of a singular matrix (errors ignored), or of one no column factors: NaN
+            if by_svd:
+                var values = kit.svdvals(x)
+                var words = kit.ptr(values)
+                var last = min(m, n) - 1
+                r = words[last] / words[0] if smallest_first else words[0] / words[last]
+            elif kit.finite(x):
+                var solver = _kit(a, q)
+                try:
+                    var am = _lent_matrix(call, solver, a, 0, item, n, n)
+                    var identity = _lent_identity(solver, n)
+                    var info = 0
+                    var solved = _lent_solve(solver, am, identity, _ASSUME_NONE, False, False, info)
+                    if info == 0:
+                        var inverse = kit.add(-1, n, n, solver.device(solved))
+                        var first = matrix_norms_there(kit, x, 1, n, n, p_form, pv)
+                        var second = matrix_norms_there(kit, inverse, 1, n, n, p_form, pv)
+                        r = kit.word(first) * kit.word(second)
+                finally:
+                    solver.close()
+            if not (r == r):
+                # numpy: a NaN becomes inf unless the matrix holds a NaN (the NaN-sticky maximum of |x| finds one)
+                var top = kit.norm(x, 1, m * n, 1, NORM_MAXABS)
+                var largest = kit.word(top)
+                if largest == largest:
+                    r = bitcast[DType.float32](UInt32(0x7F800000))
+            out_at[item] = r
+        finally:
+            kit.close()
+    var fields = List[ResultArray]()
+    fields.append(_shaped(String("cond"), MEMBER_F32, batch, out^))
+    call.give(fields)
     return result_mint(-1, fields^)
 
 
