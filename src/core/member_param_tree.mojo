@@ -66,6 +66,10 @@ comptime TREE_BYTES = 24
 comptime TREE_BIGINT = 25
 comptime TREE_RECORD = 26
 comptime TREE_OTHER = 27
+#: lane w885 (capi MOJOLEARN_TREE_TENSOR): a tensor of an ops Session inside a nested value, word 2 its handle: told from
+#: a number where a call takes either (a session's function: autograd/function_bind.mojo; load_weights' names). Every
+#: other TREE reader refuses it in its words
+comptime TREE_TENSOR = 28
 #: the deepest nesting a TREE may have (the JSON writer's own bound, core/native_json_value.mojo _JSON_DEPTH)
 comptime _TREE_DEPTH = 128
 
@@ -163,6 +167,8 @@ def _kind_name(kind: Int) -> String:
         return String("dict")
     if kind == TREE_ARRAY:
         return String("ndarray")
+    if kind == TREE_TENSOR:
+        return String("Tensor")
     if kind == SCHEMA_VALUE_ESTIMATOR:
         return String("estimator")
     return String("object")

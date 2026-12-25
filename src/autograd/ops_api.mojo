@@ -156,8 +156,11 @@ from autograd.function_node import (
     FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
 )
 from autograd.function_args import (
-    FnView, FnLending, FN_ARG_INPUT, FN_ARG_TEXT, FN_ARG_TEXT_FIELD, fn_lend_text, fn_lend_sparse,
+    FnView, FnLending, FN_ARG_INPUT, FN_ARG_TEXT, FN_ARG_TEXT_FIELD, FN_ARG_CONST, fn_lend_held, fn_lend_sparse,
+    fn_view_value,
 )
+from autograd.function_node import FnOut, fn_output_listed  # lane w885
+from core.fn_entry_kit import fields_mint  # lane w885: the numbers of a call as a rule's tensors
 from core.c_array_block import CArrayBlock
 from autograd.function_rules import fn_rule_find, fn_rule_programs
 from autograd.function_rules_expr import fn_rule_words
@@ -6222,6 +6225,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     break
         var block = CArrayBlock()
         var lent = FnLending(len(hs))
+        if len(plan.args.value_at) > 0:
+            self._function_values(plan, hs, x, rec, lent)
         for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
             if plan.args.forms[k] == FN_ARG_INPUT:
                 var v = self._function_lend(plan.array_inputs[k], hs, x, plan.array_keys[k], rec, lent)
@@ -6282,6 +6287,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.fnn.attached[slot0] = FnAttach(self.generation[slot0], at, serial, made_at)
         return h
 
+    def _function_values(
+        mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending
+    ) raises:
+        """The tensors given where the function takes a value (find_peaks' height; lane w885), each one's words lent as
+        every input's are, become this call's values. Reached only by a node that has one."""
+        for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
+            var at = plan.args.value_at[k]
+            var name = plan.keys[at].copy()
+            var view = self._function_lend(plan.args.value_inputs[k], hs, x, name, rec, lent)
+            plan.values[at] = fn_view_value(plan.name, name, view)
+
     def _function_lend(
         mut self, i: Int, hs: List[Int], x: List[Tensor], name: String, mut rec: FnRecord, mut lent: FnLending
     ) raises -> FnView:
@@ -6325,12 +6341,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         mut self, plan: FnPlan, k: Int, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
         mut block: CArrayBlock
     ) raises:
-        """Array argument `k` of a node when it is no tensor (autograd/function_args.mojo, lane w884): a text array of the
-        mapping, a TEXT output of an earlier call, or a sparse matrix, each of its parts lent as every input is."""
+        """Array argument `k` of a node when it is no tensor (autograd/function_args.mojo, lane w884): texts or numbers of
+        the mapping, a TEXT output of an earlier call, or a sparse matrix, each of its parts lent as every input is."""
         var form = plan.args.forms[k]
         var part = plan.args.parts[k]
-        if form == FN_ARG_TEXT:
-            fn_lend_text(plan.args, part, plan.array_keys[k], block)
+        if form == FN_ARG_TEXT or form == FN_ARG_CONST:
+            fn_lend_held(plan.args, part, plan.array_keys[k], block)
             return
         if form == FN_ARG_TEXT_FIELD:
             var slot = self._slot(hs[plan.array_inputs[k]])
@@ -6472,6 +6488,44 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 wanted = True
         if not wanted:
             return h0
+        var numbers = plan.args.rule_numbers()
+        if len(numbers) == 0:
+            return self._function_graph_bound(plan, hs, x, h0, rule, output)
+        # lane w885: the numbers the call was given for arrays (logpdf(x, 0.0, 2.0)) are inputs of the custom operation
+        # too, each a tensor that takes no gradient, after the node's own (autograd/function_node.mojo `fn_plan_build`
+        # numbers them so)
+        var all_hs = hs.copy()
+        var all_x = x.copy()
+        self._function_numbers(numbers^, slot0, all_hs, all_x)
+        return self._function_graph_bound(plan, all_hs, all_x, h0, rule, output)
+
+    def _function_numbers(
+        mut self, var numbers: List[ResultArray], slot0: Int, mut all_hs: List[Int], mut all_x: List[Tensor]
+    ) raises:
+        """The numbers of a call as tensors of the recorded graph, made as a function's answer is (`_function_tensor`:
+        cast when the rule first reads them), beside the node's inputs. The record of the node whose output is the tensor
+        in `slot0` keeps the RESULT that holds them, freed with the graph."""
+        var n = len(numbers)
+        var kept = fields_mint(numbers^)
+        var ri = self.fnn.record_of(slot0, self.generation[slot0])
+        if ri < 0:
+            verify_c_result_free(kept)
+            raise Error("ValueError: Session.function: the function node of this tensor has ended")
+        self.fnn.records[ri].held.append(kept)
+        var made = FnRecord()
+        for k in range(n):  # small-loop(the call's arrays of numbers: one to three)
+            made.outs.append(FnOut(kept, k))
+            made.out_names.append(String("numbers"))
+            made.out_kinds.append(FN_OUT_NONE)
+            var h = self._function_tensor(made, k)
+            all_hs.append(h)
+            all_x.append(self.tensors[self._slot(h)])
+
+    def _function_graph_bound(
+        mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], h0: Int, rule: Int, output: Int
+    ) raises -> Int:
+        """`_function_graph` over the operation's inputs: the node's, then the numbers of its call."""
+        var slot0 = self._slot(h0)
         # which output this is and its dtype, as the node's record says
         var ri = self.fnn.record_of(slot0, self.generation[slot0])
         var which = output if output >= 0 else plan.primary
@@ -6631,36 +6685,56 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 _ = self.fnn.records[j].lazy_out.pop(q)
         return shown^
 
-    def function_outputs(mut self, first: Int) raises -> List[Int]:
-        """Session.function's answer: the tensors of the call that made `first`, one per visible output that is an
-        array of numbers in this call (of any length, 0 included), in the function's order (`first` in its place; the
-        others one OPS_FUNCTION_OUTPUT each, logged like every operation, so a capture holds the ones a program's
-        outputs use)."""
+    def function_outputs(
+        mut self, first: Int, name: String, mut names: List[String], mut leading: Int
+    ) raises -> List[Int]:
+        """The answer of a call of function `name` in a session: the tensors of the call that made `first`, one per
+        visible output that is an array of numbers in this call (of any length, 0 included), `names` beside them (a part
+        of an output "lap.data"). The first `leading` are the ones the reference's answer unpacks into: every one, in the
+        function's order, or the outputs its signature lists (a test's statistic and pvalue), the others after them by
+        name only; when only one of several listed exists it is the whole answer (svd(compute_uv=False)). What the
+        reference leaves out is left out. `first` in its place, the others one OPS_FUNCTION_OUTPUT each, logged like every
+        operation, so a capture holds the ones a program's outputs use."""
         var outs = List[Int]()
+        names.clear()
+        leading = 1
         var slot = self._slot(first)
         var ri = self.fnn.record_of(slot, self.generation[slot])
         if ri < 0:
             outs.append(first)
+            names.append(String("result"))
             return outs^
         var primary = self.fnn.output_of(slot)
-        var n = len(self.fnn.records[ri].outs)
+        var listed = self.fnn.leading(name)
+        var dropped = self.fnn.dropped(name)
+        var order = List[Int]()  # the answer's entries of the record: the listed outputs, then the others
+        var others = List[Int]()
+        for k in range(len(self.fnn.records[ri].outs)):  # small-loop(the function's visible outputs)
+            var o = self.fnn.records[ri].outs[k]
+            if o.result == 0 or fn_tensor_form(self.fnn.records[ri].out_dtypes[k]) == FN_T_NONE:
+                continue
+            if len(dropped) > 0 and fn_output_listed(dropped, self.fnn.records[ri].out_names[k]):
+                continue
+            if len(listed) == 0 or fn_output_listed(listed, self.fnn.records[ri].out_names[k]):
+                order.append(k)
+            else:
+                others.append(k)
+        if len(listed) > 1 and len(order) == 1:
+            others.clear()
+        leading = len(order) if len(order) > 0 else len(others)
+        order.extend(others^)
         var one = List[Int]()
         var which = List[Int]()
         var no_fs = List[Float32]()
-        for k in range(n):  # small-loop(the function's visible outputs)
-            if k == primary:
+        for j in range(len(order)):  # small-loop(the answer's tensors)
+            names.append(self.fnn.records[ri].out_names[order[j]].copy())
+            if order[j] == primary:
                 outs.append(first)
-                continue
-            var o = self.fnn.records[ri].outs[k]
-            if o.result == 0:
-                continue
-            var dtype = result_at(o.result)[].arrays[o.field].dtype
-            if fn_tensor_form(dtype) == FN_T_NONE:
                 continue
             one.clear()
             one.append(first)
             which.clear()
-            which.append(self.fnn.records[ri].numbers[k])
+            which.append(self.fnn.records[ri].numbers[order[j]])
             outs.append(self.op(OPS_FUNCTION_OUTPUT, one, which, no_fs))
         return outs^
 
