@@ -105,9 +105,9 @@
     {"name": "gru", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3028,
      "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
      "group": "session_gru_state"},
-    {"doc": "A FUNCTION OF THE LIBRARY IN A SESSION (s.fft.rfft(x), lane w885): whatever is called, its one answer is tensor 7, named 'result'",
+    {"doc": "THE LIBRARY IN A SESSION (s.fft.rfft(x), lane w885; s.PCA().fit(x), lane w897): the answer canned for the path called (group 'session_function_answer:<path>': an estimator made, fitted, asked and read, a member it has not, a function of three outputs; '@dst2' is the output leading, '@dst4' the output state), for any other path the one tensor 7, named 'result'",
      "name": "function", "class": "Session", "op": "MOJOLEARN_OP_PREDICT", "query": 3090,
-     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "canned",
+     "output": "MOJOLEARN_OUTPUT_RESULT", "call_form": "MOJOLEARN_CALL_FORM_RESULT", "answer": "path",
      "group": "session_function_answer"},
     {"doc": "MCMC's RESULT methods: the draws by site and the extra fields, each the canned group whole (one site, one field: the core answers only those the model and the run have, the others absent)",
      "name": "get_samples", "class": "MCMC", "op": "MOJOLEARN_OP_PREDICT", "query": 3013,
@@ -407,7 +407,55 @@
     ],
     "session_function_answer": [
       {"name": "outputs", "dtype": "I64", "shape": [1], "values": [7]},
-      {"name": "names", "dtype": "TEXT", "shape": [1], "texts": ["result"]}
+      {"name": "names", "dtype": "TEXT", "shape": [1], "texts": ["result"]},
+      {"name": "classes", "dtype": "TEXT", "shape": [1], "texts": [""]},
+      {"name": "@dst2", "dtype": "I64", "shape": [1], "values": [1]},
+      {"name": "@dst4", "dtype": "I64", "shape": [1], "values": [0]}
+    ],
+    "session_function_answer:PCA": [
+      {"name": "outputs", "dtype": "I64", "shape": [1], "values": [11]},
+      {"name": "names", "dtype": "TEXT", "shape": [1], "texts": ["state"]},
+      {"name": "classes", "dtype": "TEXT", "shape": [1], "texts": ["PCA"]},
+      {"name": "@dst2", "dtype": "I64", "shape": [1], "values": [1]},
+      {"name": "@dst4", "dtype": "I64", "shape": [1], "values": [0]}
+    ],
+    "session_function_answer:PCA.fit": [
+      {"name": "outputs", "dtype": "I64", "shape": [1], "values": [12]},
+      {"name": "names", "dtype": "TEXT", "shape": [1], "texts": ["state"]},
+      {"name": "classes", "dtype": "TEXT", "shape": [1], "texts": ["PCA"]},
+      {"name": "@dst2", "dtype": "I64", "shape": [1], "values": [0]},
+      {"name": "@dst4", "dtype": "I64", "shape": [1], "values": [1]}
+    ],
+    "session_function_answer:PCA.transform": [
+      {"name": "outputs", "dtype": "I64", "shape": [1], "values": [13]},
+      {"name": "names", "dtype": "TEXT", "shape": [1], "texts": ["transform"]},
+      {"name": "classes", "dtype": "TEXT", "shape": [1], "texts": [""]},
+      {"name": "@dst2", "dtype": "I64", "shape": [1], "values": [1]},
+      {"name": "@dst4", "dtype": "I64", "shape": [1], "values": [0]}
+    ],
+    "session_function_answer:PCA.fit_transform": [
+      {"name": "outputs", "dtype": "I64", "shape": [2], "values": [14, 15]},
+      {"name": "names", "dtype": "TEXT", "shape": [2], "texts": ["transform", "state"]},
+      {"name": "classes", "dtype": "TEXT", "shape": [2], "texts": ["", "PCA"]},
+      {"name": "@dst2", "dtype": "I64", "shape": [1], "values": [1]},
+      {"name": "@dst4", "dtype": "I64", "shape": [1], "values": [2]}
+    ],
+    "session_function_answer:PCA.components_": [
+      {"name": "outputs", "dtype": "I64", "shape": [1], "values": [16]},
+      {"name": "names", "dtype": "TEXT", "shape": [1], "texts": ["components_"]},
+      {"name": "classes", "dtype": "TEXT", "shape": [1], "texts": [""]},
+      {"name": "@dst2", "dtype": "I64", "shape": [1], "values": [1]},
+      {"name": "@dst4", "dtype": "I64", "shape": [1], "values": [0]}
+    ],
+    "session_function_answer:PCA.predict": [
+      {"name": "@refuse", "dtype": "TEXT", "shape": [1], "texts": ["AttributeError: 'PCA' object has no attribute 'predict'"]}
+    ],
+    "session_function_answer:stats.ttest_1samp": [
+      {"name": "outputs", "dtype": "I64", "shape": [3], "values": [21, 22, 23]},
+      {"name": "names", "dtype": "TEXT", "shape": [3], "texts": ["statistic", "pvalue", "df"]},
+      {"name": "classes", "dtype": "TEXT", "shape": [3], "texts": ["", "", ""]},
+      {"name": "@dst2", "dtype": "I64", "shape": [1], "values": [2]},
+      {"name": "@dst4", "dtype": "I64", "shape": [1], "values": [0]}
     ],
     "mcmc_samples": [
       {"name": "x", "dtype": "F32", "shape": [4, 2], "values": [0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 3.5, -3.5]}

@@ -28,6 +28,10 @@ schema default (so it is sent, and its record line must be there): an int 2 (3 w
 choice otherwise), a float 0.5 (0.25), a bool the negation of its default (true when none), a text its first choice
 that is not the default ("a" or "b" without choices), an estimator setting a KMeans made with its defaults.
 
+THE SESSION'S CASES (`session_calls`): the same functions called in an ops Session (each case's "session"), and one
+script every language's typed test runs: an estimator made, fitted, asked and read in a session, a member it has not, a
+function given an array of the caller's, a function that answers several outputs.
+
 Serial by nature: one read of one JSON file (a second) and one pass over its functions and classes.
 """
 import argparse
@@ -57,6 +61,13 @@ ROUTE_PARAMS = ("device", "numeric_mode", "identical", "mode")
 STATE_CLASS = "KMeans"
 #: the most cases of each kind
 MAX_CASES = 64
+#: the class, and its fitted attribute, of the session's script (`session_calls`); the function of several outputs; and
+#: the tensors canned.json answers each of its calls with (group "session_function_answer:<path>"), which the next names
+SESSION_CLASS = "PCA"
+SESSION_ATTRIBUTE = "components_"
+SESSION_SEVERAL = "stats.ttest_1samp"
+SESSION_IDS = {"made": 11, "fitted": 12, "transform": 13, "fit_transform": 14, "refitted": 15, "attribute": 16,
+               "statistic": 21, "pvalue": 22, "df": 23}
 #: a setting with one of these marks is not a plain value (a list, a tree, positions, an out= destination, ..)
 SETTING_MARKS = ("dst_of", "structured", "list", "bytes", "tree", "positions", "json_text", "named_value", "bools_mask",
                  "array_block", "adapter_filled", "delivered_by", "python_dict_lift", "held")
@@ -191,6 +202,12 @@ def output_form(o):
     return {"name": o.get("name", ""), "kind": kind, "dtype": dtype, "rank": rank, "sparse": bool(o.get("sparse"))}
 
 
+def tree_leaf(kind, value):
+    """A value as a node of the record's TREE (stand_in.mojo `_tree`)."""
+    return {"int": "i%s", "float": "f%s", "bool": "b%s", "str": "t%s"}[kind] % (
+        escaped(value) if kind == "str" else number(value))
+
+
 def session_expect(path, arrays, values):
     """The record lines of the case's function called IN A SESSION (s.fft.rfft(x, n=2)): the call of Session's one
     method, its `function` the path and its `arguments` one mapping that holds every array's name beside a tensor (the
@@ -198,11 +215,52 @@ def session_expect(path, arrays, values):
     array the function writes in place, a model."""
     if any(a["inplace"] and not a["optional"] for a in arrays) or any(k == "estimator" for _n, k, _v, _r in values):
         return None
-    leaf = {"int": lambda v: "i%d" % v, "float": lambda v: "f" + number(v), "bool": lambda v: "b%d" % (1 if v else 0),
-            "str": lambda v: "t" + escaped(v)}
     return [["value function", ["kind=TEXT", "text=" + path]],
             ["value arguments", ["t%s,#1" % a["name"] for a in arrays if not a["inplace"]]
-             + ["t%s,%s" % (n, leaf[k](v)) for n, k, v, _r in values]]]
+             + ["t%s,%s" % (n, tree_leaf(k, v)) for n, k, v, _r in values]]]
+
+
+def session_calls(manifest, functions):
+    """THE SESSION'S SCRIPT (module note), or None for a schema without a Session or the class: {"class", "values" (the
+    settings given by keyword), "absent" (settings left to the core's default, so never in the record), "made", "fit",
+    "transform", "fit_transform", "read" (each the call's record lines), "attribute", "x" (the tensor given), "ids" (what
+    the stand-in answers), "refused" {"member", "words"}, "array" {"path", "name", "data", "expect"} (a function given an
+    array of the caller's: one node that names it, and the array itself in the call's block), "several" {"path", "array",
+    "leading" and "more" (the outputs the answer unpacks into and the others, by name)}}."""
+    classes = {e.get("name"): e for e in manifest.get("estimators") or []}
+    e, several = classes.get(SESSION_CLASS), None
+    if e is None or "Session" not in classes:
+        return None
+    params = [p for p in e.get("params") or [] if kind_of(p) != "estimator"]
+    req, opt = settings(params, {p.get("name") for p in params if p.get("required")})
+    values = req + opt
+    given = {n for n, _k, _v in values}
+    ids = SESSION_IDS
+
+    def call(member, *tensors):
+        path = SESSION_CLASS + ("." + member if member else "")
+        return [["value function", ["kind=TEXT", "text=" + path]],
+                ["value positional", [",".join("#%d" % t for t in tensors)]]]
+
+    for f in manifest.get("functions") or []:
+        if f.get("path") == SESSION_SEVERAL:
+            several = {"path": SESSION_SEVERAL, "array": next(a["name"] for a in f["arrays"]),
+                       "leading": ["statistic", "pvalue"], "more": ["df"]}
+    one = next((c for c in functions if c["session"] and [a["rank"] for a in c["arrays"]] == [1]
+                and not any(v["required"] for v in c["values"])), None)
+    array = None if one is None else {
+        "path": one["path"], "name": one["arrays"][0]["name"], "data": one["arrays"][0]["data"],
+        "expect": [["value function", ["text=" + one["path"]]], ["value arguments", ["t%s,A0" % one["arrays"][0]["name"]]],
+                   ["array", ["rank=1", "shape=3", "sum=" + number(sum(one["arrays"][0]["data"]))]]]}
+    return {"class": SESSION_CLASS, "values": [{"name": n, "kind": k, "value": v} for n, k, v in values],
+            "absent": [p["name"] for p in params if p["name"] not in given], "x": 1, "ids": ids,
+            "made": [["value function", ["kind=TEXT", "text=" + SESSION_CLASS]],
+                     ["value arguments", ["t%s,%s" % (n, tree_leaf(k, v)) for n, k, v in values]]],
+            "fit": call("fit", ids["made"], 1), "transform": call("transform", ids["fitted"], 1),
+            "fit_transform": call("fit_transform", ids["fitted"], 1),
+            "attribute": SESSION_ATTRIBUTE, "read": call(SESSION_ATTRIBUTE, ids["refitted"]),
+            "refused": {"member": "predict", "words": "'%s' object has no attribute 'predict'" % SESSION_CLASS},
+            "array": array, "several": several}
 
 
 def function_case(f, answering=False):
@@ -350,6 +408,8 @@ def build(manifest):
             "head": "the record's first line: 'function <path>' or 'construct <class>'",
             "session": "a function case called in a Session (tensor 1 for every array, every argument by its name): the "
                        "lines of the record of Session's one method that the call is; null: a session takes no such call",
+            "session_calls": "the script every language runs in a Session: an estimator made, fitted, asked and read, a "
+                             "member refused, an array of the caller's, several outputs",
             "lines": "a record line matches when it equals the head or starts with the head and a space, and holds "
                      "every part",
         },
@@ -359,6 +419,7 @@ def build(manifest):
         "language_facts": language_facts(),
         "functions": functions,
         "estimators": estimators,
+        "session_calls": session_calls(manifest, functions),
         # every schema function the stand-in answers (its path, arrays and declared outputs): the typed cases' and
         # any other a forms test calls by its real path
         "answers": unique,

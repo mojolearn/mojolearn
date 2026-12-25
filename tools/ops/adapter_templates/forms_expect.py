@@ -43,11 +43,12 @@ def _excluded(rules, kind, name, values):
 
 
 def cases(language, offered_function=None, offered_estimator=None):
-    """{"functions", "estimators"}: every case of the expected calls this language offers (module note); a case it
-    does not offer and no exclusion names is added to GAPS."""
+    """{"functions", "estimators", "session_calls"}: every case of the expected calls this language offers (module note); a
+    case it does not offer and no exclusion names is added to GAPS. "session_calls": the script of a Session as the file
+    states it (gen_expected_calls.py `session_calls`), None without one."""
     data = _read(EXPECTED)
     rules = _read(EXCLUSIONS).get(language, {}) if os.path.exists(EXCLUSIONS) else {}
-    out = {"functions": [], "estimators": []}
+    out = {"functions": [], "estimators": [], "session_calls": data.get("session_calls")}
     facts = (data.get("language_facts") or {}).get(language, {})
     for c in data.get("functions") or []:
         # a language whose stated fact is that it lends no writable array (expected_calls.json "language_facts", from

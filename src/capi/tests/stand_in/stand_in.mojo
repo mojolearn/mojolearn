@@ -2478,7 +2478,7 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
         if k >= 0 and slot[].table.methods[k].answer.byte_length() > 0:
             # a class's own method (canned.json "methods" with "class" and "answer"): `_method_answer`
             ref own = slot[].table.methods[k]
-            return _method_answer(state, own, n_keywords, kinds, numbers, integers, n_arrays, ranks, shapes, n_dst,
+            return _method_answer(state, own, n_keywords, kinds, numbers, integers, texts, n_arrays, ranks, shapes, n_dst,
                                   dsts, value, result)
         if k >= 0 and slot[].table.methods[k].call_form == H_CALL_FORM_RESULT and result != 0:
             ref m = slot[].table.methods[k]
@@ -2571,14 +2571,39 @@ def _first_integer(n: Int, kinds: Int, numbers: Int, integers: Int) -> Int:
     return Int(_f64(numbers, 0)) if numbers != 0 else 0
 
 
-def _method_answer(state: Int, m: _Method, n: Int, kinds: Int, numbers: Int, integers: Int, n_arrays: Int, ranks: Int,
-                   shapes: Int, n_dst: Int, dsts: Int, value: Int, result: Int) raises -> Int:
+def _path_answer(m: _Method, path: String, n_dst: Int, dsts: Int, result: Int) raises -> Int:
+    """The canned answer of a Session's one call of what `path` names: the group "<method's group>:<path>", else the
+    method's own. A field "@dst<k>" is the word of dst k (k one digit), a TEXT field "@refuse" the refusal."""
+    var given = _group(m.group + ":" + path)
+    if len(given) == 0:
+        given = _group(m.group)
+    var fields = List[ResultArray]()
+    for k in range(len(given)):  # small-loop(one canned group's fields)
+        if given[k].name == "@refuse":
+            var words = given[k].data.copy()
+            _ = words.pop()  # (the text's NUL)
+            return _fail(CAPI_REFUSED, _text_of(words^))
+        if given[k].name.startswith("@dst"):
+            var at = Int(given[k].name.as_bytes()[4]) - 48
+            if at < n_dst and dsts != 0 and _word(dsts, at) != 0:
+                _put(_word(dsts, at), _word(Int(given[k].data.unsafe_ptr()), 0))
+            continue
+        fields.append(given[k].copy())
+    _ = len(given)
+    if result != 0:
+        _put(result, result_mint(-1, fields^))
+    return CAPI_OK
+
+
+def _method_answer(state: Int, m: _Method, n: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, n_arrays: Int,
+                   ranks: Int, shapes: Int, n_dst: Int, dsts: Int, value: Int, result: Int) raises -> Int:
     """A call of a class's own method (`_Method.answer`), after its record (the call's dst 0 already holds the
     generic 1, 2, ..; it is written over here): "mint" / "tensor" a new id in dst 0 ("tensor": the call's first array's
     rank and extents kept with it); "state:<class>" a new state of that class, (family 0, handle) in dst 0's two words;
     "values" the method's first output as a float32 field of zeros of the shape kept for the id the call's first value
     names (an id never minted refused in the core's words); "scalar" its number in *value; "canned" its canned group
-    whole; "none" nothing. Nothing is computed."""
+    whole; "path" the canned group of the path its first value names (`_path_answer`); "none" nothing. Nothing is
+    computed."""
     var dst = _word(dsts, 0) if n_dst >= 1 and dsts != 0 else 0
     if m.answer == "mint" or m.answer == "tensor":
         var rank = -1
@@ -2617,6 +2642,9 @@ def _method_answer(state: Int, m: _Method, n: Int, kinds: Int, numbers: Int, int
         if result != 0:
             _put(result, result_mint(-1, _group(m.group)))
         return CAPI_OK
+    if m.answer == "path":
+        var path = _c_text(_word(texts, 0)) if n > 0 and texts != 0 and _word(texts, 0) != 0 else String("")
+        return _path_answer(m, path, n_dst, dsts, result)
     if m.answer == "none":
         return CAPI_OK
     return _fail(CAPI_REFUSED, _words("no_canned_form").replace("{op}", String(m.op)).replace("{flags}", m.answer))
