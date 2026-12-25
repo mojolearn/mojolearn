@@ -1238,8 +1238,9 @@ def _pca_factor(slot: _Slot, call: _Call, op: Int) raises:
         raise Error("TypeError: a PCA member scores a dense X (the caller densifies)")
     if call[].x.home == MEMBER_HOME_DEVICE:
         raise Error("TypeError: a PCA member scores host rows of X")
-    if op == _PCA_SCORE and (call[].weights.rows > 0 or call[].y.rows > 0):
-        raise Error("TypeError: PCA.score takes X only (no y, no sample_weight)")
+    # (lane w876: a y is not read, as scikit-learn's score(X, y=None): a scorer hands every estimator one)
+    if op == _PCA_SCORE and call[].weights.rows > 0:
+        raise Error("TypeError: PCA.score takes no sample_weight")
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     if call[].x.cols != d:

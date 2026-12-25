@@ -1731,7 +1731,11 @@ def _attribute_expects(lane, src, e, fixtures, by_class=None):
     dims = _fit_dims(e, src, _plain_fixture(src, fixtures))
     out, undecided = [], []
     member_role = _member_role(src, by_class)
+    # lane w876: an attribute the lane states absent (coef_path_ of Lars(fit_path=False)) has no shape to judge
+    without = {x["of"] for x in src.get("expect_attributes") or [] if x.get("absent")}
     for a in e.get("attributes") or []:
+        if a.get("name") in without:
+            continue
         if any(a.get(k) for k in _ATTRIBUTE_UNJUDGED):
             undecided.append("attribute form")
             continue
@@ -1817,7 +1821,8 @@ def _fit_output_expects(lane, src, e):
         values.append(v if v is not None else {"key": c.get("param"), "ref": True})
     arrays = [a for a in (src["fit_output"].get("arrays") or []) if isinstance(a, dict)]
     expects, undecided, _numeric = cc.method_call_expects(e, m, {"values": values, "arrays": arrays},
-                                                          states_csr=states_csr_answer(src))
+                                                          states_csr=states_csr_answer(src),
+                                                          construct=src.get("construct"))
     if isinstance(src["fit_output"].get("dst"), dict):
         # (lane w484a: a "result" dst is the core's RESULT, judged whole, dtype and shape included)
         # (the call writes the lane's own dst, of the dtype and shape the lane gives it, `_own_fit_digest`: those are
@@ -1873,7 +1878,8 @@ def _calls_expects(lane, src, e, by_class, fixtures):
                 arrays.append(a)
         labels = _fitted_labels(lane, src, e, fx) if on == -1 else None
         expects, und, _numeric = cc.method_call_expects(cls, m, {"values": values, "arrays": arrays}, labels,
-                                                        states_csr_answer(src))
+                                                        states_csr_answer(src),
+                                                        (src if on == -1 else makes[on]).get("construct"))
         outputs = _fit_outputs(src.get("calls") or [], k) if on == -1 else 1
         if outputs > 1 and m.get("split_by_attribute") and not m.get("outputs"):
             # (w315: a fit of several outputs answers one field per output, never one field "": 13 trees-multi verify
@@ -2017,7 +2023,8 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     if any(o.get("kind") == "state" for o in m.get("outputs") or []):
         return [], [], "its call answers a state: its digest is that state's"
     case, labels = _estimator_call_case(lane, e, m, fixtures)
-    expects, undecided, _numeric = cc.method_call_expects(e, m, case, labels, states_csr_answer(src))
+    expects, undecided, _numeric = cc.method_call_expects(e, m, case, labels, states_csr_answer(src),
+                                                          src.get("construct"))
     return expects, undecided, "" if expects else "every output undecided (%s)" % (
         ", ".join(sorted(set(undecided))) or "its answer is the state itself")
 
@@ -3941,6 +3948,41 @@ def expectations_tsv_text(lanes):
                    + "".join(rows))
 
 
+def _digest_name(lane, by_class):
+    """Lane w876: "<class>.<method>", the name core/verify_run.mojo `_call_part` hashes the lane's digest under, when the
+    lane digests exactly one method call on its own state and that call makes no state; None for every other form (a
+    fitted state, a function's RESULT, a call on another state, a chain of digests: not decided here)."""
+    src = lane.get("src") or {}
+    digested = [c for c in src.get("calls") or [] if c.get("digest")]
+    if lane.get("kind") != 0 or src.get("calls_first") or len(digested) != 1:
+        return None
+    c, e = digested[0], by_class.get(src.get("estimator") or "") or {}
+    if not c.get("method") or c["method"] == "fit" or c.get("on", -1) != -1 or e.get("constructs"):
+        return None
+    m = _method_of(e, c["method"])
+    if m is None or any(o.get("kind") == "state" for o in m.get("outputs") or []):
+        return None
+    return "%s.%s" % (e["name"], c["method"])
+
+
+def check_same_as(lanes, by_class):
+    """Every "same_as" names another lane of the table (genfix3 W-VC2; doors-device-audit: function lanes too), and one
+    whose digest can be equal: a call's digest names its class and method, so two lanes that digest a method call of two
+    classes differ on every run whatever their answers (lane w876: run r44's three twins of cd_selection_random.json,
+    DIFFERS with no reference recorded). Such a pair is one lane that makes both and states that their answers agree."""
+    by_name = {l["name"]: l for l in lanes}
+    for lane in lanes:
+        other = lane.get("same_as")
+        if not other:
+            continue
+        if other not in by_name or other == lane["name"]:
+            raise TableError("lane %s: same_as %r names no other lane of the table" % (lane["name"], other))
+        mine, theirs = _digest_name(lane, by_class), _digest_name(by_name[other], by_class)
+        if mine and theirs and mine != theirs:
+            raise TableError("lane %s: same_as %r can never hold: its digest is a RESULT of %s and the other's of %s, and "
+                             "a digest names its call" % (lane["name"], other, mine, theirs))
+
+
 def table_text(conformance, function_conformance, manifest, references, internal=()):
     """The verify table's files, lanes, coverage rows and units. `internal`: the manifest entries of the estimators the
     schema marks internal (capi/tests/internal_estimators.json, audit w513a): the LANE side (an estimator lane's member
@@ -3968,10 +4010,7 @@ def table_text(conformance, function_conformance, manifest, references, internal
         raise TableError("two lanes share a name: %s" % sorted({n for n in names if names.count(n) > 1}))
     if any("\n" in n for n in names):
         raise TableError("a lane name holds a newline")
-    for lane in lanes:
-        # genfix3 (W-VC2): a same_as names another lane of this table (doors-device-audit: function lanes too)
-        if lane.get("same_as") and (lane["same_as"] not in names or lane["same_as"] == lane["name"]):
-            raise TableError("lane %s: same_as %r names no other lane of the table" % (lane["name"], lane["same_as"]))
+    check_same_as(lanes, {e["name"]: e for e in lane_manifest["estimators"]})
     check_riders(lanes)  # lane w520-v1 (B3): every rider's owner, and one fit for both
     rows = coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance)
     # lane verify-cover2: the lanes that execute each row (the same rows, the same order)

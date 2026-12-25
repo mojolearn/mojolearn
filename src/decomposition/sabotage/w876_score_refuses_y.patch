@@ -1,0 +1,22 @@
+--- a/decomposition/decomposition_member.mojo
++++ b/decomposition/decomposition_member.mojo
+@@ -1239,7 +1239,7 @@
+     if call[].x.home == MEMBER_HOME_DEVICE:
+         raise Error("TypeError: a PCA member scores host rows of X")
+     # (lane w876: a y is not read, as scikit-learn's score(X, y=None): a scorer hands every estimator one)
+-    if op == _PCA_SCORE and call[].weights.rows > 0:
++    if op == _PCA_SCORE and (call[].weights.rows > 0 or call[].y.rows > 0):  # SABOTAGE w876-score-refuses-y
+         raise Error("TypeError: PCA.score takes no sample_weight")
+     _whole(call, estimator)
+     _dense(call[].x, "X", estimator)
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -2164,7 +2164,7 @@
+     _dense(call[].x, "X", estimator)
+     # (lane w876: a y is not read, as scikit-learn's score(X, y=None): a scorer hands every estimator one; the same in
+     # MinCovDet's and LatentDirichletAllocation's below)
+-    if op == _FA_SCORE and call[].weights.rows > 0:
++    if op == _FA_SCORE and (call[].weights.rows > 0 or call[].y.rows > 0):  # SABOTAGE w876-score-refuses-y
+         raise Error("TypeError: FactorAnalysis.score takes no sample_weight")
+     var n = held.n
+     var width = call[].x.cols

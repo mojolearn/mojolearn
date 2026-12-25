@@ -71,7 +71,7 @@
   {"lane": "identity.linext-ransac-outlier", "old_case": "lane w550-a4: RANSACRegressor ignores an outlier", "profile": "identity",
    "note": "RANSACRegressor(residual_threshold=0.5, random_state=0) on X = [[0], [1], [2], [3], [4]], y = [1, 3, 5, 7, 100] (the line 2x + 1 and one outlier): a trial of two line rows fits the line exactly and has four inliers (R^2 1), a trial with the outlier two; the refit on the four inliers is the line, so predict(X) = [1, 3, 5, 7, 9] (worked by hand; which trial comes first does not change the answer).",
    "expect": {"values": [1.0, 3.0, 5.0, 7.0, 9.0], "atol": 1e-4},
-   "estimator": "RANSACRegressor", "construct": {"residual_threshold": 0.5, "max_trials": 100, "random_state": 0}, "fit": false,
+   "estimator": "RANSACRegressor", "construct": {"residual_threshold": 0.5, "max_trials": 100, "random_state": 0}, "fit": false, "roundtrip": true,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 1], "data": [0.0, 1.0, 2.0, 3.0, 4.0]}, {"key": "y", "dtype": "F32", "shape": [5], "data": [1.0, 3.0, 5.0, 7.0, 100.0]}]},
              {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 1], "data": [0.0, 1.0, 2.0, 3.0, 4.0]}]}]},
   {"lane": "identity.linext-ransac-mad", "old_case": "lane w550-a4: RANSACRegressor's default threshold (the MAD of y)", "profile": "identity",

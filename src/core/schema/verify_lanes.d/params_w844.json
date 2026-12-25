@@ -167,7 +167,7 @@
    "note": "label(x, output=a float64 array): the labels in it (output was refused). Fault arm w844-output-unwritten: FAILED",
    "arrays": [{"key": "input", "dtype": "F32", "rows": 5, "cols": 0, "data": [1.0, 1.0, 0.0, 1.0, 0.0]}, {"key": "output", "dtype": "F64", "rows": 5, "cols": 0, "data": [9.0, 9.0, 9.0, 9.0, 9.0]}],
    "written": ["output"],
-   "expect": [{"name": "output", "values": [1.0, 1.0, 0.0, 2.0, 0.0], "tolerance": 0}],
+   "expect": [{"name": "output", "values": [1.0, 1.0, 0.0, 2.0, 0.0], "tolerance": 0}, {"name": "num_features", "values": [2], "tolerance": 0}],
    "expect_source": "worked by hand: two runs of ones"},
   {"lane": "identity.fn-ndimage-distance-transform-edt-indices", "function": "ndimage.distance_transform_edt", "profile": "identity",
    "note": "distance_transform_edt(x, return_indices=True, distances=, indices=): both written into the caller's arrays (they were refused). Fault arm w844-output-unwritten: FAILED",

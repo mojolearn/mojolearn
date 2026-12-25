@@ -1,0 +1,11 @@
+--- a/x_linear/linext_member.mojo
++++ b/x_linear/linext_member.mojo
+@@ -727,7 +727,7 @@
+             slot[].intercept = words^
+         elif block == LX_BLOCK_MSE_PATH:
+             slot[].second = words^
+-        elif size > 0:
++        elif size >= 0:  # SABOTAGE w876-ransac-mask-emptied: an empty block of another kind empties this one's
+             # three blocks of three kinds share `first` (`_export`): the walk of a model file answers the other kinds'
+             # empty, and OMP's, which comes after RANSAC's, had emptied a loaded RANSACRegressor's inlier_mask_ (lane w876)
+             slot[].first = words^

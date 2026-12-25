@@ -32,7 +32,9 @@ THE RULE (one for every estimator; no per-class tables). Hashed with core/fitted
                         max_iter have two digests even when both stopped at the same iteration (the setting is part
                         of the model, as get_params is). rt4r2-rest (2026-12-08): also `~settings.grid` (a grid given
                         through mojolearn_estimator_grid) and `~settings.values` (the named "ignored" values of the
-                        classes that read them by name: `_values_hashed`);
+                        classes that read them by name: `_values_hashed`). Lane w876: the layers a Sequential was
+                        declared with are its fitted `layers_`, not settings, so one model has one digest however it
+                        was written (core/settings_path_words.mojo `settings_fitted_words`);
                      3. the states it answers from by handle (`_held_states`: an explainer's model copy, a conformal
                         class's copy, the PARALLEL holders' held estimator) as `~held.<param>[j]`; a META's nested
                         members (`_meta_nested`, the batched Bagging forest's arrays) and its outputs' labels; an
@@ -117,7 +119,7 @@ from core.seam_verify import seam_meta_iterimp_steps
 from core.seam_language import seam_byte_lm_member_digest  # lane split-build round 2 (training/byte_lm_member.mojo)
 # lane w5-verify / w6-core: the settings words that hold a file path (ParticleFilter, SCVI.load, Sequential checkpoint
 # forms, ImportedTreeModel's model_file)
-from core.settings_path_words import settings_path_span, SETTINGS_IMPORT_CONTENT_BLOCK
+from core.settings_path_words import settings_fitted_words, settings_path_span, SETTINGS_IMPORT_CONTENT_BLOCK
 from core.cluster_member_words import member_words_append_text, member_words_take_text
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.member_schema_state import MemberSchemaRecord
@@ -379,7 +381,7 @@ def _handle_words(e: SchemaEstimator, record: MemberSchemaRecord, count: Int) ->
 
 
 def _settings(plan: MemberPlan, state: Int, e: SchemaEstimator, record: MemberSchemaRecord,
-              mut members: List[NativeArchiveMember]) raises:
+              mut members: List[NativeArchiveMember], fitted: Bool) raises:
     """Rule 2 (module note): the state's settings as the SCHEMA packs them from its named values
     (core/member_schema.mojo `schema_words_staged_on`, the construction's own packing, run again here once per
     digest), less the mode word. Never `record.words`: those are the words NEW got AFTER the route wrote its image
@@ -409,7 +411,9 @@ def _settings(plan: MemberPlan, state: Int, e: SchemaEstimator, record: MemberSc
         if got.dst.data == 0 or got.dst.rows * got.dst.cols != 64:
             raise Error("RuntimeError: mojolearn core: " + e.name + " holds no content digest of its model_file")
         content = member_words_take_text(got.dst.data, 0, 64)  # the member's 64 hex bytes (a view of its slot)
-    for k in range(len(packed.words)):  # small-loop(the NEW words of one state, once per digest)
+    # lane w876: a fitted Sequential's declared layers are its `layers_` attribute, not settings (`settings_fitted_words`)
+    var n_hashed = settings_fitted_words(e.name, packed.words) if fitted else len(packed.words)
+    for k in range(n_hashed):  # small-loop(the NEW words of one state, once per digest)
         if k >= cut_start and k < cut_end:
             continue
         if k != e.mode_word:
@@ -733,7 +737,7 @@ def member_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     ref e = schema_estimator_ref(record.index)[]  # read in place (lane LOOP-SPINE)
     var members = List[NativeArchiveMember]()
     _attributes(plan, record, state, e, _ANSWER, members)
-    _settings(plan, state, e, record, members)
+    _settings(plan, state, e, record, members, True)
     _answer_rest(plan, e, record, state, members)
     var digest = fitted_digest_hex(e.name, members)
     return digest^
@@ -907,7 +911,7 @@ def _child_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int, ce: Sch
     _admit(plan, record, state)
     var child = List[NativeArchiveMember]()
     _attributes(plan, record, state, ce, _ANSWER, child)
-    _settings(plan, state, ce, record, child)
+    _settings(plan, state, ce, record, child, True)
     var hex = fitted_digest_hex(ce.name, child)
     return hex^
 
@@ -977,7 +981,7 @@ def member_settings_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, sta
     Once per such state per digest."""
     ref ce = schema_estimator_ref(record.index)[]
     var settings = List[NativeArchiveMember]()
-    _settings(plan, state, ce, record, settings)
+    _settings(plan, state, ce, record, settings, False)
     var hex = fitted_digest_hex(ce.name, settings)
     return hex^
 

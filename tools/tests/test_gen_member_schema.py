@@ -122,6 +122,13 @@ def test_expect_attributes_takes_the_phrases_of_a_text_attribute():
                    {"of": "model_", "contains": ["trees 2", "/bf800000"]}]
 
 
+def test_expect_attributes_takes_a_declared_attribute_the_fit_does_not_have():
+    # lane w876: Lars(fit_path=False) has no coef_path_
+    assert stated({"of": "n_iter_", "absent": True}) == ([{"of": "n_iter_", "absent": True}], [])
+    got, found = stated({"of": "gone_", "absent": True})
+    assert got is None and len(found) == 1 and "absent: true" in found[0]
+
+
 @pytest.mark.parametrize("entry", [
     {"of": "n_iter_", "contains": ["2"]}, {"of": "absent_", "contains": ["2"]}, {"of": "model_", "contains": []},
     {"of": "model_", "contains": "trees 2"}, {"of": "model_", "contains": [""]}, {"of": "model_", "contains": [2]},

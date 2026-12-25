@@ -2162,8 +2162,10 @@ def _query_fa_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     _dense(call[].x, "X", estimator)
-    if op == _FA_SCORE and (call[].weights.rows > 0 or call[].y.rows > 0):
-        raise Error("TypeError: FactorAnalysis.score takes X only (no y, no sample_weight)")
+    # (lane w876: a y is not read, as scikit-learn's score(X, y=None): a scorer hands every estimator one; the same in
+    # MinCovDet's and LatentDirichletAllocation's below)
+    if op == _FA_SCORE and call[].weights.rows > 0:
+        raise Error("TypeError: FactorAnalysis.score takes no sample_weight")
     var n = held.n
     var width = call[].x.cols
     var nc = slot[].count
@@ -3196,8 +3198,8 @@ def _score_mcd(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
     _dense(call[].x, "X", estimator)
-    if call[].weights.rows > 0 or call[].y.rows > 0:
-        raise Error("TypeError: MinCovDet.score takes X only (no y, no sample_weight)")
+    if call[].weights.rows > 0:
+        raise Error("TypeError: MinCovDet.score takes no sample_weight")
     var held = _rows(call, estimator)
     var p = slot[].features
     var kit = _kit(call)
@@ -3467,8 +3469,8 @@ def _query_lda_rows(slot: _Slot, call: _Call, op: Int, held: SeqRows) raises:
         if call[].dst.rows != held.n or call[].dst.cols != nc:
             raise Error("ValueError: the output buffer holds " + String(nc) + " values per row of X")
         dst = call[].dst.data
-    elif call[].weights.rows > 0 or call[].y.rows > 0:
-        raise Error("TypeError: LatentDirichletAllocation.score takes X only (no y, no sample_weight)")
+    elif call[].weights.rows > 0:
+        raise Error("TypeError: LatentDirichletAllocation.score takes no sample_weight")
     if (call[].flags & MEMBER_STATE_UNTESTED) != 0:
         _lda_retest(slot)
     var spare = _address(slot, 0)

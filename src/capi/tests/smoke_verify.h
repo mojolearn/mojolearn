@@ -308,8 +308,10 @@ static void verify_every_lane(void) {
            below. The verify can still fail in every mode: verify_tamper's digest move, the twice-run and the
            alone-vs-whole checks are not relaxed. Was: every DIFFERS a FAIL, 221 stale lanes red in every round. */
         if (verify_strict())
-            CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "verify lane %s DIFFERS: digest %s, reference %s", lane,
-                  digest, expected);
+            /* lane w876: with the row's words: a lane held to another lane of the run (same_as) DIFFERS with no reference
+               recorded, and only its words name the other lane */
+            CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_DIFFERS, "verify lane %s DIFFERS: digest %s, reference %s: %s", lane,
+                  digest, expected[0] ? expected : "none recorded", text);
         CHECK(outcome != MOJOLEARN_VERIFY_OUTCOME_REFUSED, "verify lane %s was refused: %s", lane, text);
         if (outcome == MOJOLEARN_VERIFY_OUTCOME_MATCHED || outcome == MOJOLEARN_VERIFY_OUTCOME_OWED)
             CHECK(is_hex64(digest, (int64_t)strlen(digest)), "verify lane %s: digest '%s' is not 64 hex digits", lane,

@@ -11181,8 +11181,12 @@ def _expect_attributes(x, w, by_class):
             problem(w, "expect_attributes entry %r: column is \"cpu\" or \"gpu\"" % (o,))
             return None
         if isinstance(o, dict) and o.get("absent") is True:
-            if set(o) - {"of", "absent", "note", "column"} or o.get("of") != EXPECT_NOTICES:
-                problem(w, "expect_attributes entry %r is {of: \"notices\", absent: true, column}" % (o,))
+            # (lane w876: or a declared attribute this fit does not have, scikit-learn's coef_path_ of
+            # Lars(fit_path=False): its read is refused as an AttributeError; never an item of a container)
+            if (set(o) - {"of", "absent", "note", "column"}
+                    or (o.get("of") != EXPECT_NOTICES and (o.get("of") not in declared or "." in o["of"]))):
+                problem(w, "expect_attributes entry %r is {of: \"notices\" or an attribute %s declares, absent: true, "
+                           "column}" % (o, x.get("estimator")))
                 return None
             out.append({k: o[k] for k in ("of", "absent", "column") if k in o})
             continue

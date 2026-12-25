@@ -64,7 +64,8 @@ from core.fn_entry_kit import fn_text, field_bytes, field_vector, field_matrix
 from core.result_store import ResultArray, ResultNesting, result_mint
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
-    MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_FAMILY_QUERY, member_dtype_bytes,
+    MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_EXPORT, MEMBER_BLOCK_SCALARS, MEMBER_FAMILY_QUERY, member_call,
+    member_dtype_bytes,
 )
 from core.member_convert import member_convert
 from core.member_labels_types import MEMBER_LABELS_TEXT
@@ -76,7 +77,7 @@ from core.member_schema_types import (
     SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE,
 )
 from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_ROWS_TOGETHER
-from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_NN_SEQUENTIAL
 from model_selection.inspection_recursion import (
     RECURSION_TYPES, recursion_average, recursion_prepare, recursion_serves, recursion_trees,
 )
@@ -613,6 +614,23 @@ def _axis(x: Int, n: Int, d: Int, col: Int, categorical: Bool, p0: Float64, p1: 
     return _axis_between(lo, hi, resolution)
 
 
+def _fitted_or_refuse(entry: MemberStatePtr) raises:
+    """scikit-learn's check_is_fitted before anything is computed. The record's word says a FIT ran; lane w876: a state
+    whose class has no such fit (the conformal wrappers fit by a named method, which the record does not see) is its
+    member's to refuse at the first prediction, and a Sequential is fitted once it holds parameters, by a fit or by
+    load_state_dict: its export of them is asked, which refuses an unfitted one in these words. Both were refused here
+    however they were fitted. One Bool read for every fitted state, once per call."""
+    if entry[].record.fitted or len(entry[].record.fit_inputs) == 0:
+        return
+    if entry[].plan.family == MEMBER_FAMILY_NN_SEQUENTIAL:
+        var ask = MemberCall(entry[].plan.route, entry[].state)
+        ask.block = MEMBER_BLOCK_SCALARS
+        _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
+        return
+    raise Error("NotFittedError: This " + entry[].record.name + " instance is not fitted yet. Call 'fit' with "
+                + "appropriate arguments before using this estimator.")
+
+
 def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`partial_dependence(estimator, X, features, *, ...)` (module note): the grid (the cartesian product of each
     feature's axis, the last feature fastest), then the trees' own traversal ('recursion') or for each grid point X
@@ -628,9 +646,7 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         raise Error("TypeError: partial_dependence(): estimator is a Mojolearn estimator (a state handle of this "
                     + "library)")
     var entry = member_state_find(estimator)
-    if not entry[].record.fitted:
-        raise Error("NotFittedError: This " + entry[].record.name + " instance is not fitted yet. Call 'fit' with "
-                    + "appropriate arguments before using this estimator.")
+    _fitted_or_refuse(entry)
     var role = entry[].record.role
     if role != SCHEMA_ESTIMATOR_CLASSIFIER and role != SCHEMA_ESTIMATOR_REGRESSOR:
         raise Error("ValueError: 'estimator' must be a fitted regressor or classifier.")

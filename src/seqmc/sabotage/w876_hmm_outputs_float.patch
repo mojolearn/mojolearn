@@ -1,0 +1,11 @@
+--- a/seqmc/seqmc_member.mojo
++++ b/seqmc/seqmc_member.mojo
+@@ -1398,7 +1398,7 @@
+             _outputs(sized[].kind, Int(sized[].words[1]) if len(sized[].words) > 1 else 0, call)
+         elif call[].params != 0 and call[].param_count > 1:
+             var words = _F64P(unsafe_from_address=call[].params)
+-            _outputs(Int(words[0]), Int(words[1]), call)
++            _outputs(-1, Int(words[1]), call)  # SABOTAGE w876-hmm-outputs-float: before a state exists, no operation's dtype
+         else:
+             _outputs(-1, 0, call)
+         return 0

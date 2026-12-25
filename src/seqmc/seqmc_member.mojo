@@ -1346,16 +1346,19 @@ def _capabilities(kind: Int) -> Int:
     return _SPEC_CAPABILITIES
 
 
-def _outputs(slot: _SlotPtr, call: _CallPtr):
+def _outputs(kind: Int, states: Int, call: _CallPtr):
     """The width and dtype of an HMM operation's dst (MEMBER_OP_OUTPUTS: `call.flags` the operation): predict_proba
-    K float64 columns, predict one int64, score_samples' log-likelihood one float64; none for the others."""
+    K float64 columns, predict one int64, score_samples' log-likelihood one float64; none for the others. `kind` and
+    K (`states`) are the state's, or, asked before any state exists, the construction words' ([0] and [1]; lane w876:
+    such a question was answered float64 whatever the operation, so a search or cross_val_score by a clustering score
+    refused an HMM's states as float labels and every score was NaN)."""
     var operation = call[].flags
     call[].out_cols = 0
     call[].out_dtype = MEMBER_F64
-    if slot[].kind != SEQMC_KIND_CATEGORICAL and slot[].kind != SEQMC_KIND_GAUSSIAN:
+    if kind != SEQMC_KIND_CATEGORICAL and kind != SEQMC_KIND_GAUSSIAN:
         return
     if operation == MEMBER_OP_PREDICT_PROBA:
-        call[].out_cols = Int(slot[].words[1])
+        call[].out_cols = states
     elif operation == MEMBER_OP_PREDICT:
         call[].out_cols = 1
         call[].out_dtype = MEMBER_I64
@@ -1363,7 +1366,7 @@ def _outputs(slot: _SlotPtr, call: _CallPtr):
         call[].out_cols = 1
         # the SECOND output's width (the posteriors, n x K in call.y), answered as `dst.cols` as a member answers a
         # second output of another width than the first (core/member_host_door.mojo `member_host_call_result`)
-        call[].dst.cols = Int(slot[].words[1])
+        call[].dst.cols = states
 
 
 def _seqmc_member(operation: Int, address: Int) raises -> Int:
@@ -1386,12 +1389,14 @@ def _seqmc_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
-        if call[].state == 0:
-            call[].out_cols = 0
-            call[].out_dtype = MEMBER_F64
-            return 0
-        var sized = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
-        _outputs(sized, call)
+        if call[].state != 0:
+            var sized = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+            _outputs(sized[].kind, Int(sized[].words[1]) if len(sized[].words) > 1 else 0, call)
+        elif call[].params != 0 and call[].param_count > 1:
+            var words = _F64P(unsafe_from_address=call[].params)
+            _outputs(Int(words[0]), Int(words[1]), call)
+        else:
+            _outputs(-1, 0, call)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind

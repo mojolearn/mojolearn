@@ -727,7 +727,9 @@ def _import(slot: _Slot, call: _Call) raises:
             slot[].intercept = words^
         elif block == LX_BLOCK_MSE_PATH:
             slot[].second = words^
-        else:
+        elif size > 0:
+            # three blocks of three kinds share `first` (`_export`): the walk of a model file answers the other kinds'
+            # empty, and OMP's, which comes after RANSAC's, had emptied a loaded RANSACRegressor's inlier_mask_ (lane w876)
             slot[].first = words^
     elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
