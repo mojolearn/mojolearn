@@ -1,0 +1,12 @@
+diff --git a/decomposition/forms_entry.mojo b/decomposition/forms_entry.mojo
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -627,7 +627,7 @@
+     nndsvda, 4 nndsvdar, 5 custom), 11 solver (0 cd, 1 mu), 13 max_iter, 14 alpha_H is 'same', 15 16 random_state, 17
+     shuffle, 18 update_H; floats 0 tol, 1 alpha_W, 2 alpha_H, 3 l1_ratio, 4 beta_loss (a name as its number); W at
+     address 2, H at address 3. NMF's warning (max_iter reached) goes into the RESULT's notices."""
+-    if q[_I + 10] == 0:
++    if q[_I + 10] < 0:  # SABOTAGE w849-nmf-update-h-ignored: H is fitted too
+         _nmf_fixed_h(a, q, f, fields)
+         return
+     var s = _Settings()

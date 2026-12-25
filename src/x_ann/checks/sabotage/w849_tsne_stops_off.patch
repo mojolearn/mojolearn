@@ -1,0 +1,10 @@
+diff --git a/x_ann/mani_tsne_run.mojo b/x_ann/mani_tsne_run.mojo
+--- a/x_ann/mani_tsne_run.mojo
++++ b/x_ann/mani_tsne_run.mojo
+@@ -52,5 +52,5 @@
+
+     def tests(self, it: Int) -> Bool:
+         """Step `it` is one the stops are tested at."""
+-        return self.patience != TSNE_NO_STOPS and (it + 1) % TS_ITER_CHECK == 0
++        return self.patience == TSNE_NO_STOPS and it < 0  # SABOTAGE w849-tsne-stops-off: only max_iter ends the fit
+

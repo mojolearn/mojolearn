@@ -1,0 +1,11 @@
+diff --git a/cluster/xneighbors_member.mojo b/cluster/xneighbors_member.mojo
+--- a/cluster/xneighbors_member.mojo
++++ b/cluster/xneighbors_member.mojo
+@@ -1977,6 +1977,6 @@
+     Once per NEW."""
+     var code = Int(words[7])
+     var tail = count > _LOF_WORDS and words[_LOF_WORDS] != 0.0
+-    if not tail and knn_effective_metric_code(code, words[8]) == KNN_DIST_L2_SQRT_EXPANDED:
++    if tail or knn_effective_metric_code(code, words[8]) >= 0:  # SABOTAGE w849-lof-metric-ignored: always euclidean
+         return
+     # NearestNeighbors' algorithm words: -1 brute force, -3 the KD tree, -4 the ball tree

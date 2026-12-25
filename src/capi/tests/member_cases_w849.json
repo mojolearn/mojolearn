@@ -181,9 +181,12 @@
      {"method": "fit", "on": "$n", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 4, 5]}], "refusal": {"contains": "`min_samples` needs to be explicitly set when estimator is not a LinearRegression"}}
    ]},
   {"name": "w849_lbfgs_memory_limit",
-   "fixture": "LinearSVC(lbfgs_memory=257): 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Both refuse it now.",
+   "fixture": "lbfgs_memory=257 of LinearSVC, LinearSVR and QNRegressor: 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Every column refuses it now, in the same words.",
    "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],
    "calls": [
+     {"make": {"estimator": "LinearSVR", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}]}, "as": "$r"},
+     {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.0, 1.0]}], "refusal": {"contains": "LinearSVR: lbfgs_memory must be at most 256, got 257"}},
+     {"make": {"estimator": "QNRegressor", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}]}, "as": "$q", "refusal": {"contains": "QNRegressor: lbfgs_memory must be at most 256, got 257"}},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}], "refusal": {"contains": "LinearSVC: lbfgs_memory must be at most 256, got 257"}}
    ]}
  ]

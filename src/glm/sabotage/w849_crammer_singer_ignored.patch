@@ -1,0 +1,12 @@
+diff --git a/glm/linear_svm_member.mojo b/glm/linear_svm_member.mojo
+--- a/glm/linear_svm_member.mojo
++++ b/glm/linear_svm_member.mojo
+@@ -406,7 +406,7 @@
+     # The original OVR selection: binary fits class 1 once.
+     var first = 1 if k == 2 else 0
+     var fits = 1 if k == 2 else k
+-    if fit_option(call, _FIT_OPTION_CRAMMER) != 0.0:
++    if fit_option(call, _FIT_OPTION_CRAMMER) < 0.0:  # SABOTAGE w849-crammer-singer-ignored: one fit a class
+         if k > 2:
+             _fit_joint(slot, call, driver, x, solved, own, sw, k, history)
+             if history != 0:

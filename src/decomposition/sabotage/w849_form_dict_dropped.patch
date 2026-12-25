@@ -1,0 +1,12 @@
+diff --git a/decomposition/forms_entry.mojo b/decomposition/forms_entry.mojo
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -178,7 +178,7 @@
+         """A dict parameter (lane w849): its numbers lent at address `at`, their keys at `at` + 1 (core/lent_options.mojo:
+         "aux_keys"), the two lengths in ints `count` and `count` + 1; None: the class's own default, no dict."""
+         var given = lent_options(a[at], a[at + 1], q[count], q[count + 1])
+-        if not given.given:
++        if given.given or not given.given:  # SABOTAGE w849-form-dict-dropped: a function's metric_params go nowhere
+             return
+         self.keys.append(key^)
+         self.values.append(SchemaValue(SCHEMA_VALUE_DICT, given.values.copy(), 0, given.keys.copy()))

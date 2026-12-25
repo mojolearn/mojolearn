@@ -1,0 +1,12 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -1378,7 +1378,7 @@
+     var is_xi = w[7] == 0.0
+     var x = call[].x.data
+     var moved = List[Float32]()
+-    if _optics_weighted(slot):
++    if _optics_weighted(slot) and rows < 1:  # SABOTAGE w849-optics-weights-ignored: X is not moved
+         moved = _optics_moved(slot, call, w[10])
+         x = Int(moved.unsafe_ptr())
+     slot[].clear()

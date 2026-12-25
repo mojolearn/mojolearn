@@ -1,0 +1,12 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -293,7 +293,7 @@
+         named = Int(fit_option(call, _FIT_OPTION_SOLVER))
+         if history_asked(call, _FIT_OPTION_POSITIVE):
+             named = RIDGE_SOLVER_LBFGS
+-    elif history_asked(call, _FIT_OPTION_POSITIVE):
++    elif history_asked(call, _FIT_OPTION_POSITIVE) and named == RIDGE_SOLVER_LBFGS:  # SABOTAGE w849-linear-positive-ignored
+         # lane w849: LinearRegression's non-negative least squares is that same solve without a penalty (`_fit_targets`)
+         named = RIDGE_SOLVER_LBFGS
+     slot[].notices = List[Float64]()

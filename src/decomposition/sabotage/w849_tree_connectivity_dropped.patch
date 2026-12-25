@@ -1,0 +1,12 @@
+diff --git a/decomposition/forms_entry.mojo b/decomposition/forms_entry.mojo
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -440,7 +440,7 @@
+     var partial = constrained and stop > 1 and not single
+     s.put_int(String("n_clusters"), stop if partial else 1)
+     s.put_flag(String("compute_full_tree"), 0 if partial else 1)
+-    if constrained:
++    if constrained and stop < 0:  # SABOTAGE w849-tree-connectivity-dropped: every pair of rows may merge
+         s.put_matrix(String("connectivity"), a[2], q[_M2_ROWS], q[_M2_COLS])
+     var public = String("ward_tree")
+     if operation == FORMS_WARD_TREE:
