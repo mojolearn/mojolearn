@@ -1,0 +1,854 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE DERIVATIVES OF THE KERNELS OVER PAIRS OF ROWS (lane w899, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part
+(f), T-f2): the named kernels of the kernel models, and the kernel objects of the Gaussian processes, alone or inside a
+model. A kernel's VALUE is the library's own: metrics.pairwise.* and spatial.distance.cdist as function nodes, a kernel
+object's `__call__` as an estimator node, so no formula of a value is written again here; this module holds derivatives.
+
+With K = k(x_i, s_j), W the gradient of K (n x m) and k's gradient in x_i written out:
+
+  linear            dX = W S
+  rbf               2 g (M S - x sum M), M = W * K
+  poly              g p (W * (g x s + c)^(p - 1)) S
+  sigmoid           g (W * (1 - K^2)) S
+  laplacian         -g sum_j M_ij sign(x_i - s_j)                          refused where a coordinate of x equals one of s
+  chi2              -g sum_j M_ij (1 - 4 r^2), r = s_j / (x_i + s_j)       (r = 0 where both are 0: the slope from above)
+  additive_chi2     the same with W for M and g = 1
+  cosine            (W s^ - x^ (x^ . W s^)) / |x|, ^ a row over its length refused at a row of zeros
+
+  the kernel objects, u = x / l, v = s / l, r = |u - v|: dX = (w S - x sum w) / l^2 with
+  RBF               w = W K
+  Matern            nu 1/2: W K / r (refused at r = 0); 3/2: 3 W e^-a, a = sqrt(3) r; 5/2: (5/3) W (1 + a) e^-a,
+                    a = sqrt(5) r; another nu: 2 nu W 2^(1 - nu) / Gamma(nu) z^(nu - 1) K_(nu - 1)(z), z = sqrt(2 nu) r
+  RationalQuadratic W K / (1 + r^2 / (2 alpha))
+  ExpSineSquared    W K (2 pi / p) sin(2 pi d / p) / d, d = |x - s| (p the period), over l^2
+  DotProduct        dX = W S
+  TanimotoKernel    v (S (D + N) - 2 N x) / D^2, N = x . s, D = |x|^2 + |s|^2 - N, v the variance
+  ConstantKernel, WhiteKernel   nothing (a white kernel's noise lies on the diagonal, where it is a constant)
+  Sum, Product, Exponentiation  the sum's, the product's and the power's rules over the kernels inside
+  PairwiseKernel    the named kernel of its metric
+
+A kernel of one matrix (Y left out) moves with both of its rows: dX is the rule at W + W^T; the pairs of a row with
+itself, whose value is a constant, are not refused and add nothing.
+
+CARE: built once per binding. A backward calls each kernel value it needs once; `laplacian`, the chi2 kernels and
+Tanimoto's guard hold n x m x d words. State: none. Unsafe memory operations: none."""
+from checks.numerics import identical_log64
+from core.d64_words import dsqrt64  # the owned float64 sqrt: host numbers that enter the gradient's bits
+from core.native_json_value import (
+    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item, json_member,
+    json_string,
+)
+from core.json_schema_value import json_number_value
+from core.member_schema_types import SCHEMA_VALUE_TEXT
+from autograd.function_node import OPS_FUNCTION, fn_node_words
+from autograd.function_rule_kit import (
+    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE, RULE_NE,
+)
+from autograd.member_rule_kit import member_keep, member_read, member_softmax, MR_EXP, MR_LOG, MR_SIN
+from autograd.rankn import ShapeN
+
+comptime _PI: Float64 = 3.141592653589793
+
+# ------------------------------------------------------------------ the named kernels
+
+
+@fieldwise_init
+struct PairKernel(Copyable, Movable):
+    """A named kernel and its numbers. `degree` is whole and at least 1."""
+    var kind: String
+    var gamma: Float64
+    var offset: Float64
+    var degree: Int
+
+
+def pair_kernel_known(kind: String) -> Bool:
+    return (kind == "linear" or kind == "rbf" or kind == "poly" or kind == "sigmoid" or kind == "laplacian"
+            or kind == "cosine" or kind == "chi2" or kind == "additive_chi2")
+
+
+def _pair_call(mut p: RuleProgram, name: String, more: String, x: Int, s: Int) raises -> Int:
+    var dims: List[Int] = [p.dim(x, 0), p.dim(s, 0)]
+    return p.call(name, [x, s], rule_mark(String("X"), 0) + ", " + rule_mark(String("Y"), 1) + more, dims)
+
+
+def pair_kernel_value(mut p: RuleProgram, k: PairKernel, x: Int, s: Int) raises -> Int:
+    """K(x, s) by the library's public function."""
+    var gamma = String(", \"gamma\": ") + String(k.gamma)
+    if k.kind == "linear":
+        return _pair_call(p, String("metrics.pairwise.linear_kernel"), String(""), x, s)
+    if k.kind == "rbf":
+        return _pair_call(p, String("metrics.pairwise.rbf_kernel"), gamma, x, s)
+    if k.kind == "poly":
+        return _pair_call(p, String("metrics.pairwise.polynomial_kernel"),
+                          gamma + ", \"degree\": " + String(k.degree) + ", \"coef0\": " + String(k.offset), x, s)
+    if k.kind == "sigmoid":
+        return _pair_call(p, String("metrics.pairwise.sigmoid_kernel"), gamma + ", \"coef0\": " + String(k.offset), x, s)
+    if k.kind == "laplacian":
+        return _pair_call(p, String("metrics.pairwise.laplacian_kernel"), gamma, x, s)
+    if k.kind == "chi2":
+        return _pair_call(p, String("metrics.pairwise.chi2_kernel"), gamma, x, s)
+    if k.kind == "additive_chi2":
+        return _pair_call(p, String("metrics.pairwise.additive_chi2_kernel"), String(""), x, s)
+    return _pair_call(p, String("metrics.pairwise.cosine_similarity"), String(""), x, s)
+
+
+def _towards(mut p: RuleProgram, w: Int, x: Int, s: Int) raises -> Int:
+    """sum_j w_ij (s_j - x_i)."""
+    var towards = p.matmul(w, s)
+    var total = p.sum(w, [1])
+    var out = p.mul(x, total)
+    return p.sub(towards, out)
+
+
+def _pairs(mut p: RuleProgram, x: Int, s: Int, mut rows: Int, mut marks: Int) raises:
+    """x as (n, 1, d) and s as (1, m, d)."""
+    var d = p.dim(x, 1)
+    rows = p.reshape(x, [p.dim(x, 0), 1, d])
+    marks = p.reshape(s, [1, p.dim(s, 0), d])
+
+
+def _over_marks(mut p: RuleProgram, w: Int, cells: Int) raises -> Int:
+    """sum_j w_ij cells_ijk."""
+    var n = p.dim(cells, 0)
+    var d = p.dim(cells, 2)
+    var weight = p.reshape(w, [n, p.dim(cells, 1), 1])
+    var parts = p.mul(cells, weight)
+    var total = p.sum(parts, [1])
+    return p.reshape(total, [n, d])
+
+
+def _or_one(mut p: RuleProgram, a: Int) raises -> Int:
+    """a, and 1 where it is 0."""
+    var none = p.number(a, Float32(0))
+    var empty = p.compare(RULE_EQ, a, none)
+    return p.add(a, empty)
+
+
+def _length(mut p: RuleProgram, x: Int) raises -> Int:
+    """The Euclidean length of each row, 1 for a row of zeros."""
+    var square = p.mul(x, x)
+    var total = p.sum(square, [1])
+    var root = p.sqrt(total)
+    return _or_one(p, root)
+
+
+def pair_kernel_pull(mut p: RuleProgram, k: PairKernel, w: Int, x: Int, s: Int, value: Int) raises -> Int:
+    """The gradient of x under the gradient `w` of K(x, s) (module note); `value`: K where the program holds it, else -1."""
+    if k.kind == "linear":
+        return p.matmul(w, s)
+    if k.kind == "poly":
+        # (the power one lower is no kernel at degree 1 and 2, so it is taken of the inner product itself)
+        var weight = w
+        if k.degree > 1:
+            var s_turned = p.transpose(s)
+            var cross = p.matmul(x, s_turned)
+            var scaled = p.scale(cross, Float32(k.gamma))
+            var by = p.number(scaled, Float32(k.offset))
+            var base = p.add(scaled, by)
+            var less = p.whole_power(base, k.degree - 1)
+            weight = p.mul(w, less)
+        var pulled = p.matmul(weight, s)
+        return p.scale(pulled, Float32(k.gamma * Float64(k.degree)))
+    if k.kind == "cosine":
+        var length = _length(p, x)
+        var marks = _length(p, s)
+        var unit = p.div(x, length)
+        var unit_s = p.div(s, marks)
+        var towards = p.matmul(w, unit_s)
+        var product = p.mul(unit, towards)
+        var along = p.sum(product, [1])
+        var part = p.mul(unit, along)
+        var across = p.sub(towards, part)
+        return p.div(across, length)
+    if k.kind == "additive_chi2":
+        return _chi2_pull(p, w, x, s, 1.0)
+    var held = value if value >= 0 else pair_kernel_value(p, k, x, s)
+    if k.kind == "sigmoid":
+        var square = p.mul(held, held)
+        var one = p.number(square, Float32(1))
+        var slope = p.sub(one, square)
+        var weight = p.mul(w, slope)
+        var pulled = p.matmul(weight, s)
+        return p.scale(pulled, Float32(k.gamma))
+    var m = p.mul(w, held)
+    if k.kind == "rbf":
+        var pulled = _towards(p, m, x, s)
+        return p.scale(pulled, Float32(2.0 * k.gamma))
+    if k.kind == "chi2":
+        return _chi2_pull(p, m, x, s, k.gamma)
+    var rows = -1
+    var marks = -1
+    _pairs(p, x, s, rows, marks)
+    var apart = p.sub(rows, marks)
+    var side = p.sign(apart)
+    var total = _over_marks(p, m, side)
+    return p.scale(total, Float32(-k.gamma))
+
+
+def _chi2_pull(mut p: RuleProgram, w: Int, x: Int, s: Int, gamma: Float64) raises -> Int:
+    var rows = -1
+    var marks = -1
+    _pairs(p, x, s, rows, marks)
+    var both = p.add(rows, marks)
+    var safe = _or_one(p, both)
+    var ratio = p.div(marks, safe)
+    var square = p.mul(ratio, ratio)
+    var weighted = _over_marks(p, w, square)
+    var four = p.scale(weighted, Float32(4))
+    var total = p.sum(w, [1])
+    var apart = p.sub(four, total)
+    return p.scale(apart, Float32(gamma))
+
+
+def _touching(mut q: RuleProgram, cells: Int, itself: Bool) raises -> Int:
+    """1 where a pair's cell is not 0, a row with itself left out where the pairs are of one matrix with itself."""
+    if not itself:
+        return q.worst(cells)
+    var others = q.pattern(q.dim(cells, 0), RULE_NE)
+    var kept = q.mul(cells, others)
+    return q.worst(kept)
+
+
+def pair_kernel_guard(mut q: RuleProgram, k: PairKernel, x: Int, s: Int, itself: Bool) raises -> Int:
+    """A line of the guard, not 0 where the kernel has no derivative; -1: it has one everywhere."""
+    if k.kind == "laplacian":
+        var rows = -1
+        var marks = -1
+        _pairs(q, x, s, rows, marks)
+        var same = q.compare(RULE_EQ, rows, marks)
+        var any = q.largest(same, [2])
+        var cells = q.reshape(any, [q.dim(x, 0), q.dim(s, 0)])
+        return _touching(q, cells, itself)
+    if k.kind == "cosine":
+        var square = q.mul(x, x)
+        var total = q.sum(square, [1])
+        var none = q.number(total, Float32(0))
+        var empty = q.compare(RULE_EQ, total, none)
+        return q.worst(empty)
+    return -1
+
+
+#: the words of a kernel's guard
+comptime PAIR_KERNEL_REFUSAL: StaticString = "a kernel of distances or directions has no derivative where a row meets a fitted one, or is all zeros"
+
+# ------------------------------------------------------------------ the kernel objects
+
+
+@fieldwise_init
+struct KernelNode(Copyable, Movable):
+    """One kernel object: its class, its construction as the members of a JSON object, its numbers (what they are is the
+    class's), a word (PairwiseKernel's metric) and the kernels inside it, by their places in the tree."""
+    var name: String
+    var members: String
+    var lengths: List[Float64]
+    var numbers: List[Float64]
+    var word: String
+    var inside: List[Int]
+
+
+def _number_text(v: Float64) -> String:
+    return String(v)
+
+
+def _numbers_text(values: List[Float64]) -> String:
+    if len(values) == 1:
+        return _number_text(values[0])
+    var text = String("[")
+    for k in range(len(values)):  # small-loop(a kernel's length scales: one a column)
+        text += (", " if k > 0 else "") + _number_text(values[k])
+    return text + "]"
+
+
+def kernel_numbers(name: String) -> List[String]:
+    """The numbers that make a kernel object, by its class (autograd/member_rule_kit.mojo's reader and this module's)."""
+    if name == "RBF":
+        return [String("length_scale")]
+    if name == "Matern":
+        return [String("length_scale"), String("nu")]
+    if name == "RationalQuadratic":
+        return [String("length_scale"), String("alpha")]
+    if name == "ExpSineSquared":
+        return [String("length_scale"), String("periodicity")]
+    if name == "DotProduct":
+        return [String("sigma_0")]
+    if name == "TanimotoKernel":
+        return [String("variance")]
+    if name == "ConstantKernel":
+        return [String("constant_value")]
+    if name == "WhiteKernel":
+        return [String("noise_level")]
+    if name == "PairwiseKernel":
+        return [String("gamma")]
+    if name == "Exponentiation":
+        return [String("exponent")]
+    return List[String]()
+
+
+def kernel_children(name: String) -> List[String]:
+    """The kernels a kernel object holds, by its class."""
+    if name == "Sum" or name == "Product":
+        return [String("k1"), String("k2")]
+    if name == "Exponentiation":
+        return [String("kernel")]
+    return List[String]()
+
+
+def _kernel_scaled(name: String) -> Bool:
+    return name == "RBF" or name == "Matern" or name == "RationalQuadratic" or name == "ExpSineSquared"
+
+
+def _kernel_add(name: String, values: List[List[Float64]], word: String, inside: List[Int],
+                mut tree: List[KernelNode]) raises -> Int:
+    """The object of class `name` with its numbers in `kernel_numbers`' order at the end of the tree; its place, -1 for a
+    class or a value without a rule."""
+    var keys = kernel_numbers(name)
+    if len(keys) == 0 and len(inside) == 0:
+        return -1
+    var one = KernelNode(name.copy(), String(""), List[Float64](), List[Float64](), word.copy(), inside.copy())
+    for k in range(len(keys)):  # small-loop(a kernel's numbers: one or two)
+        if len(values[k]) == 0:
+            return -1
+        if k == 0 and _kernel_scaled(name):
+            one.lengths = values[k].copy()
+        elif len(values[k]) != 1:
+            return -1
+        else:
+            one.numbers.append(values[k][0])
+        one.members += (", " if k > 0 else "") + String("\"") + keys[k] + "\": " + _numbers_text(values[k])
+    if name == "Matern" and one.numbers[0] - one.numbers[0] != 0.0:
+        one.name = String("RBF")  # (nu = inf: the Gaussian)
+        one.members = String("\"length_scale\": ") + _numbers_text(one.lengths)
+        one.numbers.clear()
+    if name == "PairwiseKernel":
+        one.members += String(", \"metric\": \"") + word + "\""
+    var parts = kernel_children(name)
+    for k in range(len(parts)):  # small-loop(the kernels inside: one or two)
+        ref child = tree[inside[k]]
+        one.members += (", " if one.members.byte_length() > 0 else "") + String("\"") + parts[k] + "\": {\"@make\": \""
+        one.members += child.name + "\"" + (", " if child.members.byte_length() > 0 else "") + child.members + "}"
+    tree.append(one^)
+    return len(tree) - 1
+
+
+def _kernel_read(doc: JsonDoc, node: Int, mut tree: List[KernelNode]) raises -> Int:
+    """The kernel object a JSON construction {"@make": class, its numbers and kernels} describes, its insides first."""
+    if json_kind(doc, node) != JSON_OBJECT:
+        return -1
+    var made = json_member(doc, node, String("@make"))
+    if made < 0 or json_kind(doc, made) != JSON_STRING:
+        return -1
+    var name = json_string(doc, made)
+    var inside = List[Int]()
+    var parts = kernel_children(name)
+    for k in range(len(parts)):  # small-loop(the kernels inside: one or two)
+        var at = json_member(doc, node, parts[k])
+        var one = _kernel_read(doc, at, tree) if at >= 0 else -1
+        if one < 0:
+            return -1
+        inside.append(one)
+    var keys = kernel_numbers(name)
+    var values = List[List[Float64]]()
+    for k in range(len(keys)):  # small-loop(a kernel's numbers: one or two)
+        var at = json_member(doc, node, keys[k])
+        var found = List[Float64]()
+        if at >= 0 and json_kind(doc, at) == JSON_NUMBER:
+            found.append(json_number_value(doc.text[at]))
+        elif at >= 0 and json_kind(doc, at) == JSON_ARRAY:
+            for i in range(json_count(doc, at)):  # small-loop(the length scales: one a column)
+                found.append(json_number_value(doc.text[json_item(doc, at, i)]))
+        values.append(found^)
+    var word = json_member(doc, node, String("metric"))
+    return _kernel_add(name, values, json_string(doc, word) if word >= 0 else String(""), inside, tree)
+
+
+def kernel_tree_of(text: String, mut tree: List[KernelNode]) raises -> Int:
+    """The tree of the kernel object whose construction is the JSON text `text` (autograd/member_rule_kit.mojo
+    `member_kernel_text`); the root's place, -1 without a rule or without a text."""
+    if text.byte_length() == 0:
+        return -1
+    var doc = JsonDoc()
+    var root = json_parse(doc, List[UInt8](text.as_bytes()))
+    return _kernel_read(doc, root, tree)
+
+
+def _call_tree(call: RuleCall, name: String, mut tree: List[KernelNode]) raises -> Int:
+    """The tree of the object whose method the call is, from its own parameters."""
+    var inside = List[Int]()
+    var parts = kernel_children(name)
+    for k in range(len(parts)):  # small-loop(the kernels inside: one or two)
+        var one = kernel_tree_of(_object_text(call, parts[k]), tree)
+        if one < 0:
+            return -1
+        inside.append(one)
+    var keys = kernel_numbers(name)
+    var values = List[List[Float64]]()
+    for k in range(len(keys)):  # small-loop(a kernel's numbers: one or two)
+        var at = call.at(keys[k])
+        var found = List[Float64]()
+        if at >= 0:
+            found = call.values[at].numbers.copy()
+            if len(found) == 0 and call.values[at].kind != SCHEMA_VALUE_TEXT:
+                found.append(call.values[at].number)
+        values.append(found^)
+    if call.at("pairwise_kernels_kwargs") >= 0:
+        return -1
+    return _kernel_add(name, values, call.text("metric", String("")), inside, tree)
+
+
+def _object_text(call: RuleCall, key: String) -> String:
+    """The construction of the kernel object parameter `key` holds, as its value carries it (nothing: not read)."""
+    var at = call.at(key)
+    return call.values[at].text.copy() if at >= 0 else String("")
+
+
+struct KernelRead(Movable):
+    """The kernel objects of one program, each node's value computed at most once."""
+    var x: Int
+    var s: Int
+    var itself: Bool
+    var values: List[Int]
+
+    def __init__(out self, x: Int, s: Int, itself: Bool, count: Int):
+        self.x = x
+        self.s = s
+        self.itself = itself
+        self.values = List[Int](length=count, fill=-1)
+
+    def value(mut self, mut p: RuleProgram, tree: List[KernelNode], at: Int) raises -> Int:
+        """The object's own matrix K(x, s): made and called as the library's callers do (one body)."""
+        if self.values[at] < 0 and tree[at].name == "RBF":
+            # (the same cell as the public rbf_kernel of the scaled rows at gamma 1/2, kernel_methods/kernel_cells.mojo
+            # `exp_kernel_cell`: no object is made for the commonest kernel)
+            var u = _over_lengths(p, self.x, tree[at].lengths, False)
+            var v = _over_lengths(p, self.s, tree[at].lengths, False)
+            var plain = PairKernel(String("rbf"), 0.5, 0.0, 1)
+            self.values[at] = pair_kernel_value(p, plain, u, v)
+        elif self.values[at] < 0:
+            var made = p.node(OPS_FUNCTION, List[Int](),
+                              fn_node_words(tree[at].name, String("{\"@new\": {") + tree[at].members + "}}"),
+                              List[Float32](), ShapeN.of([1]))
+            var words = String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}")
+            var args: List[Int] = [made, self.x]
+            if not self.itself:
+                words += ", \"Y\": {\"@input\": 2}"
+                args.append(self.s)
+            self.values[at] = p.node(OPS_FUNCTION, args, fn_node_words(tree[at].name + ".__call__", words + "}"),
+                                     List[Float32](), ShapeN.of([p.dim(self.x, 0), p.dim(self.s, 0)]))
+        return self.values[at]
+
+
+def _over_lengths(mut p: RuleProgram, a: Int, lengths: List[Float64], back: Bool) raises -> Int:
+    """a over the length scales a column, or (`back`) over their squares."""
+    if len(lengths) == 1:
+        var one = lengths[0] * lengths[0] if back else lengths[0]
+        return p.scale(a, Float32(1.0 / one))
+    var parts = List[Int]()
+    for k in range(len(lengths)):  # small-loop(the length scales: one a column)
+        var one = lengths[k] * lengths[k] if back else lengths[k]
+        parts.append(p.full([1, 1], Float32(one)))
+    var line = p.join(parts, 1)
+    return p.div(a, line)
+
+
+def _distance(mut p: RuleProgram, metric: String, x: Int, s: Int) raises -> Int:
+    var dims: List[Int] = [p.dim(x, 0), p.dim(s, 0)]
+    return p.call(String("spatial.distance.cdist"), [x, s], rule_mark(String("XA"), 0) + ", "
+                  + rule_mark(String("XB"), 1) + ", \"metric\": \"" + metric + "\"", dims)
+
+
+def _over_distance(mut p: RuleProgram, a: Int, r: Int) raises -> Int:
+    """a / r, and 0 where r is 0 (a row on a mark adds nothing: its difference is 0)."""
+    var none = p.number(r, Float32(0))
+    var away = p.compare(RULE_GT, r, none)
+    var safe = _or_one(p, r)
+    var part = p.div(a, safe)
+    return p.mul(part, away)
+
+
+def _exp_less(mut p: RuleProgram, a: Int) raises -> Int:
+    var less = p.scale(a, Float32(-1))
+    return p._unary(MR_EXP, less)
+
+
+def kernel_pull(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, mut read_of: KernelRead) raises -> Int:
+    """The gradient of x under the gradient `w` of the object's K(x, s) (module note); -1: none, K is a constant of x."""
+    ref k = tree[at]
+    if k.name == "ConstantKernel" or k.name == "WhiteKernel":
+        return -1
+    if k.name == "Sum" or k.name == "Product":
+        var first = w
+        var second = w
+        if k.name == "Product":
+            var one = read_of.value(p, tree, k.inside[0])
+            var two = read_of.value(p, tree, k.inside[1])
+            first = p.mul(w, two)
+            second = p.mul(w, one)
+        var a = kernel_pull(p, tree, k.inside[0], first, read_of)
+        var b = kernel_pull(p, tree, k.inside[1], second, read_of)
+        if a < 0 or b < 0:
+            return max(a, b)
+        return p.add(a, b)
+    if k.name == "Exponentiation":
+        var power = k.numbers[0]
+        var weight = w
+        if power != 1.0:
+            var inner = read_of.value(p, tree, k.inside[0])
+            var less = p.whole_power(inner, Int(power) - 1) if _whole(power) else p.power(inner, Float32(power - 1.0))
+            weight = p.mul(w, less)
+        var scaled = p.scale(weight, Float32(power))
+        return kernel_pull(p, tree, k.inside[0], scaled, read_of)
+    var x = read_of.x
+    var s = read_of.s
+    if k.name == "PairwiseKernel":
+        return pair_kernel_pull(p, _pairwise(k), w, x, s, -1)
+    if k.name == "DotProduct":
+        return p.matmul(w, s)
+    if k.name == "TanimotoKernel":
+        var s_turned = p.transpose(s)
+        var shared = p.matmul(x, s_turned)
+        var xx = p.mul(x, x)
+        var ss = p.mul(s, s)
+        var rows = p.sum(xx, [1])
+        var marks = p.sum(ss, [1])
+        var marks_turned = p.transpose(marks)
+        var both = p.add(rows, marks_turned)
+        var union = p.sub(both, shared)
+        var safe = _or_one(p, union)
+        var square = p.mul(safe, safe)
+        var over = p.div(w, square)
+        var toward = p.mul(over, both)  # D + N is |x|^2 + |s|^2
+        var pulled = p.matmul(toward, s)
+        var away = p.mul(over, shared)
+        var total = p.sum(away, [1])
+        var out = p.mul(x, total)
+        var twice = p.scale(out, Float32(2))
+        var apart = p.sub(pulled, twice)
+        return p.scale(apart, Float32(k.numbers[0]))
+    var weight: Int
+    if k.name == "ExpSineSquared":
+        var value = read_of.value(p, tree, at)
+        var far = _distance(p, String("euclidean"), x, s)
+        var turn = p.scale(far, Float32(2.0 * _PI / k.numbers[0]))
+        var sine = p._unary(MR_SIN, turn)
+        var slope = _over_distance(p, sine, far)
+        var part = p.mul(w, value)
+        var product = p.mul(part, slope)
+        weight = p.scale(product, Float32(2.0 * _PI / k.numbers[0]))
+    elif k.name == "RBF":
+        var value = read_of.value(p, tree, at)
+        weight = p.mul(w, value)
+    else:
+        var u = _over_lengths(p, x, k.lengths, False)
+        var v = _over_lengths(p, s, k.lengths, False)
+        if k.name == "RationalQuadratic":
+            var value = read_of.value(p, tree, at)
+            var square = _distance(p, String("sqeuclidean"), u, v)
+            var over = p.scale(square, Float32(0.5 / k.numbers[0]))
+            var one = p.number(over, Float32(1))
+            var base = p.add(over, one)
+            var part = p.mul(w, value)
+            weight = p.div(part, base)
+        else:
+            var far = _distance(p, String("euclidean"), u, v)
+            weight = _matern(p, tree, at, w, far, read_of)
+    var pulled = _towards(p, weight, x, s)
+    return _over_lengths(p, pulled, k.lengths, True)
+
+
+def _matern(mut p: RuleProgram, tree: List[KernelNode], at: Int, w: Int, r: Int, mut read_of: KernelRead) raises -> Int:
+    """The weight of a Matern kernel at the scaled distances r (module note)."""
+    var nu = tree[at].numbers[0]
+    if nu == 0.5:
+        var value = read_of.value(p, tree, at)
+        var part = p.mul(w, value)
+        return _over_distance(p, part, r)
+    if nu == 1.5:
+        var a = p.scale(r, Float32(dsqrt64(3.0)))
+        var decay = _exp_less(p, a)
+        var part = p.mul(w, decay)
+        return p.scale(part, Float32(3))
+    if nu == 2.5:
+        var a = p.scale(r, Float32(dsqrt64(5.0)))
+        var decay = _exp_less(p, a)
+        var one = p.number(a, Float32(1))
+        var up = p.add(a, one)
+        var shape = p.mul(up, decay)
+        var part = p.mul(w, shape)
+        return p.scale(part, Float32(5.0 / 3.0))
+    # c z^(nu - 1) K_(nu - 1)(z) with c = 2^(1 - nu) / Gamma(nu), its logarithms summed: each factor alone leaves float32
+    var z = p.scale(r, Float32(dsqrt64(2.0 * nu)))
+    var safe = _or_one(p, z)
+    var order = p.full([1, 1], Float32(nu - 1.0))
+    var shape_of = p.dims(z)
+    var bessel = p.call(String("special.kve"), [order, safe], rule_mark(String("v"), 0) + ", " + rule_mark(String("z"), 1),
+                        shape_of)
+    var log_bessel = p._unary(MR_LOG, bessel)
+    var log_z = p._unary(MR_LOG, safe)
+    var raised = p.scale(log_z, Float32(nu - 1.0))
+    var both = p.add(log_bessel, raised)
+    var whole = p.full([1, 1], Float32(nu))
+    var log_gamma = p.call(String("special.gammaln"), [whole], rule_mark(String("x"), 0), [1, 1])
+    var less = p.sub(both, log_gamma)
+    var decayed = p.sub(less, safe)
+    var by = p.number(decayed, Float32((1.0 - nu) * identical_log64(2.0)))
+    var total = p.add(decayed, by)
+    var value = p._unary(MR_EXP, total)
+    var none = p.number(z, Float32(0))
+    var away = p.compare(RULE_GT, z, none)
+    var kept = p.mul(value, away)
+    var part = p.mul(w, kept)
+    return p.scale(part, Float32(2.0 * nu))
+
+
+def _whole(v: Float64) -> Bool:
+    return v >= 1.0 and v <= 1024.0 and v == Float64(Int(v))
+
+
+def _pairwise(k: KernelNode) -> PairKernel:
+    """PairwiseKernel's named kernel, at the defaults of the numbers it takes no other of."""
+    var kind = k.word.copy()
+    if kind == "polynomial":
+        kind = String("poly")
+    return PairKernel(kind^, k.numbers[0], 1.0, 3)
+
+
+def kernel_guard(mut q: RuleProgram, tree: List[KernelNode], at: Int, mut read_of: KernelRead) raises -> Int:
+    """A line of the guard, not 0 where the object has no derivative; -1: it has one everywhere."""
+    ref k = tree[at]
+    if len(k.inside) > 0:
+        var flag = -1
+        for j in range(len(k.inside)):  # small-loop(the kernels inside: one or two)
+            var one = kernel_guard(q, tree, k.inside[j], read_of)
+            if one >= 0:
+                flag = one if flag < 0 else q.add(flag, one)
+        if k.name == "Exponentiation" and not _whole(k.numbers[0]):
+            var inner = read_of.value(q, tree, k.inside[0])
+            var none = q.number(inner, Float32(0))
+            var under = q.compare(RULE_LE, inner, none)
+            var one = q.worst(under)
+            flag = one if flag < 0 else q.add(flag, one)
+        return flag
+    if k.name == "PairwiseKernel":
+        return pair_kernel_guard(q, _pairwise(k), read_of.x, read_of.s, read_of.itself)
+    if k.name == "Matern" and k.numbers[0] <= 0.5:
+        var far = _distance(q, String("euclidean"), read_of.x, read_of.s)
+        var none = q.number(far, Float32(0))
+        var touch = q.compare(RULE_EQ, far, none)
+        return _touching(q, touch, read_of.itself)
+    if k.name == "TanimotoKernel":
+        # (two rows of zeros share nothing: the ratio 0 / 0 is set, and jumps beside it)
+        var xx = q.mul(read_of.x, read_of.x)
+        var ss = q.mul(read_of.s, read_of.s)
+        var rows = q.sum(xx, [1])
+        var marks = q.sum(ss, [1])
+        var turned = q.transpose(marks)
+        var both = q.add(rows, turned)
+        var none = q.number(both, Float32(0))
+        var empty = q.compare(RULE_EQ, both, none)
+        return q.worst(empty)
+    return -1
+
+
+def _served(tree: List[KernelNode], d: Int) -> Bool:
+    """Whether every object of the tree has numbers the rules read."""
+    for k in range(len(tree)):  # small-loop(a kernel's objects)
+        if len(tree[k].lengths) > 1 and len(tree[k].lengths) != d:
+            return False
+        if tree[k].name == "PairwiseKernel" and not pair_kernel_known(_pairwise(tree[k]).kind):
+            return False
+        if tree[k].name == "Matern" and tree[k].numbers[0] < 0.5:
+            return False  # (its slope at a fitted row is not bounded)
+    return True
+
+
+def member_object_rule(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Bool:
+    """The rule of a kernel object's own `__call__`: X, and Y where one is given."""
+    var cut = call.name.find(".")
+    var tree = List[KernelNode]()
+    var root = _call_tree(call, String(call.name[byte=:cut]), tree)
+    var y = call.array("Y")
+    if root < 0 or call.out_shape.ndim != 2 or len(call.in_shapes) != (2 if y < 0 else 3):
+        return False
+    if y >= 0 and (call.in_ids[y] or call.in_shapes[y].ndim != 2):
+        return False
+    if not _served(tree, call.in_shapes[x].d[1]):
+        return False
+    var given = r.keep_input(x)
+    var marks = given if y < 0 else r.keep_input(y)
+    var value = r.keep_answer()
+    var g = r.gradient()
+    ref p = r.backward
+    var turned = p.transpose(g)
+    if y < 0 or r.wants(x):
+        var w = p.add(g, turned) if y < 0 else g
+        var read_of = KernelRead(given, marks, y < 0, len(tree))
+        read_of.values[root] = value
+        var back = kernel_pull(p, tree, root, w, read_of)
+        if back >= 0:  # (a constant: nothing given, which is zeros)
+            r.give(x, back)
+    if y >= 0 and r.wants(y):
+        var other = KernelRead(marks, given, False, len(tree))
+        other.values[root] = p.transpose(value)
+        var back = kernel_pull(p, tree, root, turned, other)
+        if back >= 0:
+            r.give(y, back)
+    var asked = KernelRead(x, x if y < 0 else y, y < 0, len(tree))
+    var flag = kernel_guard(r.guard, tree, root, asked)
+    if y >= 0 and r.wants(y):  # (a row of zeros of Y, where it moves)
+        var turned_read = KernelRead(y, x, False, len(tree))
+        var other_flag = kernel_guard(r.guard, tree, root, turned_read)
+        if other_flag >= 0:
+            flag = other_flag if flag < 0 else r.guard.add(flag, other_flag)
+    if flag >= 0:
+        r.refuse_if(flag, String(PAIR_KERNEL_REFUSAL))
+    return True
+
+
+def member_process_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: Int, c: Int) raises -> Bool:
+    """A Gaussian process' mean: Y = K(X, X_train_) alpha_ std + mean, its kernel the fitted object, or the class's own
+    default 1 x RBF(1) where none was given."""
+    var m = call.whole("#X_train_", 0)
+    if m < 1 or not call.named("kernel"):
+        return False
+    var tree = List[KernelNode]()
+    var root: Int
+    if call.at("kernel") < 0:
+        var one: List[Float64] = [1.0]
+        root = _kernel_add(String("RBF"), [one^], String(""), List[Int](), tree)
+    else:
+        root = kernel_tree_of(_object_text(call, String("kernel")), tree)
+    if root < 0 or not _served(tree, d):
+        return False
+    var rows = member_keep(r, call, state, String("X_train_"), [m, d])
+    var weights = member_keep(r, call, state, String("alpha_"), [m, c])
+    var spread = member_keep(r, call, state, String("_y_train_std"), [1, c])
+    var given = r.keep_input(x)
+    var g = r.gradient()
+    ref p = r.backward
+    var dz = p.reshape(g, [n, c])
+    dz = p.mul(dz, spread)
+    var turned = p.transpose(weights)
+    var w = p.matmul(dz, turned)
+    var read_of = KernelRead(given, rows, False, len(tree))
+    var back = kernel_pull(p, tree, root, w, read_of)
+    if back >= 0:  # (a constant kernel: nothing given, which is zeros)
+        r.give(x, back)
+    var marks = _guard_rows(r, call, state, tree, m, d)
+    if marks >= 0:
+        var asked = KernelRead(x, marks, False, len(tree))
+        var flag = kernel_guard(r.guard, tree, root, asked)
+        if flag >= 0:
+            r.refuse_if(flag, String(PAIR_KERNEL_REFUSAL))
+    return True
+
+
+def _guard_rows(mut r: RuleBuild, call: RuleCall, state: Int, tree: List[KernelNode], m: Int, d: Int) raises -> Int:
+    """The fitted rows as a value of the guard where one of the objects has a guard, else -1."""
+    for k in range(len(tree)):  # small-loop(a kernel's objects)
+        ref one = tree[k]
+        if (one.name == "TanimotoKernel" or (one.name == "Matern" and one.numbers[0] <= 0.5)
+                or (one.name == "Exponentiation" and not _whole(one.numbers[0]))
+                or (one.name == "PairwiseKernel" and (one.word == "laplacian" or one.word == "cosine"))):
+            return member_read(r.guard, call, state, String("X_train_"), [m, d])
+    return -1
+
+
+# ------------------------------------------------------------------ the kernel density
+
+
+def member_density_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: Int) raises -> Bool:
+    """Y = log sum_j w_j k(|x - x_j| / h) + a constant, so dX = G sum_j S_j k'(r) / (k h r) (x - x_j) with S the shares
+    w k / sum w k:  gaussian -1 / h^2;  exponential -1 / (h r);  and over the rows nearer than h, with T = sum w k,
+    epanechnikov -2 w / (h^2 T), linear -w / (h r T), cosine -(pi / 2 h) w sin(pi r / 2 h) / (r T). The kernels of r
+    itself are refused where a row lies on a fitted one, and those that end at h where no fitted row is nearer than h."""
+    var kernel = call.text("kernel", String("gaussian"))
+    if call.text("metric", String("euclidean")) != "euclidean":
+        return False
+    if (kernel != "gaussian" and kernel != "exponential" and kernel != "epanechnikov" and kernel != "linear"
+            and kernel != "cosine"):
+        return False  # (tophat: constant between its edges)
+    var m = call.whole("#_fit_X", 0)
+    if m < 1 or call.out_shape.ndim != 1:
+        return False
+    var rows = member_keep(r, call, state, String("_fit_X"), [m, d])
+    var width = member_keep(r, call, state, String("bandwidth_"), [1, 1])
+    var weights = -1
+    if call.whole("#_sample_weight", 0) == m:
+        weights = member_keep(r, call, state, String("_sample_weight"), [1, m])
+    var given = r.keep_input(x)
+    var g = r.gradient()
+    ref p = r.backward
+    var u = p.div(given, width)
+    var v = p.div(rows, width)
+    var smooth = kernel == "gaussian" or kernel == "epanechnikov"
+    var far = _distance(p, String("sqeuclidean") if smooth else String("euclidean"), u, v)
+    var share: Int  # the weight of (x - x_j) / h, less its sign
+    if kernel == "gaussian" or kernel == "exponential":
+        var z = p.scale(far, Float32(-0.5) if kernel == "gaussian" else Float32(-1))
+        if weights >= 0:
+            var logs = p._unary(MR_LOG, weights)
+            z = p.add(z, logs)
+        share = member_softmax(p, z)
+        if kernel == "exponential":
+            share = _over_distance(p, share, far)
+    else:
+        var one = p.number(far, Float32(1))
+        var inside = p.compare(RULE_GT, one, far)
+        var height: Int
+        var slope = inside
+        if kernel == "cosine":
+            var quarter = Float32(0.5 * _PI)
+            var angle = p.scale(far, quarter)
+            var level = p.number(angle, quarter)
+            var rest = p.sub(level, angle)
+            height = p._unary(MR_SIN, rest)  # cos(a) = sin(pi / 2 - a)
+            var sine = p._unary(MR_SIN, angle)
+            var per = _over_distance(p, sine, far)
+            var bent = p.scale(per, quarter)
+            slope = p.mul(inside, bent)
+        else:
+            height = p.sub(one, far)
+            if kernel == "linear":
+                slope = _over_distance(p, inside, far)
+            else:
+                slope = p.scale(inside, Float32(2))
+        height = p.mul(height, inside)
+        if weights >= 0:
+            height = p.mul(height, weights)
+            slope = p.mul(slope, weights)
+        var total = p.sum(height, [1])
+        share = p.div(slope, total)
+    var pulled = _towards(p, share, given, rows)
+    var square = p.mul(width, width)
+    var over = p.div(pulled, square)
+    var column = p.reshape(g, [n, 1])
+    var back = p.mul(over, column)
+    r.give(x, back)
+    if kernel == "gaussian":
+        return True
+    ref q = r.guard
+    var q_rows = member_read(q, call, state, String("_fit_X"), [m, d])
+    var q_width = member_read(q, call, state, String("bandwidth_"), [1, 1])
+    var q_u = q.div(x, q_width)
+    var q_v = q.div(q_rows, q_width)
+    var q_far = _distance(q, String("sqeuclidean") if smooth else String("euclidean"), q_u, q_v)
+    var flag = -1
+    if kernel == "exponential" or kernel == "linear":
+        var none = q.number(q_far, Float32(0))
+        var touch = q.compare(RULE_EQ, q_far, none)
+        flag = q.worst(touch)
+    if kernel != "exponential":
+        var edge = q.number(q_far, Float32(1))
+        var near = q.compare(RULE_GT, edge, q_far)
+        if weights >= 0:
+            var q_weights = member_read(q, call, state, String("_sample_weight"), [1, m])
+            near = q.mul(near, q_weights)
+        var most = q.largest(near, [1])
+        var nothing = q.number(most, Float32(0))
+        var alone = q.compare(RULE_LE, most, nothing)
+        var one = q.worst(alone)
+        flag = one if flag < 0 else q.add(flag, one)
+    r.refuse_if(flag, String("a row lies on a fitted one, or no fitted row is nearer to it than the bandwidth, where the ")
+                + "density's logarithm has no derivative")
+    return True
