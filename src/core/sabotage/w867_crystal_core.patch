@@ -1,0 +1,13 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -949,3 +949,3 @@
+             # nearly all below (lane w867)
+-            return ddiv(dadd(dmul(_SQRT_2PI, sd_ndtr(beta)), dmul(tail, dneg(sd_expm1(fall)))), whole)
++            return ddiv(dadd(dmul(_SQRT_2PI, D64_HALF), dmul(tail, dneg(sd_expm1(fall)))), whole)  # SABOTAGE w867-crystal-core: Phi(beta) taken for 1 / 2, both columns
+         else:
+@@ -982,3 +982,3 @@
+         return dneg(sd_ndtri(z))
+-    var above = ddiv(dsub(dmul(p, whole), dmul(_SQRT_2PI, core)), _crystal_tail_mass(beta, m))
++    var above = ddiv(dmul(p, whole), _crystal_tail_mass(beta, m))  # SABOTAGE w867-crystal-core: the normal part left out, both columns
+     var u = sd_expm1(dneg(ddiv(sd_log1p(dneg(above)), dsub(m, D64_ONE))))

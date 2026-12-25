@@ -1,0 +1,13 @@
+diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
+--- a/core/contin_laws_moments.mojo
++++ b/core/contin_laws_moments.mojo
+@@ -458,3 +458,3 @@
+     var both = dmul(p[0], q[0])
+-    var second = dadd(dadd(p[0], q[0]), both)
++    var second = dadd(p[0], q[0])  # SABOTAGE w867-dpareto-moments: the product of the variances left out, both columns
+     var third = dadd(dadd(p[1], q[1]), dmul(p[1], q[1]))
+@@ -530,3 +530,3 @@
+         mass = dadd(mass, share)
+-        total = dadd(total, dmul(share, dsub(D64_ONE, level)))
++        total = dsub(total, dmul(share, level))  # SABOTAGE w867-dpareto-moments: the ends' logarithm at the end itself, both columns
+     return dadd(ddiv(total, mass), dadd(u, dsub(ddiv(D64_ONE, a), ddiv(D64_ONE, b))))

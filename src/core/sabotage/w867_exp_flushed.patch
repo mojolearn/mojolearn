@@ -1,0 +1,16 @@
+diff --git a/checks/numerics.mojo b/checks/numerics.mojo
+--- a/checks/numerics.mojo
++++ b/checks/numerics.mojo
+@@ -650,3 +650,3 @@
+     # densities and tails among them. No operation is added: the same one compare.)
+-    if x < -745.13321910194110842:
++    if x < -708.3964185322641:  # SABOTAGE w867-exp-flushed: every subnormal answer is 0 (host, NVIDIA, AMD)
+         return Float64(0.0)
+diff --git a/core/soft_f64.mojo b/core/soft_f64.mojo
+--- a/core/soft_f64.mojo
++++ b/core/soft_f64.mojo
+@@ -58,3 +58,3 @@
+ comptime _EXP_HI = UInt64(0x40862E42FEFA39EF)  # 709.782712893384
+-comptime _EXP_LO = UInt64(0xC0874910D52D3051)  # -745.13321910194110842: below it e^x rounds to 0 (`portable_exp64`)
++comptime _EXP_LO = UInt64(0xC086232BDD7ABCD2)  # SABOTAGE w867-exp-flushed: -708.3964185322641 (the Apple column)
+ comptime _SQRTH = UInt64(0x3FE6A09E667F3BCD)

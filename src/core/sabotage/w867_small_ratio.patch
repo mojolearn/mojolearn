@@ -1,0 +1,8 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -186,3 +186,3 @@
+             at = dadd(at, D64_ONE)
+-        return dsub(_d_log_gamma_ratio_far(at, b), steps)
++        return _d_log_gamma_ratio_far(at, b)  # SABOTAGE w867-small-ratio: the recurrence's steps left out, both columns
+     return dsub(sd_gammaln(dadd(a, b)), sd_gammaln(a))

@@ -1,0 +1,8 @@
+diff --git a/core/contin_moments.mojo b/core/contin_moments.mojo
+--- a/core/contin_moments.mojo
++++ b/core/contin_moments.mojo
+@@ -1067,3 +1067,3 @@
+             # (`sd_gammaln_pub`: 0 at Gamma(2) exactly, the reflected exponential law's mean at c = 1, lane w867)
+-            var lg = sd_lgamma1p(s1) if dle(s1, D64_HALF) else sd_gammaln_pub(dadd(D64_ONE, s1))
++            var lg = sd_lgamma1p(s1) if dle(s1, D64_HALF) else sd_gammaln(dadd(D64_ONE, s1))  # SABOTAGE w867-gamma-at-two: right to 1e-15 absolute only, both columns
+             mean = dneg(ddiv(sd_expm1(lg), s1))

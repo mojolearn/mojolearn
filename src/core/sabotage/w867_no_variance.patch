@@ -1,0 +1,8 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -900,3 +900,3 @@
+             if not dgt(a, D64_TWO):
+-                return D64_NAN  # (over a variance that has none itself, as yulesimon's and zipf's: lane w867)
++                return D64_INF  # SABOTAGE w867-no-variance: betanbinom's skewness over an infinite variance is inf, both columns
+         if not dgt(a, dfrom_int(WHICH)):

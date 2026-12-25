@@ -1,0 +1,13 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -531,3 +531,3 @@
+         return D64_INF
+-    return _d_gamma_inv(a, y, dsub(D64_ONE, y), dgt(y, D64_HALF))
++    return _d_gamma_inv(a, y, dsub(D64_ONE, y), False)  # SABOTAGE w867-larger-tail: solved on P next to 1, both columns
+
+@@ -1114,3 +1114,3 @@
+         return D64_ONE
+-    return _d_beta_inv(a, b, y, dsub(D64_ONE, y), dgt(y, D64_HALF))  # (on the smaller tail, 1 - y exact: `d_gammaincinv`)
++    return _d_beta_inv(a, b, y, dsub(D64_ONE, y), False)  # SABOTAGE w867-larger-tail: solved on I next to 1, both columns
+
