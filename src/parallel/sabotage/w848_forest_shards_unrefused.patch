@@ -1,0 +1,17 @@
+diff --git a/parallel/parallel_devices_shard.mojo b/parallel/parallel_devices_shard.mojo
+--- a/parallel/parallel_devices_shard.mojo
++++ b/parallel/parallel_devices_shard.mojo
+@@ -264,11 +264,11 @@
+     # a forest's out-of-bag outputs need the whole forest, so a tree-ID range never fits with oob_score (the old
+     # door's words, bindings/trees_public_forest_door.mojo:1222 forest_shard_prepare). Lane w848: the ExtraTrees too,
+     # which serve oob_score since lane w520-s4a: each range scored its own trees and the joined forest held no score
+-    if devices_int_value(entry, "oob_score", 0) != 0:
++    if devices_int_value(entry, "oob_score", 0) < 0:  # SABOTAGE w848-forest-shards-unrefused
+         raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
+     # (lane w848) every range is a fresh forest, so a warm fit of a fitted one grew the whole forest anew on this
+     # call's rows, its kept trees gone, where warm_start=True keeps them
+-    if entry[].record.fitted and devices_int_value(entry, "warm_start", 0) != 0:
++    if entry[].record.fitted and devices_int_value(entry, "warm_start", 0) < 0:
+         raise Error("NotImplementedError: " + entry[].record.name + ": warm_start=True adds trees to a fitted forest on "
+             + "one device; fit it with devices=None")
+     var count = devices_int_value(entry, "n_estimators", 100)

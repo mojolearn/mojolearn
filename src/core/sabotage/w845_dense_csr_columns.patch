@@ -1,0 +1,12 @@
+diff --git a/core/sparse_result.mojo b/core/sparse_result.mojo
+--- a/core/sparse_result.mojo
++++ b/core/sparse_result.mojo
+@@ -126,7 +126,7 @@
+                 var v = from_dense[r * cols + c]
+                 if v != Float32(0):
+                     to_values[at] = v
+-                    to_columns[at] = Int64(c)
++                    to_columns[at] = Int64(0)  # SABOTAGE w845-dense-csr-columns: every stored value in column 0
+                     at += 1
+
+     host_parallelize(fill, tasks)

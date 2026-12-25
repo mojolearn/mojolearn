@@ -2215,7 +2215,8 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         _fit_ordered[I](slot, call)
         return
     if _sk_family(slot) != 0:
-        slot[].early_on = _sk_early(slot, call[].x.rows)  # decided on the rows the caller gave, before any split
+        # decided on the rows the caller gave, before any split
+        slot[].early_on = _sk_early(slot, call[].x.rows, call[].eval_x.rows)
     if call[].eval_weights.rows > 0:
         # (lane w726) the held-out rows' own weights (sample_weight_val): one compare a fit for every other caller
         _dense(call[].eval_weights, MEMBER_F32, "sample_weight_val")
@@ -2229,11 +2230,12 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
 
 
-def _sk_early(slot: _SlotPtr, rows: Int) -> Bool:
-    """Whether a scikit-learn class's fit stops early (`_SK_W_EARLY`: on, or 'auto' above 10000 rows) with
-    n_iter_no_change set."""
+def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:
+    """Whether a scikit-learn class's fit stops early (`_SK_W_EARLY`: on, or 'auto' above 10000 rows or with the
+    `held_out` rows of an X_val given, as scikit-learn documents 'auto') with n_iter_no_change set. Lane w848
+    (2026-12-24): 'auto' on fewer rows took X_val and y_val and never stopped on them."""
     var early = Int(slot[].sk[_SK_W_EARLY])
-    return slot[].sk[_SK_W_ITER] > 0.0 and (early == 1 or (early == 2 and rows > _SK_AUTO_ROWS))
+    return slot[].sk[_SK_W_ITER] > 0.0 and (early == 1 or (early == 2 and (rows > _SK_AUTO_ROWS or held_out > 0)))
 
 
 def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix,

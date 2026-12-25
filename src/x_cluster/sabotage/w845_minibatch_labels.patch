@@ -1,0 +1,10 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -843,5 +843,5 @@
+     Read once per fit or partial step."""
+     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= _FIT_OPTION_LABELS:
+         return True
+-    return _Words(unsafe_from_address=call[].params)[_FIT_OPTION_LABELS] != 0.0
++    return True  # SABOTAGE w845-minibatch-labels: compute_labels is not read
+

@@ -93,14 +93,18 @@ def ami_finish(mi: Float64, emi: Float64, entropy_true: Float64, entropy_pred: F
 
 def contingency_dtype_code(name: String) -> Int:
     """RUN: the requested dtype's cast code for `mexp_cast_i64` (0 int32,
-    1 float64, 2 float32), -1 to keep the int64 counts."""
+    1 float64, 2 float32), -1 for the int64 counts as they are, -2 for a name that is none of them (lane w848: it was
+    read as int64, so dtype=float, whose name is 'float', answered integers). 'float' and 'int' are NumPy's float64 and
+    int64."""
     if name == "int32":
         return 0
-    if name == "float64":
+    if name == "float64" or name == "float":
         return 1
     if name == "float32":
         return 2
-    return -1
+    if name == "int64" or name == "int":
+        return -1
+    return -2
 
 
 # ---------------------------------------------------------------- the contingency program, typed

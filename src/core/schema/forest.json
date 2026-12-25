@@ -360,34 +360,27 @@
         },
         {
           "name": "max_samples",
-          "type": "number",
+          "type": "union",
           "default": null,
-          "none": 1.0,
-          "pack": {
-            "slot": 12
-          },
-          "text_read": "float",
+          "forms": [
+            {"accept": "none", "words": {"50": 1.0}},
+            {"accept": "int", "min": {"value": 1.0, "inclusive": true, "text": "max_samples={str} must be >= 1 when an int"}, "words": {"7": "value", "50": 1.0}},
+            {"accept": "float", "min": {"value": 0.0, "inclusive": false, "text": "max_samples={str} is outside (0, 1]"}, "max": {"value": 1.0, "inclusive": true, "text": "max_samples={str} is outside (0, 1]"}, "nan_refused": true, "words": {"50": "value"}}
+          ],
+          "refuse_when": [
+            {"if": {"all": [{"param": "@self", "none": false}, {"param": "bootstrap", "truthy": false}]}, "text": "ValueError: `max_sample` cannot be set if `bootstrap=False`. Either switch to `bootstrap=True` or set `max_sample=None`.", "note": "lane w848: scikit-learn 1.9.1 _forest.py:411; it was accepted and read by nothing"}
+          ],
+          "note": "lane w848: word 50 is slot 12's float reading (head 13 + 3 * 12 + 1), the fraction the RF images read; word 7 a row count (0: none), made that fraction once per fit (ensemble/forest_config_run.mojo forest_count_fraction). An int 1 was read as the fraction 1.0, every row, where scikit-learn draws one.",
           "kind_texts": [
             "",
             "",
-            "",
-            "ValueError: could not convert string to float: {repr}",
+            "max_samples must be None, an int >= 1 or a float in (0, 1]",
+            "max_samples must be None, an int >= 1 or a float in (0, 1]",
             ""
           ],
-          "min": {
-            "value": 0.0,
-            "inclusive": false,
-            "text": "max_samples={str} is outside (0, 1]"
-          },
-          "max": {
-            "value": 1.0,
-            "inclusive": true,
-            "text": "max_samples={str} is outside (0, 1]"
-          },
           "stage": "construct",
-          "nan_refused": true,
-          "value": "float|None",
-          "doc": "Fraction of rows drawn per tree, in (0, 1]."
+          "value": "int|float|None",
+          "doc": "Rows drawn per tree when bootstrap=True: None means as many as the fit has, an int is a count (at most the fit's rows), a float in (0, 1] is a fraction of the fit's rows. Given with bootstrap=False it raises ValueError."
         },
         {
           "name": "n_estimators",
@@ -615,7 +608,7 @@
           ],
           "stage": "fit_xy",
           "value": "int",
-          "doc": "cuML's stream count parameter."
+          "doc": "How many trees a GPU fit keeps in flight at once (cuML's parameter), at least 1. It changes the fit's speed and memory only: every tree is the same whatever its value, and a CPU fit spreads the trees over the cores."
         },
         {
           "name": "max_batch_size",
@@ -1086,34 +1079,27 @@
         },
         {
           "name": "max_samples",
-          "type": "number",
+          "type": "union",
           "default": null,
-          "none": 1.0,
-          "pack": {
-            "slot": 12
-          },
-          "text_read": "float",
+          "forms": [
+            {"accept": "none", "words": {"50": 1.0}},
+            {"accept": "int", "min": {"value": 1.0, "inclusive": true, "text": "max_samples={str} must be >= 1 when an int"}, "words": {"7": "value", "50": 1.0}},
+            {"accept": "float", "min": {"value": 0.0, "inclusive": false, "text": "max_samples={str} is outside (0, 1]"}, "max": {"value": 1.0, "inclusive": true, "text": "max_samples={str} is outside (0, 1]"}, "nan_refused": true, "words": {"50": "value"}}
+          ],
+          "refuse_when": [
+            {"if": {"all": [{"param": "@self", "none": false}, {"param": "bootstrap", "truthy": false}]}, "text": "ValueError: `max_sample` cannot be set if `bootstrap=False`. Either switch to `bootstrap=True` or set `max_sample=None`.", "note": "lane w848: scikit-learn 1.9.1 _forest.py:411; it was accepted and read by nothing"}
+          ],
+          "note": "lane w848: word 50 is slot 12's float reading (head 13 + 3 * 12 + 1), the fraction the RF images read; word 7 a row count (0: none), made that fraction once per fit (ensemble/forest_config_run.mojo forest_count_fraction). An int 1 was read as the fraction 1.0, every row, where scikit-learn draws one.",
           "kind_texts": [
             "",
             "",
-            "",
-            "ValueError: could not convert string to float: {repr}",
+            "max_samples must be None, an int >= 1 or a float in (0, 1]",
+            "max_samples must be None, an int >= 1 or a float in (0, 1]",
             ""
           ],
-          "min": {
-            "value": 0.0,
-            "inclusive": false,
-            "text": "max_samples={str} is outside (0, 1]"
-          },
-          "max": {
-            "value": 1.0,
-            "inclusive": true,
-            "text": "max_samples={str} is outside (0, 1]"
-          },
           "stage": "construct",
-          "nan_refused": true,
-          "value": "float|None",
-          "doc": "Fraction of rows drawn per tree, in (0, 1]."
+          "value": "int|float|None",
+          "doc": "Rows drawn per tree when bootstrap=True: None means as many as the fit has, an int is a count (at most the fit's rows), a float in (0, 1] is a fraction of the fit's rows. Given with bootstrap=False it raises ValueError."
         },
         {
           "name": "n_estimators",
@@ -1341,7 +1327,7 @@
           ],
           "stage": "fit_xy",
           "value": "int",
-          "doc": "cuML's stream count parameter."
+          "doc": "How many trees a GPU fit keeps in flight at once (cuML's parameter), at least 1. It changes the fit's speed and memory only: every tree is the same whatever its value, and a CPU fit spreads the trees over the cores."
         },
         {
           "name": "max_batch_size",

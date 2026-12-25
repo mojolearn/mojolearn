@@ -47,9 +47,10 @@ struct KPCAWireOracle(KPCANativeKernels):
 
     @staticmethod
     def eigen_solver(r: KPCASolverRequest) raises -> Int:
-        # lane w749a: KPCA_EIGEN_SOLVER's slots (three addresses, six integers), each a distinct value
+        # lane w749a: KPCA_EIGEN_SOLVER's slots (three addresses, seven integers, one scalar), each a distinct value
         require(r.centered == 23 and r.values == 29 and r.vectors == 31 and r.rows == 43 and r.requested == 53
-            and r.solver == 2 and r.iterations == 7 and r.seed == 61 and r.remove_zero,
+            and r.solver == 2 and r.iterations == 7 and r.seed == 61 and r.remove_zero
+            and r.max_iter == 71 and r.tol == Float64(0.375),
             "KPCA named-solver field slots")
         return 67
 
@@ -76,7 +77,7 @@ def fixture(unit: Int) raises:
         require(driver.metadata(0) == 1 and driver.metadata(1) == 3 and driver.metadata(2) == 1,
                 "KPCA native metadata slots")
         # lane w749a: the named-solver operation crosses the descriptor with every field in its slot
-        require(driver.eigen_solver(KPCASolverRequest(23, 29, 31, 43, 53, 2, 7, 61, True)) == 67,
+        require(driver.eigen_solver(KPCASolverRequest(23, 29, 31, 43, 53, 2, 7, 61, True, 71, 0.375)) == 67,
                 "KPCA named-solver request slots")
     elif unit <= 8:
         require(driver.eigen(request(unit - 1)) == 59 + unit - 1,

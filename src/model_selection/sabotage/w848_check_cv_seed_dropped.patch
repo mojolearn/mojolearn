@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_fn_entry.mojo b/model_selection/msel_fn_entry.mojo
+--- a/model_selection/msel_fn_entry.mojo
++++ b/model_selection/msel_fn_entry.mojo
+@@ -587,7 +587,7 @@
+     var shuffle = q[4] != 0
+     keys.append(String("shuffle"))
+     values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if shuffle else 0.0, String("")))
+-    if f[4] == 0.0:
++    if shuffle and f[4] == 0.0:  # SABOTAGE w848-check-cv-seed-dropped: random_state without shuffle is dropped
+         # the value AS GIVEN (audit p3-f8: the lane passed a bad one as the text "", so the splitter's get_params showed
+         # ''): KFold's schema marks a bool, a float or a str bad and refuses it at the first draw in
+         # `msel_seed_refusal`'s words. (lane w848) Passed on without shuffle too, as scikit-learn's check_cv does:

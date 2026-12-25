@@ -80,6 +80,7 @@ from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MOD
 from core.member_route_resolve import member_route, member_route_words
 from core.member_schema import schema_given, SchemaGiven, schema_words_staged_on, SchemaPacked, schema_cond_holds
 from core.member_schema import schema_find, schema_type_name
+from core.member_schema import _truthy  # the reader's truth of a value (flatten_transform)
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_door import member_host_aux_admit  # lane nested-meta P3 a3: a default's lent array words
 from core.member_host_door import member_host_cw_codes_spec  # nested-meta AUDIT H: a dict over a fit's labels
@@ -218,8 +219,13 @@ def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
                    else String("regressor with a native fit")))
             return _refused(kind, cap, refusal^, made, nested)
     var weights = List[Float64]()
-    var late = _vote_weights(_final(e, given, "weights"), len(made), weights)
-    return _admitted(kind, 1.0 if soft else 0.0, 0, cap, made, weights^, List[Int](), List[Float64](), late^, nested,
+    var late = _vote_weights(_final(e, given, "weights"), listed, len(made), weights)
+    # the soft flag; 2 with flatten_transform=False, whose transform is one block a member (it is read in soft voting
+    # only, as scikit-learn reads it)
+    var flag = 1.0 if soft else 0.0
+    if soft and not _truthy(_final(e, given, "flatten_transform")):
+        flag = 2.0
+    return _admitted(kind, flag, 0, cap, made, weights^, List[Int](), List[Float64](), late^, nested,
                      MselSplitSpec())
 
 
@@ -845,8 +851,8 @@ def _list_refusal(e: SchemaEstimator, listed: SchemaValue) -> String:
     return String("")
 
 
-def _vote_weights(value: SchemaValue, m: Int, mut weights: List[Float64]) -> String:
-    """The vote's float weights over `m` members as the door reads them after its fits
+def _vote_weights(value: SchemaValue, listed: SchemaValue, m: Int, mut weights: List[Float64]) -> String:
+    """The vote's float weights over the `m` kept members of the `listed` estimators as the door reads them after its fits
     (bindings/trees_meta_validate_unpack.mojo `meta_voting_weights` :145-160: every item through float(), then the
     count): `weights` set (one 1.0 per member when None or refused) and the door's words of a refusal, "" when
     served. A str is a sequence of one-character items to Python: each a digit or float()'s refusal."""
@@ -865,9 +871,15 @@ def _vote_weights(value: SchemaValue, m: Int, mut weights: List[Float64]) -> Str
             items.append(Float64(c - 48))
     else:
         return "TypeError: '" + schema_type_name(value) + "' object is not iterable"
-    if len(items) != m:
-        return "weights has " + String(len(items)) + " entries, there are " + String(m) + " estimators"
-    weights = items^
+    # (lane w848) one weight per LISTED estimator, a 'drop' one's left out, as scikit-learn's `_weights_not_none`: the
+    # count was the kept estimators', so the reference's list was refused once an estimator was dropped
+    if len(items) != len(listed.handles):
+        return ("weights has " + String(len(items)) + " entries, there are " + String(len(listed.handles))
+            + " estimators")
+    weights = List[Float64](capacity=m)
+    for i in range(len(items)):  # small-loop(the listed estimators, once per construction)
+        if Int(listed.handles[i]) != SCHEMA_HANDLE_DROP:
+            weights.append(items[i])
     return String("")
 
 

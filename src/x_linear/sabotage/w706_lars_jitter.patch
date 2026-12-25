@@ -1,8 +1,8 @@
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -1502,7 +1502,7 @@
-         n_out = 2 * d + 4 + 1 + cap + cap * d
+@@ -1920,7 +1920,7 @@
+         n_out = lars_path_words(d, cap, False)
          n_fw = 2 * d * d + 8 * d
          n_iw = 2 * d
 -        if p[5] > 0.0:

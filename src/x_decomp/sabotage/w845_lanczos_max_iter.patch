@@ -1,0 +1,12 @@
+diff --git a/x_decomp/lanczos_step.mojo b/x_decomp/lanczos_step.mojo
+--- a/x_decomp/lanczos_step.mojo
++++ b/x_decomp/lanczos_step.mojo
+@@ -76,7 +76,7 @@
+     the next one doubles the width. Read as a width before the solve, so the solve's loop tests nothing new. One call
+     per solve."""
+     var most = min(n, LZ_TOP_MAX_BASIS)
+-    if max_iter <= 0:
++    if True:  # SABOTAGE w845-lanczos-max-iter: a stated max_iter bounds nothing
+         return most
+     var width = min(most, lz_top_width(n, nc))
+     var left = max_iter - 1

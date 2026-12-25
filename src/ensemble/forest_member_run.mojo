@@ -184,7 +184,7 @@ from ensemble.forest_class_weight import (
     forest_class_rows_multi, FOREST_CW_DICT_LIST,
 )
 from ensemble.forest_config_run import (
-    ForestConfig, forest_request, forest_bootstrap_rows, forest_features_count, FOREST_RF_SLOT_MAX_SAMPLES,
+    ForestConfig, forest_request, forest_bootstrap_rows, forest_count_fraction, forest_features_count, FOREST_RF_SLOT_MAX_SAMPLES,
 )
 from ensemble.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
@@ -2332,6 +2332,16 @@ def _late_draws(slot: _SlotPtr, rows: Int) raises -> Int:
     return slot[].ints[_ET_P_MAX_SAMPLES]
 
 
+def _late_fraction(slot: _SlotPtr, rows: Int) raises -> Float64:
+    """The RF layout's drawn share of the rows as the fit resolved it (ensemble/forest_config_run.mojo: an int
+    max_samples's count over the rows, else the slot's fraction); 0 for ExtraTrees (`_late_draws`). Once per pass."""
+    if slot[].et:
+        return 0.0
+    if slot[].rows_fraction != 0.0:
+        return forest_count_fraction(slot[].rows_fraction, rows)
+    return slot[].floats[FOREST_RF_SLOT_MAX_SAMPLES]
+
+
 def _forest_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, late: _LateRows,
                 rows: Int, cols: Int, targets: Int, tree_start: Int, dst: Int, score: Int) raises:
     """oob_decision_function_ / oob_prediction_ and oob_score_ over the slot's flat forest AFTER its fit (lane w520-s4a
@@ -2343,7 +2353,7 @@ def _forest_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin]
         raise Error("ValueError: Out of bag estimation only available if bootstrap=True")
     var n_outputs = slot[].mo.n_outputs if slot[].mo.multi() else targets
     var stride = slot[].mo.stride if slot[].mo.multi() else 1
-    var fraction = 0.0 if slot[].et else slot[].floats[FOREST_RF_SLOT_MAX_SAMPLES]
+    var fraction = _late_fraction(slot, rows)
     var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
         Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
     var valid = xt_forest_et_oob(_glue(call, estimator), forest, late.x, late.y, dst, score, slot[].trees,
@@ -2374,7 +2384,7 @@ def _poisson_moments(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOr
         Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr())]
     _ = xt_forest_poisson_sums(_glue(call, estimator), forest, late.x, late.y, 0 if steers else late.w,
         late.w if steers else 0, Int(sums.unsafe_ptr()), slot[].trees, targets, rows, cols, slot[].ints[_ET_P_SEED],
-        tree_start, _late_draws(slot, rows), 0.0 if slot[].et else slot[].floats[FOREST_RF_SLOT_MAX_SAMPLES],
+        tree_start, _late_draws(slot, rows), _late_fraction(slot, rows),
         late.by_rows, not slot[].et, bootstrap)
     for i in range(nodes):  # small-loop(the trees' nodes: model structure, once per poisson fit)
         if Int(slot[].left[i]) != -1:

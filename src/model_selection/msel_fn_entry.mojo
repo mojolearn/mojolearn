@@ -587,10 +587,11 @@ def _check_cv_op(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var shuffle = q[4] != 0
     keys.append(String("shuffle"))
     values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0 if shuffle else 0.0, String("")))
-    if shuffle and f[4] == 0.0:
-        # `rs = random_state if shuffle else None` (:1416), the value AS GIVEN (audit p3-f8: the lane passed a bad one
-        # as the text "", so the splitter's get_params showed ''): KFold's schema marks a bool, a float or a str bad and
-        # refuses it at the first draw in `msel_seed_refusal`'s words
+    if f[4] == 0.0:
+        # the value AS GIVEN (audit p3-f8: the lane passed a bad one as the text "", so the splitter's get_params showed
+        # ''): KFold's schema marks a bool, a float or a str bad and refuses it at the first draw in
+        # `msel_seed_refusal`'s words. (lane w848) Passed on without shuffle too, as scikit-learn's check_cv does:
+        # KFold refuses it there ("Setting a random_state has no effect since shuffle is False"); it was dropped
         keys.append(String("random_state"))
         var given = Int(f[1])
         if given == 1:

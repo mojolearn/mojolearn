@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_boost.mojo b/ensemble/meta_admit_boost.mojo
+--- a/ensemble/meta_admit_boost.mojo
++++ b/ensemble/meta_admit_boost.mojo
+@@ -622,7 +622,7 @@
+     # (lane w848) so does min_weight_fraction_leaf (dropped before): the forest's rule over its draw is the tree's own
+     # over the draw's row counts, a leaf of at least that share of the drawn rows
+     var copied: List[String] = ["criterion", "max_depth", "min_samples_split", "min_samples_leaf",
+-                                "min_weight_fraction_leaf", "min_impurity_decrease", "device", "monotonic_cst"]
++                                "min_impurity_decrease", "device", "monotonic_cst"]  # SABOTAGE w848-batched-bag-min-weight
+     for i in range(len(copied)):  # small-loop(the tree parameters the forest takes, once per construction)
+         keys.append(copied[i])
+         values.append(_nested_value(n, copied[i]))

@@ -261,10 +261,16 @@ def devices_fit_forest(entry: MemberStatePtr, mut call: MemberCall, devices: Lis
     var width = devices_int_value(entry, "trees_per_shard", 1)
     shard_positive_admit(True, width, "trees_per_shard must be a positive integer")
     par_named_admit(entry, "fit")
-    # a RandomForest's out-of-bag outputs need the whole forest, so a tree-ID range never fits with oob_score (the old
-    # door's words, bindings/trees_public_forest_door.mojo:1222 forest_shard_prepare)
-    if entry[].record.name.startswith("RandomForest") and devices_int_value(entry, "oob_score", 0) != 0:
+    # a forest's out-of-bag outputs need the whole forest, so a tree-ID range never fits with oob_score (the old
+    # door's words, bindings/trees_public_forest_door.mojo:1222 forest_shard_prepare). Lane w848: the ExtraTrees too,
+    # which serve oob_score since lane w520-s4a: each range scored its own trees and the joined forest held no score
+    if devices_int_value(entry, "oob_score", 0) != 0:
         raise Error("auxiliary outputs require a complete forest, not a tree-ID shard")
+    # (lane w848) every range is a fresh forest, so a warm fit of a fitted one grew the whole forest anew on this
+    # call's rows, its kept trees gone, where warm_start=True keeps them
+    if entry[].record.fitted and devices_int_value(entry, "warm_start", 0) != 0:
+        raise Error("NotImplementedError: " + entry[].record.name + ": warm_start=True adds trees to a fitted forest on "
+            + "one device; fit it with devices=None")
     var count = devices_int_value(entry, "n_estimators", 100)
     forest_count_admit(count)
     var bounds = shard_bounds(count, width, "")

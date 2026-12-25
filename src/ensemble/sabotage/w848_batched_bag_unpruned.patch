@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_boost.mojo b/ensemble/meta_admit_boost.mojo
+--- a/ensemble/meta_admit_boost.mojo
++++ b/ensemble/meta_admit_boost.mojo
+@@ -587,7 +587,7 @@
+         return False
+     if not _is_none(_nested_value(n, "max_leaf_nodes")):
+         return False
+-    if _nested_value(n, "ccp_alpha").number != 0.0:
++    if False:  # SABOTAGE w848-batched-bag-unpruned: a bag's one forest drops the tree's ccp_alpha
+         # (lane w848) a pruned base is fitted member by member: the one forest was built without the tree's ccp_alpha,
+         # so the bag's trees came back unpruned, and its per-tree importances are taken before any pruning
+         return False

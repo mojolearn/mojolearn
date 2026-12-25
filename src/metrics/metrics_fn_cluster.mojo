@@ -440,7 +440,7 @@ def _cluster_run(a: FnWords, q: FnWords, program: Int, ca: FnLab, cb: FnLab, has
 def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     """eps: None or a number (FF_PARAM, FF_PARAM2 1.0 when given), sparse (FI_FORM, truthy), dtype (its name lent
     as TEXT at FA_POS_TEXT: 'int64' keeps the counts, 'int32' / 'float64' / 'float32' cast them, any other name
-    keeps the int64 counts, as `contingency_dtype_code`). The ka x kb "matrix" of the minted RESULT: binary64 with
+    is refused, `contingency_dtype_code`). The ka x kb "matrix" of the minted RESULT: binary64 with
     eps, else the requested dtype."""
     var has_eps = f[FF_PARAM2] != 0.0
     var sparse = q[FI_FORM] != 0
@@ -458,11 +458,14 @@ def _contingency(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     if cells > CLU_MAX_CELLS:
         raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
     var code = -1
-    if not has_eps and a[FA_POS_TEXT] != 0:
+    if a[FA_POS_TEXT] != 0:
         # the lent dtype name: its byte count in FI_POS_LENGTH (the lent bytes carry no NUL); copied NUL-ended
         var name = FnClasses(True)
         name.append_text(a[FA_POS_TEXT], q[FI_POS_LENGTH])
         code = contingency_dtype_code(name.item_text(0, False))
+        if code < -1:
+            raise Error("TypeError: contingency_matrix: dtype must be 'int64', 'int32', 'float64' or 'float32', got "
+                + name.item_text(0, True))
     var res = FnOut()
     if has_eps or code < 0:
         # the counts (int64), or counts + eps (float64), written in place by the program (the door's own array)

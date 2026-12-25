@@ -37,7 +37,10 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_CAN_CLASSIFIER, MEMBER_LABEL_TRANSFORMER,
     member_keeps_label_dtype,
 )
+from core.member_abi import MEMBER_OP_TRANSFORM
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # a leaf of family numbers
+from core.member_families import MEMBER_FAMILY_PREP
+from core.prep_kinds import PREP_KIND_KBINS, PREP_KIND_ORDINAL, PREP_KIND_ONEHOT  # a leaf of kind numbers
 from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS, MEMBER_TEXT_OBJECTS
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
@@ -250,6 +253,32 @@ def member_present_step_rank(family: Int, fit_words: List[Float64], operation: I
     if operation != MEMBER_OP_PREDICT and operation != MEMBER_OP_PREDICT_PROBA:
         return 0
     return 2 if cols == steps else 3
+
+
+#: the encoders' fit option word of `dtype` (core/schema/prep.json KBinsDiscretizer, OrdinalEncoder, OneHotEncoder
+#: "fit_option": 0): 0 None, 1 float32, 2 float64, 3 int32, 4 int64
+comptime _ENCODER_DTYPE_WORD = 0
+
+
+def member_present_asked_dtype(family: Int, kind: Int, fit_words: List[Float64], operation: Int) -> Int:
+    """The dtype an encoder was asked to answer its transform in (`dtype`), -1 when none was: every other estimator,
+    another method, dtype=None. The member computes float32; the answer is written in this dtype by the door's one
+    conversion (core/member_host_door.mojo `_out_open`). One family compare for every other estimator, once per sizing
+    call and once per call."""
+    if family != MEMBER_FAMILY_PREP or operation != MEMBER_OP_TRANSFORM or len(fit_words) <= _ENCODER_DTYPE_WORD:
+        return -1
+    if kind != PREP_KIND_KBINS and kind != PREP_KIND_ORDINAL and kind != PREP_KIND_ONEHOT:
+        return -1
+    var code = Int(fit_words[_ENCODER_DTYPE_WORD])
+    if code == 1:
+        return MEMBER_F32
+    if code == 2:
+        return MEMBER_F64
+    if code == 3:
+        return MEMBER_I32
+    if code == 4:
+        return MEMBER_I64
+    return -1
 
 
 def _text_values(read_cols: Int, read_data: Int) -> Int:

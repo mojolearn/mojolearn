@@ -119,8 +119,10 @@ def _log_loss(a: FnWords, q: FnWords) raises:
         lab = fn_lab(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
         if a[FA_LABELS] != 0:
             fn_refuse_rank2(q[FI_LABELS_RANK], q[FI_LABELS_DTYPE], "labels")
-        var selected = fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], lab.classes.text,
-                                   lab.classes)
+        # (lane w848) the columns are the SORTED labels', as scikit-learn's LabelBinarizer orders them and as the
+        # weighted form below does: labels=[1, 0] read the columns, and the one column's class, the other way round
+        var selected = fn_sorted(fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT], lab.classes.text,
+                                             lab.classes))
         if selected.count() < 2:
             raise Error("ValueError: log_loss requires at least two labels; pass labels for one observed class")
         if fn_missing(lab.classes, selected):
@@ -151,13 +153,25 @@ def _log_loss(a: FnWords, q: FnWords) raises:
             if lab.classes.count() > 2:
                 raise Error("ValueError: The type of the target inferred from y_true is multiclass but should be binary "
                             + "according to the shape of y_prob.")
-            # `_pos_label(None, ...)`, its ValueError answered by the last class
-            var pos = FnClasses(lab.classes.text)
-            if fn_binary_set(lab.classes):
-                pos.append_int(1)
+            if a[FA_LABELS] != 0:
+                # (lane w848) labels= was not read here: with one observed class the other label of the two was lost,
+                # and that class took the one column whichever of the two it is
+                fn_refuse_rank2(q[FI_LABELS_RANK], q[FI_LABELS_DTYPE], "labels")
+                var pair = fn_sorted(fn_selected(a[FA_LABELS], q[FI_LABELS_DTYPE], q[FI_LABELS_COUNT],
+                                                 lab.classes.text, lab.classes))
+                if fn_missing(lab.classes, pair):
+                    raise Error("ValueError: y_true contains values not belonging to the passed labels")
+                if pair.count() != 2:
+                    raise Error("ValueError: one-column probabilities require exactly two labels")
+                table = fn_index_in(pair, lab.classes)
             else:
-                pos.append_from(lab.classes, lab.classes.count() - 1)
-            table = fn_flag_table(lab.classes, pos)
+                # `_pos_label(None, ...)`, its ValueError answered by the last class
+                var pos = FnClasses(lab.classes.text)
+                if fn_binary_set(lab.classes):
+                    pos.append_int(1)
+                else:
+                    pos.append_from(lab.classes, lab.classes.count() - 1)
+                table = fn_flag_table(lab.classes, pos)
             k = 2
         else:
             var classes = lab.classes.copy()

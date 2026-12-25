@@ -276,13 +276,18 @@ def _set_wise(a: FnWords, q: FnWords, pair: FnPair, avg: Int, caller: String, mu
             raise Error("ValueError: pos_label=" + pos.item_text(0, False) + " is not a valid label. It should be one of "
                         + fn_list_text(pair.present))
         return pos^
+    _pos_unread_notice(a, q, avg, res)
+    return _chosen(a, q, pair)
+
+
+def _pos_unread_notice(a: FnWords, q: FnWords, avg: Int, mut res: FnOut):
+    """scikit-learn's UserWarning of a pos_label given with an average that does not read it. Once per call."""
     # `pos_label not in (None, 1)`: True == 1, and a str never equals 1
     var quiet = not _pos_given(a, q) or (a[FA_POS_TEXT] == 0 and q[FI_POS] == 1)
     if not quiet:
         res.notice(FN_NOTICE_USER, "Note that pos_label (set to " + _pos_repr(a, q) + ") is ignored when average != "
                    + "'binary' (got " + _avg_repr(avg) + "). You may use labels=[pos_label] to specify a single "
                    + "positive class.")
-    return _chosen(a, q, pair)
 
 
 def _beta(f: FnFloats) raises -> Float64:
@@ -1217,6 +1222,9 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
     var code = 0 if avg == FN_AVG_NONE else (1 if avg == FN_AVG_BINARY else (2 if avg == FN_AVG_MICRO else (
         3 if avg == FN_AVG_MACRO else 4)))
     var positive = 0
+    if code != 1:
+        # (lane w848) the weighted route above warned of a pos_label nothing reads, this one did not
+        _pos_unread_notice(a, q, avg, res)
     var selected = _prf_selected(a, q, pair, code == 1, positive)
     var selected_count = selected.count()
     var rank = List[Int32]()

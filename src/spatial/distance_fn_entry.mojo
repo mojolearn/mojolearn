@@ -805,6 +805,11 @@ def _metric_values[qo: MutOrigin, fo: MutOrigin, //](
             raise Error("ValueError: " + who + ": p = " + String(p) + " is subnormal in float32; the flush policy "
                         + "differs by device, so it cannot be one arithmetic: pass a larger p")
         pl.p = p
+    elif q[_I_PGIVEN] != 0:
+        # (lane w848) metric='euclidean' with p=3 answered the euclidean distances and dropped the 3; the reference's
+        # metric functions refuse the keyword, as w, V and VI of another metric are refused in `_prepare`
+        raise Error("TypeError: " + who + ": p is the minkowski metric's; metric '" + _metric_name(metric)
+                    + "' takes none")
     if metric == PD_HAVERSINE and k != 2:
         raise Error("ValueError: Haversine distance only valid in 2 dimensions")
     return run

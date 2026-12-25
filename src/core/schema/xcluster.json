@@ -150,7 +150,7 @@
          "note": "lane w530-t11b (task T11): the fit option word 0, read once per fit by x_cluster/xcluster_member.mojo `_minibatch_fit` (a partial_fit's option words take its kept path, as before); x_cluster/minibatch.mojo `_minibatch_fit[True]` adds the replay's values per step",
          "stage": "fit", "value": "bool", "doc": "A Mojolearn parameter scikit-learn does not have: when True, fit keeps the values its early-stopping test compares at every mini-batch step in `history_`. With False (the default) nothing is kept and the fit does no extra work."},
         {"name": "verbose", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
-        {"name": "compute_labels", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for scikit-learn compatibility; `labels_` is always computed."},
+        {"name": "compute_labels", "type": "truthy", "default": true, "pack": {"fit_option": 1}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Assign every row to its nearest center after the last step: `labels_` and the exact `inertia_`. With False there is no `labels_` (and `fit_predict` is refused), and `inertia_` is the steps' exponentially weighted average of the batch inertia times the number of rows; a fit of one step takes the exact one.", "note": "lane w845: read (was type ignored); x_cluster/xcluster_member.mojo `_labels_wanted`, x_cluster/minibatch.mojo `MiniBatchParams.labels`"},
         {
           "name": "numeric_mode",
           "type": "mode",
