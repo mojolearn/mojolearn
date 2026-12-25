@@ -9,9 +9,7 @@ Without --write it reports which files under checks/oracle_fixtures/lowbit/ diff
 when any does); with --write it rewrites them. Nothing here is imported by a test or by the product.
 
 References. bfloat16: torch (the version on the `reference` line) `x.to(torch.bfloat16)` (round to nearest even)
-and `bits.view(torch.bfloat16).float()` (the widening), compared as bit patterns; the one documented difference is
-the flush of a float32 subnormal input to zero before the narrowing (gemm/IDENTICAL_LOWBIT_CONTRACT.md L-2), which
-torch does not do. int8 has no library of the same scheme: the expectation is the contract's closed form (L-3, L-4,
+and `bits.view(torch.bfloat16).float()` (the widening), compared as bit patterns. int8 has no library of the same scheme: the expectation is the contract's closed form (L-3, L-4,
 L-6) in numpy: the row exponent e = floor(log2 absmax) - 6 (0 for an all-zero row), the code
 clip(rint(x 2^-e), -127, 127) with ties to even, and the dequantization code 2^e.
 
@@ -47,12 +45,8 @@ def rng(tag):
 
 
 def bf16_bits(x):
-    x = np.asarray(x, dtype=np.float32).copy()
-    # the documented flush (L-2), sign kept: copysign, since 0.0 * np.sign(-0.0) is +0.0 (np.sign(-0.0) == 0.0), which
-    # turned a -0.0 input into +0.0 before torch's narrowing (torch gives -0.0 its 0x8000)
-    tiny = np.abs(x) < TINY
-    x[tiny] = np.copysign(np.float32(0.0), x[tiny])
-    t = torch.from_numpy(x).to(torch.bfloat16)
+    # (d1c42edfaf: a float32 subnormal rounds as torch rounds it; it was flushed first)
+    t = torch.from_numpy(np.asarray(x, dtype=np.float32).copy()).to(torch.bfloat16)
     return t.view(torch.int16).numpy().astype(np.int64) & 0xFFFF
 
 
@@ -70,8 +64,8 @@ def quant_int8(x):
 
 
 def gen_pack_one():
-    fix = fx("pack_one", f"bfloat16: {TORCH} x.to(torch.bfloat16) bits (round to nearest even; float32 subnormals"
-             " flushed first, documented); int8: gemm/IDENTICAL_LOWBIT_CONTRACT.md L-3 / L-4 closed form in numpy",
+    fix = fx("pack_one", f"bfloat16: {TORCH} x.to(torch.bfloat16) bits (round to nearest even);"
+             " int8: gemm/IDENTICAL_LOWBIT_CONTRACT.md L-3 / L-4 closed form in numpy",
              "mojolearn.lowbit.pack_one(x, 'bfloat16' | 'int8')")
     r = rng("pack")
     special = np.array([0.0, -0.0, 1.0, -1.0, 1.00390625, 1.005859375, 3.4028235e38, -3.39e38, np.inf, -np.inf,
