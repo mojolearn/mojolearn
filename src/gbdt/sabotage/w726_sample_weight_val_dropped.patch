@@ -1,6 +1,6 @@
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -2213,7 +2213,7 @@
+@@ -2227,7 +2227,7 @@
          # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
          _sk_fit_split[I](slot, call)
          return
@@ -8,4 +8,4 @@
 +    _fit_body[I](slot, call, MemberMatrix(), "sample_weight_val")  # SABOTAGE w726-sample-weight-val-dropped: accepted, never read
 
 
- def _sk_early(slot: _SlotPtr, rows: Int) -> Bool:
+ def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:

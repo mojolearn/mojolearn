@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_admit_vote.mojo b/ensemble/meta_admit_vote.mojo
+--- a/ensemble/meta_admit_vote.mojo
++++ b/ensemble/meta_admit_vote.mojo
+@@ -878,7 +878,7 @@
+             + " estimators")
+     weights = List[Float64](capacity=m)
+     for i in range(len(items)):  # small-loop(the listed estimators, once per construction)
+-        if Int(listed.handles[i]) != SCHEMA_HANDLE_DROP:
++        if i < m:  # SABOTAGE w848-vote-weights-shifted: the first weights, a dropped estimator's among them
+             weights.append(items[i])
+     return String("")
+

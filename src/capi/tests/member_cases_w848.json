@@ -42,6 +42,44 @@
       "values": [{"key": "dtype", "kind": "str", "text": "float"}], "expect": [{"of": "matrix", "dtype": "F64", "shape": [2, 2], "values": [1, 1, 0, 2]}]},
      {"function": "metrics.contingency_matrix", "arrays": [{"key": "labels_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}, {"key": "labels_pred", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 1, 1]}],
       "values": [{"key": "dtype", "kind": "str", "text": "int16"}], "refusal": {"contains": "contingency_matrix: dtype must be 'int64', 'int32', 'float64' or 'float32', got 'int16'"}}
+   ]},
+  {"name": "w848_voting_weights_beside_a_dropped_estimator",
+   "fixture": "VotingRegressor of the trees a (max_depth=1, min_samples_leaf=2), b and c (max_depth=1) with weights 1, 7, 3 on the rows 0 .. 3 with targets 0, 0, 0, 8, then b dropped. a splits at 1.5 and predicts 4 for the last row, c at 2.5 and predicts 8: (1 x 4 + 3 x 8) / 4 = 7, scikit-learn's _weights_not_none leaving b's 7 out. Before, the three weights were refused beside two estimators; the first two of them would give 7.5. Two weights beside the three listed estimators are refused.",
+   "calls": [
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}, {"param": "min_samples_leaf", "kind": "int", "value": 2}]}, "as": "$a"},
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": []}, "as": "$b"},
+     {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 1}]}, "as": "$c"},
+     {"make": {"estimator": "VotingRegressor", "construct": [{"param": "estimators", "refs": ["$a", "$b", "$c"], "names": ["a", "b", "c"]}, {"param": "weights", "kind": "numbers", "tuple": [1, 7, 3]}]}, "as": "$v"},
+     {"set_params": [{"key": "b", "kind": "str", "text": "drop"}], "on": "$v"},
+     {"method": "fit", "on": "$v", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 0, 8]}]},
+     {"method": "predict", "on": "$v", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 3]}], "expect": [{"values": [0.0, 7.0], "tolerance": 1e-6}]},
+     {"set_params": [{"key": "weights", "kind": "numbers", "tuple": [1, 3]}], "on": "$v"},
+     {"method": "fit", "on": "$v", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 0, 8]}], "refusal": {"contains": "weights has 2 entries, there are 3 estimators"}}
+   ]},
+  {"name": "w848_boosting_loss_parameter_unread",
+   "fixture": "GradientBoosting's loss_alpha is read by Quantile, LogLinQuantile and Expectile, loss_border by Logloss: given with another loss they were accepted and ignored. A negative number was the learner's word for not given, so loss_alpha=-0.3 fitted the median.",
+   "calls": [
+     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss", "kind": "str", "value": "RMSE"}, {"param": "loss_alpha", "kind": "float", "value": 0.3}]}, "as": "$r1", "refusal": {"contains": "loss_alpha is read only by loss='Quantile', 'LogLinQuantile' or 'Expectile'; with loss='RMSE'"}},
+     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss", "kind": "str", "value": "MultiClass"}, {"param": "loss_border", "kind": "float", "value": 0.5}]}, "as": "$r2", "refusal": {"contains": "loss_border is read only by loss='Logloss'; with loss='MultiClass'"}},
+     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "loss", "kind": "str", "value": "Quantile"}, {"param": "loss_alpha", "kind": "float", "value": -0.3}]}, "as": "$r3", "refusal": {"contains": "loss_alpha must be >= 0 when given, got -0.3"}},
+     {"make": {"estimator": "GradientBoosting", "construct": [{"param": "od_wait", "kind": "int", "value": -5}]}, "as": "$r4", "refusal": {"contains": "od_wait must be >= 0 when given, got -5"}}
+   ]},
+  {"name": "w848_hist_boosting_auto_stops_on_given_rows",
+   "fixture": "worked by hand: w726_hgb_regressor's fit with early_stopping left at 'auto' and no sample_weight_val: HistGradientBoostingRegressor(max_iter=4, learning_rate=0.5, min_samples_leaf=1, n_iter_no_change=1) on X = [0, 0, 1, 1], y = [0, 0, 8, 8]: x = 0 is predicted p = 2, then 1; X_val = [0, 0], y_val = [0, 4]: the mean squared error (p^2 + (p - 4)^2) / 2 is 4, then 5, no better, so the fit stops after two of the four iterations. scikit-learn documents 'auto' as on when X_val and y_val are passed; it took them and ran all four.",
+   "estimator": "HistGradientBoostingRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 4}, {"param": "learning_rate", "kind": "float", "value": 0.5}, {"param": "min_samples_leaf", "kind": "int", "value": 1}, {"param": "n_iter_no_change", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "values": [{"key": "X_val", "kind": "numbers", "tuple": [0.0, 0.0]}, {"key": "y_val", "kind": "numbers", "tuple": [0.0, 4.0]}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0.0, 0.0, 8.0, 8.0]}]},
+     {"attribute": "n_iter_", "expect": [{"values": [2]}]},
+     {"attribute": "validation_score_", "expect": [{"values": [-2.0, -2.5], "tolerance": 1e-6}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 1.0]}], "expect": [{"values": [1.0, 7.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w848_refused_where_nothing_reads_them",
+   "fixture": "p is Minkowski's order: beside metric='euclidean' it was dropped, where w, V and VI of another metric are refused. check_cv's random_state without shuffle was dropped, where the KFold it makes refuses it, as in scikit-learn.",
+   "calls": [
+     {"function": "metrics.pairwise_distances", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0, 0, 3, 4]}],
+      "values": [{"key": "metric", "kind": "str", "text": "euclidean"}, {"key": "p", "kind": "float", "number": 3.0}], "refusal": {"contains": "p is the minkowski metric's; metric 'euclidean' takes none"}},
+     {"function": "model_selection.check_cv", "values": [{"key": "cv", "kind": "int", "integer": 4}, {"key": "random_state", "kind": "int", "integer": 1}], "refusal": {"contains": "Setting a random_state has no effect since shuffle is False"}}
    ]}
  ]
 }

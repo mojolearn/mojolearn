@@ -691,7 +691,7 @@
     },
     {
       "name": "log_loss",
-      "doc": "Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets).",
+      "doc": "Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). The columns of y_proba follow the classes in sorted order, whatever order `labels` lists them in; one column is the probability of the greater of two classes.",
       "signature": ["y_true", "y_proba", "*", "normalize", "sample_weight", "labels", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 0, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},

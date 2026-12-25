@@ -576,6 +576,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `bootstrap=False` it raises `ValueError`, as in scikit-learn.
 - **`BaggingClassifier`, `BaggingRegressor`, `AdaBoostClassifier` and `AdaBoostRegressor`** honour their base tree's
   `ccp_alpha`, and the baggings its `min_weight_fraction_leaf`, on every route.
+- **`VotingClassifier` and `VotingRegressor`** take one weight per listed estimator, also when some are dropped, as
+  scikit-learn does.
+- **`HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** with `early_stopping="auto"` stop early when
+  `fit` is given `X_val` and `y_val`, as scikit-learn documents it.
+- **`GradientBoosting`** refuses `loss_alpha`, `loss_q`, `loss_delta`, `loss_variance_power` and `loss_border` with a
+  loss that does not read them, and a negative `od_pvalue`, `od_wait` or `leaf_estimation_iterations`.
+- **`metrics.log_loss`** reads `labels` with `sample_weight` too, and in sorted order; the pairwise distances refuse `p`
+  with a metric that has none, and `model_selection.check_cv` refuses `random_state` without `shuffle`.
 - **`IsolationForest(warm_start=True)`** keeps the fitted trees and grows the rest, as scikit-learn does; `max_samples_`
   and `offset_` are those of the last fit's data over every tree.
 - **`oob_score=True`** is served for `RandomForestRegressor` with `sample_weight` and for `ExtraTrees*` on several

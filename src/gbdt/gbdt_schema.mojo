@@ -1248,12 +1248,12 @@ def _loss_parameters_read(v: List[SchemaValue]) raises:
         if not read:
             raise Error("ValueError: mojolearn: " + names[which[i]] + " is read only by loss=" + readers[i]
                 + "; with loss=" + _repr(loss) + " it would be accepted and ignored")
-        if not (_py_float(value) >= 0.0):
+        if not (_float_or(value, 0.0) >= 0.0):  # (a text that is no number is its own stage's refusal)
             raise Error("ValueError: mojolearn: " + names[which[i]] + " must be >= 0 when given, got " + _str(value))
     var counts: List[Int] = [_OD_PVALUE, _OD_WAIT, _ITERS]
     for i in range(len(counts)):  # small-loop(three settings, once per construction)
         ref value = v[counts[i]]
-        if not _is_none(value) and not (_py_float(value) >= 0.0):
+        if not _is_none(value) and not (_float_or(value, 0.0) >= 0.0):
             raise Error("ValueError: mojolearn: " + names[counts[i]] + " must be >= 0 when given, got " + _str(value))
 
 

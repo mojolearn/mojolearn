@@ -1,0 +1,22 @@
+{
+  "source": "lane w848 (2026-12-24): arguments of the metrics that were accepted and dropped on one route (labels of log_loss with sample_weight; the notice of a pos_label no average but 'binary' reads). Every expectation is worked by hand from the definition, the notice's words are scikit-learn 1.9.1's (metrics/_classification.py _check_set_wise_labels), never our output.",
+  "cases": [
+    {"function": "metrics.log_loss", "fixture": "worked by hand: both rows are of class 3 of the labels 3 and 5, and the one column is the probability of the greater label, 1/4: each row's loss is -ln(3/4) = 0.28768207, whatever the weights. Without labels= the one observed class took the column: -ln(1/4)",
+     "values": [], "arrays": [{"key": "y_true", "dtype": "I64", "rows": 2, "cols": 0, "data": [3, 3]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.25]}, {"key": "labels", "dtype": "I64", "rows": 2, "cols": 0, "data": [3, 5]}, {"key": "sample_weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 3.0]}],
+     "expect": [{"name": "loss", "values": [0.2876820724517809], "tolerance": 1e-6}], "refusal": null},
+    {"function": "metrics.log_loss", "fixture": "worked by hand: labels given as 5, 3 mean the sorted 3, 5 (scikit-learn's LabelBinarizer), so the one column is the probability of 5: the rows of 3 and 5 at 1/4 and 3/4 lose -ln(3/4) each. In the order given they would lose -ln(1/4)",
+     "values": [], "arrays": [{"key": "y_true", "dtype": "I64", "rows": 2, "cols": 0, "data": [3, 5]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}, {"key": "labels", "dtype": "I64", "rows": 2, "cols": 0, "data": [5, 3]}],
+     "expect": [{"name": "loss", "values": [0.2876820724517809], "tolerance": 1e-6}], "refusal": null},
+    {"function": "metrics.log_loss", "fixture": "a label of y_true that labels= does not hold, with sample_weight: refused, as without it",
+     "values": [], "arrays": [{"key": "y_true", "dtype": "I64", "rows": 2, "cols": 0, "data": [3, 4]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}, {"key": "labels", "dtype": "I64", "rows": 2, "cols": 0, "data": [3, 5]}, {"key": "sample_weight", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 3.0]}],
+     "refusal": "ValueError: y_true contains values not belonging to the passed labels"},
+    {"function": "metrics.precision_score", "fixture": "every prediction right, average='macro', no sample_weight: 1, and the warning that pos_label=2 is not read",
+     "values": [{"key": "average", "kind": "str", "text": "macro"}, {"key": "pos_label", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "y_true", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 2]}, {"key": "y_pred", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+     "expect": [{"name": "score", "values": [1.0], "tolerance": 0}, {"name": "notices", "contains": "Note that pos_label (set to 2) is ignored when average != 'binary' (got 'macro'). You may use labels=[pos_label] to specify a single positive class."}], "refusal": null},
+    {"function": "metrics.precision_score", "fixture": "the same with sample_weight: one answer and one warning on both routes",
+     "values": [{"key": "average", "kind": "str", "text": "macro"}, {"key": "pos_label", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "y_true", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 2]}, {"key": "y_pred", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 2]}, {"key": "sample_weight", "dtype": "F32", "rows": 3, "cols": 0, "data": [1.0, 1.0, 2.0]}],
+     "expect": [{"name": "score", "values": [1.0], "tolerance": 0}, {"name": "notices", "contains": "Note that pos_label (set to 2) is ignored when average != 'binary' (got 'macro'). You may use labels=[pos_label] to specify a single positive class."}], "refusal": null}
+  ]
+}
