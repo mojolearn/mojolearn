@@ -23,10 +23,12 @@ every bit on its own, the same integers on every column.
 ON THE HOST, on every column: the admission, and a design's own numbers (a sequence's step). CARE: once
 per call. No state."""
 from core.d64_words import dv, dw
+from core.device_fields import DeviceFields, on_device_array  # lane w890: an array lent on the device
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text, fn_text,
 )
 from core.member_dtypes import MEMBER_BOOL, MEMBER_I8
+from core.neural_context import ctx_lend, ctx_lend_back
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.design import window_check
@@ -39,8 +41,8 @@ from signal.more_cells import (
     CMP_GREATER, CMP_LESS, MC_IMPULSE, MC_NOISE, MC_REGISTER_BIT, MC_REMAINDER, MC_WIENER, MC_WINDOW, NOISE_RUN,
 )
 from signal.more_request import (
-    MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_list, mo_numbers, mo_one, mo_whole, mo_whole_list, mo_window,
-    mo_window_form, mo_word,
+    MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_lent, mo_list, mo_numbers, mo_one, mo_whole, mo_whole_list,
+    mo_window, mo_window_form, mo_word,
 )
 from signal.peaks_fn import extremes, peaks_found, prominences_of, widths_of
 from signal.result_put import put_i64, put_vector
@@ -51,6 +53,8 @@ from signal.sampled_run import overlap_holds
 from signal.spectral_fn import chirp_z, convolve_spectra, envelope_signal, hilbert_plane, hilbert_signal, resample_signal, zoomed
 from signal.table_windows import TW_CHEBYSHEV, TW_COSINE, TW_KAISER_DERIVED, TW_TAYLOR, table_window
 from signal.windows import WIN_BOXCAR, WIN_EXPONENTIAL, WIN_GENERAL_HAMMING, WinSpec
+from signal.device.sig_device import _SIG_DEVCTX_SLOT
+from x_fft.device.fft_device import _FFT_DEVCTX_SLOT
 
 comptime MO_ABI = "mojolearn.signal.more.v1"
 comptime MO_OPERATION_COUNT = 55
@@ -150,6 +154,7 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 def _sepfir2d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """Arrays 0 input, 1 hrow, 2 hcol."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     if x.rank() != 2:
         raise Error("ValueError: mojolearn.signal.sepfir2d: input must be 2-D, got shape " + fn_shape_text(x.dims))
     var hrow = mo_numbers(mo_array(a, q, 1), String("hrow"))
@@ -160,19 +165,34 @@ def _sepfir2d[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var cols = x.dims[1]
     var single = x.dtype == FN_F32
     var out = mo_one(String("out"), FN_F32 if single else FN_F64)
-    var dst = out.alloc(0, x.dims)
+    var stay = DeviceFields(there)
+    var dst = stay.alloc(out, 0, x.dims)
     if rows * cols == 0:
         return out^
     # beyond an edge scipy's filter reads the edge sample again: x(-1) = x(0)
     var row_words: List[Int64] = [Int64(cols), 1, Int64(len(hrow)), Int64(EDGE_SYMMETRIC)]
-    var t = SampleTables(samples_of(x), window_table(hrow), _none(), row_words^)
-    var middle = samples_list[SA_SAVGOL, 1, DEVICE](t, rows * cols, 8 * len(hrow))
     var col_words: List[Int64] = [Int64(rows), Int64(cols), Int64(len(hcol)), Int64(EDGE_SYMMETRIC)]
+    var middle = List[UInt64]()
+    var between = 0
+    if there:
+        # lane w890: x read where it lies, the filtered rows kept there for the columns
+        var t = SampleTables(_none(), window_table(hrow), _none(), row_words^)
+        t.lend_a(x.address, rows * cols, x.dtype)
+        t.there = True
+        between = stay.room(2 * rows * cols)
+        samples_run[SA_SAVGOL, DType.uint64, 1, DEVICE](t, rows * cols, 8 * len(hrow), between)
+    else:
+        var t = SampleTables(samples_of(x), window_table(hrow), _none(), row_words^)
+        middle = samples_list[SA_SAVGOL, 1, DEVICE](t, rows * cols, 8 * len(hrow))
     var t2 = SampleTables(middle^, window_table(hcol), _none(), col_words^)
+    if there:
+        t2.lend_a(between, rows * cols, FN_F64)
+        t2.there = True
     if single:
         samples_run[SA_SAVGOL, DType.uint32, 1, DEVICE](t2, rows * cols, 8 * len(hcol), dst)
     else:
         samples_run[SA_SAVGOL, DType.uint64, 1, DEVICE](t2, rows * cols, 8 * len(hcol), dst)
+    stay.give(out)
     return out^
 
 
@@ -260,6 +280,7 @@ def _overlap_check[DEVICE: Bool](cola: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64P
 def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """Array 0 im; list 0 mysize (none: 3); word 0 noise given; float 0 noise."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     var dims = x.dims.copy()
     if len(dims) == 0:
         dims.append(1)
@@ -285,14 +306,18 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
     words.append(Int64(total))
     var single = x.dtype == FN_F32
     var out = mo_one(String("out"), FN_F32 if single else FN_F64)
-    var dst = out.alloc(0, x.dims)
+    var stay = DeviceFields(there)
+    var dst = stay.alloc(out, 0, x.dims)
     if total == 0:
         return out^
     var noise = f[0]
-    var t = SampleTables(samples_of(x), _none(), _none(), words^, True)
+    var t = SampleTables(_none() if there else samples_of(x), _none(), _none(), words^, True)
+    if there:
+        t.lend_a(x.address, total, x.dtype)
     var work = 12 * size
     if mo_word(q, 0) == 0:
-        # the mean of the local variances: a sum a run of points, then the runs in order
+        # the mean of the local variances: a sum a run of points, then the runs in order (the sums, one word a run, come
+        # to the host on every call: the noise is a number the last launch is given)
         var runs = (total + NOISE_RUN - 1) // NOISE_RUN
         var sums = samples_list[MC_NOISE, 1, DEVICE](t, runs, NOISE_RUN * work)
         noise = Float64(0)
@@ -300,10 +325,12 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
             noise += dv(sums[r])
         noise = noise / Float64(total)
     t.c = [dw(noise)]
+    t.there = there
     if single:
         samples_run[MC_WIENER, DType.uint32, 1, DEVICE](t, total, work, dst)
     else:
         samples_run[MC_WIENER, DType.uint64, 1, DEVICE](t, total, work, dst)
+    stay.give(out)
     return out^
 
 
@@ -497,6 +524,27 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     raise Error("RuntimeError: mojolearn.signal more entry: unknown operation " + String(operation))
 
 
+def _run_lent[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """`_run` of a call that was lent an array on the device (lane w890): its work, the FFT family's passes included, on the
+    session's queue. A GPU column's."""
+    var fields = FnResult(List[String](), List[Int]())
+    comptime if DEVICE:
+        var ours = ctx_lend[_SIG_DEVCTX_SLOT]()
+        try:
+            var theirs = ctx_lend[_FFT_DEVCTX_SLOT]()
+            try:
+                fields = _run[DEVICE](operation, a, q, f)
+            finally:
+                if theirs:
+                    ctx_lend_back[_FFT_DEVCTX_SLOT]()
+        finally:
+            if ours:
+                ctx_lend_back[_SIG_DEVCTX_SLOT]()
+    else:
+        raise Error("RuntimeError: mojolearn.signal more entry: a device array in the CPU library")
+    return fields^
+
+
 def signal_more_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                                     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.signal.more.v1" on the column DEVICE names (module note)."""
@@ -507,8 +555,14 @@ def signal_more_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, n
             raise Error("RuntimeError: mojolearn.signal more entry: the request layout differs")
         if operation < 0 or operation >= MO_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.signal more entry: unknown operation " + String(operation))
-        var fields = _run[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
-                                  FnF64Ptr(unsafe_from_address=ff))
+        var a = FnIntPtr(unsafe_from_address=aa)
+        var q = FnIntPtr(unsafe_from_address=pp)
+        var f = FnF64Ptr(unsafe_from_address=ff)
+        var fields: FnResult
+        if mo_lent(q):
+            fields = _run_lent[DEVICE](operation, a, q, f)
+        else:
+            fields = _run[DEVICE](operation, a, q, f)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except error:

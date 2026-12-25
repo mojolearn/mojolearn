@@ -23,6 +23,7 @@ CARE: once per call. No state."""
 from std.math import ceil
 from core.atan_d64 import datan2_words
 from core.d64_words import dv, dw
+from core.device_fields import on_device_array  # lane w890: an array lent on the device
 from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from signal.fn_entry import _fast_len
 from signal.more_request import (
@@ -214,6 +215,9 @@ def convolve_spectra[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, overla
     one number, float 0); list 0 axes."""
     var x1 = mo_array(a, q, 0)
     var x2 = mo_array(a, q, 1)
+    var there1 = on_device_array(x1)
+    var there2 = on_device_array(x2)
+    var lent = there1 or there2
     var mode = mo_word(q, 0)
     if x1.rank() != x2.rank():
         raise Error("ValueError: in1 and in2 should have the same dimensionality")
@@ -254,6 +258,7 @@ def convolve_spectra[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, overla
         if not ok2:
             raise Error("ValueError: For 'valid' mode, one must be at least as large as the other in every dimension")
         swap(x1, x2)
+        swap(there1, there2)
     var plan = List[_Axis]()
     var kept = List[Int]()
     var any = False
@@ -272,14 +277,14 @@ def convolve_spectra[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, overla
         _length_check(one.block)
     if rank == 0:
         plan.append(_Axis(1, 1, False))
-    var dst = out.alloc(0, kept)
-    var w = SpectralWork[DEVICE]()
+    var w = SpectralWork[DEVICE](lent)
+    var dst = w.field(out, 0, kept)
     var pairs1 = mo_is_complex(x1)
     var pairs2 = mo_is_complex(x2)
     var d1 = List[Int]()
     var d2 = List[Int]()
-    var p1 = w.upload(x1.address, _words(x1))
-    var p2 = w.upload(x2.address, _words(x2))
+    var p1 = w.upload(x1.address, _words(x1), there1)
+    var p2 = w.upload(x2.address, _words(x2), there2)
     p1 = _split(w, p1, plan, True, 2 if pairs1 else 1, d1)
     p2 = _split(w, p2, plan, False, 2 if pairs2 else 1, d2)
     var made: Int
@@ -333,6 +338,7 @@ def convolve_spectra[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, overla
         dims[2 * d] = 1
         dims[2 * d + 1] = one.kept
     w.download(made, _count(kept) * width, dst)
+    w.finish(out)
     return out^
 
 
@@ -354,6 +360,7 @@ def _spectrum[DEVICE: Bool](mut w: SpectralWork[DEVICE], x: Int, plan: List[_Axi
 def hilbert_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """hilbert: word 0 N given, 1 N, 2 axis."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     var axis = _given_axis(x, mo_word(q, 2), String("hilbert"))
     var n = mo_word(q, 1) if mo_word(q, 0) != 0 else x.dims[axis]
     if n <= 0:
@@ -363,23 +370,25 @@ def hilbert_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var shape = x.dims.copy()
     shape[axis] = n
     var out = mo_one(String("xa"), FN_C64)
-    var dst = out.alloc(0, shape)
-    var w = SpectralWork[DEVICE]()
+    var w = SpectralWork[DEVICE](there)
+    var dst = w.field(out, 0, shape)
     if _count(shape) == 0 or x.count() == 0:
         if _count(shape) != 0:
             raise Error("ValueError: mojolearn.signal.hilbert: x has no elements")
         return out^
-    var at = w.upload(x.address, x.count())
+    var at = w.upload(x.address, x.count(), there)
     at = w.fft(at, True, g.dims(g.n), 1, n, n, False, False)
     at = _through[SC_ANALYTIC, DEVICE](w, at, g, n, n, [0], List[UInt64]())
     at = w.fft(at, False, g.dims(n), 1, n, n, True, False)
     w.download(at, 2 * _count(shape), dst)
+    w.finish(out)
     return out^
 
 
 def hilbert_plane[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """hilbert2: word 0 N's form (0 None, 1 a list, 2 one number, float 0); list 0 N, list 1 axes."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     var shape = x.dims.copy()
     while len(shape) < 2:  # driver-loop: np.atleast_nd(x, 2)
         shape.insert(0, 1)
@@ -404,8 +413,8 @@ def hilbert_plane[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
             raise Error("ValueError: When given as a tuple, N must hold exactly two positive integers")
     if x.count() == 0:
         raise Error("ValueError: mojolearn.signal.hilbert2: x has no elements")
-    var w = SpectralWork[DEVICE]()
-    var at = w.upload(x.address, x.count())
+    var w = SpectralWork[DEVICE](there)
+    var at = w.upload(x.address, x.count(), there)
     for i in range(2):  # driver-loop: over the two axes
         var g = Lines(shape, axes[i])
         _length_check(lengths[i])
@@ -417,7 +426,9 @@ def hilbert_plane[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises ->
         var g = Lines(shape, axes[i])
         at = w.fft(at, False, g.dims(g.n), 1, g.n, g.n, True, False)
     var out = mo_one(String("xa"), FN_C64)
-    w.download(at, 2 * _count(shape), out.alloc(0, shape))
+    var dst = w.field(out, 0, shape)
+    w.download(at, 2 * _count(shape), dst)
+    w.finish(out)
     return out^
 
 
@@ -444,6 +455,7 @@ def resample_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
     """resample: word 0 num, 1 axis, 2 domain (0 time, 1 freq), 3 t given; list 0 t; the window. Fields resampled_x,
     resampled_t."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     var num = mo_word(q, 0)
     var spectral = mo_word(q, 2) != 0
     var axis = _given_axis(x, mo_word(q, 1), String("resample"))
@@ -470,10 +482,10 @@ def resample_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
     var out = FnResult(names^, dtypes^)
     var shape = x.dims.copy()
     shape[axis] = num
-    var dst = out.alloc(0, shape)
     var g = Lines(x.dims, axis)
-    var w = SpectralWork[DEVICE]()
-    var at = w.upload(x.address, _words(x))
+    var w = SpectralWork[DEVICE](there)
+    var dst = w.field(out, 0, shape)
+    var at = w.upload(x.address, _words(x), there)
     if not spectral:
         at = w.fft(at, not pairs, g.dims(n), 1, n, n, False, False)
     elif not pairs:
@@ -483,6 +495,7 @@ def resample_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
     if real:
         at = w.cell[SC_REAL](at, at, List[UInt64](), List[Int64](), _count(shape), 1)
     w.download(at, _count(shape) * (1 if real else 2), dst)
+    w.finish(out)
     if mo_word(q, 3) != 0:
         var t = mo_list(a, q, 0)
         if len(t) < 2:
@@ -499,6 +512,7 @@ def envelope_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """envelope: words 0, 1 bp_in[0] given and its value, 2, 3 bp_in[1]'s, 4 n_out given, 5 n_out, 6 squared, 7 residual
     (0 None, 1 lowpass, 2 all), 8 axis."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     if x.rank() < 1 or mo_word(q, 8) < -x.rank() or mo_word(q, 8) >= x.rank():
         raise Error("ValueError: Invalid parameter axis=" + String(mo_word(q, 8)) + " for z.shape=" + fn_shape_text(x.dims)
             + "!")
@@ -519,8 +533,8 @@ def envelope_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var pairs = mo_is_complex(x)
     var residual = mo_word(q, 7)
     var g = Lines(x.dims, axis)
-    var w = SpectralWork[DEVICE]()
-    var spectrum = w.upload(x.address, _words(x))
+    var w = SpectralWork[DEVICE](there)
+    var spectrum = w.upload(x.address, _words(x), there)
     spectrum = w.fft(spectrum, not pairs, g.dims(n), 1, n, n, False, False)
     # the band moved to begin at zero: the size of a signal does not depend on where its spectrum stands
     var at = _through[SC_BAND, DEVICE](w, spectrum, g, n, num, [Int64(lo), Int64(hi), Int64(1 if pairs else 0)],
@@ -533,7 +547,9 @@ def envelope_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var size = w.cell[SC_SIZE](at, at, List[UInt64](), squared^, total, 1)
     if residual == 0:
         var out = mo_one(String("envelope"), FN_F32)
-        w.download(size, total, out.alloc(0, shape))
+        var dst = w.field(out, 0, shape)
+        w.download(size, total, dst)
+        w.finish(out)
         return out^
     var band: List[Int] = [lo, hi, 1 if residual == 1 else 0]
     var rest = _resampled(w, spectrum, g, n, num, not pairs, List[Float64](), band)
@@ -544,16 +560,18 @@ def envelope_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if pairs:
         # numpy stacks the real envelope with the complex residual as complex values
         var out = mo_one(String("envelope"), FN_C64)
-        var dst = out.alloc(0, both)
+        var dst = w.field(out, 0, both)
         size = _made_complex(w, size, total)
         w.download(size, 2 * total, dst)
         w.download(rest, 2 * total, dst + 8 * total)
+        w.finish(out)
         return out^
     var out = mo_one(String("envelope"), FN_F32)
-    var dst = out.alloc(0, both)
+    var dst = w.field(out, 0, both)
     rest = w.cell[SC_REAL](rest, rest, List[UInt64](), List[Int64](), total, 1)
     w.download(size, total, dst)
     w.download(rest, total, dst + 4 * total)
+    w.finish(out)
     return out^
 
 
@@ -591,15 +609,16 @@ def _turns_of(z: C64) -> Float64:
     return dv(datan2_words(dw(z.im), dw(z.re))) / (2.0 * PI64)
 
 
-def _chirp_run[DEVICE: Bool](x: FnArray, axis: Int, p: _Chirp) raises -> FnResult:
-    """Bluestein's convolution (SciPy's CZT.__call__): x a^-k w^(k^2/2), convolved with w^(-k^2/2), times w^(k^2/2)."""
+def _chirp_run[DEVICE: Bool](x: FnArray, there: Bool, axis: Int, p: _Chirp) raises -> FnResult:
+    """Bluestein's convolution (SciPy's CZT.__call__): x a^-k w^(k^2/2), convolved with w^(-k^2/2), times w^(k^2/2).
+    `there`: x lies on the device."""
     var n = x.dims[axis]
     var m = p.m
     var g = Lines(x.dims, axis)
     var length = _fast_len(n + m - 1)
     _length_check(length)
-    var w = SpectralWork[DEVICE]()
-    var at = w.upload(x.address, _words(x))
+    var w = SpectralWork[DEVICE](there)
+    var at = w.upload(x.address, _words(x), there)
     # one line's tables, each a launch of one thread a weight
     var before = w.chirp[True](p.numbers(), p.words(n), n)
     var after = w.chirp[False](p.numbers(), p.words(n), m)
@@ -624,7 +643,9 @@ def _chirp_run[DEVICE: Bool](x: FnArray, axis: Int, p: _Chirp) raises -> FnResul
     var shape = x.dims.copy()
     shape[axis] = m
     var out = mo_one(String("out"), FN_C64)
-    w.download(at, 2 * _count(shape), out.alloc(0, shape))
+    var dst = w.field(out, 0, shape)
+    w.download(at, 2 * _count(shape), dst)
+    w.finish(out)
     return out^
 
 
@@ -645,6 +666,7 @@ def _chirp_sizes(x: FnArray, axis: Int, q: FnIntPtr) raises -> Int:
 def chirp_z[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """czt: word 0 m given, 1 m, 2 axis; arrays 1 w (None: exp(-2 pi i / m)) and 2 a (None: 1), one number each."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     var axis = _given_axis(x, mo_word(q, 2), String("czt"))
     var p = _Chirp(_chirp_sizes(x, axis, q))
     var wx = mo_array(a, q, 1)
@@ -666,12 +688,13 @@ def chirp_z[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         var size = c64_abs(start)
         p.a_turns = _turns_of(start)
         p.a_growth = 0.0 if abs(size - 1.0) <= 4.5e-16 else log64(size)
-    return _chirp_run[DEVICE](x, axis, p)
+    return _chirp_run[DEVICE](x, there, axis, p)
 
 
 def zoomed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """zoom_fft: word 0 m given, 1 m, 2 axis, 3 endpoint; list 0 fn; float 0 fs."""
     var x = mo_array(a, q, 0)
+    var there = on_device_array(x)
     var axis = _given_axis(x, mo_word(q, 2), String("zoom_fft"))
     var m = _chirp_sizes(x, axis, q)
     var given = mo_list(a, q, 0)
@@ -690,4 +713,4 @@ def zoomed[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
         p.exact = False
         p.turns = -scale / Float64(2 * m)
     p.a_turns = f1 / fs
-    return _chirp_run[DEVICE](x, axis, p)
+    return _chirp_run[DEVICE](x, there, axis, p)
