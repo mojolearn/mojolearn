@@ -16,15 +16,19 @@ with a gradient); these take plain arrays. Both call the one body.
 
 THE OPERATIONS: 0 logsumexp, 1 softmax, 2 log_softmax (core/lse_fn_run.mojo LSE_OP_*).
 THE REQUEST (descriptor; every word borrowed for the call):
-  addresses (LSE_FN_ADDRESSES): 0 a / x (float32 words, C order: the call casts any numeric array once), 1 b (float32
-    words; 0 when None), 2 axis's sequence (float64 elements; 0 unless axis is a sequence)
+  addresses (LSE_FN_ADDRESSES): 0 a / x (float64 or float32 words as given, C order: the call casts any other numeric
+    array once, to float64), 1 b (the same; 0 when None), 2 axis's sequence (float64 elements; 0 unless axis is a sequence)
   ints (LSE_FN_INTS): 0 a's rank, 1 .. 8 its extents (the schema's rank_pack / extents_pack), 9 b's rank, 10 .. 17 its
     extents, 18 axis's form (0 None, 1 a sequence, 2 one int: the union forms' word), 19 axis's int, 20 the sequence's
-    element count, 21 keepdims, 22 return_sign
+    element count, 21 keepdims, 22 return_sign, 23 a's dtype (FN_F32 0, FN_F64 1: the schema's dtype_pack; a row that
+    packs none is float32), 24 b's dtype
   floats (LSE_FN_FLOATS): none read
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult): logsumexp "res" (and "sgn" with
-return_sign), float32, the reduced shape (keepdims: the reduced axes kept with length 1; a scalar result has rank 0);
-softmax / log_softmax "s", float32, x's shape.
+return_sign), the reduced shape (keepdims: the reduced axes kept with length 1; a scalar result has rank 0);
+softmax / log_softmax "s", x's shape. THE WIDTH (lane w871, 2026-12-25) is the arrays', as SciPy's: float32 when every
+array given is float32 (the float32 column, core/lse_line.mojo's bodies), else float64 (the float64 column,
+core/lse_line64.mojo's; a float32 array beside a float64 one is widened once, exactly). Until then every call was
+cast to float32 and answered in float32 (box round r41: logsumexp([1000, 1000, -1000]) was 1000.6931762695312).
 
 SciPy's semantics, kept: `a` of rank 0 is taken as (1,) (SciPy's `atleast_nd`); `axis` None reduces every axis, an int
 or a tuple of ints the axes named (negative from the end; an axis out of range or named twice is refused in numpy's
@@ -32,31 +36,34 @@ words); `b` broadcasts with `a` (numpy's rule; shapes that do not broadcast are 
 their elements from the shifted sum (where the result is infinite, SciPy's plain-sum fallback makes a zero weight at
 +inf or NaN a NaN result: core/lse_line.mojo `lse_settle_products`); an empty reduction is -inf (sign 0) for
 logsumexp and refused in numpy's words for softmax / log_softmax (their amax), which take a scalar as it is.
-The FP32 difference: the computation and the result are float32 (SciPy computes in the
-input's float dtype, float64 for float64 input); the docstrings say so.
+The result's width is the arrays' (THE RESULT above), as SciPy's.
 
-CARE: everything here runs once per call (the shapes, the axes, at most eight words each, the run's words, the fields);
-the work is core/lse_fn_run.mojo's parallel stages. A gather of a (b) runs only when the caller's call needs it (a
-broadcast `b`, or reduced axes that are not adjacent); a call without `b` reads no weight; `sgn` is allocated only for
-return_sign. No state: a second binary compiling this file holds nothing.
+CARE: everything here runs once per call (the shapes, the axes, at most eight words each, the run's words, the fields,
+the two dtype words and the one compare that names the column); the work is core/lse_fn_run.mojo's parallel stages. A
+gather of a (b) runs only when the caller's call needs it (a broadcast `b`, or reduced axes that are not adjacent); a
+call without `b` reads no weight; `sgn` is allocated only for return_sign; a float32 call runs the stages it ran
+before, and only a call that gives one float32 and one float64 array pays the widening of the float32 one (across the
+host's cores, once). No state: a second binary compiling this file holds nothing.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from core.d64_words import dfrom_f32
 from core.fn_entry_kit import (
-    FnArray, FnResult, fn_array, fn_numbers, FN_F32, FnIntPtr,
+    FnArray, FnResult, fn_array, fn_numbers, FN_F32, FN_F64, FnIntPtr,
 )
 from core.fn_words import fn_word_int
+from core.host_parallel import host_parallelize
 from core.lse_fn_run import (
-    LseRun, lse_run_host, lse_run_device, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX, LSE_OP_LOG_SOFTMAX, LSE_W_LINES,
-    LSE_W_LEN, LSE_W_INNER, LSE_W_N, LSE_W_RANK, LSE_W_RETURN_SIGN, LSE_W_DIMS, LSE_W_STR_A, LSE_W_STR_B,
-    LSE_W_STR_OUT,
+    LseRun, lse_run_host, lse_run_device, lse_run_host64, lse_run_device64, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX,
+    LSE_OP_LOG_SOFTMAX, LSE_W_LINES, LSE_W_LEN, LSE_W_INNER, LSE_W_N, LSE_W_RANK, LSE_W_RETURN_SIGN, LSE_W_DIMS,
+    LSE_W_STR_A, LSE_W_STR_B, LSE_W_STR_OUT,
 )
 
 comptime LSE_FN_ABI = "mojolearn.special.lse.v1"
 comptime LSE_FN_OPERATION_COUNT = 3
 comptime LSE_FN_OPERATIONS = "0 logsumexp -;1 softmax -;2 log_softmax -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime LSE_FN_ADDRESSES = 3
-comptime LSE_FN_INTS = 23
+comptime LSE_FN_INTS = 25
 comptime LSE_FN_FLOATS = 1
 
 comptime _A_X = 0
@@ -69,6 +76,8 @@ comptime _Q_AXIS_INT = 19
 comptime _Q_AXIS_COUNT = 20
 comptime _Q_KEEPDIMS = 21
 comptime _Q_RETURN_SIGN = 22
+comptime _Q_X_DTYPE = 23
+comptime _Q_B_DTYPE = 24
 
 #: the function names, for the refusals' words
 comptime _NAMES = "logsumexp softmax log_softmax"
@@ -165,7 +174,11 @@ def _axes(a: FnIntPtr, q: FnIntPtr, rank: Int) raises -> List[Bool]:
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var name = _name(operation)
-    var xa = fn_array(a, q, _A_X, _Q_X_RANK, -1)
+    var xa = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
+    _width_word(name, xa.dtype)
+    # the float64 column unless every array given is float32 (SciPy's result type of a and b)
+    var wide = xa.dtype != FN_F32
+    var b_narrow = False
     var xdims = xa.dims.copy()
     var shape_x = xa.dims.copy()  # the caller's shape (softmax returns it)
     if len(xdims) == 0:
@@ -178,7 +191,11 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
     var bdims = List[Int]()
     var full = xdims.copy()
     if weighted:
-        var ba = fn_array(a, q, _A_B, _Q_B_RANK, -1)
+        var ba = fn_array(a, q, _A_B, _Q_B_RANK, _Q_B_DTYPE)
+        _width_word(name, ba.dtype)
+        b_narrow = ba.dtype == FN_F32
+        if not b_narrow:
+            wide = True
         bdims = ba.dims.copy()
         if len(bdims) == 0:
             bdims.append(1)
@@ -260,11 +277,21 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         run.b = a[_A_B]
         run.b_count = b_count
         run.gather_b = (not adjacent) or b_broadcast
+    # a float32 array beside a float64 one: its words widened once (exact), held to the end of the run
+    var wide_a = List[UInt64]()
+    var wide_b = List[UInt64]()
+    if wide and xa.dtype == FN_F32:
+        wide_a = _widened(run.a, run.a_count)
+        run.a = Int(wide_a.unsafe_ptr())
+    if wide and weighted and b_narrow:
+        wide_b = _widened(run.b, run.b_count)
+        run.b = Int(wide_b.unsafe_ptr())
+    var width = FN_F64 if wide else FN_F32
     # the result's fields (the schema's "entry": true outputs, in order)
     var fields: FnResult
     if operation == LSE_OP_LOGSUMEXP:
         var names: List[String] = [String("res"), String("sgn")]
-        var dtypes: List[Int] = [FN_F32, FN_F32]
+        var dtypes: List[Int] = [width, width]
         fields = FnResult(names^, dtypes^)
         var out_shape = List[Int]()
         var keepdims = q[_Q_KEEPDIMS] != 0
@@ -278,28 +305,62 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
             run.sg = fields.alloc(1, out_shape)
     else:
         var names: List[String] = [String("s")]
-        var dtypes: List[Int] = [FN_F32]
+        var dtypes: List[Int] = [width]
         fields = FnResult(names^, dtypes^)
         run.y = fields.alloc(0, shape_x)
         run.scatter = not adjacent
     if operation == LSE_OP_LOGSUMEXP:
         if weighted:
-            _column[DEVICE, LSE_OP_LOGSUMEXP, True](run)
+            _column[DEVICE, LSE_OP_LOGSUMEXP, True](run, wide)
         else:
-            _column[DEVICE, LSE_OP_LOGSUMEXP, False](run)
+            _column[DEVICE, LSE_OP_LOGSUMEXP, False](run, wide)
     elif operation == LSE_OP_SOFTMAX:
-        _column[DEVICE, LSE_OP_SOFTMAX, False](run)
+        _column[DEVICE, LSE_OP_SOFTMAX, False](run, wide)
     else:
-        _column[DEVICE, LSE_OP_LOG_SOFTMAX, False](run)
+        _column[DEVICE, LSE_OP_LOG_SOFTMAX, False](run, wide)
+    # the widened words are read through run.a / run.b by the stages above: named past them
+    _ = len(wide_a)
+    _ = len(wide_b)
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 
-def _column[DEVICE: Bool, OP: Int, WEIGHTED: Bool](mut run: LseRun) raises:
-    """The run on this entry's column, named at compile time (a host instance never elaborates the device run)."""
+def _width_word(name: String, dtype: Int) raises:
+    """The request's dtype word of an array is float32 or float64 (the schema casts every other numeric array)."""
+    if dtype != FN_F32 and dtype != FN_F64:
+        raise Error("RuntimeError: mojolearn.special." + name + ": the request gives an array of dtype code "
+            + String(dtype))
+
+
+def _widened(src: Int, count: Int) -> List[UInt64]:
+    """The float32 words at `src` as float64 words (`dfrom_f32`: exact), across the host's cores: for a call that gives
+    one float32 array beside a float64 one, whose result SciPy forms in float64. Only such a call reaches this."""
+    var held = List[UInt64](length=max(count, 1), fill=UInt64(0))
+    if count <= 0:
+        return held^
+    var dst = Int(held.unsafe_ptr())
+
+    def task(t: Int) {imm src, imm dst}:
+        MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst).unsafe_store(
+            t, dfrom_f32(MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src).unsafe_load(t)))
+
+    host_parallelize(task, count, count * 4)
+    _ = len(held)
+    return held^
+
+
+def _column[DEVICE: Bool, OP: Int, WEIGHTED: Bool](mut run: LseRun, wide: Bool) raises:
+    """The run on this entry's column, named at compile time (a host instance never elaborates the device run), in the
+    call's width: float64 words by the float64 stages, float32 by the float32 ones."""
     comptime if DEVICE:
-        lse_run_device[OP, WEIGHTED](run)
+        if wide:
+            lse_run_device64[OP, WEIGHTED](run)
+        else:
+            lse_run_device[OP, WEIGHTED](run)
     else:
-        lse_run_host[OP, WEIGHTED](run)
+        if wide:
+            lse_run_host64[OP, WEIGHTED](run)
+        else:
+            lse_run_host[OP, WEIGHTED](run)
 
 
 def special_lse_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
