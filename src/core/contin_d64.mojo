@@ -61,7 +61,7 @@ from core.special_d64 import (
 from core.special_dist_d64 import gl16_node
 from core.special_erf_d64 import sx_erfcx
 from core.tails_d64 import (
-    _d_gamma_log_front, _d_stirling_tail, d_beta_log_front, d_betainc, d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
+    _d_gamma_log_front, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
     d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_sf2, d_stdtr,
     d_stdtrit, d_t_logpdf,
@@ -135,9 +135,8 @@ comptime _E_300_UP = bitcast[DType.uint64](Float64(1.0e300))
 #: `f_far_log_tail`: 2^-200, and 200 log 2
 comptime _OCTAVES_DOWN = bitcast[DType.uint64](Float64(6.223015277861142e-61))
 comptime _LOG_OCTAVES = bitcast[DType.uint64](Float64(138.62943611198907))
-#: `t_far_log_tail`: 2^-100
+#: `t_far_log_tail`: from here on the tail is taken as its leading power
 comptime _E_150_UP = bitcast[DType.uint64](Float64(1.0e150))
-comptime _HALF_OCTAVES_DOWN = bitcast[DType.uint64](Float64(7.888609052210118e-31))
 comptime _LOG_E300 = bitcast[DType.uint64](Float64(690.0))
 #: skewnorm's shape is taken as at most this (its cube stays a float64; the law is the half normal's long before)
 comptime _E100 = bitcast[DType.uint64](Float64(1.0e100))
@@ -1333,16 +1332,17 @@ def f_far_log_tail[UPPER: Bool](x_in: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
 
 
 def t_far_log_tail(t: D64, df: D64) -> D64:
-    """The logarithm of Student's tail beyond |t| where it is below 1e-300: half F(1, df)'s at t^2 (100 octaves are taken out of a t
-    whose square is above the float64 range)."""
+    """The logarithm of Student's tail beyond |t| where it is below 1e-300: half F(1, df)'s at t^2; past 1e150, where the
+    square nears the end of the float64 range, the tail's leading power itself, y^a / (2 a B(a, 1/2)) at a = df / 2 and
+    y = df / (df + t^2), from log y. (Lane w866: 100 octaves were taken out of t there, and the square of what was left is
+    +inf again from 1.7e184 on: NaN at 1e200.)"""
     if deq(df, D64_INF):
         return d_log_ndtr(dneg(dabs(t)))
     var x = dabs(t)
-    var out_of = _LN2
     if dgt(x, _E_150_UP):
-        x = dmul(x, _HALF_OCTAVES_DOWN)
-        out_of = dadd(out_of, dmul(dmul(D64_HALF, df), _LOG_OCTAVES))
-    return dsub(f_far_log_tail[True](dmul(x, x), D64_ONE, df, D64_ZERO), out_of)
+        var log_y = dsub(dsub(dlog(df), dmul(D64_TWO, dlog(x))), sd_log1p(ddiv(ddiv(df, x), x)))
+        return dsub(d_beta_low_log(dmul(D64_HALF, df), D64_HALF, log_y), _LN2)
+    return dsub(f_far_log_tail[True](dmul(x, x), D64_ONE, df, D64_ZERO), _LN2)
 
 
 def _nct_far_log[UPPER: Bool](t: D64, df: D64, nc: D64) -> D64:

@@ -445,9 +445,13 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
                 var high = _std_sf[DIST](z, s1, s2)
                 return _far_log_tail[DIST, True](z, s1, s2) if dlt(high, _FAR_LEAST) else dlog(high)
             other = _std_cdf[DIST](z, s1, s2)
-        if deq(other, D64_ZERO):
-            # outside the support on this side: SciPy's wrapper places 0.0 there (log1p(-0.0) would be -0.0)
-            return D64_ZERO
+        if dlt(other, _FAR_LEAST):
+            # the other tail below 1e-300, where the tail function leaves the float64 range (lane w866: Student's is 0 from
+            # 1e-308 on, and the logarithm 0 for -9.5e-310): from its own logarithm, to the last denormal. Outside the
+            # support on this side that is 0: SciPy's wrapper places 0.0 there (log1p(-0.0) would be -0.0)
+            other = dexp(_far_log_tail[DIST, LOWER](z, s1, s2))
+            if deq(other, D64_ZERO):
+                return D64_ZERO
         return sd_log1p(dneg(other))
 
 

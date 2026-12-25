@@ -1176,6 +1176,13 @@ def d_stdtrit(df: D64, p: D64) -> D64:
     var upper = dgt(p, D64_HALF)
     var u = dmul(D64_TWO, dsub(D64_ONE, p)) if upper else dmul(D64_TWO, p)
     var l = d_beta_odds_inv(dmul(D64_HALF, df), D64_HALF, u, dsub(D64_ONE, u))
+    if dlt(l, _NEG_SEVEN_HUNDRED):
+        # t^2 past e^700 df: l is log y of the leading term y^a / (a B(a, 1/2)) = u, a = df / 2, and by the duplication formula
+        # log(a B(a, 1/2)) = 2 log Gamma(1 + a) - log Gamma(1 + df) + df log 2, each with a small a's digits (lane w866: from
+        # log Gamma(a + 1/2) - log Gamma(1/2) the sum held 1e-15, and l, the sum over a, 2e-12 at df = 0.001: 1e-12 of t)
+        var a = dmul(D64_HALF, df)
+        var scale = dsub(dmul(D64_TWO, _d_log_gamma1p(a)), _d_log_gamma1p(df))
+        l = ddiv(dadd(dadd(dlog(u), dmul(df, _LN2)), scale), a)
     var t = dmul(dsqrt(df), dexp(dneg(dmul(D64_HALF, l))))
     return t if upper else dneg(t)
 
@@ -1187,7 +1194,14 @@ def d_t_logpdf(df: D64, z: D64) -> D64:
         return d_norm_logpdf(z)
     var a = dmul(D64_HALF, df)
     var head = dsub(d_log_gamma_ratio(a, D64_HALF), dmul(D64_HALF, dlog(dmul(df, _PI))))
-    return dsub(head, dmul(dadd(a, D64_HALF), sd_log1p(ddiv(dmul(z, z), df))))
+    var square = dmul(z, z)
+    if deq(square, D64_INF):
+        # |z| past 1.3e154: log(1 + z^2 / df) from log |z| (lane w866: the square was +inf and the density 0, which at a
+        # small df is 1e-204 at 1e200). -inf at an infinite z still
+        var az = dabs(z)
+        var far = dadd(dsub(dmul(D64_TWO, dlog(az)), dlog(df)), sd_log1p(ddiv(ddiv(df, az), az)))
+        return dsub(head, dmul(dadd(a, D64_HALF), far))
+    return dsub(head, dmul(dadd(a, D64_HALF), sd_log1p(ddiv(square, df))))
 
 
 # ================================================================ the p-values of a symmetric statistic
