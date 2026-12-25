@@ -501,10 +501,16 @@ def span_sum(term, first, last, split=1):
     A, B = mpf(lo), mpf(hi)
     total += auto_quad(term, A, B, split=split) + (term(A) + term(B)) / 2
     floor_ = mpf(10) ** -(mp.dps + 5)
+    # the orders the bound above asks for at this edge and precision, and three more (the table's cost is its order)
+    orders = SPAN_ORDERS
+    for j in range(1, SPAN_ORDERS + 1):
+        if (mpf(2 * j) / (2 * mp.pi * mp.e * edge)) ** (2 * j) <= floor_:
+            orders = min(SPAN_ORDERS, j + 3)
+            break
     for end, sign in ((B, 1), (A, -1)):
-        slopes = list(mp.diffs(term, end, 2 * SPAN_ORDERS - 1))
+        slopes = list(mp.diffs(term, end, 2 * orders - 1))
         small = None
-        for j in range(1, SPAN_ORDERS + 1):
+        for j in range(1, orders + 1):
             piece = mp.bernoulli(2 * j) / mp.factorial(2 * j) * slopes[2 * j - 1]
             if small is not None and abs(piece) > small:
                 raise NotReached("Euler and Maclaurin's corrections of a finite sum rise before they are small")
