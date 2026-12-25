@@ -12,32 +12,37 @@ and a line's form is one of
   solve      Y = S X, S the inverse the state holds: dX = S^T G
   centres    Y_k = |x - c_k|: dX = x sum_k H_k - H C, H = G / Y
   quadratic  Y = f (x - m) P (x - m)^T + c, P symmetric, f the link: dX = 2 f G (x - m) P
-  kernel     Y = K(X, S) W + b (the link says how W is made): dX by the kernel: linear M S; rbf 2 g (M S - x sum M) with
-             M = dK * K; poly g p (dK * (g x s + c)^(p-1)) S; sigmoid g (dK * (1 - K^2)) S
+  kernel     Y = K(X, S) W + b (the link says how W is made): dX by the kernel (autograd/member_rules_kernels.mojo)
   normal     Y = the log densities of k Gaussians, or their softmax, or the log of their sum: with dZ the gradient of the
              log densities, dX = sum_k dZ_k (m_k - x) P_k
-  density    Y = log sum_j w_j exp(-|x - x_j|^2 / 2 h^2): dX = G (R X_fit - x) / h^2, R the softmax over j
+  density    Y = log sum_j w_j k(|x - x_j| / h) (autograd/member_rules_kernels.mojo)
   curve      Y elementwise in X, or a row over its norm or total: one line of calculus each (`_curve`)
   polynomial Y_j = a product of at most `degree` columns: the sum over its factors of G times the other factors
   splines    Y = B-spline bases of each column: the derivative of a basis from the two bases of one degree less
   layers     Y = a multilayer perceptron: the chain rule over its coefs_ and intercepts_
+  sketch     Y = the circular convolution of a row's count sketches (autograd/member_rules_smooth.mojo)
+  copula     Y = the density of a copula, or its logarithm (autograd/member_rules_smooth.mojo)
 
 A "#name" in a line's parameters is the length of that fitted attribute, which a program must state before it runs.
 
 CARE: built once per binding; nothing here runs per call but the attribute reads and, for `matrix` and `solve`, one call
 of the estimator on d + 1 (d) rows, when a recorded call of the method runs. State: none. Unsafe memory operations:
 none."""
-from core.member_schema_types import (
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE,
-)
+from checks.numerics import identical_log64  # host numbers that enter the gradient's bits: the owned float64 functions
+from core.d64_words import dsqrt64
+from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
+    RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT, RULE_GE, RULE_LE,
 )
 from autograd.member_rule_kit import (
-    member_read, member_keep, member_kept, member_items, member_method, member_matrix, member_softmax,
-    member_class_pull, member_pair_pull,
-    MR_RELU, MR_SIGMOID, MR_TANH, MR_EXP, MR_LOG, MR_SIN,
+    member_read, member_keep, member_kept, member_items, member_method, member_matrix, member_class_pull, member_pair_pull,
+    member_whole, MR_RELU, MR_SIGMOID, MR_TANH, MR_EXP, MR_LOG, MR_FLOOR, MR_SIN,
 )
+from autograd.member_rules_kernels import (
+    PairKernel, pair_kernel_known, pair_kernel_value, pair_kernel_pull, pair_kernel_guard, PAIR_KERNEL_REFUSAL,
+    member_process_rule, member_density_rule,
+)
+from autograd.member_rules_smooth import member_sketch_rule, member_copula_rule
 
 
 def member_map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x: Int, state: Int) raises -> Bool:
@@ -71,7 +76,11 @@ def member_map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x: 
     if form == "normal":
         return _normal(call, r, x, state, columns[4], n, d, c)
     if form == "density":
-        return _density(call, r, x, state, n, d)
+        return member_density_rule(call, r, x, state, n, d)
+    if form == "sketch":
+        return member_sketch_rule(call, r, x, state, n, d, c)
+    if form == "copula":
+        return member_copula_rule(call, r, x, state, n, d)
     if form == "curve":
         return _curve(call, r, x, state, columns[4], n, d, c)
     if form == "polynomial":
@@ -90,6 +99,8 @@ def _matrix(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, method: String
         return False  # (a number that stands for a missing one: the map is not affine at it)
     if call.at("binarize") >= 0:
         return False  # (the values are compared with a threshold first: piecewise constant)
+    if call.text("pooling_func", String("mean")) != "mean":
+        return False  # (the largest, the smallest, the middle column of a group: which one is a choice)
     var name = method.copy() if method.byte_length() > 0 else String(call.name[byte=call.name.rfind(".") + 1:])
     var a = member_matrix(r.forward, call, state, name, d, c)
     var held = member_kept(r, a)
@@ -152,119 +163,73 @@ def _quadratic(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: 
 # ------------------------------------------------------------------ kernels
 
 
-def _distances(mut p: RuleProgram, x: Int, s: Int) raises -> Int:
-    """|x_i - s_j|^2."""
-    var xx = p.mul(x, x)
-    var ss = p.mul(s, s)
-    var rows = p.sum(xx, [1])
-    var marks = p.sum(ss, [1])
-    var turned = p.transpose(marks)
-    var both = p.add(rows, turned)
-    var s_turned = p.transpose(s)
-    var cross = p.matmul(x, s_turned)
-    var twice = p.scale(cross, Float32(2))
-    return p.sub(both, twice)
-
-
-def _kernel_pull(mut p: RuleProgram, kind: String, dk: Int, x: Int, s: Int, gamma: Int, offset: Float32,
-                 degree: Float64) raises -> Int:
-    """The gradient of x under the gradient `dk` of K(x, s) (module note)."""
-    if kind == "linear":
-        return p.matmul(dk, s)
-    if kind == "rbf":
-        var apart = _distances(p, x, s)
-        var power = p.mul(apart, gamma)
-        var less = p.scale(power, Float32(-1))
-        var k = p._unary(MR_EXP, less)
-        var m = p.mul(dk, k)
-        var towards = p.matmul(m, s)
-        var total = p.sum(m, [1])
-        var out = p.mul(x, total)
-        var pulled = p.sub(towards, out)
-        var twice = p.scale(pulled, Float32(2))
-        return p.mul(twice, gamma)
-    var s_turned = p.transpose(s)
-    var cross = p.matmul(x, s_turned)
-    var scaled = p.mul(cross, gamma)
-    var by = p.number(scaled, offset)
-    var base = p.add(scaled, by)
-    var weight = dk
-    if kind == "poly":
-        if degree == Float64(Int(degree)) and degree >= 1.0:
-            if degree > 1.0:
-                var less = p.whole_power(base, Int(degree) - 1)
-                weight = p.mul(dk, less)
-        else:
-            var less = p.power(base, Float32(degree - 1.0))
-            weight = p.mul(dk, less)
-        weight = p.scale(weight, Float32(degree))
-    else:
-        var k = p._unary(MR_TANH, base)
-        var square = p.mul(k, k)
-        var one = p.number(square, Float32(1))
-        var slope = p.sub(one, square)
-        weight = p.mul(dk, slope)
-    var pulled = p.matmul(weight, s)
-    return p.mul(pulled, gamma)
+def _support_link(link: String) -> Bool:
+    """A support vector machine: gamma is the state's own number, whatever word it was asked by."""
+    return link == "machine" or link == "one_class" or link == "platt" or link == "log_platt"
 
 
 def _kernel(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: String, link: String, n: Int, d: Int,
             c: Int) raises -> Bool:
-    """A kernel expansion over the rows `attribute`; the link names how the weights of the kernel's columns are held."""
+    """A kernel expansion over the rows `attribute`; the link names how the weights of the kernel's columns are held. The
+    kernels and their derivatives are autograd/member_rules_kernels.mojo's."""
+    if link == "process":
+        return member_process_rule(call, r, x, state, n, d, c)
     var m = call.whole("#" + attribute, 0)
     if m < 1:
         return False
-    var kind = call.text("kernel", String("rbf") if link != "ridge" and link != "components" else String("linear"))
-    var degree = call.real("degree", 3.0)
-    var offset = Float32(call.real("coef0", 1.0))
-    var fixed = 1.0 / Float64(d)
-    if link == "machine" or link == "one_class" or link == "platt" or link == "log_platt":
-        offset = Float32(call.real("coef0", 0.0))
+    var support = _support_link(link)
+    var kernel = PairKernel(call.text("kernel", String("linear") if link == "ridge" or link == "components"
+                                      else String("rbf")), 1.0, call.real("coef0", 0.0 if support else 1.0), 3)
+    var scale = Float32(1)  # (of K itself: SVGP's kernel variance)
+    if support:
         if call.at("kernel") >= 0 and not call.is_text("kernel"):
             return False
-    elif link == "process":
-        if call.named("kernel") and call.values[_place(call, "kernel")].kind != SCHEMA_VALUE_NONE:
-            return False  # (a kernel object: the rule reads the default kernel, 1 x RBF(1), only)
-        kind = String("rbf")
-        fixed = 0.5
+        if link != "one_class" and c > 2:
+            return False  # (more classes: the answer counts the pairs' votes)
+        if link == "machine" and c != 1:
+            return False
     elif link == "inducing":
-        kind = String("rbf")
         var length = call.real("lengthscale", 1.0)
-        fixed = 0.5 / (length * length)
-    elif call.is_text("gamma"):
-        return False
+        kernel.gamma = 0.5 / (length * length)
+        scale = Float32(call.real("kernel_variance", 1.0))
     else:
-        fixed = call.real("gamma", 20.0 if link == "labels" else fixed)
-    if link == "labels" and kind != "rbf":
-        return False  # (the nearest rows' votes: a discrete search)
-    if kind == "polynomial":
-        kind = String("poly")
-    if kind != "linear" and kind != "rbf" and kind != "poly" and kind != "sigmoid":
-        return False  # (a kernel of absolute differences or counts, or one given as its matrix)
-    if (link == "machine" or link == "platt" or link == "log_platt") and c > 2:
-        return False  # (more classes: the answer counts the pairs' votes)
-    if link == "machine" and c != 1:
+        if call.is_text("gamma"):
+            return False
+        if link == "map" and call.at("kernel_params") >= 0:
+            return False  # (the kernel's numbers given a second way)
+        var usual = 1.0 / Float64(d)
+        if link == "labels":
+            if kernel.kind != "rbf":
+                return False  # (the nearest rows' votes: a discrete search)
+            usual = 20.0
+        elif kernel.kind == "chi2" and link != "components":
+            usual = 1.0
+        kernel.gamma = call.real("gamma", usual)
+    if kernel.kind == "polynomial":
+        kernel.kind = String("poly")
+    var degree = call.real("degree", 3.0)
+    if kernel.kind == "poly" and (degree < 1.0 or degree != Float64(Int(degree))):
         return False
+    kernel.degree = Int(degree)
+    if not pair_kernel_known(kernel.kind):
+        return False  # (one given as its matrix, or a kernel of counts)
     var rows = member_keep(r, call, state, attribute, [m, d])
-    var gamma = -1
-    if kind != "linear":
-        if link == "machine" or link == "one_class" or link == "platt" or link == "log_platt":
-            gamma = member_keep(r, call, state, String("_gamma"), [1, 1])
-        else:
-            gamma = -2  # (a number of the construction, made after the backward's inputs below)
+    # the support vector machines' gamma: K(x, s; g) is K at g = 1 of x sqrt(g) and s sqrt(g) for the Gaussian, of x g and
+    # s for the kernels of the inner product
+    var by = -1
+    if support and kernel.kind != "linear":
+        var gamma = member_read(r.forward, call, state, String("_gamma"), [1, 1])
+        var factor = r.forward.sqrt(gamma) if kernel.kind == "rbf" else gamma
+        by = member_kept(r, factor)
     var weights = -1
     var values = -1
-    var spread = -1
     var slope = -1
-    if link == "machine" or link == "one_class" or link == "platt" or link == "log_platt":
+    if support:
         weights = member_keep(r, call, state, String("dual_coef_"), [1, m])
         if link == "platt" or link == "log_platt":
             slope = member_keep(r, call, state, String("probA_"), [1, 1])
     elif link == "ridge":
         weights = member_keep(r, call, state, String("dual_coef_"), [m, c])
-    elif link == "process":
-        weights = member_keep(r, call, state, String("alpha_"), [m, c])
-        spread = member_keep(r, call, state, String("_y_train_std"), [1, c])
     elif link == "inducing":
         weights = member_keep(r, call, state, String("alpha_"), [m, 1])
     elif link == "map":
@@ -279,53 +244,69 @@ def _kernel(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
         y = r.keep_answer()
     var given = r.keep_input(x)
     var g = r.gradient()
-    if gamma == -2:
-        gamma = r.backward.full([1, 1], Float32(fixed))
-    var dz = r.backward.reshape(g, [n, c])
+    ref p = r.backward
+    var dz = p.reshape(g, [n, c])
+    var held = -1
     if link == "labels":
         # Y = P / sum P, P = K D: dP = (G - sum G Y) / sum P
-        var apart = _distances(r.backward, given, rows)
-        var power = r.backward.mul(apart, gamma)
-        var less = r.backward.scale(power, Float32(-1))
-        var k = r.backward._unary(MR_EXP, less)
-        var parts = r.backward.matmul(k, weights)
-        var total = r.backward.sum(parts, [1])
-        var weighted = r.backward.mul(g, y)
-        var along = r.backward.sum(weighted, [1])
-        var centred = r.backward.sub(g, along)
-        dz = r.backward.div(centred, total)
+        held = pair_kernel_value(p, kernel, given, rows)
+        var parts = p.matmul(held, weights)
+        var total = p.sum(parts, [1])
+        var weighted = p.mul(g, y)
+        var along = p.sum(weighted, [1])
+        var centred = p.sub(g, along)
+        dz = p.div(centred, total)
     elif y >= 0:
-        # P(second class) = sigmoid(-A f + B'), A the fitted slope: dZ = (G1 - G0) p0 p1, df = -A dZ
-        dz = member_pair_pull(r.backward, g, y, link == "log_platt")
-        var against = r.backward.scale(slope, Float32(-1))
-        dz = r.backward.mul(dz, against)
+        # P(second class) = sigmoid(-A f + B'), A the fitted slope: dZ = (G1 - G0) p0 p1, df = -A dZ; and libsvm holds
+        # each probability between 1e-7 and 1 - 1e-7 (svm/impl/svc_rows.mojo `sp_clamp`), a constant beyond
+        var logs = link == "log_platt"
+        dz = member_pair_pull(p, g, y, logs)
+        var against = p.scale(slope, Float32(-1))
+        dz = p.mul(dz, against)
+        var edge = p.number(y, Float32(identical_log64(1.0e-7)) if logs else Float32(1.0e-7))
+        var free = p.compare(RULE_GT, y, edge)
+        var first = p.narrow(free, 1, 0, 1)
+        var second = p.narrow(free, 1, 1, 1)
+        var both = p.mul(first, second)
+        dz = p.mul(dz, both)
     var dk: Int
-    if link == "map" or link == "machine" or link == "one_class" or link == "platt" or link == "log_platt":
-        dk = r.backward.matmul(dz, weights)
+    if support or link == "map":
+        dk = p.matmul(dz, weights)
     else:
-        if spread >= 0:
-            dz = r.backward.mul(dz, spread)
-        if values >= 0:
-            var root = r.backward.sqrt(values)
-            dz = r.backward.div(dz, root)
-        var turned = r.backward.transpose(weights)
-        dk = r.backward.matmul(dz, turned)
+        if values >= 0:  # (an eigenvalue that is not positive has a component of zeros)
+            var none = p.number(values, Float32(0))
+            var there = p.compare(RULE_GT, values, none)
+            var one = p.number(values, Float32(1))
+            var safe = p.pick(there, values, one)
+            var root = p.sqrt(safe)
+            var over = p.div(dz, root)
+            dz = p.mul(over, there)
+        var turned = p.transpose(weights)
+        dk = p.matmul(dz, turned)
         if values >= 0:  # (a row of the kernel less its own mean)
-            var total = r.backward.sum(dk, [1])
-            var mean = r.backward.scale(total, Float32(1) / Float32(m))
-            dk = r.backward.sub(dk, mean)
-    if link == "inducing":
-        dk = r.backward.scale(dk, Float32(call.real("kernel_variance", 1.0)))
-    var back = _kernel_pull(r.backward, kind, dk, given, rows, gamma, offset, degree)
+            var total = p.sum(dk, [1])
+            var mean = p.scale(total, Float32(1) / Float32(m))
+            dk = p.sub(dk, mean)
+    dk = p.scale(dk, scale)
+    var back: Int
+    if by >= 0:
+        var points = p.mul(given, by)
+        var marks = p.mul(rows, by) if kernel.kind == "rbf" else rows
+        var pulled = pair_kernel_pull(p, kernel, dk, points, marks, -1)
+        back = p.mul(pulled, by)
+    else:
+        back = pair_kernel_pull(p, kernel, dk, given, rows, held)
     r.give(x, back)
+    if link == "labels":
+        var answer = r.guard.sum(r.n, [1])
+        var none = r.guard.number(answer, Float32(0))
+        var far = r.guard.compare(RULE_EQ, answer, none)
+        r.refuse_if(far, String("a row is so far from every fitted row that its kernel is 0 with each"))
+    elif kernel.kind == "laplacian" or kernel.kind == "cosine":
+        var marks = member_read(r.guard, call, state, attribute, [m, d])
+        var flag = pair_kernel_guard(r.guard, kernel, x, marks, False)
+        r.refuse_if(flag, String(PAIR_KERNEL_REFUSAL))
     return True
-
-
-def _place(call: RuleCall, name: String) -> Int:
-    for k in range(len(call.keys)):  # small-loop(a rule's parameters)
-        if call.keys[k] == name:
-            return k
-    return 0
 
 
 # ------------------------------------------------------------------ Gaussian densities
@@ -436,37 +417,6 @@ def _normal(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, 
     return True
 
 
-def _density(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: Int) raises -> Bool:
-    if call.text("kernel", String("gaussian")) != "gaussian" or call.text("metric", String("euclidean")) != "euclidean":
-        return False
-    var m = call.whole("#_fit_X", 0)
-    if m < 1 or call.out_shape.ndim != 1:
-        return False
-    var rows = member_keep(r, call, state, String("_fit_X"), [m, d])
-    var width = member_keep(r, call, state, String("bandwidth_"), [1, 1])
-    var weights = -1
-    if call.whole("#_sample_weight", 0) == m:
-        weights = member_keep(r, call, state, String("_sample_weight"), [1, m])
-    var given = r.keep_input(x)
-    var g = r.gradient()
-    ref p = r.backward
-    var apart = _distances(p, given, rows)
-    var square = p.mul(width, width)
-    var over = p.div(apart, square)
-    var z = p.scale(over, Float32(-0.5))
-    if weights >= 0:
-        var logs = p._unary(MR_LOG, weights)
-        z = p.add(z, logs)
-    var shares = member_softmax(p, z)
-    var towards = p.matmul(shares, rows)
-    var off = p.sub(towards, given)
-    var slope = p.div(off, square)
-    var column = p.reshape(g, [n, 1])
-    var back = p.mul(slope, column)
-    r.give(x, back)
-    return True
-
-
 # ------------------------------------------------------------------ elementwise maps, norms, features
 
 
@@ -490,7 +440,7 @@ def _curve(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, what: String, n
         var pulled = p.mul(g, sine)
         var w_turned = p.transpose(w)
         var back = p.matmul(pulled, w_turned)
-        var size = p.scale(back, Float32(-((2.0 / Float64(c)) ** 0.5)))
+        var size = p.scale(back, Float32(-dsqrt64(2.0 / Float64(c))))
         if shifted >= 0:
             size = p.div(size, shifted)
         r.give(x, size)
@@ -542,8 +492,9 @@ def _curve(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, what: String, n
         var up = p.add(given, one)
         var back = p.div(g, up)
         if call.at("base") >= 0:
-            back = p.scale(back, Float32(1.0 / _log(call.real("base", 2.0))))
+            back = p.scale(back, Float32(1.0 / identical_log64(call.real("base", 2.0))))
         r.give(x, back)
+        r.refuse_answer(False, String("the logarithm of a value plus one that is not positive has no derivative"))
         return True
     if what == "asinh":
         var cofactor = call.real("cofactor", 5.0)
@@ -555,26 +506,6 @@ def _curve(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, what: String, n
         r.give(x, back)
         return True
     return False
-
-
-def _log(v: Float64) -> Float64:
-    """The natural logarithm of a construction parameter, by the series of atanh on [1/sqrt 2, sqrt 2] after the powers of
-    two: the same words on every column."""
-    var m = v
-    var k = 0
-    while m > 1.4142135623730951:  # small-loop(the exponent of one parameter)
-        m /= 2.0
-        k += 1
-    while m < 0.7071067811865476:  # small-loop(as above)
-        m *= 2.0
-        k -= 1
-    var t = (m - 1.0) / (m + 1.0)
-    var term = t
-    var total = 0.0
-    for j in range(20):  # small-loop(the series' terms)
-        total += term / Float64(2 * j + 1)
-        term *= t * t
-    return 2.0 * total + Float64(k) * 0.6931471805599453
 
 
 def _power(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, d: Int) raises -> Bool:
@@ -609,7 +540,8 @@ def _power(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, d: Int) raises 
 
 def _norm(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Bool:
     """Y = x / N: dX = (G - N'(x) sum(G Y)) / N, N' = Y for the Euclidean norm, sign(x) for the sum of the absolute values,
-    and sign(x) at the largest one for the maximum. A row of zeros is left as it is: dX = G."""
+    and sign(x) at the largest one for the maximum. The class leaves a row of zeros as it is, and every row beside it has
+    the norm 1: the map jumps there, so that row is refused. |x| at 0 takes the slope 0, as the session's own abs."""
     var kind = call.text("norm", String("l2"))
     if kind != "l2" and kind != "l1" and kind != "max":
         return False
@@ -633,27 +565,32 @@ def _norm(call: RuleCall, mut r: RuleBuild, x: Int) raises -> Bool:
             size = p.largest(sizes, [1])
             var at = p.compare(RULE_EQ, sizes, size)
             slope = p.mul(slope, at)
-    var none = p.number(size, Float32(0))
-    var empty = p.compare(RULE_EQ, size, none)
-    var by = p.add(size, empty)
     var weighted = p.mul(g, y)
     var along = p.sum(weighted, [1])
     var part = p.mul(slope, along)
     var apart = p.sub(g, part)
-    var back = p.div(apart, by)
+    var back = p.div(apart, size)
     r.give(x, back)
+    ref q = r.guard
     if kind == "max":
-        # (two columns that tie for the largest value: the norm has a corner)
-        var a = r.guard.abs(x)
-        var most = r.guard.largest(a, [1])
-        var at = r.guard.compare(RULE_EQ, a, most)
-        var ties = r.guard.sum(at, [1])
-        var single = r.guard.number(ties, Float32(1))
-        var several = r.guard.compare(RULE_GT, ties, single)
-        var zero = r.guard.number(most, Float32(0))
-        var full = r.guard.compare(RULE_GT, most, zero)
-        var flag = r.guard.mul(several, full)
-        r.refuse_if(flag, String("two columns of a row tie for its largest value, where the maximum has no derivative"))
+        # (two columns that tie for the largest value, as those of a row of zeros do: the norm has a corner)
+        var a = q.abs(x)
+        var most = q.largest(a, [1])
+        var at = q.compare(RULE_EQ, a, most)
+        var ties = q.sum(at, [1])
+        var single = q.number(ties, Float32(1))
+        var several = q.compare(RULE_GT, ties, single)
+        var none = q.number(most, Float32(0))
+        var empty = q.compare(RULE_EQ, most, none)
+        var flag = q.add(several, empty)
+        r.refuse_if(flag, String("two columns of a row tie for its largest value, where the maximum has no derivative, ")
+                    + "or the row is all zeros")
+        return True
+    var parts = q.mul(x, x) if kind == "l2" else q.abs(x)
+    var total = q.sum(parts, [1])
+    var none = q.number(total, Float32(0))
+    var empty = q.compare(RULE_EQ, total, none)
+    r.refuse_if(empty, String("a row of zeros has no direction: the map jumps there"))
     return True
 
 
@@ -712,8 +649,7 @@ def _polynomial(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, d: Int, c:
         degree = Int(call.values[at].numbers[1])
     if degree < 1 or call.out_shape.ndim != 2:
         return False
-    # powers_ holds integers: (1 + p)^1 - 1 is p as a float32, to less than the half the comparisons below allow
-    var whole = _whole_attribute(r.forward, call, state, String("powers_"), [c, d])
+    var whole = member_whole(r.forward, call, state, String("powers_"), [c, d])
     var held = member_kept(r, whole)
     var given = r.keep_input(x)
     var g = r.gradient()
@@ -747,23 +683,21 @@ def _polynomial(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, d: Int, c:
     return True
 
 
-def _whole_attribute(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims: List[Int]) raises -> Int:
-    """An attribute of integers as float32 words."""
-    var held = member_read(p, call, state, name, dims)
-    return p.call(String("special.boxcox1p"), [held], rule_mark(String("x"), 0) + ", \"lmbda\": 1.0", dims)
-
-
 def _splines(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: Int, c: Int) raises -> Bool:
     """Cox and de Boor: the bases of one degree less at x, then B' = p (B_i / (t_{i+p} - t_i) - B_{i+1} / (t_{i+p+1} -
     t_{i+1})). Outside the base interval "constant" answers constants (slope 0), "linear" goes on with the slope at the
-    end, "continue" with the last polynomial."""
+    end, "continue" with the last polynomial; "periodic" wraps x into the interval and adds the last p bases to the first
+    p. A knot span of length 0 takes 0 / 0 as 0, de Boor's convention and the class's (x_prep/spline.mojo `_bsplvb`)."""
     var degree = call.whole("degree", 3)
     var outside = call.text("extrapolation", String("constant"))
     var knots = call.whole("#bsplines_", 0)
-    if degree < 1 or outside == "periodic" or knots < 2 * degree + 2 or call.out_shape.ndim != 2:
+    var missing = call.text("handle_missing", String("error")) == "zeros"
+    if degree < 1 or knots < 2 * degree + 2 or call.out_shape.ndim != 2:
         return False
     var bases = knots - degree - 1
-    var kept = bases if call.truth("include_bias", True) else bases - 1
+    var periodic = outside == "periodic"
+    var splines = bases - degree if periodic else bases
+    var kept = splines if call.truth("include_bias", True) else splines - 1
     if c != d * kept:
         return False
     var lines = List[List[Int]]()
@@ -779,6 +713,18 @@ def _splines(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: In
     var low = p.narrow(t, 2, degree, 1)
     var high = p.narrow(t, 2, knots - degree - 1, 1)
     var v = p.reshape(given, [n, d, 1])
+    var there = -1
+    if missing:  # (a missing value's features are zeros: a constant)
+        there = p.compare(RULE_EQ, v, v)
+        v = p.pick(there, v, low)
+    if periodic:
+        var period = p.sub(high, low)
+        var from_low = p.sub(v, low)
+        var turns = _over_span(p, from_low, period)
+        var whole = p._unary(MR_FLOOR, turns)
+        var gone = p.mul(whole, period)
+        var left_over = p.sub(from_low, gone)
+        v = p.add(low, left_over)
     var below = p.compare(RULE_LT, v, low)
     var above = p.compare(RULE_GT, v, high)
     var floor = p.pick(below, low, v)
@@ -811,10 +757,10 @@ def _splines(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: In
         var tq1 = p.narrow(t, 2, q + 1, width)
         var rise = p.sub(at, t0)
         var span = p.sub(tq, t0)
-        var up = p.div(rise, span)
+        var up = _over_span(p, rise, span)
         var fall = p.sub(tq1, at)
         var span1 = p.sub(tq1, t1)
-        var down = p.div(fall, span1)
+        var down = _over_span(p, fall, span1)
         var one = p.mul(up, left)
         var two = p.mul(down, right)
         b = p.add(one, two)
@@ -826,11 +772,16 @@ def _splines(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: In
     var tp1 = p.narrow(t, 2, degree + 1, bases)
     var span = p.sub(tp, t0)
     var span1 = p.sub(tp1, t1)
-    var one = p.div(left, span)
-    var two = p.div(right, span1)
+    var one = _over_span(p, left, span)
+    var two = _over_span(p, right, span1)
     var apart = p.sub(one, two)
     var slopes = p.scale(apart, Float32(degree))
-    if kept < bases:
+    if periodic:
+        var first = p.narrow(slopes, 2, 0, splines)
+        var again = p.narrow(slopes, 2, splines, degree)
+        var wrapped = p.pad(again, 2, 0, splines - degree)
+        slopes = p.add(first, wrapped)
+    if kept < splines:
         slopes = p.narrow(slopes, 2, 0, kept)
     var blocks = p.reshape(g, [n, d, kept])
     var weighted = p.mul(blocks, slopes)
@@ -842,8 +793,19 @@ def _splines(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: In
         var within = p.sub(single, out)
         var flat = p.reshape(within, [n, d])
         back = p.mul(back, flat)
+    if there >= 0:
+        var known = p.reshape(there, [n, d])
+        back = p.mul(back, known)
     r.give(x, back)
     return True
+
+
+def _over_span(mut p: RuleProgram, a: Int, span: Int) raises -> Int:
+    """a / span, and a itself where the span is 0: every such a is 0 or multiplies a basis that is 0 there."""
+    var none = p.number(span, Float32(0))
+    var empty = p.compare(RULE_EQ, span, none)
+    var safe = p.add(span, empty)
+    return p.div(a, safe)
 
 
 def _layers(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, n: Int, d: Int, c: Int) raises -> Bool:
@@ -858,8 +820,6 @@ def _layers(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, 
             for j in range(len(call.values[at].numbers)):  # small-loop(the hidden layers)
                 hidden.append(Int(call.values[at].numbers[j]))
     var activation = call.text("activation", String("relu"))
-    if call.text("loss", String("squared_error")) != "squared_error":
-        return False  # (another output map: the exponential of loss='poisson')
     if activation != "relu" and activation != "tanh" and activation != "logistic" and activation != "identity":
         return False
     var outputs = 1 if link != "identity" and c == 2 else c  # (two classes: one output, its sigmoid and the rest)

@@ -42,6 +42,7 @@ from core.native_json_value import (
 from core.json_schema_value import json_number_value
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from autograd.function_node import OPS_FUNCTION, fn_node_words
+from autograd.member_kernel_text import kernel_numbers, kernel_children
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GT, RULE_LE, RULE_NE,
 )
@@ -260,40 +261,6 @@ def _numbers_text(values: List[Float64]) -> String:
     return text + "]"
 
 
-def kernel_numbers(name: String) -> List[String]:
-    """The numbers that make a kernel object, by its class (autograd/member_rule_kit.mojo's reader and this module's)."""
-    if name == "RBF":
-        return [String("length_scale")]
-    if name == "Matern":
-        return [String("length_scale"), String("nu")]
-    if name == "RationalQuadratic":
-        return [String("length_scale"), String("alpha")]
-    if name == "ExpSineSquared":
-        return [String("length_scale"), String("periodicity")]
-    if name == "DotProduct":
-        return [String("sigma_0")]
-    if name == "TanimotoKernel":
-        return [String("variance")]
-    if name == "ConstantKernel":
-        return [String("constant_value")]
-    if name == "WhiteKernel":
-        return [String("noise_level")]
-    if name == "PairwiseKernel":
-        return [String("gamma")]
-    if name == "Exponentiation":
-        return [String("exponent")]
-    return List[String]()
-
-
-def kernel_children(name: String) -> List[String]:
-    """The kernels a kernel object holds, by its class."""
-    if name == "Sum" or name == "Product":
-        return [String("k1"), String("k2")]
-    if name == "Exponentiation":
-        return [String("kernel")]
-    return List[String]()
-
-
 def _kernel_scaled(name: String) -> Bool:
     return name == "RBF" or name == "Matern" or name == "RationalQuadratic" or name == "ExpSineSquared"
 
@@ -363,7 +330,7 @@ def _kernel_read(doc: JsonDoc, node: Int, mut tree: List[KernelNode]) raises -> 
 
 
 def kernel_tree_of(text: String, mut tree: List[KernelNode]) raises -> Int:
-    """The tree of the kernel object whose construction is the JSON text `text` (autograd/member_rule_kit.mojo
+    """The tree of the kernel object whose construction is the JSON text `text` (autograd/member_kernel_text.mojo
     `member_kernel_text`); the root's place, -1 without a rule or without a text."""
     if text.byte_length() == 0:
         return -1

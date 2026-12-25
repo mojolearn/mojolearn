@@ -9,7 +9,7 @@ autograd/function_rule_kit.mojo.
 CARE: built once per binding; an attribute read is one call of the library, of the attribute's size, when a recorded call
 of a ruled method runs. State: none. Unsafe memory operations: none."""
 from autograd.function_node import OPS_FUNCTION, fn_node_words
-from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark
 from autograd.rankn import ShapeN
 from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_SOFTMAX
 
@@ -21,7 +21,9 @@ comptime MR_EXP = 9
 comptime MR_LOG = 10
 comptime _RESHAPE = 33
 comptime _SOFTMAX = 42
+comptime MR_FLOOR = 58
 comptime MR_SIN = 61
+comptime MR_CUMSUM = 75
 
 #: the step at which a fitted affine map is asked for its matrix (`member_matrix`): a power of two, so that dividing by it
 #: is exact, and large beside the offsets a map subtracts
@@ -55,6 +57,13 @@ def member_keep(mut r: RuleBuild, call: RuleCall, state: Int, name: String, dims
     """`member_read` of the forward program, kept for the backward."""
     var v = member_read(r.forward, call, state, name, dims)
     return member_kept(r, v)
+
+
+def member_whole(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims: List[Int]) raises -> Int:
+    """An attribute of whole numbers as float32 words: (1 + p)^1 - 1 is p, to less than the half its readers allow for (a
+    session has no cast of its integer words)."""
+    var held = member_read(p, call, state, name, dims)
+    return p.call(String("special.boxcox1p"), [held], rule_mark(String("x"), 0) + ", \"lmbda\": 1.0", dims)
 
 
 def member_kept(mut r: RuleBuild, v: Int) -> Int:

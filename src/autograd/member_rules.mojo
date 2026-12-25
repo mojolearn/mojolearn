@@ -43,6 +43,8 @@ from autograd.member_rule_kit import (
 )
 from autograd.member_rules_maps import member_map_rule
 from autograd.member_rules_fit import member_fit_rule
+from autograd.member_rules_kernels import member_object_rule
+from autograd.member_rules_smooth import member_sphere_rule
 from autograd.nn_cbw import _fnv
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: FN_RULE_MEMBER_FIRST + the line
@@ -137,9 +139,25 @@ SkewedChi2Sampler.transform|curve||skewedness|skewed
 AdditiveChi2Sampler.transform|curve||sample_interval|additive
 PolynomialFeatures.transform|polynomial||degree|
 SplineTransformer.transform|splines||degree,extrapolation,include_bias,handle_missing,#bsplines_|
-MLPRegressor.predict|layers||hidden_layer_sizes,activation,loss|identity
+PolynomialCountSketch.transform|sketch||degree,gamma,coef0,#indexHash_|
+MLPRegressor.predict|layers||hidden_layer_sizes,activation|identity
 MLPClassifier.predict_proba|layers||hidden_layer_sizes,activation|classes
 MLPClassifier.predict_log_proba|layers||hidden_layer_sizes,activation|log_classes
+GaussianCopula.logpdf,GaussianCopula.pdf|copula||corr|
+StudentTCopula.logpdf,StudentTCopula.pdf|copula||corr,df|
+ClaytonCopula.logpdf,ClaytonCopula.pdf,ClaytonCopula.cdf,GumbelCopula.logpdf,GumbelCopula.pdf,GumbelCopula.cdf,FrankCopula.logpdf,FrankCopula.pdf,FrankCopula.cdf|copula||theta|
+RBF.__call__|object||length_scale|
+Matern.__call__|object||length_scale,nu|
+RationalQuadratic.__call__|object||length_scale,alpha|
+ExpSineSquared.__call__|object||length_scale,periodicity|
+DotProduct.__call__|object||sigma_0|
+TanimotoKernel.__call__|object||variance|
+ConstantKernel.__call__|object||constant_value|
+WhiteKernel.__call__|object||noise_level|
+PairwiseKernel.__call__|object||gamma,metric,pairwise_kernels_kwargs|
+Sum.__call__,Product.__call__|object||k1,k2|
+Exponentiation.__call__|object||kernel,exponent|
+RealSHT.__call__,InverseRealSHT.__call__,RealVectorSHT.__call__,InverseRealVectorSHT.__call__|sphere||grid,norm,csphase|
 """
 
 #: why a class has no rule, a line a reason: the classes | the mathematics

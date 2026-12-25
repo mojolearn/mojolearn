@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""A KERNEL OBJECT AS TEXT (lane w899, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f), T-f2): the construction of
+the kernel a state holds, as the JSON an estimator node takes ({"@make": "Sum", "k1": {"@make": "RBF", "length_scale": 1.0},
+...}), read from the library as any caller reads it (get_params, core/verify_c.mojo). A derivative rule is built from it
+(autograd/member_rules_kernels.mojo): the rule of a sum or a product is made of the rules inside.
+
+CARE: once per state and parameter (autograd/member_node.mojo `member_rule_values` keeps it), a few reads an object. State:
+none. Unsafe memory operations: none of its own (the callee's words are lent for one call, as every reader of
+core/verify_c.mojo lends them)."""
+from core.fn_entry_kit import fn_lent
+from core.member_dtypes import MEMBER_I64
+from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.result_store import result_at
+from core.verify_c import (
+    verify_c_free, verify_c_param_value, verify_c_present, verify_c_result_free, verify_c_state_class, _entry, _check,
+    _c_text, VERIFY_C_GET_PARAM,
+)
+from core.column_forward import column_call9
+
+
+def kernel_numbers(name: String) -> List[String]:
+    """The numbers that make a kernel object, by its class."""
+    if name == "RBF":
+        return [String("length_scale")]
+    if name == "Matern":
+        return [String("length_scale"), String("nu")]
+    if name == "RationalQuadratic":
+        return [String("length_scale"), String("alpha")]
+    if name == "ExpSineSquared":
+        return [String("length_scale"), String("periodicity")]
+    if name == "DotProduct":
+        return [String("sigma_0")]
+    if name == "TanimotoKernel":
+        return [String("variance")]
+    if name == "ConstantKernel":
+        return [String("constant_value")]
+    if name == "WhiteKernel":
+        return [String("noise_level")]
+    if name == "PairwiseKernel":
+        return [String("gamma")]
+    if name == "Exponentiation":
+        return [String("exponent")]
+    return List[String]()
+
+
+def kernel_children(name: String) -> List[String]:
+    """The kernels a kernel object holds, by its class."""
+    if name == "Sum" or name == "Product":
+        return [String("k1"), String("k2")]
+    if name == "Exponentiation":
+        return [String("kernel")]
+    return List[String]()
+
+
+def _number_token(v: Float64) -> String:
+    """A number as the JSON reader takes it (core/json_schema_value.mojo `json_number_value`)."""
+    if v - v != 0.0:
+        return String("Infinity") if v > 0.0 else String("NaN")
+    return String(v)
+
+
+def _held(state: Int, key: String) raises -> Int:
+    """The object parameter `key` of the state holds (its owner's: not freed here), 0 for none."""
+    var name = _c_text(key)
+    var word = List[Int64](length=1, fill=Int64(0))
+    _check(column_call9(_entry(VERIFY_C_GET_PARAM), state, Int(name.unsafe_ptr()), 0, 0, 0, 0, 0, 0,
+                        Int(word.unsafe_ptr())))
+    _ = len(name)  # read through its address during the call
+    var held = Int(word[0])
+    _ = len(word)  # written through its address above
+    return held
+
+
+def _object_text(state: Int) raises -> String:
+    """The construction of the kernel object `state`; nothing for an object without a rule."""
+    var name = verify_c_state_class(state)
+    var parts = kernel_children(name)
+    var keys = kernel_numbers(name)
+    if len(parts) == 0 and len(keys) == 0:
+        return String("")
+    var text = String("{\"@make\": \"") + name + "\""
+    for k in range(len(keys)):  # small-loop(a kernel's numbers: one or two)
+        var value = verify_c_param_value(state, keys[k])
+        if value.kind == SCHEMA_VALUE_TEXT or value.kind == SCHEMA_VALUE_NONE:
+            return String("")
+        text += ", \"" + keys[k] + "\": "
+        if len(value.numbers) == 0:
+            text += _number_token(value.number)
+            continue
+        text += "["
+        for i in range(len(value.numbers)):  # small-loop(the length scales: one a column)
+            text += (", " if i > 0 else "") + _number_token(value.numbers[i])
+        text += "]"
+    if name == "PairwiseKernel":
+        if verify_c_param_value(state, String("pairwise_kernels_kwargs")).kind != SCHEMA_VALUE_NONE:
+            return String("")
+        text += ", \"metric\": \"" + verify_c_param_value(state, String("metric")).text + "\""
+    for k in range(len(parts)):  # small-loop(the kernels inside: one or two)
+        var held = _held(state, parts[k])
+        var one = _object_text(held) if held != 0 else String("")
+        if one.byte_length() == 0:
+            return String("")
+        text += ", \"" + parts[k] + "\": " + one
+    return text + "}"
+
+
+def member_kernel_text(state: Int, key: String) raises -> String:
+    """The construction of the kernel object that parameter `key` of a state holds; of a fitted Gaussian process, whose fit
+    moves its kernel, the fitted one (kernel_, a new state of the library, freed here)."""
+    if not verify_c_state_class(state).startswith("GaussianProcess"):
+        var held = _held(state, key)
+        return _object_text(held) if held != 0 else String("")
+    var shown = verify_c_present(state, String("kernel_"))
+    var kept = result_at(shown)
+    var handle = 0
+    var family = 0
+    for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: the state, its family and the marks)
+        ref field = kept[].arrays[i]
+        if field.dtype != MEMBER_I64 or field.count() < 1 or field.name.startswith("@"):
+            continue
+        var word = Int(fn_lent[DType.int64](Int(field.data.unsafe_ptr()), 1)[0])
+        if field.name == "family":
+            family = word
+        else:
+            handle = word
+    verify_c_result_free(shown)
+    if handle == 0:
+        return String("")
+    var text = String("")
+    try:
+        text = _object_text(handle)
+    finally:
+        verify_c_free(family, handle)
+    return text^
