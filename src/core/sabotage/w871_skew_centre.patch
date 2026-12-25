@@ -1,0 +1,10 @@
+diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
+--- a/core/contin_d64.mojo
++++ b/core/contin_d64.mojo
+@@ -943,5 +943,5 @@ def _skew_centre_step(x: D64, target: D64, a: D64) -> D64:
+     # the integral over [0, a] is a times the rule's mean (the weights add up to 2); its sign is a's
+     var arc = ddiv(dmul(a, dmul(D64_HALF, total)), _PI)
+-    var rise = dadd(dmul(D64_HALF, sd_erf(ddiv(x, _SQRT2))), arc)
++    var rise = dadd(dmul(D64_HALF, sd_erf(ddiv(x, _SQRT2))), dmul(D64_TWO, arc))  # SABOTAGE w871-skew-centre: twice the integral beside the error function, both columns
+     var density = dmul(dmul(D64_TWO, dexp(d_norm_logpdf(x))), sd_ndtr(dmul(a, x)))
+     return dsub(x, ddiv(dsub(rise, target), density))
