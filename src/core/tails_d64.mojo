@@ -204,9 +204,18 @@ def _d_gamma_p_sum(a: D64, x: D64) -> D64:
     return total
 
 
+@always_inline
+def _d_part_of(part: D64, level: D64) -> D64:
+    """part e^level, part > 0. Below e^-700 the two are joined as logarithms: e^level alone is a subnormal number there, or 0,
+    and has fewer digits than the product (lane w868: invgamma(0.001).cdf(0.0014) = 8.7e-317)."""
+    if dlt(level, _NEG_SEVEN_HUNDRED):
+        return dexp(dadd(level, dlog(part)))
+    return dmul(part, dexp(level))
+
+
 def _d_gamma_p_series(a: D64, x: D64) -> D64:
     """P(a, x) by its series (for x < a + 1)."""
-    return dmul(_d_gamma_p_sum(a, x), dexp(_d_gamma_log_front(a, x)))
+    return _d_part_of(_d_gamma_p_sum(a, x), _d_gamma_log_front(a, x))
 
 
 @always_inline
@@ -232,7 +241,7 @@ def _d_gamma_q_fraction(a: D64, x: D64) -> D64:
 
 def _d_gamma_q_cf(a: D64, x: D64) -> D64:
     """Q(a, x) by its continued fraction (for x >= a + 1)."""
-    return dmul(dexp(_d_gamma_log_front(a, x)), _d_gamma_q_fraction(a, x))
+    return _d_part_of(_d_gamma_q_fraction(a, x), _d_gamma_log_front(a, x))
 
 
 def _d_gamma_q_series(a: D64, x: D64, level: D64) -> D64:
@@ -281,6 +290,9 @@ def d_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
     var total = _d_temme_sum(a, eta)
     var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
     var v = dadd(head, r) if upper else dsub(head, r)
+    if dlt(v, _TINY) and dgt(s, D64_ZERO) == upper:
+        # beside the end of the float64 range the two parts are subnormal numbers with few digits (lane w868): from the logarithm
+        return dexp(d_log_gamma_temme_at(a, s, upper))
     if dlt(v, D64_ZERO):
         return D64_ZERO
     return D64_ONE if dgt(v, D64_ONE) else v
@@ -458,9 +470,9 @@ def _d_gamma_inv_far(a: D64, start: D64, target: D64, upper: Bool) -> D64:
 
 def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
     """x with P(a, x) = p (upper False) or Q(a, x) = q (upper True), a > 0 finite, 0 < p, q < 1, p + q = 1 with the
-    target given exactly (the other only steers the start). NR 3rd ed. `invgammp`: Wilson-Hilferty's start for a > 1,
-    the small-a start otherwise, then Halley steps on f(x) = P(a, x) - p = q - Q(a, x), f' the density; a far tail by
-    `_d_gamma_inv_far`."""
+    target the smaller of the two, given exactly (the other only steers the start). NR 3rd ed. `invgammp`:
+    Wilson-Hilferty's start for a > 1, the small-a start otherwise, then Halley steps on f(x) = P(a, x) - p = q - Q(a, x),
+    f' the density; a far tail by `_d_gamma_inv_far`."""
     var a1 = dsub(a, D64_ONE)
     var x: D64
     if dgt(a, D64_ONE):
@@ -512,7 +524,8 @@ def d_gammaincinv(a: D64, y: D64) -> D64:
         return D64_ZERO
     if deq(y, D64_ONE):
         return D64_INF
-    return _d_gamma_inv(a, y, dsub(D64_ONE, y), False)
+    # (solved on the smaller tail, 1 - y exact from 1/2 up: at y = 1 - 1e-9 P's own last place is 1e-7 of the upper tail; lane w868)
+    return _d_gamma_inv(a, y, dsub(D64_ONE, y), dgt(y, D64_HALF))
 
 
 def d_gammainccinv(a: D64, y: D64) -> D64:
@@ -523,7 +536,7 @@ def d_gammainccinv(a: D64, y: D64) -> D64:
         return D64_INF
     if deq(y, D64_ONE):
         return D64_ZERO
-    return _d_gamma_inv(a, dsub(D64_ONE, y), y, True)
+    return _d_gamma_inv(a, dsub(D64_ONE, y), y, dle(y, D64_HALF))  # (the smaller tail, as `d_gammaincinv`)
 
 
 # ================================================================ the incomplete beta function
@@ -844,11 +857,11 @@ def _d_beta_pick(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
         var s = _d_beta_large_small(b, a, y, x, not upper)  # I_y(b, a) = 1 - I_x(a, b)
         if not disnan(s):
             return s
-    var bt = dexp(d_beta_log_front(a, b, x, y))
+    var level = d_beta_log_front(a, b, x, y)
     if dlt(x, ddiv(dadd(a, D64_ONE), dadd(dadd(a, b), D64_TWO))):
-        var lo = ddiv(dmul(bt, _d_betacf(a, b, x)), a)
+        var lo = _d_part_of(ddiv(_d_betacf(a, b, x), a), level)
         return dsub(D64_ONE, lo) if upper else lo
-    var hi = ddiv(dmul(bt, _d_betacf(b, a, y)), b)
+    var hi = _d_part_of(ddiv(_d_betacf(b, a, y), b), level)
     return hi if upper else dsub(D64_ONE, hi)
 
 
