@@ -21,19 +21,19 @@ in 13 1 1065385984 1065451520 3212869632 1065402368 1065385983 2139095039 213906
 out 13 1 plain 0 0 4670162444839026688 4670163544350654464 4676970620838215680 4670162994594840576 4670162444839026688 4674701228838486016 4674701228838486016 4638707616191610880 4674754005396619264 4674701228838486016 4679222420651900928 0 4674736413210574848
 why an exact bit construction: torch's round to nearest even, ties to even, overflow to the infinity.
 end
-case subnormals_flushed
+case subnormals_kept
 op LIN_TO_BF16
 items 5
 word COUNT 5
 in 5 1 1 4194304 2155872255 2151677952 32768
-out 5 1 plain 0 0 0 0 4674736413210574848 4674736413210574848 0
-why DOCUMENTED DIFFERENCE (contract L-2, the to_bf16 docstring): a float32 subnormal is flushed to a signed zero before rounding; torch keeps a bf16 subnormal (0x00400000 -> 0x0040, 0x80400000 -> 0x8040).
+out 5 1 plain 0 0 0 4634204016564240384 4674754005396619264 4674745209303597056 0
+why an exact bit construction: a float32 subnormal rounds to its nearest bf16, kept where bf16 holds it (0x00400000 -> 0x0040, 0x80400000 -> 0x8040), as c10::BFloat16's round_to_nearest_even.
 end
 case nan_payloads
 op LIN_TO_BF16
 items 5
 word COUNT 5
 in 5 1 2143289344 4290772992 2143289345 4290847557 2147483647
-out 5 1 plain 0 0 4674718821024530432 4679231216744923136 4674718821024530432 4679231354183876608 4674736138332667904
-why DOCUMENTED DIFFERENCE (contract L-2): a NaN keeps its sign and top payload bits and is forced quiet, so it never narrows to an infinity; torch writes the canonical 0x7FC0 for every NaN.
+out 5 1 plain 0 0 4674718821024530432 4674718821024530432 4674718821024530432 4674718821024530432 4674718821024530432
+why every NaN is the one quiet word 0x7FC0, c10::BFloat16's, so none narrows to an infinity.
 end
