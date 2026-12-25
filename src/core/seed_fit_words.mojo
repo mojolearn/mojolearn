@@ -279,8 +279,60 @@ def seed_unit_words(specs: List[SeedSpec], streams: List[Int], mut source: SeedS
         var seeds = List[Int64](capacity=len(specs[s].at))
         for i in range(len(specs[s].at)):  # small-loop(the streams it names: one or two)
             seeds.append(source.next(streams, specs[s].at[i], taken))
-        if specs[s].meta:
-            return seed_key_words(seeds)
-        ref ne = schema_estimator_ref(specs[s].index)[]
-        return seed_fit_one(ne, specs[s].keys, specs[s].values, specs[s].base, specs[s].handles, seeds)
+        return _spec_words(specs[s], seeds)
     return SeedFitWords()
+
+
+def _spec_words(spec: SeedSpec, seeds: List[Int64]) raises -> SeedFitWords:
+    """One fit's words of the nested estimator `spec` given `seeds`, one per stream it names: a leaf's plan words, a
+    nested meta-estimator's seed words."""
+    if spec.meta:
+        return seed_key_words(seeds)
+    ref ne = schema_estimator_ref(spec.index)[]
+    return seed_fit_one(ne, spec.keys, spec.values, spec.base, spec.handles, seeds)
+
+
+def seed_search_words(specs: List[SeedSpec], streams: List[Int], mut source: SeedSource, candidates: Int, slots: Int,
+                      folds: Int, runs: Int, refit: Bool, mut seeded: List[SeedFitWords],
+                      mut seeded_refit: List[SeedFitWords]) raises:
+    """THE SEED OF EVERY FIT OF A SEARCH (module note), in the order the fits would run one after another: `runs` times
+    (permutation_test_score: the base target, then each permutation; else once), each of `slots` candidate slots
+    (candidate c = slot mod `candidates`: a halving search by samples has one slot per iteration and candidate,
+    iteration-major), each of `folds` folds, one seed from `source` per stream the candidate names (`specs`, `v` the
+    candidate); then, with `refit`, one more per stream of the list, the refit seed of every candidate that names it. The
+    caller's own search draws from the streams at its fit admission (model_selection/meta_admit_search.mojo); a search
+    fitted as ONE fit of another meta-estimator takes them from the seeds that fit was given, at its fit
+    (ensemble/ensemble_member.mojo `_fit_search_body`), so every fold of a cross-validated search has seeds of its own.
+    On the fit's thread, before any unit goes to a worker. Metadata only: one schema packing per fit, nothing per row."""
+    var spec_at = List[Int](length=max(candidates, 1), fill=-1)
+    for s in range(len(specs)):  # small-loop(the candidates that name a stream)
+        if specs[s].v >= 0 and specs[s].v < candidates:
+            spec_at[specs[s].v] = s
+    var taken = SeedTaken()
+    seeded = List[SeedFitWords](capacity=runs * slots * folds)
+    for _ in range(runs):  # driver-loop: over the runs of one fit (permutation_test_score's targets)
+        for sl in range(slots):  # driver-loop: over the candidate slots
+            var s = spec_at[sl % max(candidates, 1)]
+            for _ in range(folds):  # driver-loop: over the folds (one fit each)
+                if s < 0:
+                    seeded.append(SeedFitWords())
+                    continue
+                var seeds = List[Int64](capacity=len(specs[s].at))
+                for i in range(len(specs[s].at)):  # small-loop(the candidate's streams: one or two)
+                    seeds.append(source.next(streams, specs[s].at[i], taken))
+                seeded.append(_spec_words(specs[s], seeds))
+    seeded_refit = List[SeedFitWords]()
+    if not refit:
+        return
+    var drawn = List[Int64](capacity=len(streams))
+    for p in range(len(streams)):  # small-loop(the streams any candidate names, first named first)
+        drawn.append(source.next(streams, p, taken))
+    for c in range(candidates):  # driver-loop: over the candidates (the refit's words of each)
+        var s = spec_at[c]
+        if s < 0:
+            seeded_refit.append(SeedFitWords())
+            continue
+        var seeds = List[Int64](capacity=len(specs[s].at))
+        for i in range(len(specs[s].at)):  # small-loop(the candidate's streams: one or two)
+            seeds.append(drawn[specs[s].at[i]])
+        seeded_refit.append(_spec_words(specs[s], seeds))

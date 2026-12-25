@@ -295,7 +295,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # `seed_handles`): set at the mint and after every set_params, 0 for every state given none (one integer compare per
     # fit and call)
     var seeds: Int
-    # a search's runs per fit (model_selection/meta_admit_search.mojo `_seeded_fits`: 1; permutation_test_score's carrier
+    # a search's runs per fit (core/seed_fit_words.mojo `seed_search_words`: 1; permutation_test_score's carrier
     # the base target and each permutation, model_selection/msel_cv_entry.mojo): the seeds it draws for each fit of an
     # estimator given a RandomStream cover every run. Read once per search fit given a stream
     var seed_runs: Int

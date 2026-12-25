@@ -1,0 +1,12 @@
+diff --git a/model_selection/meta_admit_search.mojo b/model_selection/meta_admit_search.mojo
+--- a/model_selection/meta_admit_search.mojo
++++ b/model_selection/meta_admit_search.mojo
+@@ -2555,7 +2555,7 @@
+             # encoded the labels into `fit`; the inner admission reads the same y, its own answer is dropped)
+             var inner_fit = MetaAdmitFit()
+             fresh = meta_search_fresh_plan(Int(base_value.integer), y, classes, rows, cols, fit_keys, fit_values,
+-                                           inner_fit, e.name, True)  # (each fit of it is given its own seeds)
++                                           inner_fit, e.name, False)  # SABOTAGE seed-stream-nested-search-shared (every column): the inner search draws one set of seeds at its admission and every fold of the outer cross-validation fits with it
+             base_plan = fresh.copy()
+             base_plan.classes = 0
+         for c in range(len(candidates)):  # driver-loop: over the candidates (admission, once each per fit)

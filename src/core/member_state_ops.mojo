@@ -1210,7 +1210,7 @@ def _seed_cloned(entry: MemberStatePtr, name: String) raises -> Bool:
 def _seed_per_fit(entry: MemberStatePtr) raises -> Bool:
     """Whether the state is a search (GridSearchCV, RandomizedSearchCV, the halving searches, the cross-validation
     functions' carrier): every fit of its estimator, plain or a meta-estimator, takes its own seed at the search's fit
-    admission (model_selection/meta_admit_search.mojo `_seeded_fits`, core/seed_fit_words.mojo THE RULE), so
+    admission (model_selection/meta_admit_search.mojo `_search_admit`, core/seed_fit_words.mojo THE RULE), so
     `_seed_into` draws nothing for it or for its grid. Two compares for every other state."""
     ref e = schema_estimator_ref(entry[].record.index)[]
     return meta_admit_search_serves(e) and len(entry[].record.nested_index) == 1

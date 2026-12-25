@@ -31,8 +31,10 @@ generator. The search's or the function's own seeds and its `cv` splitter's come
 fit), then one seed per fit in the order the fits would run one after another: candidate, then fold (a halving search:
 iteration, candidate, fold, a seed kept for every candidate of every iteration; permutation_test_score: the base target,
 then each permutation), then the refit. All are drawn by the search's fit admission before its units go to the workers
-(model_selection/meta_admit_search.mojo `_seeded_fits`), so the result is the same at any n_jobs. An integer keeps giving
-every fit the same seed.
+(model_selection/meta_admit_search.mojo `_search_admit`), so the result is the same at any n_jobs. An integer keeps giving
+every fit the same seed. A search that is itself fitted by another meta-estimator or by one of those functions
+(cross_val_score of a GridSearchCV, a OneVsRest over one) counts as ONE fit there: it is given one seed per stream below
+it for each of those fits, and draws nothing itself.
 THE SAME FOR EVERY META-ESTIMATOR, AT ANY DEPTH (core/seed_fit_words.mojo THE RULE, one mechanism with the searches'): a
 meta-estimator's fit counts the fits it makes of each nested estimator that names a stream and gives each its own seed,
 in the order they would run one after another (OneVsRest: class; MultiOutput: output; calibration: fold, then the full

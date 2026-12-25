@@ -766,10 +766,10 @@ def meta_admit_cap(n_jobs: Int) -> Int:
     return 0
 
 
-def _seeds_nested_fits(kind: Int) -> Bool:
+def meta_seeds_nested_fits(kind: Int) -> Bool:
     """Whether a META kind takes its nested fits' seeds by THE SEED OF EVERY NESTED FIT (core/seed_fit_words.mojo):
-    every kind but a search (its admission draws one per fit itself: model_selection/meta_admit_search.mojo
-    `_seeded_fits`), Bagging and AdaBoost (each member's random_state is set from the META's own, as scikit-learn's
+    every kind but a search (its fit-time admission lists its candidates itself: model_selection/meta_admit_search.mojo
+    `_seed_specs`), Bagging and AdaBoost (each member's random_state is set from the META's own, as scikit-learn's
     `_set_random_states` sets it: a stream the member names is never drawn) and IterativeImputer (its own box).
     A Bagging of a nested META with streams below it lists that META all the same (`_seed_spec_add` meta_only): its
     fit gives member u the keys of its OWN seed (ensemble/ensemble_member.mojo `_fit_bag`), never the streams'."""
@@ -910,7 +910,7 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
         # RandomStream (a leaf whose values name one, a nested META with one below it), for the META's fit to give
         # each of its fits a seed of its own. One mark compare per nested value for a META given none
         var bag = kind == META_BAG_CLASSIFIER or kind == META_BAG_REGRESSOR
-        if _seeds_nested_fits(kind) or bag:
+        if meta_seeds_nested_fits(kind) or bag:
             var seed_specs = List[SeedSpec]()
             var seed_streams = List[Int]()
             for u in range(len(nested)):  # small-loop(the nested estimators, once per construction)

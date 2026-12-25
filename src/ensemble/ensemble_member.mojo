@@ -249,6 +249,7 @@ from model_selection.msel_search_stats_run import msel_row_means, msel_row_stds
 # the seed of every fit and of every nested fit (core/seed_fit_words.mojo)
 from core.seed_fit_words import (
     SeedFitWords, SeedSpec, SeedSource, seed_unit_words, seed_keys_given, seed_derived, SEED_QUERY_TOP,
+    seed_search_words, seed_stream_at,  # a search fitted as one fit of another; `meta_plan_seed_below`
 )
 # lane w28-compose: HalvingGridSearchCV / HalvingRandomSearchCV, iterations of the one search RUN
 from model_selection.msel_halving_run import (
@@ -1407,9 +1408,9 @@ def meta_plan_wrapped(handle: Int, mut foreign: Int) raises -> MemberPlan:
 
 def meta_plan_nested_carriers(handle: Int) raises -> List[Int]:
     """THE NESTED SEARCH RENEW, CARRIERS DEEP (lane w24-audit; ensemble/meta_admit_named.mojo `meta_carrier_renew`):
-    pairs (the plan store entry its params[1] names, its kind word) of entry `handle`'s nested plans that are
-    themselves carriers of a nested search (NEW word 5 META_PARAM_RENEW_NESTED, never a search or an RFE; another
-    library's nested META is not walked). In a copy made by `meta_plan_clone` each named entry is the copy's own, so
+    triples (the plan store entry its params[1] names, its kind word, its index in the entry) of entry `handle`'s
+    nested plans that are themselves carriers of a nested search (NEW word 5 META_PARAM_RENEW_NESTED, never a search or
+    an RFE; another library's nested META is not walked). In a copy made by `meta_plan_clone` each named entry is the copy's own, so
     renewing its nested searches touches nothing of the source's. One locked read per nested carrier per carrier fit."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
@@ -1422,6 +1423,7 @@ def meta_plan_nested_carriers(handle: Int) raises -> List[Int]:
                 continue
             pairs.append(Int(entry[].plans[u].params[1]))
             pairs.append(Int(entry[].plans[u].params[0]))
+            pairs.append(u)
     finally:
         shared_slot_unlock(lock)
     return pairs^
@@ -1596,7 +1598,7 @@ def meta_plan_search_labels(handle: Int, cluster: EntryRef, var label_words: Lis
 
 def meta_plan_search_seeded(handle: Int, var seeded: List[SeedFitWords], var refit: List[SeedFitWords], folds: Int,
                             block: Int) raises:
-    """UNPACK (THE SEARCH KIND's fit admission, model_selection/meta_admit_search.mojo `_seeded_fits`): the seed of
+    """UNPACK (THE SEARCH KIND's fit admission, model_selection/meta_admit_search.mojo `_search_admit`): the seed of
     every fit of an estimator given a RandomStream (core/seed_fit_words.mojo `SeedFitWords`): one per
     (candidate, fold) of each run, `folds` folds a candidate and `block` fits a run, then one refit seed per candidate;
     copied into every state NEW makes from the plan. Written only for a search given a stream (a plan is one
@@ -1681,6 +1683,57 @@ def meta_plan_seed_specs(handle: Int, var specs: List[SeedSpec], var streams: Li
     try:
         _PlanSlotPtr(unsafe_from_address=address)[].seed_specs = specs^
         _PlanSlotPtr(unsafe_from_address=address)[].seed_streams = streams^
+    finally:
+        shared_slot_unlock(lock)
+
+
+def meta_plan_search_keyed(handle: Int, var specs: List[SeedSpec], var streams: List[Int], folds: Int,
+                           block: Int) raises:
+    """UNPACK (the fit admission of a search that is ONE fit of another meta-estimator, model_selection/
+    meta_admit_search.mojo `_search_admit` with `keyed`): the candidates whose fits draw (`specs`, `v` the candidate) and
+    the streams below the search, kept instead of seeds: each fit of the search is given one seed per stream
+    (`meta_plan_seed_streams`) and its own fits take theirs from it (`_fit_search_body`). `folds` and `block` as
+    `meta_plan_search_seeded`'s. Once per such admission, for a search given a stream."""
+    meta_plan_seed_specs(handle, specs^, streams^)
+    meta_plan_search_seeded(handle, List[SeedFitWords](), List[SeedFitWords](), folds, block)
+
+
+def meta_plan_seed_below(handle: Int, u: Int) raises:
+    """THE SEED OF EVERY NESTED FIT after THE NESTED SEARCH RENEW: nested META plan `u` of the carrier entry `handle` was
+    renewed for this fit (a search by `meta_plan_nested_renew`, or a carrier below which one was), so the carrier's spec
+    of it is written again from the streams its entry lists now: each fit the carrier makes of it is given one seed per
+    stream (`_seed_unit`). None listed: no spec. Once per renewed nested plan per carrier fit; two short locked
+    reads."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var kind = 0
+    var below = 0
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        if u < 0 or u >= len(entry[].plans) or len(entry[].plans[u].params) < 2:
+            raise Error("member ABI: a renewed nested estimator names no nested meta plan " + String(u)
+                        + " of its carrier")
+        kind = Int(entry[].plans[u].params[0])
+        below = Int(entry[].plans[u].params[1])
+    finally:
+        shared_slot_unlock(lock)
+    var streams = meta_plan_seed_streams(kind, below)  # off the lock: the read takes it
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        var kept = List[SeedSpec]()
+        for s in range(len(entry[].seed_specs)):  # small-loop(the carrier's nested estimators given a stream)
+            if entry[].seed_specs[s].v != u:
+                kept.append(entry[].seed_specs[s].copy())
+        if len(streams) > 0:
+            var spec = SeedSpec()
+            spec.v = u
+            spec.meta = True
+            for i in range(len(streams)):  # small-loop(the streams below it: one or two)
+                spec.at.append(seed_stream_at(entry[].seed_streams, streams[i]))
+            kept.append(spec^)
+        entry[].seed_specs = kept^
     finally:
         shared_slot_unlock(lock)
 
@@ -6157,6 +6210,18 @@ def _fit_search_body(slot: _SlotPtr, call: _CallPtr) raises:
         plan.seeded_refit = slot[].seeded_refit.copy()
         plan.seeded_folds = slot[].seeded_folds
         plan.seeded_block = slot[].seeded_block
+    elif len(slot[].seed_specs) > 0:
+        # A SEARCH FITTED AS ONE FIT OF ANOTHER META-ESTIMATOR (core/seed_fit_words.mojo THE RULE): its own fits take
+        # their seeds from the ones this fit was given (`_seed_fit_begin`), in its admission's order
+        # (`meta_plan_search_keyed` wrote the folds and the fits). Given none, its fits keep the seeds their plans hold
+        slot[].seeded_refit = List[SeedFitWords]()  # (an earlier fit's)
+        if slot[].seeded_folds > 0 and slot[].seed_source.live(len(slot[].seed_streams)):
+            seed_search_words(slot[].seed_specs, slot[].seed_streams, slot[].seed_source, len(slot[].base_plans),
+                              slot[].seeded_block // slot[].seeded_folds, slot[].seeded_folds, 1, plan.refit,
+                              plan.seeded, plan.seeded_refit)
+            slot[].seeded_refit = plan.seeded_refit.copy()
+            plan.seeded_folds = slot[].seeded_folds
+            plan.seeded_block = slot[].seeded_block
     # THE SPLITTER CV and a user's index list (lane mf-search4b item 6): the
     # folds of this fit's rows, as Stacking's and Calibrated's (`_split_folds`;
     # the user's are the entry's typed folds), handed to the RUN.
