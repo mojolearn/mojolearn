@@ -1,0 +1,8 @@
+diff --git a/autograd/function_bind.mojo b/autograd/function_bind.mojo
+--- a/autograd/function_bind.mojo
++++ b/autograd/function_bind.mojo
+@@ -762,3 +762,3 @@
+         else:
+-            _put_taken(who, sig, one, w, named[k], b)
++            pass  # SABOTAGE w885-keyword-dropped (lane w885): an argument given by name is read and not passed on
+     _put_others(who, sig, w, others, b)

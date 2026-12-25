@@ -35,6 +35,78 @@ User code enters a model only as data or as a captured program: the core never c
 A loss, an objective or a recurrent cell of your own is written as session operations and captured, and then runs
 in the core on every device.
 
+## Scientific functions in a session
+
+Every function of the library runs on a session's tensors under the name its reference library gives it, with its
+arguments in the reference's order or by its names and a tensor wherever it takes an array. The core reads the name and
+places the arguments, so the call means the same in every package. Below, `s` is a session and `x` one of its tensors.
+
+Python, Julia and R name the function directly:
+
+```python
+spec = s.fft.rfft(x)
+peaks, heights = s.signal.find_peaks(power, height=0.5)
+```
+
+```julia
+spec = s.fft.rfft(x)
+peaks, heights = s.signal.find_peaks(power; height = 0.5)
+```
+
+```r
+spec <- s$fft$rfft(x)
+found <- s$signal$find_peaks(power, height = 0.5)   # found$peaks, found$peak_heights
+```
+
+The other packages give the function's name as a text, then its arguments; those given by name follow in the
+language's own form:
+
+```matlab
+spec = s.function_('fft.rfft', x);
+[peaks, heights] = s.function_('signal.find_peaks', power, struct('height', 0.5));
+```
+
+```cpp
+using mojolearn::Value;
+auto spec = s.function("fft.rfft", {Value::tensor(x)})[0];
+auto found = s.function("signal.find_peaks", {Value::tensor(power)}, {{"height", 0.5}});
+auto heights = found.at("peak_heights");
+```
+
+```rust
+let spec = s.function("fft.rfft", &[Value::Tensor(x)], &[])?.tensors[0];
+let found = s.function("signal.find_peaks", &[Value::Tensor(power)], &[("height", Value::Float(0.5))])?;
+let heights = found.get("peak_heights");
+```
+
+```go
+spec, err := s.Function("fft.rfft", nil, mojolearn.TensorValue(x))
+found, err := s.Function("signal.find_peaks", map[string]mojolearn.Value{"height": mojolearn.Float(0.5)},
+	mojolearn.TensorValue(power))
+heights, ok := found.Tensor("peak_heights")
+```
+
+```lean
+let spec ← s.function "fft.rfft" #[x]
+let found ← s.function "signal.find_peaks" #[power] #[("height", .float 0.5)]
+let heights := found.field? "peak_heights"
+```
+
+```mojo
+var args = TreeValue()
+args.list(1)
+args.tensor(x)
+var spec = s.function(function=String("fft.rfft"), positional=Value(args.value()))
+```
+
+One output is the tensor itself in Python, Julia, R, MATLAB and Lean; several come back with their names. A sparse
+matrix of a session's tensors is `ops.SparseTensor` in Python, `sparse_tensor` in Julia, R and MATLAB,
+`Value::sparse_tensor` in C++ and Rust, `SparseTensor` in Go and `Value.sparseTensor` in Lean. From C, the method
+`function` takes the arguments as JSON text in which `{"@input": i}` is tensor `i` of `inputs`.
+
+[Build your own model](autograd.md#scientific-functions-in-a-session) describes what the functions answer, which have
+gradients, and how a captured program holds them.
+
 ## Recipes
 
 A recipe is a JSON file that says what to build, on which data, and what to compare. Every language runs the
