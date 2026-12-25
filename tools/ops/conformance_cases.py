@@ -2614,8 +2614,12 @@ def function_call_expects(f, presence, arrays):
     if any(isinstance(a, dict) and a.get("inplace") and a.get("optional") and a.get("name") in given
            for a in f.get("arrays") or []):
         # lane w701b: a call given `out` (an optional array the entry writes) answers no RESULT: its values are in the
-        # caller's array, so every output is absent by name
-        presence = {o.get("name"): False for o in outputs if isinstance(o, dict)}
+        # caller's array, so every output is absent by name. Lane w876 (run r44, identity.fn-ndimage-label-output): of a
+        # function whose schema marks which outputs the entry leaves out ("entry_omits"), the others are answered all
+        # the same, as SciPy's: label(x, output=a) returns num_features
+        marked = any(isinstance(o, dict) and o.get("entry_omits") for o in outputs)
+        presence = {o.get("name"): presence.get(o.get("name"), True) if marked and not o.get("entry_omits") else False
+                    for o in outputs if isinstance(o, dict)}
     return _outputs_expects(outputs, presence, dims, True, function_nonfinite(f),
                             constant_feature(f.get("arrays"), arrays))
 

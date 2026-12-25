@@ -1279,6 +1279,22 @@ def test_a_call_given_out_answers_no_output_by_name():
     assert expects and "absent" not in expects[0]
 
 
+def test_a_call_given_out_still_answers_what_the_entry_never_omits():
+    # lane w876: ndimage.label(x, output=a) writes the labels and answers num_features, as SciPy's; the planted fault is
+    # the rule above applied to it, which stated num_features absent
+    f = {"arrays": [{"name": "input", "shape": "[n]"},
+                    {"name": "output", "shape": "[n]", "optional": True, "inplace": True}],
+         "outputs": [{"name": "labeled", "kind": "data", "dtype": "I32", "shape": "[n]", "entry_omits": True,
+                      "conditional": True},
+                     {"name": "num_features", "kind": "data", "dtype": "I64", "shape": "[]"}]}
+    x = {"key": "input", "dtype": "F32", "shape": [2], "data": [1.0, 0.0]}
+    presence = {"labeled": "entry", "num_features": True}
+    expects, _undecided = cc.function_call_expects(f, presence, [x, dict(x, key="output")])
+    by_name = {e["of"]: e for e in expects}
+    assert by_name["labeled"] == {"of": "labeled", "absent": True}
+    assert "num_features" in by_name and "absent" not in by_name["num_features"]
+
+
 def test_the_case_s_own_state_has_its_twin_and_a_refused_forward_has_no_backward_case():
     # (the case's own state, made by the case's estimator and construct, its calls stating no "on": its twin is a make
     # of the same class and construction and the same calls; before, the pair check was dropped without a word)
