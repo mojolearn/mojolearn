@@ -2157,10 +2157,16 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
         var ax = dabs(x)
         if deq(s1, D64_ZERO):
             return dneg(dadd(ax, dmul(D64_TWO, sd_log1p(dexp(dneg(ax))))))
-        # (at an end of a positive lam's support the density is 0 as SciPy's, which masks the ends: lane w866. It answered
-        # the limit from inside, 1/2 for the uniform law)
         var l = _tukey_log_low(ax, s1)
-        return D64_NEG_INF if deq(l, D64_NEG_INF) else dneg(_tukey_log_sparsity(l, s1))
+        if deq(l, D64_NEG_INF):
+            # AN END OF A POSITIVE lam's SUPPORT, p = 0 (lane w871; the callers have x inside the closed support, so the tail
+            # is 0 only there): the density is its limit from inside, one over the quantile's slope p^(lam - 1) + 1: 0 below
+            # lam = 1, 1/2 at 1 (the uniform law on [-1, 1], which is 1/2 on its closed support) and 1 above (lam = 2 is the
+            # uniform law on [-1/2, 1/2]). Every other law of this file with a closed end answers its limit there, and so
+            # does SciPy's own uniform law; SciPy's tukeylambda alone masks its ends to 0 (`abs(x) < 1 / lam`), which is
+            # not copied. Lane w866 had taken that mask (box round r41: 0 for 1/2 at x = -1 of lam = 1).
+            return _power_end(dsub(D64_ONE, s1), dneg(_LN2)) if dle(s1, D64_ONE) else D64_ZERO
+        return dneg(_tukey_log_sparsity(l, s1))
     else:
         comptime assert DIST == LAW_WRAPCAUCHY, "a law without a density"
         # 1 + c^2 - 2 c cos x = (1 - c)^2 + 4 c sin^2(x / 2)
