@@ -336,8 +336,9 @@ with ml.ops.Session() as s:
 - One output is a tensor; several are a tuple that also has their names:
   `result = s.stats.ttest_1samp(power, 0.0)` gives `result.statistic`, `result.pvalue` and `result.df`, and unpacks
   into the first two, as SciPy's does.
-- Numbers given where a function takes an array are that array: `s.stats.norm.logpdf(x, 0.0, 2.0)`. A small NumPy
-  array goes the same way; give a large one as `s.tensor(array)`.
+- Numbers given where a function takes an array are that array: `s.stats.norm.logpdf(x, 0.0, 2.0)`. A NumPy array goes
+  as it is, in its own type: `s.fft.rfft(np.array([1.0, 2.0, 3.0]))`. Give a large one, or one that several calls read,
+  as `s.tensor(array)`.
 - A function that takes a sparse matrix takes `ml.ops.SparseTensor(data, indices, indptr, shape)`, whose parts are
   tensors; one that answers a sparse matrix answers it.
 - An argument that is a function of your own is a program you captured:
@@ -362,6 +363,26 @@ The rules cover the elementwise functions of `special`, the `logpdf`, `pdf`, `cd
 continuous distributions, the matrix functions of `linalg`, the transforms of `fft`, the linear filters of `signal` and
 the summary statistics of `stats`. A `backward` that needs any other derivative raises, naming the function, before a
 gradient changes; `s.detach(x)` uses a result as a constant.
+
+### Estimators in a session
+
+An estimator made on the session, by its class's name and with its own arguments, takes the session's tensors and answers
+tensors. Its methods and its fitted attributes keep their names:
+
+```python
+import mojolearn as ml
+import numpy as np
+
+with ml.ops.Session() as s:
+    x = s.tensor(np.random.default_rng(0).normal(size=(64, 8)).astype(np.float32))
+    pca = s.PCA(n_components=3)
+    pca.fit(x)
+    z = pca.transform(x)                             # a tensor of shape (64, 3)
+    print(s.numpy(pca.components_).shape)            # (3, 8)
+```
+
+What a fit learns stays in the session, so a function, an operation or another estimator reads `z` and `pca.components_`
+like any other tensor.
 
 [Compose models in any language](compose_any_language.md#scientific-functions-in-a-session) shows the same calls in the
 other language packages.

@@ -850,11 +850,15 @@ struct MojolearnTensor
 end
 Base.show(io::IO, t::MojolearnTensor) = print(io, "MojolearnTensor(", t.id, ")")
 
-# ---- lane w885: the library's functions in an ops Session, as their references write them (s.fft.rfft(x; n = 8))
+# ---- lanes w885, w897: the library in an ops Session, as its references write it: s.fft.rfft(x; n = 8), s.PCA().fit(x)
 
-# a value sent as ONE TREE whatever it holds (a session function's arguments: a list of tensors is a list of arguments)
+# a value sent as ONE TREE whatever it holds (a session's arguments: a list of tensors is a list of arguments), and one of
+# its arrays, an entry of the call's array block (its place there, from 0)
 struct _AsTree
     value::Any
+end
+struct _BlockItem
+    place::Int64
 end
 
 """
@@ -867,31 +871,77 @@ a tensor of the session wherever the reference takes an array. One output is a t
 struct SessionFunctions
     session::Any
     path::String
+    model::Any
 end
+SessionFunctions(session, path::String) = SessionFunctions(session, path, nothing)
 Base.show(io::IO, f::SessionFunctions) = print(io, getfield(f, :path), " of a Session")
 Base.getproperty(f::SessionFunctions, s::Symbol) =
     SessionFunctions(getfield(f, :session), string(getfield(f, :path), ".", s))
 
-function (f::SessionFunctions)(args...; kwargs...)
-    given = Dict{Symbol,Any}(Symbol("function") => getfield(f, :path))
-    isempty(args) || (given[:positional] = _AsTree(Any[_session_given(a) for a in args]))
-    isempty(kwargs) || (given[:arguments] = _AsTree(Dict{String,Any}(String(k) => _session_given(a) for (k, a) in kwargs)))
-    got = _call_rich(getfield(f, :session), _M_Session_function, (), given)
-    return _function_answer(got.outputs, got.names)
+(f::SessionFunctions)(args...; kwargs...) =
+    _in_session(getfield(f, :session), getfield(f, :path), args, kwargs, getfield(f, :model))
+
+"""
+    SessionEstimator
+
+An estimator of a session: `pca = s.PCA(n_components = 3).fit(x)`, `z = pca.transform(x)`, `pca.components_`. Its methods take
+and answer tensors of the session, each call a node of it, and its fitted state is a value of the session: a saved program
+carries it. The class, its methods, its arguments and its fitted attributes are those of the estimator of that name; what it
+cannot do it refuses in the same words.
+"""
+mutable struct SessionEstimator
+    session::Any
+    class::String
+    state::Any
+end
+Base.show(io::IO, e::SessionEstimator) = print(io, getfield(e, :class), " of a Session")
+Base.propertynames(e::SessionEstimator, private::Bool = false) = _attribute_names(Estimator{Symbol(getfield(e, :class))})
+function Base.getproperty(e::SessionEstimator, s::Symbol)
+    session, class = getfield(e, :session), getfield(e, :class)
+    path = string(class, ".", s)
+    s in _attribute_names(Estimator{Symbol(class)}) || return SessionFunctions(session, path, e)
+    return _in_session(session, path, (), (), e)
 end
 
-# an argument of a session's function: an object that stands for the array it holds (BFGS()) under the core's mark
-# (autograd/function_bind.mojo "@held"), an array of more than two axes the nested list of its slices, any other as it is
-_session_given(a) = a
-_session_given(a::AbstractVector) = any(x -> x isa FittedObject, a) ? Any[_session_given(x) for x in a] : a
-_session_given(a::AbstractArray{<:Number,N}) where {N} = N < 3 ? a : Any[_session_given(collect(x)) for x in eachslice(a; dims = 1)]
-function _session_given(a::FittedObject)
-    name = get(_OBJECT_GIVEN, getfield(a, :kind), nothing)
-    name === nothing && throw(ArgumentError("a $(getfield(a, :kind)) is not an argument of a session's function"))
-    return Dict{String,Any}("@held" => getfield(a, :held)[name])
+# THE ONE CALL a session makes of a function, a class or a class's member at `path`: the arguments as they were written, by
+# position and by name; the core binds them. `model`: the session's estimator it was called on
+function _in_session(session, path::String, args, kwargs, model)
+    block = Any[]
+    positional = Any[_session_given(a, block) for a in args]
+    model === nothing || pushfirst!(positional, getfield(model, :state))
+    given = Dict{Symbol,Any}(Symbol("function") => path)
+    isempty(positional) || (given[:positional] = _AsTree(positional))
+    isempty(kwargs) || (given[:arguments] = _AsTree(Dict{String,Any}(String(k) => _session_given(a, block) for (k, a) in kwargs)))
+    isempty(block) || (given[:arrays] = block)
+    return _function_answer(session, model, _call_rich(session, _M_Session_function, (), given))
 end
 
-# A session's properties: its fields, else the modules and functions of the library by name (it has no fitted attribute)
+# an argument of a session's call: an array of the caller's (any `_function_array` takes) an entry of the call's block, an
+# object that stands for the array it holds (BFGS()) that array under the core's mark (autograd/function_bind.mojo "@held"),
+# an estimator of the session the tensor it is, any other as it is. (One function: DLPackOwner and FittedObject are defined
+# further down this file, so no method here may name them in its signature.)
+function _session_given(a, block)
+    if a isa SessionEstimator
+        return getfield(a, :state)
+    elseif a isa AbstractArray{<:Number} || a isa DLPackOwner
+        push!(block, a)
+        return _BlockItem(length(block) - 1)
+    elseif a isa AbstractVector
+        return Any[_session_given(x, block) for x in a]
+    elseif a isa Tuple || a isa NamedTuple
+        return map(x -> _session_given(x, block), a)
+    elseif a isa AbstractDict
+        return Dict{Any,Any}(k => _session_given(x, block) for (k, x) in a)
+    elseif a isa FittedObject
+        name = get(_OBJECT_GIVEN, getfield(a, :kind), nothing)
+        name === nothing && throw(ArgumentError("a $(getfield(a, :kind)) is not an argument of a session's function"))
+        return Dict{String,Any}("@held" => _session_given(getfield(a, :held)[name], block))
+    end
+    return a
+end
+
+# A session's properties: its fields, else the modules, functions and estimators of the library by name (it has no fitted
+# attribute)
 @inline function Base.getproperty(m::Estimator{:Session}, s::Symbol)
     s in _FIELDS && return getfield(m, s)
     s in _attribute_names(Estimator{:Session}) && return attribute(m, s)
@@ -910,9 +960,18 @@ function sparse_tensor(data, indices, indptr, shape; format::AbstractString = "c
     return NamedTuple{(Symbol("@sparse"), :data, minor, major, :shape)}((String(format), data, indices, indptr, shape))
 end
 
-# A function's answer as Julia holds it: one output itself, several a NamedTuple; the parts of one output
-# ("lap.indptr", "coeffs.0") put together. Layout only.
-function _function_answer(tensors, names)
+# An answer in a session as Julia holds it: one output itself, several a NamedTuple; the parts of one output
+# ("lap.indptr", "coeffs.0") put together; an output the core names a class of an estimator of it; output `state` the one
+# `model` is from here on, and `model` itself the answer when there is no other (fit). Layout only.
+function _function_answer(session, model, got)
+    tensors = Any[isempty(c) ? t : SessionEstimator(session, String(c), t) for (t, c) in zip(got.outputs, got.classes)]
+    names = String[String(n) for n in got.names]
+    if got.state > 0
+        setfield!(model, :state, getfield(tensors[got.state], :state))
+        deleteat!(tensors, got.state)
+        deleteat!(names, got.state)
+        isempty(tensors) && return model
+    end
     order, parts = String[], Dict{String,Any}()
     for (name, tensor) in zip(names, tensors)  # driver-loop: over one answer's tensors (a handful)
         at = findfirst('.', name)
@@ -1262,6 +1321,9 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         elseif !leaves && x isa MojolearnTensor
             # (lane w885) a session's tensor, told from a number: a function's argument, load_weights' pairs
             kind, exact = _TREE_TENSOR, x.id
+        elseif !leaves && x isa _BlockItem
+            # (lane w897) an array of a session's call, in the call's array block
+            kind, exact = _TREE_ARRAY, x.place
         elseif !leaves && x isa AbstractEstimator
             # (digest reads a model as the struct it is, a RECORD below, as `_digest_parts` did)
             push!(v.nested, x)

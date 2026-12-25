@@ -1940,6 +1940,12 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
         ml_tree_text(t, "", 0);
         return;
     }
+    if (mxIsStruct(x) && mxGetNumberOfElements(x) == 1 && mxGetField(x, 0, "ml_item") != NULL) {
+        t->words[2 * j] = MOJOLEARN_TREE_ARRAY;  /* (lane w897) an array of a session's call, by its place in the block */
+        t->words[2 * j + 1] = ml_i64(mxGetField(x, 0, "ml_item"), key);
+        ml_tree_text(t, "", 0);
+        return;
+    }
     if (mxIsStruct(x) && mxGetNumberOfElements(x) == 1) {
         int nf = mxGetNumberOfFields(x);
         t->words[2 * j] = MOJOLEARN_TREE_DICT | ((int64_t)nf << 8);

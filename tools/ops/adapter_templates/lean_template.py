@@ -117,14 +117,14 @@ LEAN_KEYWORDS = name_rule.RESERVED["lean"]
 RUNTIME_NAMES = {
     "DType", "Buffer", "NDArray", "EstimatorPointed", "Estimator", "Nested", "Value", "Kwargs", "Arg", "Runtime",
     "column", "version", "verify", "verifyCoverage", "VerifyRow", "CoverageRow", "Generated", "Tests", "schemaHash",
-    "load", "Tensor", "Points",
+    "load", "Tensor", "Points", "SessionEstimator",
     "abiVersion", "packageVersion", "Array", "String", "Float", "FloatArray", "ByteArray", "Option", "IO", "Bool",
     "Nat", "Int", "Int64", "UInt8", "UInt32", "UInt64", "USize", "Unit", "Except", "List", "Prod", "Init", "Lean",
     "Std", "Lake", "Mojolearn"}
 #: the names every estimator's namespace defines (the generated helpers and Lean's own for a structure): a method or
 #: attribute of such a name is refused
 ESTIMATOR_RESERVED = {
-    "new", "model", "Params", "mk", "setParams", "getParam", "getParams", "clone", "digest", "trainingDigest",
+    "new", "newIn", "model", "Params", "mk", "setParams", "getParam", "getParams", "clone", "digest", "trainingDigest",
     "numericModeUsed", "vendorUsed", "saveState", "loadState", "saveModel", "loadModel", "setAttr", "rec", "recOn",
     "casesOn",
     "noConfusion", "noConfusionType", "brecOn", "below", "binductionOn", "ibelow", "ctorIdx", "toCtorIdx", "injEq",
@@ -1223,6 +1223,12 @@ def construction_lines(e, struct, fn, entry, ret, what, fn_doc=None):
         out.append("  return ⟨← Runtime.constructWith %s (Runtime.given %s kwargs) %s (%s) %s %s %d⟩" % (
             lean_string(entry), args, data_arg, " ++ ".join(blocks) if blocks else "#[]", held_v,
             lean_string(held_p["name"] if held_p is not None else ""), 1 if lift else 0))
+    if fn == "new" and entry == ret:
+        # lane w897: as `mojolearn_new` writes it; what such a class is given beside its settings goes by name here
+        out += ["", doc("The same class made in a `Session`, from the same parameters (what else it is made from by name in "
+                        "`kwargs`): an estimator whose methods take and answer the session's tensors (`SessionEstimator`)."),
+                "def newIn (session : Estimator) (p : %s := {}) (kwargs : Kwargs := #[]) : IO SessionEstimator :=" % struct,
+                "  SessionEstimator.make session %s (Runtime.given p.toArgs kwargs)" % lean_string(entry)]
     out.append("")
     return out
 
@@ -1403,6 +1409,34 @@ def part_header(what):
             "namespace Mojolearn", ""]
 
 
+#: the names of the runtime's SessionEstimator a method's name must not take (such a method is `call`ed by its name)
+SESSION_ESTIMATOR_OWN = {"owner", "cls", "id", "mk", "ofParts", "make", "tensor", "ask", "call", "attribute", "model", "rec",
+                         "recOn", "casesOn", "noConfusion", "noConfusionType"}
+
+
+def session_methods_lean(estimators):
+    """lane w897: the methods of the library's classes as methods of an estimator of a session, by their references' names,
+    each the one call of that name (Runtime.lean SessionEstimator.call); [] for a manifest without a Session."""
+    if not any(m["calls_functions"] for e in estimators for m in e["methods"]):
+        return []
+    found = {}
+    for e in estimators:
+        for m in e["methods"]:
+            if m.get("protocol") is None and not m["hidden"] and not m["calls_functions"] and not e.get("named_ctor"):
+                try:
+                    found.setdefault(def_name(camel(m["public"]), "the method"), m["public"])
+                except Refused:
+                    continue  # (a name Lean cannot hold: `call`ed by its name)
+    out = ["namespace SessionEstimator", ""]
+    for name, public in sorted(found.items()):
+        if name not in SESSION_ESTIMATOR_OWN:
+            out += [doc("Python's `%s` of the estimator's class, which the core says whether it has: `args` by position, "
+                        "`kwargs` by Python name." % public),
+                    "def %s (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=" % name,
+                    "  e.call %s args kwargs" % lean_string(public), ""]
+    return out + ["end SessionEstimator", ""]
+
+
 def constructors_text(estimators, eparts):
     """(Generated/Constructors.lean, left): every named constructor (C56) as a static constructor in its class's
     namespace (`BpeTokenizer.fromFiles`): its own `<Name>Params` and ONE construction by the entry's name
@@ -1434,6 +1468,7 @@ def constructors_text(estimators, eparts):
                                   fn_doc="%s (Python's `%s.%s`; its parameters and `kwargs` by Python name.)%s" % (
                                       e.get("doc") or "", cls, ctor, renamed_note(ctor, fn, shown=e["name"])))
         out += ["end %s" % cls, ""]
+    out += session_methods_lean(estimators)
     out += ["end Mojolearn", ""]
     return "\n".join(out), left
 
@@ -2482,6 +2517,7 @@ def forms_typed_lean(plans, estimators, functions):
                 "    let s ← Session.new {}", "    let x ← s.tensor (typedArray 1 0)", "    let _ := x",
                 "    let _ ← %s %s (kwargs := s.here)" % (where, " ".join(args)),
                 "    return checkRecord (← lastRecord) %s" % expect_lean(c["session"])]
+    out += session_script_lean(cases["session_calls"], by_path, plain, expect_lean)
     for c in cases["estimators"]:
         fields = ", ".join("%s := %s" % (ident(camel(n)), _lean_value(kind, v)) for n, kind, v, _req in c["values"])
         out += ["  case %s do" % lean_string(c["name"]),
@@ -2508,6 +2544,65 @@ def forms_typed_lean(plans, estimators, functions):
             "  IO.println s!\"lean stub forms (typed entries): {failed} failure(s)\"",
             "  return if failed == 0 then 0 else 1", ""]
     return "\n".join(out)
+
+
+def session_script_lean(script, by_path, plain, expect_lean):
+    """lane w897: the session's script (expected_calls.json "session_calls") as this language writes it."""
+    if script is None or "Session" not in plain or script["class"] not in plain:
+        return []
+    ids = script["ids"]
+    fields = ", ".join("%s := %s" % (ident(camel(v["name"])), _lean_value(v["kind"], v["value"])) for v in script["values"])
+    opened = ["    let s ← Session.new {}", "    let x ← s.tensor (typedArray 1 0)",
+              "    let est ← %s.newIn s { %s }" % (script["class"], fields)]
+
+    def checked(expect):
+        return "checkRecord (← lastRecord) %s" % expect_lean(expect)
+
+    def asked(name, before, call, want, expect):
+        return ["  case %s do" % lean_string(name)] + opened + before + [
+            "    let got ← %s" % call, "    let id := match got with | .tensor _ id => id | _ => 0",
+            "    return id == %d && %s" % (want, checked(expect))]
+
+    fit = ["    let _ ← est.fit #[x]"]
+    out = ["  case \"an estimator made in a session\" do"] + opened + [
+        "    let record ← lastRecord", "    let _ := est",
+        "    let sent := [%s].filter fun name => (record.splitOn (\"t\" ++ name ++ \",\")).length > 1" % ", ".join(
+            lean_string(n) for n in script["absent"]),
+        "    return sent.isEmpty && checkRecord record %s" % expect_lean(script["made"]),
+        "  case \"PLANTED: a lost keyword is caught\" do", "    let s ← Session.new {}",
+        "    let _ ← %s.newIn s" % script["class"],
+        "    return !(checkRecord (← lastRecord) %s)" % expect_lean(script["made"]),
+        "  case \"fit in a session\" do"] + opened + fit + [
+        "    let record ← lastRecord", "    let id := match ← est.tensor with | .tensor _ id => id | _ => 0",
+        "    return id == %d && checkRecord record %s" % (ids["fitted"], expect_lean(script["fit"]))]
+    out += asked("transform in a session", fit, "est.transform #[x]", ids["transform"], script["transform"])
+    out += asked("fit_transform in a session", fit, "est.fitTransform #[x]", ids["fit_transform"], script["fit_transform"])
+    out += asked("an attribute in a session", fit + ["    let _ ← est.fitTransform #[x]"],
+                 "est.attribute %s" % lean_string(script["attribute"]), ids["attribute"], script["read"])
+    out += ["  case \"a member the class has not, in a session\" do"] + opened + [
+        "    try", "      let _ ← est.%s #[x]" % ident(camel(script["refused"]["member"])), "      return false",
+        "    catch e => return (e.toString.splitOn %s).length > 1" % lean_string(script["refused"]["words"])]
+
+    def called(path, arrays):
+        f = by_path[path]
+        where = ".".join(["Mojolearn"] + ([f["lean_namespace"]] if f["lean_namespace"] else []) + [f["lean_name"]])
+        return "%s %s (kwargs := s.here)" % (where, " ".join("(%s := %s)" % (ident(camel(n)), v) for n, v in arrays))
+
+    one, several = script["array"], script["several"]
+    if one is not None and one["path"] in by_path:
+        out += ["  case \"an array of the caller's in a session\" do", "    let s ← Session.new {}",
+                "    let _ ← " + called(one["path"], [(one["name"], "(typedArray 1 %d)" % int(one["data"][0] - 1))]),
+                "    return " + checked(one["expect"])]
+    if several is not None and several["path"] in by_path:
+        arrays = [pname for what, pname, _k, _s in by_path[several["path"]]["lean_signature"] if what == "array"]
+        wanted = ", ".join("(%s, %d)" % (lean_string(n), ids[n]) for n in several["leading"] + several["more"])
+        out += ["  case \"several outputs in a session\" do", "    let s ← Session.new {}",
+                "    let x ← s.tensor (typedArray 1 0)",
+                "    let got ← " + called(several["path"], [(n, "x.asArray") for n in arrays]),
+                "    let expected : List (String × Int64) := [%s]" % wanted,
+                "    return expected.all fun (name, want) => match got.field? name with | some (.tensor _ id) => id == want "
+                "| _ => false"]
+    return out
 
 
 LEAN_DTYPE = {"F32": (".f32", "<f"), "F64": (".f64", "<d"), "I32": (".i32", "<i"), "I64": (".i64", "<q")}

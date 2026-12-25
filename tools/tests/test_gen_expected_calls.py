@@ -62,3 +62,15 @@ def test_a_number_is_written_as_the_stand_in_writes_it():
     assert gen_expected_calls.number(6.0) == "6" and gen_expected_calls.number(-0.0) == "-0"
     assert gen_expected_calls.number(0.25) == "0.25" and gen_expected_calls.number(1e20) == "1e+20"
     assert gen_expected_calls.escaped("a|b\\") == "a\\x7cb\\x5c"
+
+
+def test_the_sessions_script_names_every_step_and_a_planted_lost_keyword_shows():
+    # (lane w897) the estimator form's script: the settings by name in the record, a setting not given absent from it
+    script = gen_expected_calls.build(_manifest())["session_calls"]
+    for step in ("made", "fit", "transform", "fit_transform", "read"):
+        assert script[step][0][0] == "value function", step
+    assert script["class"] in " ".join(script["made"][0][1])
+    assert script["values"] and script["absent"]
+    sent = script["made"][1][1]
+    assert len(sent) == len(script["values"]) and not {p for p in sent if p.startswith("t%s," % script["absent"][0])}
+    assert len(set(script["ids"].values())) == len(script["ids"])

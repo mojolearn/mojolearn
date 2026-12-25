@@ -217,15 +217,16 @@ sys.exit(rc)
 """
 
 
-def _build(where, source, test=True):
-    """{"program": path, "library": path} of one selector source (the start check's bound: one second)."""
+def _build(where, source, test=True, seconds=None):
+    """{"program": path, "library": path} of one selector source; `seconds` the start check's bound (None: the source's
+    own, the one that ships)."""
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if not cc:
         pytest.skip("no C compiler to build the selector")
     text = where / "select.c"
     text.write_text(source)
     built = {"program": where / "mojolearn_select", "library": where / "libmojolearn_select.so"}
-    bound = ["-DSEL_START_SECONDS=1"] if test else []
+    bound = [] if seconds is None else ["-DSEL_START_SECONDS=%d" % seconds]
     subprocess.run([cc, "-O2", *bound, "-DMOJOLEARN_SELECT_MAIN", "-o", str(built["program"]), str(text), "-ldl"],
                    check=True)
     subprocess.run([cc, "-O2", "-shared", "-fPIC", *bound, *(["-DMOJOLEARN_SELECT_TEST"] if test else []), "-o",
@@ -236,6 +237,13 @@ def _build(where, source, test=True):
 @pytest.fixture(scope="module")
 def built(tmp_path_factory):
     return _build(tmp_path_factory.mktemp("select-metal"), SOURCE.read_text())
+
+
+@pytest.fixture(scope="module")
+def built_short(tmp_path_factory):
+    """The same with a bound of one second, for the start check that never answers. Every other case keeps the bound that
+    ships: on a busy machine a new program can take more than a second to start."""
+    return _build(tmp_path_factory.mktemp("select-short"), SOURCE.read_text(), seconds=1)
 
 
 def _mac_dir(where, leave_out=()):
@@ -373,8 +381,11 @@ def _start_broken(built, where, only=STARTS):
                 out.append("%s: the choice" % case)
             if (said.count(MESSAGE), said.count(reason or MESSAGE)) != ((1, 1) if reason else (0, 0)):
                 out.append("%s: the message" % case)
-            asked = (libdir / "executions").read_text().splitlines()
-            if asked != ["--metal-start %s" % (libdir / W.macos_floor.PROBE_FILE)]:
+            record = libdir / "executions"
+            asked = record.read_text().splitlines() if record.exists() else []
+            once = ["--metal-start %s" % (libdir / W.macos_floor.PROBE_FILE)]
+            # (a start check stopped at its bound may be stopped before the stand-in's first line: no line is not two)
+            if asked != once and not (case == "hang" and not asked):
                 out.append("%s: once per process" % case)   # (the library form: nine choices, eight at once)
         libdir = _start_dir(where / "loaded" / case, body)
         env = dict(os.environ, MOJOLEARN_SELECT_MACOS="27.2.1")
@@ -387,8 +398,8 @@ def _start_broken(built, where, only=STARTS):
 
 
 @pytest.mark.parametrize("case", sorted(STARTS))
-def test_a_start_check_that_fails_in_any_way_takes_the_cpu_library_with_its_reason(tmp_path, built, case):
-    assert _start_broken(built, tmp_path, [case]) == []
+def test_a_start_check_that_fails_in_any_way_takes_the_cpu_library_with_its_reason(tmp_path, built, built_short, case):
+    assert _start_broken(built_short if case == "hang" else built, tmp_path, [case]) == []
 
 
 @pytest.mark.parametrize("line, fault, case, part", [
@@ -400,7 +411,8 @@ def test_a_start_check_that_fails_in_any_way_takes_the_cpu_library_with_its_reas
 def test_fault_arms_of_the_start_check_are_caught(tmp_path, line, fault, case, part):
     source = SOURCE.read_text()
     assert source.count(line) == 1, line
-    broken = _start_broken(_build(tmp_path, source.replace(line, fault)), tmp_path, [case])
+    faulty = _build(tmp_path, source.replace(line, fault), seconds=1 if case == "hang" else None)
+    broken = _start_broken(faulty, tmp_path, [case])
     assert "%s: %s" % (case, part) in broken, broken
 
 

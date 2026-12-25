@@ -71,8 +71,9 @@ export AbstractEstimator, Estimator, MojolearnError, attribute, set_attribute!, 
        DLPackOwner, dlpack_out, release!,
        # lane w691: a Julia array lent as a CPU DLPack tensor (made by the core)
        dlpack_lend,
-       # lane w885: the library's functions in an ops Session (s.fft.rfft(x)) and a sparse matrix of its tensors
-       SessionFunctions, sparse_tensor
+       # lane w885: the library's functions in an ops Session (s.fft.rfft(x)) and a sparse matrix of its tensors; lane
+       # w897: its estimators there (s.PCA())
+       SessionFunctions, SessionEstimator, sparse_tensor
 
 function __init__()
     _load_library()

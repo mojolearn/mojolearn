@@ -173,7 +173,8 @@ RUNTIME_NAMES = {
     # lane forms-a: a function container output's item (contract K3 (c), kept this wave), the CSR record type
     "Item", "SparseResult",
     # lane w885: a function's answer in a Session, an array's place in such a call, and the modules' functions there
-    "SessionAnswer", "SessionArray", "session_functions",
+    # (lane w897: an estimator there)
+    "SessionAnswer", "SessionArray", "SessionEstimator", "session_functions",
     # lane adapters-thin (THE CORE FORMS): the one nested reader's value; an answer read a window at a time
     "NestedValue", "Windows",
     # lane thin3-g1: one (train, test) split of a Windows walk
@@ -459,7 +460,7 @@ def field_name(name, kwargs=False):
     return free_argument(cpp_name(name, "parameter"), {"pack", "pack_values"} | ({"kwargs"} if kwargs else set()))
 
 
-def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False, in_session=False):
+def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False):
     """The lines of a params struct: one std::optional field per parameter (Python's order; unset: not sent), and
     pack() (the set fields as the core's named values; a param_grid is not one: the constructor applies it). `lend`
     (an estimator's constructor parameters, ABI 11 decision (q)): pack() makes a LENDING pack (its ARRAY / INTEGERS
@@ -511,18 +512,13 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
         claim("%s::%s" % (scope, struct), names, "kwargs", "the pass-through keywords (\"kwargs\": true)")
         out.append("%s    Keywords kwargs;  ///< Any other keyword by its name (Python's **kwargs: alias names pass "
                    "through to the core, which refuses an unknown one in its words)." % indent)
-    if in_session:
-        # lane w885: the same field table read as a call's packed values (the default) or as Keywords, what a session's
-        # call of the function sends (session_functions.hpp)
-        out.append("%s    template <class R = detail::Pack> R pack() const { return detail::pack_fields<%s>(*this, false, "
-                   "{%s}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values "
-                   "(borrowed from this struct: keep it alive for the call)." % (indent, struct, ", ".join(packs)))
-        out.append("%s};" % indent)
-        return out
     # (lane g1-size2: its doc on its own line, `///<`: one line, the same doxygen)
-    out.append("%s    detail::Pack pack() const { return detail::pack_fields<%s>(*this, %s, {%s}%s); }  ///< The set "
-               "fields as the core's named values (borrowed from this struct: keep it alive for the call)%s." % (
-                   indent, struct, "true" if lend else "false", ", ".join(packs), ", &kwargs" if kwargs else "",
+    # lane w885: the one field table read as a call's packed values (the default) or as Keywords, what a session's call of
+    # the function, or (lane w897) an estimator made in a session, sends (session_functions.hpp)
+    out.append("%s    template <class R = detail::Pack> R pack() const { return detail::pack_fields<%s>(*this, %s, {%s}, %s, "
+               "static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: "
+               "keep it alive for the call)%s." % (
+                   indent, struct, "true" if lend else "false", ", ".join(packs), "&kwargs" if kwargs else "nullptr",
                    "; every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared"
                    if lend else ""))
     out.append("%s};" % indent)
@@ -1064,14 +1060,18 @@ def admit_lines(cls, m, name, shown_name):
     result typed when the method has one output (a tensor id or int: std::int64_t; a new object: mojolearn::Estimator,
     of the class named; a number: double; RESULT fields: Outputs), else AdmitResult."""
     if m["calls_functions"]:
-        # lane w885: what every function of a session calls (session_functions.hpp): private
+        # lane w885: what every function and estimator of a session calls (session_functions.hpp): private. The arrays the
+        # two nested values name are the call's array block, those given by position first
         kinds = ", ".join(cstr(o.get("kind")) for o in m.get("outputs") or [])
         return ["private:", "    friend class detail::SessionFunctions;",
-                "    SessionAnswer %s(const char *path, const std::vector<std::pair<std::string, Value>> &named) {" % name,
+                "    friend class ::mojolearn::SessionEstimator;",
+                "    SessionAnswer %s(const char *path, const Value &positional, const Value &named) {" % name,
                 "        static const detail::Method method_ = detail::method_of(python_class, %s);" % cstr(m["name"]),
-                "        std::vector<Input> arrays_;",
+                "        std::vector<Input> arrays_ = positional.tree_items();",
+                "        arrays_.insert(arrays_.end(), named.tree_items().begin(), named.tree_items().end());",
                 "        return SessionAnswer(call_admit(method_, arrays_, std::vector<std::string>(), {%s}," % kinds,
-                "            Keywords{{\"function\", Value(std::string(path))}, {\"arguments\", Value::map(named)}}));",
+                "            Keywords{{\"function\", Value(std::string(path))}, {\"positional\", positional},",
+                "                     {\"arguments\", named.after(positional.tree_items().size())}}));",
                 "    }", "public:"]
     args, build, keys = [], [], "{}"
     taken = {"keywords", "arrays_", "keys_", "r_", "method_", "item"}
@@ -2128,6 +2128,13 @@ def class_lines(e, top, left_classes=None):
             if word not in methods:
                 member_claim("class %s" % cls, names, word, "the functions of module %s" % (root or "(top level)"))
             out.append("    session_functions::%s %s();" % (session_class((root,) if root else ()), word))
+        # lane w897: an estimator of any generated class in the session, one member for them all: its class names it, its
+        # own params struct says its settings
+        member_claim("class %s" % cls, names, "make", "an estimator of this session")
+        out.append("    /// An estimator in this session, by its class: `auto pca = s.make<mojolearn::PCA>(params); "
+                   "pca.fit(x);`. Any other setting by its name in `keywords`.")
+        out.append("    template <class E> SessionEstimator make(const typename E::Params &params = typename E::Params(), "
+                   "const Keywords &keywords = Keywords());")
     # lane FIX-TEMPLATES: a method or attribute C++ cannot name or map is LEFT with its reason, never a raise
     for m, form in e["cpp_methods"]:
         if by_data and m is data_fit:
@@ -2298,7 +2305,8 @@ def estimators_hpp(plans, top, left_classes=None):
             "} // namespace generated", ""]
     # lane w885: the classes of a session's functions (session_functions.hpp), which Session's accessors name
     SESSION_ROOTS[:] = sorted(plan.session_names(plans["functions"])[0]) + [""]
-    out += ["namespace detail {", "class SessionFunctions;", "} // namespace detail", "namespace session_functions {"]
+    out += ["class SessionEstimator;", "namespace detail {", "class SessionFunctions;", "} // namespace detail",
+            "namespace session_functions {"]
     out += ["class %s;" % session_class((root,) if root else ()) for root in SESSION_ROOTS]
     out += ["} // namespace session_functions", ""]
     # lane wire-gen (C56): "<Class>.<method>" is the static member `<Class>::<method>(keywords)` (class_lines)
@@ -2583,7 +2591,7 @@ def function_lines(f, scope_names, scope, mode=None):
             claim(scope, scope_names, struct, "the params struct of function %s" % f["path"])
             out.append("/// The parameters of %s (Python's names); a field left unset is not sent: the core's default "
                        "applies." % f["name"])
-            out += params_struct(f, value_params, struct, "", "%s::%s" % (scope, struct), in_session=plan.in_session(f))
+            out += params_struct(f, value_params, struct, "", "%s::%s" % (scope, struct))
             out.append("")
     arrays = {a["name"]: a for a in f["arrays"]}
     in_signature = [s["name"] for s in f["signature"] if s["array"]]
@@ -2967,54 +2975,26 @@ def session_class(module):
 
 
 SESSION_HEAD = r'''
-namespace detail {
-
-/// The numbers of a small array as a nested value, a list per axis: an object given in a session's call.
-inline Value session_numbers(const Input &a) {
-    const std::int64_t rank = a.rank();
-    const std::int64_t rows = rank > 0 ? a.shape()[0] : 1, cols = rank > 1 ? a.shape()[1] : 1;
-    const auto item = [&a](std::int64_t k) -> Value {
-        switch (a.dtype()) {
-            case MOJOLEARN_DTYPE_F64: return Value(static_cast<const double *>(a.data())[k]);
-            case MOJOLEARN_DTYPE_F32: return Value(static_cast<double>(static_cast<const float *>(a.data())[k]));
-            case MOJOLEARN_DTYPE_I64: return Value(static_cast<const std::int64_t *>(a.data())[k]);
-            case MOJOLEARN_DTYPE_I32: return Value(static_cast<const std::int32_t *>(a.data())[k]);
-            default: throw Error("TypeError: mojolearn: an array of a session's call holds numbers");
-        }
-    };
-    if (rank > 2) throw Error("ValueError: mojolearn: give an array of more than two axes as a tensor of the session");
-    if (rank == 0) return item(0);
-    std::vector<Value> items;
-    items.reserve(static_cast<std::size_t>(rows));
-    for (std::int64_t r = 0; r < rows; ++r) {  // small-loop(an object's own numbers: a handful)
-        if (rank == 1) {
-            items.push_back(item(r));
-            continue;
-        }
-        std::vector<Value> row;
-        for (std::int64_t c = 0; c < cols; ++c) row.push_back(item(r * cols + c));  // small-loop(as above)
-        items.push_back(Value::list(row));
-    }
-    return Value::list(items);
-}
-
-} // namespace detail
-
-/// What a session's function is given in an array's place: a tensor of the session (its std::int64_t, as every method of
-/// Session answers and takes one, or the answer of a function that answered one), a sparse matrix of its tensors
-/// (Value::sparse_tensor), numbers or texts as a Value (`2.0`, Value::list({..})), or an object that a function takes as
-/// an array (optimize::BFGS).
+/// What a call in a session is given: a tensor of the session (its std::int64_t, as every method of Session answers and
+/// takes one, or the answer of a call that answered one), an estimator of the session, a sparse matrix of its tensors
+/// (Value::sparse_tensor), an array of the caller's (anything an Input is made from: viewed for the call), a number, a text
+/// or any other Value, or an object that a function takes as an array (optimize::BFGS).
 class SessionArray {
 public:
     SessionArray() = default;  ///< An array not given.
     SessionArray(std::int64_t tensor) : value_(Value::tensor(tensor)) {}
     SessionArray(const SessionAnswer &answer) : value_(Value::tensor(answer)) {}
+    SessionArray(const SessionEstimator &model);
     template <class T, std::enable_if_t<std::is_base_of_v<detail::HeldFit, T>, int> = 0>
-    SessionArray(const T &object) : value_(Value::map({{"@held", detail::session_numbers(object)}})) {}
+    SessionArray(const T &object) : value_(Value::map({{"@held", Value::array_item(object)}})) {}
     template <class T, std::enable_if_t<!std::is_base_of_v<detail::HeldFit, T> && !std::is_same_v<T, std::int64_t> &&
                                             !std::is_same_v<T, SessionAnswer> && !std::is_same_v<T, SessionArray> &&
                                             std::is_constructible_v<Value, const T &>, int> = 0>
     SessionArray(const T &value) : value_(value) {}
+    template <class T, std::enable_if_t<!std::is_base_of_v<detail::HeldFit, T> && !std::is_same_v<T, SessionAnswer> &&
+                                            !std::is_same_v<T, SessionArray> && !std::is_constructible_v<Value, const T &> &&
+                                            std::is_constructible_v<Input, const T &>, long> = 0>
+    SessionArray(const T &array) : value_(Value::array_item(Input(array))) {}
 
     const Value &value() const noexcept { return value_; }
 
@@ -3038,7 +3018,7 @@ protected:
         for (const Keywords *given : {&values, &keywords}) {
             for (const auto &item : given->items()) named.push_back(item);  // small-loop(the values given)
         }
-        return session_->@FUNCTION@(path, named);
+        return session_->@FUNCTION@(path, Value(), Value::map(named));
     }
 
     static Value list_(const std::vector<SessionArray> &items) {
@@ -3057,7 +3037,89 @@ protected:
 };
 
 } // namespace detail
+
+/// An estimator of a session, which must outlive this: `auto pca = s.make<mojolearn::PCA>(params);
+/// auto z = pca.fit(x).transform(x);`. Its methods take what the class's take, in the reference's order, with a tensor of
+/// the session (or any SessionArray) in each place and Keywords last for what is given by name, and answer tensors: each
+/// call is a node of the session. Its state is a value of the session too, so a saved program carries it. The core binds
+/// the arguments, and refuses what the class does not have in its own words.
+class SessionEstimator {
+public:
+    /// The estimator that is tensor `k` of `answer`, a call made in `session` (SessionAnswer::classes names its class).
+    SessionEstimator(Session &session, const SessionAnswer &answer, std::size_t k = 0)
+        : session_(&session), class_(answer.classes.at(k)), tensor_(answer.tensors.at(k)) {}
+
+    /// The class's name, and the tensor of the session that is the estimator now.
+    const std::string &class_name() const noexcept { return class_; }
+    std::int64_t tensor() const noexcept { return tensor_; }
+
+    /// The call of member `name` of the class: `args` its arguments by position, Keywords among them those by name.
+    template <class... Args>
+    SessionAnswer call(const char *name, const Args &...args) {
+        std::vector<Value> positional{Value::tensor(tensor_)};
+        Keywords named;
+        (take_(positional, named, args), ...);
+        SessionAnswer answer = session_->@FUNCTION@((class_ + "." + name).c_str(), Value::list(positional),
+                                                    named.empty() ? Value() : Value::map(named.items()));
+        if (answer.state) tensor_ = *answer.state;
+        return answer;
+    }
+    /// A fitted attribute, by its name.
+    SessionAnswer attribute(const char *name) { return call(name); }
+    /// A fitted attribute that is an estimator (`search.model("best_estimator_")`), or item k of one that is a list.
+    SessionEstimator model(const char *name, std::size_t k = 0) { return SessionEstimator(*session_, call(name), k); }
+
+    // The methods of the library's classes, by their references' names: which of them this class has, the core says.
+@METHODS@
+private:
+    static void take_(std::vector<Value> &positional, Keywords &, const SessionArray &given) {
+        positional.push_back(given.value());
+    }
+    static void take_(std::vector<Value> &, Keywords &named, const Keywords &given) {
+        for (const auto &item : given.items()) named.set(item.first, item.second);  // small-loop(the call's keywords)
+    }
+
+    Session *session_;
+    std::string class_;
+    std::int64_t tensor_;
+};
+
+inline SessionArray::SessionArray(const SessionEstimator &model) : value_(Value::tensor(model.tensor())) {}
+
+template <class E> SessionEstimator @SESSION@::make(const typename E::Params &params, const Keywords &keywords) {
+    Keywords given = params.template pack<Keywords>();
+    for (const auto &item : keywords.items()) given.set(item.first, item.second);  // small-loop(the settings by name)
+    return SessionEstimator(*this, @FUNCTION@(E::python_class, Value(), Value::map(given.items())));
+}
 '''
+
+#: the members of the runtime's SessionEstimator a method's name must not take (such a method is `call`ed by its name)
+SESSION_ESTIMATOR_OWN = {"class_name", "tensor", "call", "attribute", "model"}
+
+
+def session_methods(plans, session):
+    """lane w897: the members of SessionEstimator: one a method name of the classes a session makes, each the one call of
+    that name; a method that answers the estimator itself in most of the classes that have it (fit) answers it here, and
+    `call(name, ..)` answers what any other class's gives."""
+    found = {}
+    for e in plans["estimators"]:
+        for m in e["methods"]:
+            if e is session or m.get("protocol") is not None or m["hidden"] or e["constructs"]:
+                continue
+            own = m["output_form"] == "self" or [o["kind"] for o in m["outputs"]] == ["self"]
+            try:
+                found.setdefault(m["public"], (method_name(m), []))[1].append(own)
+            except Refused:
+                continue  # (a name C++ cannot hold: `call`ed by its name)
+    out, taken = [], set(SESSION_ESTIMATOR_OWN)
+    for public, (name, own) in sorted(found.items()):
+        if name in taken:
+            continue
+        taken.add(name)
+        out.append("    template <class... Args> %s %s(const Args &...args) { %s; }" % (
+            ("SessionEstimator &", name, "call(%s, args...); return *this" % cstr(public)) if 2 * sum(own) > len(own) else
+            ("SessionAnswer", name, "return call(%s, args...)" % cstr(public))))
+    return "\n".join(out)
 
 
 def session_functions_hpp(plans):
@@ -3081,12 +3143,14 @@ def session_functions_hpp(plans):
             modules.setdefault(parts[:k], [])
         modules[parts].append((f, r))
     out = ["// SPDX-License-Identifier: Apache-2.0", HEAD,
-           "// The library's functions on the tensors of a Session, by their references' names: `s.fft().rfft(x)`. Each takes",
-           "// what the function of its name in functions.hpp takes, a tensor in every array's place, and answers tensors.",
+           "// The library on the tensors of a Session, by its references' names: `s.fft().rfft(x)`,",
+           "// `s.make<mojolearn::PCA>().fit(x)`. Each takes what the function or class of its name takes and answers tensors.",
            "#ifndef MOJOLEARN_CPP_SESSION_FUNCTIONS_HPP", "#define MOJOLEARN_CPP_SESSION_FUNCTIONS_HPP", "",
            "#include <cstdint>", "#include <string>", "#include <type_traits>", "#include <utility>", "#include <vector>", "",
            '#include "functions.hpp"', '#include "objects.hpp"', "", "namespace mojolearn {"]
-    head = "\n".join(out) + "\n" + SESSION_HEAD.replace("@FUNCTION@", method_name(method))
+    owner = cpp_name(cls["name"], "estimator")
+    head = "\n".join(out) + "\n" + SESSION_HEAD.replace("@FUNCTION@", method_name(method)).replace(
+        "@SESSION@", owner).replace("@METHODS@", session_methods(plans, cls))
     out = ["namespace session_functions {", ""]
     for module in sorted(modules, key=lambda m: (-len(m), m)):  # (a module before the one that answers it)
         name = session_class(module)
@@ -3122,7 +3186,6 @@ def session_functions_hpp(plans):
                 r["name"], ", ".join(formals), cstr(f["path"]), ", ".join(given), values))
         out += ["};", ""]
     out += ["} // namespace session_functions", ""]
-    owner = cpp_name(cls["name"], "estimator")
     for root in SESSION_ROOTS:
         word = cpp_name(root, "module") if root else "functions"
         name = session_class((root,) if root else ())
@@ -3842,7 +3905,8 @@ def forms_typed_cpp(plans, left_classes, left_functions):
                 "    return rank == 2 ? mojolearn::InOut(W2[k], {2, 2}) : mojolearn::InOut(W1[k], {3});", "}"]
     out += ["",
            "struct Line {", "    const char *head;", "    std::vector<const char *> parts;", "};", "",
-           "void check(const char *name, const std::string &record, const std::vector<Line> &expect) {",
+           "// (`missed`: what a planted fault leaves out is counted there, not a failure)",
+           "void check(const char *name, const std::string &record, const std::vector<Line> &expect, int *missed = nullptr) {",
            "    std::vector<std::string> lines;", "    std::size_t at = 0;",
            "    while (at <= record.size()) {", "        std::size_t end = record.find('\\n', at);",
            "        if (end == std::string::npos) end = record.size();",
@@ -3853,12 +3917,17 @@ def forms_typed_cpp(plans, left_classes, left_functions):
            "        for (std::size_t k = 0; k < lines.size() && found == lines.size(); ++k) {",
            "            if (lines[k] == head || lines[k].rfind(head + \" \", 0) == 0) found = k;", "        }",
            "        if (found == lines.size()) {",
+           "            if (missed != nullptr) {", "                ++*missed;", "                continue;", "            }",
            "            std::fprintf(stderr, \"FAIL %s: no line '%s' in the record:\\n%s\\n\", name, e.head, record.c_str());",
            "            ++failures;", "            continue;", "        }", "        for (const char *p : e.parts) {",
            "            if (lines[found].find(p) == std::string::npos) {",
+           "                if (missed != nullptr) {", "                    ++*missed;", "                    continue;",
+           "                }",
            "                std::fprintf(stderr, \"FAIL %s: '%s' lacks '%s'\\n\", name, lines[found].c_str(), p);",
            "                ++failures;", "            }", "        }",
            "    }", "}", "",
+           "void want(const char *name, bool holds) {", "    if (holds) return;", "    ++failures;",
+           "    std::fprintf(stderr, \"FAIL %s\\n\", name);", "}", "",
            "template <class F>", "void run(const char *name, F call, const std::vector<Line> &expect) {",
            "    try {", "        call();", "        check(name, last_call(), expect);",
            "    } catch (const std::exception &e) {", "        ++failures;",
@@ -3911,6 +3980,7 @@ def forms_typed_cpp(plans, left_classes, left_functions):
             ".".join("%s()" % cpp_name(part, "module") for part in parts) or "functions()", r["name"], ", ".join(args)))
         out += ["    run(%s, [&]() {" % cstr(c["path"] + " in a session")] + body + [
             "    }, %s);" % expect_cpp(c["session"])]
+    out += session_script_cpp(cases["session_calls"], expect_cpp)
     for c in cases["estimators"]:
         r = TYPED_FORMS["estimators"][c["name"]]
         body = ["        mojolearn::%s::Params p;" % r["cls"]]
@@ -3943,6 +4013,58 @@ def forms_typed_cpp(plans, left_classes, left_functions):
     out += ["    std::printf(\"cpp stub forms (typed entries): %d failure(s)\\n\", failures);",
             "    return failures == 0 ? 0 : 1;", "}", ""]
     return "\n".join(out)
+
+
+def session_script_cpp(script, expect_cpp):
+    """lane w897: the session's script (expected_calls.json "session_calls") as this language writes it."""
+    if script is None or script["class"] not in TYPED_FORMS["estimators"]:
+        return []
+    r, ids = TYPED_FORMS["estimators"][script["class"]], script["ids"]
+    cls = "mojolearn::%s" % r["cls"]
+
+    def checked(name, expect):
+        return "        check(%s, last_call(), %s);" % (cstr(name), expect_cpp(expect))
+
+    def access(path):
+        parts = path.split(".")[:-1]
+        return "s_." + (".".join("%s()" % cpp_name(part, "module") for part in parts) or "functions()")
+
+    out = ["    run(\"an estimator in a session\", [&]() {", "        mojolearn::Session s_;",
+           "        const std::int64_t x_ = s_.tensor(Input(V1[0], {3}));", "        %s::Params p;" % cls]
+    for v in script["values"]:
+        out.append("        p.%s = %s;" % (field_name(v["name"], r["kwargs"]), _cpp_value(v["kind"], v["value"])))
+    out += ["        mojolearn::SessionEstimator est_ = s_.make<%s>(p);" % cls, checked("made", script["made"])]
+    out += ["        want(\"%s is not sent\", last_call().find(\"t%s,\") == std::string::npos);" % (n, n)
+            for n in script["absent"]]
+    out += ["        want(\"fit answers the estimator\", &est_.fit(x_) == &est_);", checked("fit", script["fit"]),
+            "        want(\"transform's tensor\", std::int64_t(est_.transform(x_)) == %d);" % ids["transform"],
+            checked("transform", script["transform"]),
+            "        want(\"fit_transform's tensor\", std::int64_t(est_.fit_transform(x_)) == %d);" % ids["fit_transform"],
+            checked("fit_transform", script["fit_transform"]),
+            "        want(\"the attribute's tensor\", std::int64_t(est_.attribute(%s)) == %d);" % (
+                cstr(script["attribute"]), ids["attribute"]), checked("read", script["read"]),
+            "        bool refused_ = false;", "        try {", "            est_.%s(x_);" % script["refused"]["member"],
+            "        } catch (const std::exception &e) {",
+            "            refused_ = std::string(e.what()).find(%s) != std::string::npos;" % cstr(script["refused"]["words"]),
+            "        }", "        want(\"a member it has not\", refused_);",
+            "        // PLANTED: a call that lost its keywords does not pass the check above",
+            "        s_.make<%s>();" % cls, "        int missed_ = 0;",
+            "        check(\"planted\", last_call(), %s, &missed_);" % expect_cpp(script["made"]),
+            "        want(\"the planted lost keyword is caught\", missed_ > 0);", "    }, {});"]
+    one = script["array"]
+    if one is not None and one["path"] in TYPED_FORMS["functions"]:
+        out += ["    run(\"an array of the caller's in a session\", [&]() {", "        mojolearn::Session s_;",
+                "        (void)%s.%s(Input(V1[%d], {3}));" % (
+                    access(one["path"]), TYPED_FORMS["functions"][one["path"]]["name"], int(one["data"][0]) // 10),
+                "    }, %s);" % expect_cpp(one["expect"])]
+    several = script["several"]
+    if several is not None and several["path"] in TYPED_FORMS["functions"]:
+        out += ["    run(\"several outputs in a session\", [&]() {", "        mojolearn::Session s_;",
+                "        const mojolearn::SessionAnswer answer_ = %s.%s(std::int64_t(1), std::int64_t(1));" % (
+                    access(several["path"]), TYPED_FORMS["functions"][several["path"]]["name"])]
+        out += ["        want(\"%s\", answer_[%d] == %d && answer_.at(\"%s\") == %d);" % (n, k, ids[n], n, ids[n])
+                for k, n in enumerate(several["leading"] + several["more"])] + ["    }, {});"]
+    return out
 
 
 CPP_ELEM = {"F32": "float", "F64": "double", "I32": "std::int32_t", "I64": "std::int64_t"}

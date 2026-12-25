@@ -103,13 +103,91 @@ var args = TreeValue()
 args.dict(1)
 args.text_value("x")
 args.tensor(x)
-var spec = s.function(function=String(FN_FFT_RFFT), arguments=Value(args.value()))
+var words = List[Int64]()
+var spec = s.function(words, List[MemberMatrix](), function=String(FN_FFT_RFFT), arguments=Value(args.value()))
 ```
 
 One output is the tensor itself in Python, Julia, R, MATLAB, C++ and Lean; several come back with their names. A sparse
 matrix of a session's tensors is `ops.SparseTensor` in Python, `sparse_tensor` in Julia, R and MATLAB,
 `Value::sparse_tensor` in C++ and Rust, `SparseTensor` in Go and `Value.sparseTensor` in Lean. From C, the method
 `function` takes the arguments as JSON text in which `{"@input": i}` is tensor `i` of `inputs`.
+
+An array of your own goes where a tensor goes, in the form the package takes arrays in, and keeps its type:
+`s.fft.rfft(np.array([1.0, 2.0, 3.0]))`. Make a large one, or one that several calls read, a tensor of the session.
+
+## Estimators in a session
+
+An estimator is made in a session by its class's name with its own arguments. Its methods take the session's tensors and
+answer tensors, and its fitted attributes are tensors:
+
+```python
+pca = s.PCA(n_components=3)
+pca.fit(x)
+z = pca.transform(x)
+axes = pca.components_
+```
+
+```julia
+pca = s.PCA(; n_components = 3)
+pca.fit(x)
+z = pca.transform(x)
+axes = pca.components_
+```
+
+```r
+pca <- s$PCA(n_components = 3)
+pca$fit(x)
+z <- pca$transform(x)
+axes <- pca$components_
+```
+
+```matlab
+pca = s.PCA('n_components', 3);
+pca.fit(x);
+z = pca.transform(x);
+axes = pca.components_;
+```
+
+```cpp
+mojolearn::PCA::Params params;
+params.n_components = 3;
+auto pca = s.make<mojolearn::PCA>(params);
+pca.fit(x);
+std::int64_t z = pca.transform(x);
+std::int64_t axes = pca.attribute("components_");
+```
+
+```rust
+let mut pca = s.make(PCA::builder().n_components(3))?;
+pca.fit([SessionTensor(x)])?;
+let z = pca.transform([SessionTensor(x)])?;
+let axes = pca.attribute("components_")?;
+```
+
+```go
+pca, err := mojolearn.PCAIn(s, mojolearn.PCAParams{NComponents: mojolearn.Some(mojolearn.Int(3))})
+_, err = pca.Fit(s.TensorOf(x))
+z, err := pca.Transform(s.TensorOf(x))
+axes, err := pca.Attribute("components_")
+```
+
+```lean
+let pca ← PCA.newIn s { nComponents := 3 }
+let _ ← pca.fit #[x]
+let z ← pca.transform #[x]
+let axes ← pca.attribute "components_"
+```
+
+```mojo
+var settings = TreeValue()
+settings.dict(1)
+settings.text_value("n_components")
+settings.integer(3)
+var pca = SessionEstimator(s, "PCA", Value(settings.value()))
+_ = pca.call(s, "fit", [x])
+var z = pca.call(s, "transform", [x])
+var axes = pca.attribute(s, "components_")
+```
 
 [Build your own model](autograd.md#scientific-functions-in-a-session) describes what the functions answer, which have
 gradients, and how a captured program holds them.

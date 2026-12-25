@@ -2428,6 +2428,16 @@ public:
     }
     /// The arrays of a TREE's ARRAY nodes, in their index order.
     const std::vector<Input> &tree_items() const noexcept { return items_; }
+    /// The same nested value, its ARRAY nodes counted from `n`: a call whose array block holds the `n` arrays of another
+    /// nested value before this one's (a session's call: its arguments by position, then by name).
+    Value after(std::size_t n) const {
+        Value v = *this;
+        if (n == 0 || v.items_.empty()) return v;
+        for (std::size_t k = 0; k + 1 < v.handles_.size(); k += 2) {  // small-loop(the value's nodes: its structure)
+            if ((v.handles_[k] & 255) == MOJOLEARN_TREE_ARRAY) v.handles_[k + 1] += static_cast<std::int64_t>(n);
+        }
+        return v;
+    }
 
     /// MOJOLEARN_VALUE_*.
     std::int64_t kind() const noexcept { return kind_; }
@@ -2562,10 +2572,72 @@ private:
                       std::string());
             for (double d : x.numbers_) tree_node(MOJOLEARN_VALUE_FLOAT, 0, d, std::string());
             break;
+        case MOJOLEARN_VALUE_TEXT_COLUMN: {
+            const std::vector<std::string> texts = x.items();
+            tree_node(MOJOLEARN_TREE_LIST | (static_cast<std::int64_t>(texts.size()) << 8), 0, 0.0, std::string());
+            for (const std::string &t : texts) tree_add(Value(t));  // small-loop(one setting's texts)
+            break;
+        }
+        case MOJOLEARN_VALUE_TENSORS:
+            tree_node(MOJOLEARN_TREE_LIST | (static_cast<std::int64_t>(x.handles_.size()) << 8), 0, 0.0, std::string());
+            for (std::int64_t id : x.handles_) tree_node(MOJOLEARN_TREE_TENSOR, id, 0.0, std::string());  // small-loop
+            break;
+        case MOJOLEARN_VALUE_DICT:
+            tree_node(MOJOLEARN_TREE_DICT | (x.integer_ << 8), 0, 0.0, std::string());
+            for (std::int64_t k = 0; k < x.integer_; ++k) {  // small-loop(a class_weight's entries)
+                tree_node(MOJOLEARN_VALUE_FLOAT, 0, x.numbers_[static_cast<std::size_t>(k)], std::string());
+                tree_node(MOJOLEARN_VALUE_FLOAT, 0, x.numbers_[static_cast<std::size_t>(x.integer_ + k)], std::string());
+            }
+            break;
+        case MOJOLEARN_VALUE_ESTIMATOR_LIST: {
+            // the list as Python writes it: the estimators, or (name, estimator) pairs, a step's word a text
+            const std::vector<std::string> names = x.items();
+            tree_node(MOJOLEARN_TREE_LIST | (static_cast<std::int64_t>(x.handles_.size()) << 8), 0, 0.0, std::string());
+            for (std::size_t k = 0; k < x.handles_.size(); ++k) {  // small-loop(the listed estimators)
+                if (!names.empty()) {
+                    tree_node(MOJOLEARN_TREE_TUPLE | (std::int64_t(2) << 8), 0, 0.0, std::string());
+                    tree_add(Value(names[k]));
+                }
+                if (x.handles_[k] == MOJOLEARN_HANDLE_DROP) tree_add(Value("drop"));
+                else if (x.handles_[k] == MOJOLEARN_HANDLE_PASSTHROUGH) tree_add(Value("passthrough"));
+                else tree_node(MOJOLEARN_VALUE_ESTIMATOR, x.handles_[k], 0.0, std::string());
+            }
+            nested_lent_.insert(nested_lent_.end(), x.nested_lent_.begin(), x.nested_lent_.end());
+            break;
+        }
         default:
+            if (tree_add_array(x)) break;
             throw Error("TypeError: mojolearn: a value of kind " + std::to_string(x.kind_) +
                         " is not taken inside a nested value");
         }
+    }
+
+    /// An array value among a nested value's items: one ARRAY node, its elements x's own buffer (shared, so it lives as
+    /// long as this value), its shape and element type as they are. False for a value that is no array.
+    bool tree_add_array(const Value &x) {
+        const void *data = nullptr;
+        std::shared_ptr<const void> owner;
+        std::int64_t dtype = -1;
+        if (x.shaped_bytes_) {
+            data = x.shaped_bytes_->data(), owner = x.shaped_bytes_, dtype = x.shaped_dtype_;
+        } else if (x.f32_) {
+            data = x.f32_->data(), owner = x.f32_, dtype = MOJOLEARN_DTYPE_F32;
+        } else if (x.array_) {
+            data = x.array_->data(), owner = x.array_, dtype = MOJOLEARN_DTYPE_F64;
+        } else if (x.exact_) {
+            data = x.exact_->data(), owner = x.exact_;
+            dtype = x.kind_ == MOJOLEARN_VALUE_DATETIMES ? MOJOLEARN_DTYPE_DATETIME_NS : MOJOLEARN_DTYPE_I64;
+        } else {
+            return false;
+        }
+        std::vector<std::int64_t> shape = x.shaped_shape_;
+        const std::int64_t cols = static_cast<std::int64_t>(x.number_);
+        if (shape.empty()) shape = cols > 0 ? std::vector<std::int64_t>{x.integer_ / cols, cols}
+                                            : std::vector<std::int64_t>{x.integer_};
+        tree_node(MOJOLEARN_TREE_ARRAY, static_cast<std::int64_t>(items_.size()), 0.0, std::string());
+        items_.push_back(Input::raw(data, dtype, static_cast<std::int64_t>(shape.size()), shape.data()));
+        nested_lent_.push_back(std::move(owner));
+        return true;
     }
 
     std::int64_t kind_ = MOJOLEARN_VALUE_NONE;
@@ -2864,17 +2936,20 @@ Pack pack_fields(const P &p, bool lend, std::initializer_list<Field<P>> fields, 
 }
 
 /// lane w885: the same field table as the Pack of a function's own call, or as Keywords (each set field by its name), what
-/// a call of the function in a Session sends (session_functions.hpp). The last argument only names which.
+/// a call in a Session sends (session_functions.hpp). The last argument only names which.
 template <class P>
 Pack pack_fields(const P &p, bool lend, std::initializer_list<Field<P>> fields, const Keywords *kwargs, Pack *) {
     return pack_fields<P>(p, lend, fields, kwargs);
 }
 template <class P>
-Keywords pack_fields(const P &p, bool, std::initializer_list<Field<P>> fields, const Keywords *, Keywords *) {
+Keywords pack_fields(const P &p, bool, std::initializer_list<Field<P>> fields, const Keywords *kwargs, Keywords *) {
     Keywords named;
     for (const Field<P> &f : fields) {  // driver-loop: over the struct's fields (once per call)
         const std::optional<Value> &v = p.*(f.member);
         if (v) named.set(f.name, *v);
+    }
+    if (kwargs != nullptr) {
+        for (const auto &item : kwargs->items()) named.set(item.first, item.second);  // small-loop(as above)
     }
     return named;
 }
@@ -4100,16 +4175,30 @@ struct AdmitResult {
     double value = std::numeric_limits<double>::quiet_NaN();
 };
 
-/// What a function of the library answers in a Session (session_functions.hpp): its tensors in the reference's order, and
-/// their names beside them (a part of one output as "name.part": a sparse matrix's "lap.indptr"). The answer of one tensor
-/// is that tensor where a tensor is taken: `std::int64_t spec = s.fft().rfft(x);`.
+/// What a call answers in a Session (session_functions.hpp): its tensors in the reference's order, and their names beside
+/// them (a part of one output as "name.part": a sparse matrix's "lap.indptr"). The answer of one tensor is that tensor
+/// where a tensor is taken: `std::int64_t spec = s.fft().rfft(x);`.
 struct SessionAnswer {
     std::vector<std::int64_t> tensors;
     std::vector<std::string> names;
+    /// The estimator each tensor is, by its class's name ("" for a tensor that is an array): SessionEstimator::model.
+    std::vector<std::string> classes;
+    /// The tensor that is, from this call on, the estimator it was made on (fit); none for a call that left it as it was.
+    std::optional<std::int64_t> state;
 
-    explicit SessionAnswer(const AdmitResult &r) : names(r.outputs.texts("names")) {
+    /// (The core's outputs: "outputs", "names", "leading", "classes" and, last, "state", the state's place from 1, 0 none.)
+    explicit SessionAnswer(const AdmitResult &r)
+        : names(r.outputs.texts("names")), classes(r.outputs.texts("classes")) {
         const AnyArray &ids = r.outputs.array("outputs");
         if (ids.size() > 0) tensors.assign(ids.data<std::int64_t>(), ids.data<std::int64_t>() + ids.size());
+        const std::int64_t place = r.words.empty() ? 0 : r.words.back();
+        if (place > 0) {
+            const std::ptrdiff_t at = static_cast<std::ptrdiff_t>(place) - 1;
+            state = tensors.at(static_cast<std::size_t>(at));
+            tensors.erase(tensors.begin() + at);
+            names.erase(names.begin() + at);
+            classes.erase(classes.begin() + at);
+        }
     }
     /// Tensor k, in the reference's order.
     std::int64_t operator[](std::size_t k) const { return tensors.at(k); }

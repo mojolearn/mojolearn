@@ -544,6 +544,10 @@ centers <- function(.model, ...) UseMethod("centers")
       # (lane w885) a session's tensor, told from a number: a function's argument, load_weights' pairs
       kind <- 28  # MOJOLEARN_TREE_TENSOR
       exact <- x$id
+    } else if (inherits(x, "mojolearn_block_item")) {
+      # (lane w897) an array of a session's call, in the call's array block (its place there, from 0)
+      kind <- 23  # MOJOLEARN_TREE_ARRAY
+      exact <- x$place
     } else if (.ml_is_model(x)) {
       states[[length(states) + 1L]] <<- .ml_nested_state(x)
       models[[length(models) + 1L]] <<- x  # (lane adopt-r-matlab: the given model beside its state, `.ml_given`)
@@ -754,22 +758,25 @@ print.mojolearn_tensor <- function(x, ...) {
   invisible(x)
 }
 
-# ---- lane w885: the library's functions in an ops Session, as their references write them: s$fft$rfft(x, n = 8),
-# s$signal$find_peaks(x, height = 0.5). A session holds one entry a module (made once, with the session), each entry and
-# each name read from one a function of the path so far; the core reads the path and binds the arguments.
+# ---- lanes w885, w897: the library in an ops Session, as its references write it: s$fft$rfft(x, n = 8),
+# s$signal$find_peaks(x, height = 0.5), s$PCA(n_components = 3)$fit(x). A session holds one entry a module and one a class
+# (made once, with the session), each entry and each name read from one a function of the path so far; the core reads the
+# path and binds the arguments.
 .ml_session_names <- new.env(parent = emptyenv())
 
 .ml_session_modules <- function(model) {
   if (is.null(.ml_session_names$modules)) {
-    .ml_session_names$modules <- unique(sub("[.].*", "", names(.ml_functions)))
+    .ml_session_names$modules <- unique(sub("[.].*", "", c(names(.ml_functions), names(.ml_estimators))))
   }
   whole <- model
-  for (name in setdiff(.ml_session_names$modules, names(model))) model[[name]] <- .ml_session_function(whole, name)
+  new <- setdiff(.ml_session_names$modules, names(model))
+  model[new] <- lapply(new, function(name) .ml_session_function(whole, name))
   model
 }
 
-.ml_session_function <- function(session, path) {
-  structure(function(...) .ml_session_call(session, path, list(...)), session = session, path = path,
+.ml_session_function <- function(session, path, model = NULL) {
+  force(model)
+  structure(function(...) .ml_session_call(session, path, list(...), model), session = session, path = path,
             class = "mojolearn_session_function")
 }
 
@@ -782,34 +789,88 @@ print.mojolearn_session_function <- function(x, ...) {
   invisible(x)
 }
 
-.ml_session_call <- function(session, path, args) {
+# An estimator of a session (man/session_estimator.Rd): the session, its class and the tensor that is the estimator now, in
+# an environment, so that fit() changes the object as it does the class's own. A fitted attribute is read when it is named.
+.ml_session_estimator <- function(session, class, state) {
+  structure(list2env(list(session = session, class = class, state = state), parent = emptyenv()),
+            class = "mojolearn_session_estimator")
+}
+
+`$.mojolearn_session_estimator` <- function(x, name) {
+  session <- .subset2(x, "session")
+  class <- .subset2(x, "class")
+  path <- paste(class, name, sep = ".")
+  if (name %in% .ml_spec(class)$attributes) return(.ml_session_call(session, path, list(), x))
+  .ml_session_function(session, path, x)
+}
+
+print.mojolearn_session_estimator <- function(x, ...) {
+  cat(sprintf("<mojolearn %s of a Session>\n", .subset2(x, "class")))
+  invisible(x)
+}
+
+# THE ONE CALL a session makes of a function, a class or a class's member at `path`: the arguments as they were written, by
+# position and by name; the core binds them. `model`: the session's estimator it was called on.
+.ml_session_call <- function(session, path, args, model = NULL) {
   as_tree <- function(name, v) structure(.ml_tree(name, v), class = "mojolearn_tree")
+  block <- new.env(parent = emptyenv())
+  block$items <- list()
   nm <- names(args)
   if (is.null(nm)) nm <- rep("", length(args))
   given <- list(path)
   names(given) <- "function"
-  args[] <- lapply(args, .ml_session_given)
-  if (any(nm == "")) given$positional <- as_tree("positional", unname(args[nm == ""]))
+  args[] <- lapply(args, .ml_session_given, block = block)
+  positional <- c(if (!is.null(model)) list(.subset2(model, "state")), unname(args[nm == ""]))
+  if (length(positional) > 0L) given$positional <- as_tree("positional", positional)
   if (any(nm != "")) given$arguments <- as_tree("arguments", args[nm != ""])
+  if (length(block$items) > 0L) given$arrays <- block$items
   got <- .ml_call_rich(session, "function", given)
-  .ml_session_answer(got$outputs, got$names)
+  .ml_session_answer(session, model, got)
 }
 
-# An argument of a session's function: an object that stands for the array it holds (BFGS()) under the core's mark
-# (autograd/function_bind.mojo "@held"), any other value as it is.
-.ml_session_given <- function(a) {
+# Whether a value is an array where a call takes one: numbers or logicals with an extent (one number alone is a number, and
+# a named vector the mapping it is), or an array of a class `.ml_function_array` takes, a data frame or a factor among them.
+.ml_session_array <- function(a) {
+  if (inherits(a, c("integer64", "mojolearn_float", "mojolearn_dlpack", "data.frame", "factor"))) return(TRUE)
+  if (isS4(a)) return(methods::is(a, "sparseMatrix"))
+  (is.numeric(a) || is.logical(a) || is.complex(a)) &&
+    (!is.null(dim(a)) || (length(a) != 1L && is.null(names(a))))
+}
+
+# An argument of a session's call: an array of the caller's an entry of the call's block, an object that stands for the array
+# it holds (BFGS()) that array under the core's mark (autograd/function_bind.mojo "@held"), an estimator of the session the
+# tensor it is, any other value as it is.
+.ml_session_given <- function(a, block) {
   if (inherits(a, "mojolearn_object")) {
     given <- .ml_object_given[[attr(a, "kind", exact = TRUE)]]
     if (is.null(given)) stop(sprintf("a %s is not an array", attr(a, "kind", exact = TRUE)), call. = FALSE)
-    return(list("@held" = attr(a, "held", exact = TRUE)[[given]]))
+    return(list("@held" = .ml_session_given(attr(a, "held", exact = TRUE)[[given]], block)))
   }
-  if (is.list(a) && !is.object(a) && !.ml_is_model(a)) a[] <- lapply(a, .ml_session_given)
+  if (inherits(a, "mojolearn_session_estimator")) return(.subset2(a, "state"))
+  if (.ml_session_array(a)) {
+    block$items[[length(block$items) + 1L]] <- a
+    return(structure(list(place = length(block$items) - 1L), class = "mojolearn_block_item"))
+  }
+  if (is.list(a) && !is.object(a) && !.ml_is_model(a)) a[] <- lapply(a, .ml_session_given, block = block)
   a
 }
 
-# A function's answer as R holds it: one output itself, several a named list; the parts of one output ("lap.indptr",
-# "coeffs.0") put together. Layout only.
-.ml_session_answer <- function(tensors, names) {
+# An answer in a session as R holds it: one output itself, several a named list; the parts of one output ("lap.indptr",
+# "coeffs.0") put together; an output the core names a class of an estimator of it; output `state` the one `model` is from
+# here on, and `model` itself the answer when there is no other (fit). Layout only.
+.ml_session_answer <- function(session, model, got) {
+  tensors <- got$outputs
+  names <- got$names
+  for (k in which(nzchar(got$classes))) {  # small-loop(one answer's tensors)
+    tensors[[k]] <- .ml_session_estimator(session, got$classes[[k]], tensors[[k]])
+  }
+  state <- .ml_tensor_id(got$state)
+  if (state > 0) {
+    assign("state", .subset2(tensors[[state]], "state"), envir = model)
+    tensors <- tensors[-state]
+    names <- names[-state]
+    if (length(tensors) == 0L) return(model)
+  }
   whole <- sub("[.].*", "", names)
   answer <- lapply(unique(whole), function(name) {
     at <- which(whole == name)

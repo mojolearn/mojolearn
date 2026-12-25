@@ -114,8 +114,9 @@ S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_tran
       ("print", "mojolearn_tensor"),
       # audit extras-into-core (section H): sce_pp$pca(x) and its siblings (R/single_cell.R)
       ("\"$\"", "mojolearn_sce_namespace"),
-      # lane w885: the library's functions in a session, s$fft$rfft(x) (R/model.R)
+      # lane w885: the library's functions in a session, s$fft$rfft(x); lane w897: its estimators, s$PCA()$fit(x) (R/model.R)
       ("\"$\"", "mojolearn_session_function"), ("print", "mojolearn_session_function"),
+      ("\"$\"", "mojolearn_session_estimator"), ("print", "mojolearn_session_estimator"),
       # lane w22-r: the float32 / float16 value's methods (R/model.R)
       ("print", "mojolearn_float"), ("as.double", "mojolearn_float"), ("\"[\"", "mojolearn_float"),
       ("length", "mojolearn_float"), ("dim", "mojolearn_float")]
@@ -2265,8 +2266,10 @@ RUNTIME_DOCS = [
     ("sparse_tensor", "A sparse matrix of a session's tensors",
      "The functions of the library run in a session under their references' names: s$fft$rfft(x), "
      "s$signal$find_peaks(x, height = 0.5), with the arguments in the reference's order and by its names, and a tensor "
-     "of the session wherever the reference takes an array. sparse_tensor() is the sparse matrix they take and answer: "
-     "its parts are tensors of the session, by the names of SciPy's parts. Rows and columns count from 0.",
+     "of the session wherever the reference takes an array. So do its estimators: pca <- s$PCA(n_components = 3)$fit(x), "
+     "pca$transform(x), pca$components_; their methods answer tensors, and what is fitted is a value of the session, which "
+     "a saved program carries. sparse_tensor() is the sparse matrix they take and answer: its parts are tensors of the "
+     "session, by the names of SciPy's parts. Rows and columns count from 0.",
      [("sparse_tensor", None, "data, indices, indptr, shape, format = \"csr\"")],
      [("data", "the stored values, a tensor."),
       ("indices", "each value's column (format \"csc\": its row; \"coo\": its column), a tensor of ids."),
@@ -2689,6 +2692,13 @@ def forms_typed_r(plans):
            "    at <- at[[1L]]",
            "    for (p in e[[2L]]) expect_true(grepl(p, lines[[at]], fixed = TRUE), info = paste(lines[[at]], p))",
            "  }", "}", "",
+           "# whether a record holds every expected line (a planted fault's does not)",
+           "holds <- function(record, expect) {",
+           "  lines <- strsplit(record, \"\\n\", fixed = TRUE)[[1L]]",
+           "  all(vapply(expect, function(e) {",
+           "    at <- lines[lines == e[[1L]] | startsWith(lines, paste0(e[[1L]], \" \"))]",
+           "    length(at) > 0L && all(vapply(e[[2L]], function(p) grepl(p, at[[1L]], fixed = TRUE), logical(1)))",
+           "  }, logical(1)))", "}", "",
            "state <- mojolearn:::%s()" % r_name(plan.FORMS_STATE_CLASS), ""]
 
     def expect_r(expect):
@@ -2713,6 +2723,7 @@ def forms_typed_r(plans):
                 "  s <- mojolearn:::%s()" % r_name("Session"), "  x <- tensor(s, x = c(1, 2))",
                 "  s$%s(%s)" % ("$".join(r_sym(p) for p in c["path"].split(".")), ", ".join(args)),
                 "  check(last_record(), %s)" % expect_r(c["session"]), "})", ""]
+    out += session_script_r(cases["session_calls"], expect_r)
     for c in cases["estimators"]:
         args = ["%s = %s" % (r_sym(n), _r_value(k, v)) for n, k, v, _req in c["values"]]
         out += ["test_that(%s, {" % _r_text(c["name"]),
@@ -2733,6 +2744,44 @@ def forms_typed_r(plans):
                 "  expect_true(grepl(\"kind=ESTIMATOR_LIST\", listed, fixed = TRUE))",
                 "  expect_identical(last_record(), listed)", "})", ""]
     return "\n".join(out)
+
+
+def session_script_r(script, expect_r):
+    """lane w897: the session's script (expected_calls.json "session_calls") as this language writes it."""
+    if script is None:
+        return []
+    ids, cls = script["ids"], r_sym(script["class"])
+    opened = ["  s <- mojolearn:::%s()" % r_name("Session"), "  x <- tensor(s, x = c(1, 2))"]
+
+    def checked(expect):
+        return "  check(last_record(), %s)" % expect_r(expect)
+
+    def path(p):
+        return "s$" + "$".join(r_sym(part) for part in p.split("."))
+
+    out = ["test_that(\"an estimator in a session\", {"] + opened + [
+        "  est <- s$%s(%s)" % (cls, ", ".join("%s = %s" % (r_sym(v["name"]), _r_value(v["kind"], v["value"]))
+                                              for v in script["values"])), checked(script["made"])]
+    out += ["  expect_false(grepl(%s, last_record(), fixed = TRUE))" % _r_text("t%s," % n) for n in script["absent"]]
+    out += ["  expect_identical(est$fit(x), est)", checked(script["fit"]),
+            "  expect_equal(est$transform(x)$id, %d)" % ids["transform"], checked(script["transform"]),
+            "  expect_equal(est$fit_transform(x)$id, %d)" % ids["fit_transform"], checked(script["fit_transform"]),
+            "  expect_equal(est$%s$id, %d)" % (r_sym(script["attribute"]), ids["attribute"]), checked(script["read"]),
+            "  expect_error(est$%s(x), %s, fixed = TRUE)" % (r_sym(script["refused"]["member"]),
+                                                             _r_text(script["refused"]["words"])),
+            "  # PLANTED: a call that lost its keywords does not pass the check above", "  s$%s()" % cls,
+            "  expect_false(holds(last_record(), %s))" % expect_r(script["made"]), "})", ""]
+    one, several = script["array"], script["several"]
+    if one is not None:
+        out += ["test_that(\"an array of the caller's in a session\", {"] + opened + [
+            "  %s(%s = c(%s))" % (path(one["path"]), r_sym(one["name"]), ", ".join(repr(float(v)) for v in one["data"])),
+            checked(one["expect"]), "})", ""]
+    if several is not None:
+        out += ["test_that(\"several outputs in a session\", {"] + opened + [
+            "  answer <- %s(x, 0)" % path(several["path"])]
+        out += ["  expect_equal(answer$%s$id, %d)" % (r_sym(n), ids[n]) for n in several["leading"] + several["more"]]
+        out += ["})", ""]
+    return out
 
 
 def _r_array(dtype, shape, data):

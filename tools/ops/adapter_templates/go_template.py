@@ -120,9 +120,10 @@ RUNTIME_NAMES = {
     "dataSized", "caseFit", "firstLabel", "sameShape",
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
     "TensorIDs", "ByteStrings", "callRagged", "splitPairs", "listConverted", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
-    # lane w885 (runtime_session.go): a session's tensor and sparse matrix in an array's place, the call made there
+    # lanes w885, w897 (runtime_session.go): a session's tensor and sparse matrix in an array's place, the call made
+    # there, an estimator of a session
     "tensorValue", "SparseTensor", "SessionTensor", "sessionOf", "tensorGiven", "sessionSparse", "sessionValue",
-    "numbersValue", "InSession",
+    "sessionArray", "arrayItem", "heldElements", "InSession", "SessionEstimator", "inSession", "makeOf", "makePlainOf", "makeIn",
     "namedArrays", "errAdmitShape",
     # lane fix-cpp-args (runtime_admit.go: a named block's declared arrays and its maps' entries)
     "appendNamedArray", "appendArrayEntries",
@@ -1528,7 +1529,9 @@ def admit_method_go(names, t, m, var, made, call_options):
         # makes one of a tensor's id, and the option that says it for a call with no tensor
         return ["// functionsOf is the session as the package's functions call it (runtime_session.go).",
                 "func functionsOf(e *%s) *sessionOf { return &sessionOf{modelOf(e), %s, %s} }" % (t, var, admit_outs_go(m)),
-                "", "// TensorOf is the tensor id of this session where a function of the package takes an Array: the function",
+                "", "// inSession is the session as an estimator made in it (PCAIn) calls it.",
+                "func (e *%s) inSession() *sessionOf { return functionsOf(e) }" % t, "",
+                "// TensorOf is the tensor id of this session where a function of the package takes an Array: the function",
                 "// runs in the session, and answers its tensors.",
                 "func (e *%s) TensorOf(id int64) SessionTensor { return SessionTensor{functionsOf(e), id} }" % t, "",
                 "// InSession makes a call of any function one of session e, for a call that is given no tensor of it",
@@ -2185,6 +2188,14 @@ def estimator_go(names, e):
     # arguments stays a func with its own doc
     simple = construct_fit is None and construct_with is None and not held
     ctor_vars, ctor_doc = [], ""
+    if IN_SESSION and not any(m["calls_functions"] for m in e["methods"]):
+        # lane w897: the class made in a session (runtime_session.go): its New's settings, one line a class; a required
+        # setting goes by name (Set), as every one New takes as an argument of its own does here
+        made = names.take(t + "In", "estimator %s (made in a session)" % t)
+        out.append("// %s makes a %s in a Session: an estimator whose methods take and answer its tensors (SessionEstimator)." % (
+            made, t))
+        out += ["var %s = %s(%s)" % (made, "makeOf[%s]" % struct if has_struct else "makePlainOf", go_str(e["name"])), ""]
+        FORMS_IN[e["name"]] = made
     if simple and not sends:
         ctor_vars.append("var %s = newOf[%s, %s](%s)" % (new, t, struct, info) if has_struct
                          else "var %s = newPlainOf[%s](%s)" % (new, t, info))
@@ -2506,8 +2517,35 @@ def header(source, what, left):
     return lines + ["", "package mojolearn", ""]
 
 
+#: lane w897: whether the manifest has a Session (set by estimators_go), and the class made in one by core name
+IN_SESSION = []
+FORMS_IN = {}
+#: the members of the runtime's SessionEstimator a method's name must not take (such a method is Called by its name)
+SESSION_ESTIMATOR_OWN = {"Call", "Attribute", "Model", "Class", "Tensor"}
+
+
+def session_methods_go(estimators):
+    """lane w897: the methods of the library's classes as methods of an estimator of a session, by their references' names,
+    each the one call of that name (runtime_session.go SessionEstimator.Call)."""
+    found = {}
+    for e in estimators:
+        for m in e["methods"]:
+            if m.get("protocol") is None and not m["hidden"] and not m["calls_functions"]:
+                found.setdefault(pascal(m["public"]), m["public"])
+    out = []
+    for name, public in sorted(found.items()):
+        if name in SESSION_ESTIMATOR_OWN or not name[:1].isupper() or not name.isidentifier():
+            continue
+        out += ["// %s calls %s of the estimator's class, which the core says whether it has (Call)." % (name, public),
+                "func (e *SessionEstimator) %s(args ...any) (Outputs, error) { return e.Call(%s, args...) }" % (
+                    name, go_str(public)), ""]
+    return out
+
+
 def estimators_go(plans, names):
     estimators, left = go_offered(plans)
+    IN_SESSION[:] = [True] if any(m["calls_functions"] for e in estimators for m in e["methods"]) else []
+    FORMS_IN.clear()
     words = plans["words"]
     out = header("capi/mojolearn_api.json", "The estimators of the Go adapter and the data its runtime "
                  "(runtime.go) reads.", left)
@@ -2605,6 +2643,8 @@ def estimators_go(plans, names):
     out.append("// estimatorInfos lists every estimator of this file (the conformance tests and estimatorWrapper find "
                "them by name).")
     out += go_list("estimatorInfos", "*estimatorInfo", ["\t%s," % i for i in infos])
+    if IN_SESSION:
+        out += session_methods_go(estimators)
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -2965,9 +3005,7 @@ def object_given_go(o, typ):
     return ["// DType makes the object an Array: where a function takes one, it is its %s." % stands,
             "func (o %s) DType() DType { return %s.DType() }" % (typ, held), "",
             "// Shape is that array's.", "func (o %s) Shape() []int { return %s.Shape() }" % (typ, held), "",
-            "func (o %s) view() (arrayView, error) { return %s.view() }" % (typ, held), "",
-            # (lane w885: the array itself, whose numbers a function in a session takes: runtime_session.go)
-            "func (o %s) heldArray() Array { return %s }" % (typ, held), ""]
+            "func (o %s) view() (arrayView, error) { return %s.view() }" % (typ, held), ""]
 
 
 def objects_go(names, functions):
@@ -3423,14 +3461,19 @@ def forms_typed_go(plans):
            "\treturn Vector([]float64{1 + offset, 2 + offset, 3 + offset})", "}", "",
            "// every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
            "func typedCheck(t *testing.T, record string, expect []typedLine) {", "\tt.Helper()",
+           "\tfor _, fault := range typedFaults(record, expect) {", "\t\tt.Error(fault)", "\t}", "}", "",
+           "// what the record lacks of the expected lines",
+           "func typedFaults(record string, expect []typedLine) []string {", "\tvar faults []string",
            '\tlines := strings.Split(record, "\\n")',
            "\tfor _, e := range expect {", "\t\tat := -1", "\t\tfor k, l := range lines {",
            '\t\t\tif l == e.head || strings.HasPrefix(l, e.head+" ") {', "\t\t\t\tat = k", "\t\t\t\tbreak", "\t\t\t}",
-           "\t\t}", "\t\tif at < 0 {", '\t\t\tt.Errorf("no line %q in the record:\\n%s", e.head, record)',
+           "\t\t}", "\t\tif at < 0 {",
+           '\t\t\tfaults = append(faults, "no line "+e.head+" in the record:\\n"+record)',
            "\t\t\tcontinue", "\t\t}", "\t\tfor _, p := range e.parts {",
-           "\t\t\tif !strings.Contains(lines[at], p) {", '\t\t\t\tt.Errorf("%q lacks %q", lines[at], p)', "\t\t\t}",
-           "\t\t}", "\t}", "}", "",
-           "func TestStubFormsTypedEntries(t *testing.T) {",
+           "\t\t\tif !strings.Contains(lines[at], p) {", '\t\t\t\tfaults = append(faults, lines[at]+" lacks "+p)', "\t\t\t}",
+           "\t\t}", "\t}", "\treturn faults", "}", ""]
+    entries_at = len(out)
+    out += ["func TestStubFormsTypedEntries(t *testing.T) {",
            "\tcases := []struct {", "\t\tname   string", "\t\tcall   func() error", "\t\texpect []typedLine",
            "\t}{"]
 
@@ -3517,7 +3560,67 @@ def forms_typed_go(plans):
                 "\tfor _, m := range []interface{ Release() error }{listed, varied, a, b} {",
                 "\t\tif err := m.Release(); err != nil {", "\t\t\tt.Fatal(err)", "\t\t}", "\t}",
                 "}", ""]
+    if session is not None and session["struct"] is not None and not session["required"]:
+        out[entries_at:entries_at] = session_script_go(cases["session_calls"], session, expect_go)
     return "\n".join(out)
+
+
+def session_script_go(script, session, expect_go):
+    """lane w897: the session's script (expected_calls.json "session_calls") as this language writes it."""
+    if script is None or script["class"] not in FORMS_IN or script["class"] not in FORMS["estimators"]:
+        return []
+    r, ids, made = FORMS["estimators"][script["class"]], script["ids"], FORMS_IN[script["class"]]
+    fields = []
+    for v in script["values"]:
+        field, gotype = r["fields"][v["name"]]
+        fields.append("%s: Some(%s)" % (field, _go_value(gotype, v["kind"], v["value"], "nil")))
+    opened = ["\ts, err := %s(%s{})" % (session["new"], session["struct"]), "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+              "\tdefer s.Release()"]
+
+    def checked(expect):
+        return "\ttypedCheck(t, stubLast(t), %s)" % expect_go(expect)
+
+    def asked(call, want, expect):
+        return ["\tif got, err := %s; err != nil || len(got) != 1 || got[0].Array.(SessionTensor).ID != %d {" % (call, want),
+                "\t\tt.Fatalf(\"%s: %%v %%v\", got, err)" % call.replace('"', ""), "\t}", checked(expect)]
+
+    out = ["func TestAnEstimatorInASession(t *testing.T) {"] + opened + [
+        "\tid, err := s.Tensor(Vector([]float64{1, 2}))", "\tif err != nil {", "\t\tt.Fatal(err)", "\t}",
+        "\tx := s.TensorOf(id)", "\test, err := %s(s, %s{%s})" % (made, r["struct"], ", ".join(fields)),
+        "\tif err != nil {", "\t\tt.Fatal(err)", "\t}", "\trecord := stubLast(t)",
+        "\ttypedCheck(t, record, %s)" % expect_go(script["made"]),
+        "\tfor _, name := range []string{%s} {" % ", ".join(go_str(n) for n in script["absent"]),
+        "\t\tif strings.Contains(record, \"t\"+name+\",\") {", "\t\t\tt.Errorf(\"%s is not given, and was sent\", name)",
+        "\t\t}", "\t}", "\tif _, err := est.Fit(x); err != nil || est.Tensor.ID != %d {" % ids["fitted"],
+        "\t\tt.Fatalf(\"Fit: %v %v\", est, err)", "\t}", checked(script["fit"])]
+    out += asked("est.Transform(x)", ids["transform"], script["transform"])
+    out += asked("est.FitTransform(x)", ids["fit_transform"], script["fit_transform"])
+    out += asked("est.Attribute(%s)" % go_str(script["attribute"]), ids["attribute"], script["read"])
+    out += ["\tif _, err := est.%s(x); err == nil || !strings.Contains(err.Error(), %s) {" % (
+                pascal(script["refused"]["member"]), go_str(script["refused"]["words"])),
+            "\t\tt.Errorf(\"a member it has not: %v\", err)", "\t}",
+            "\t// PLANTED: a call that lost its keywords does not pass the check above",
+            "\tif _, err := %s(s, %s{}); err != nil {" % (made, r["struct"]), "\t\tt.Fatal(err)", "\t}",
+            "\tif len(typedFaults(stubLast(t), %s)) == 0 {" % expect_go(script["made"]),
+            "\t\tt.Error(\"a lost keyword is not caught\")", "\t}", "}", ""]
+    one, several = script["array"], script["several"]
+    if one is not None and one["path"] in FORMS["functions"]:
+        f = FORMS["functions"][one["path"]]
+        args = ["Vector([]float64{%s})" % ", ".join(repr(float(v)) for v in one["data"]) if n == one["name"] else "nil"
+                for n in f["arrays"]]
+        out += ["func TestAnArrayOfTheCallersInASession(t *testing.T) {"] + opened + [
+            "\tif _, err := %s(%s); err != nil {" % (f["go"], ", ".join(args + ["InSession(s)"])), "\t\tt.Fatal(err)", "\t}",
+            checked(one["expect"]), "}", ""]
+    if several is not None and several["path"] in FORMS["functions"]:
+        f = FORMS["functions"][several["path"]]
+        out += ["func TestSeveralOutputsInASession(t *testing.T) {"] + opened + [
+            "\tgot, err := %s(%s)" % (f["go"], ", ".join("s.TensorOf(1)" for _n in f["arrays"])),
+            "\tif err != nil {", "\t\tt.Fatal(err)", "\t}"]
+        for k, n in enumerate(several["leading"] + several["more"]):
+            out += ["\tif got[%d].Name != %s || got[%d].Array.(SessionTensor).ID != %d {" % (k, go_str(n), k, ids[n]),
+                    "\t\tt.Errorf(\"%s: %%v\", got[%d])" % (n, k), "\t}"]
+        out += ["}", ""]
+    return out
 
 
 GO_ELEM = {"F32": "float32", "F64": "float64", "I32": "int32", "I64": "int64"}

@@ -1647,8 +1647,10 @@ static int ml_all_tensors(b_lean_obj_arg v) {
  * value is LENT (MOJOLEARN_VALUE_LENT; lane adapters-thin, row 9: the core alone decides view or copy, no size test
  * here) and its Lean buffer recorded in pk->lent for the estimator object to keep. `blk`: the call's array block, where
  * an array inside a nested value goes (NULL: refused); `tree_items` (lane adapters-thin, K5: digest(value)): an array
- * inside a nested value is item k of the call's "items" list instead; `first_end`, when not NULL, receives the block's
- * size after the FIRST value. NULL, or the refusal text. */
+ * inside a nested value is item k of the call's "items" list instead (ML_METHOD_CALL: a method's call, whose tensors are
+ * its session's own and none a function's misplaced one, lane w897); `first_end`, when not NULL, receives the block's size
+ * after the FIRST value. NULL, or the refusal text. */
+enum { ML_METHOD_CALL = 2 };
 static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int construction, int tree_items,
                                   ml_block *blk, size_t *first_end, ml_scratch *sc) {
     size_t n = lean_array_size(pairs);
@@ -1847,7 +1849,7 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 memset(&t, 0, sizeof t);
                 t.blk = blk;
                 t.sc = sc;
-                t.items = tree_items;
+                t.items = tree_items == 1;
                 const char *why = ml_tree_walk(&t, tag == V_TREE ? lean_ctor_get(v, 0) : v, key);
                 int64_t *w = NULL;
                 double *d = NULL;
@@ -1953,7 +1955,9 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
             case V_TENSOR:
                 /* (lane w885: a function's value, the one call with a block that constructs nothing: never its id read as
                  * a number) */
-                if (blk != NULL && !construction) return ml_fail(ML_SESSION_GIVEN, key);
+                if (blk != NULL && !construction && tree_items != ML_METHOD_CALL) {
+                    return ml_fail(ML_SESSION_GIVEN, key);
+                }
                 /* a session tensor is its id, an INT (C52) */
                 pk->kinds[i] = MOJOLEARN_VALUE_INT;
                 pk->integers[i] = ml_tensor_id(v);
@@ -3566,7 +3570,12 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
     for (size_t j = 0; xform == 3 && j < lean_array_size(xitems); j++) {  /* driver-loop: over X's items (no copy) */
         if ((why = ml_block_push(&blk, &sc, "X", lean_array_get_core(xitems, j))) != NULL) goto done;
     }
-    if ((why = ml_pack_values(&pk, kw, 0, 0, NULL, NULL, &sc)) != NULL) goto done;
+    /* (lane w897) an array inside a nested value goes in the block when the call gives no array of its own: a session's
+     * call of a function, its arguments one nested value each */
+    if ((why = ml_pack_values(&pk, kw, 0, ML_METHOD_CALL, lean_array_size(block) == 0 && blk.n == 0 ? &blk : NULL, NULL,
+                              &sc)) != NULL) {
+        goto done;
+    }
     if ((why = ml_block_pairs(&blk, &sc, block)) != NULL) goto done;
     ml_block_seal(&blk);
     if ((why = ml_slot_of(slot, e->cls, mname, &s)) != NULL) goto done;
