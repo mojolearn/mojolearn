@@ -447,7 +447,8 @@ def _library(mut g: RuleGraph, name: String, args: List[Int]) raises -> Int:
         if rule_row(SPECIAL_RULES, base, row) < 0:
             raise Error("RuntimeError: mojolearn: internal error in a derivative rule: no function '" + name + "'")
         path = String("special.") + base
-    var names = _array_names(rule_cut(row, ord("|"))[1])
+    var columns = rule_cut(row, ord("|"))
+    var names = _array_names(columns[1])
     for j in range(len(names)):  # small-loop(one function's arrays: at most five)
         keys.append(names[j].copy())
     if len(keys) < len(args) or (dot >= 0 and len(keys) != len(args)):
@@ -1157,7 +1158,7 @@ def fn_law_programs(name: String, array_keys: List[String], array_inputs: List[I
     else:
         # the law's own density at the node's own arguments, over the answer for the two logarithms
         var logarithm = form == _LAW_LOGCDF or form == _LAW_LOGSF
-        var path = String("stats.") + parts[1] + (".logpdf" if logarithm else ".pdf")
+        var path = String("stats.") + parts[1] + (String(".logpdf") if logarithm else String(".pdf"))
         var given = List[Int]()
         for k in range(len(array_keys)):  # small-loop(the node's array arguments)
             given.append(a.ids[k])
