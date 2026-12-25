@@ -1027,6 +1027,13 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
+- (audit w874, 2026-12-25) The accurate log-sum-exp finish (the largest term plus `log1p` of the rest,
+  `src/core/lse_line.mojo`) is not yet taken by `KernelDensity`, the tree density and the multinomial GLM loss:
+  they call `lse_finish` on the whole sum and do not carry the position of the largest term, so a confident GLM
+  row's loss loses its relative digits (`logsumexp([0, -40])` was 0 for 4.2e-18 before the repair). Carrying the
+  position costs one compare or select per element in their folds; "no refactor adds cost on a hot path" holds
+  it until an A/B on NVIDIA times the fold with and without it on each of the three. Bits change when it lands.
+
 - (audit w749a) `-D MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE`: `algorithm='auto'` taking a KD tree or a ball tree by the
   cost rule of `src/cluster/neighbor_search.mojo` `neighbor_auto_takes_tree` against the brute-force search, the
   B arm and today's `'auto'` (row in docs/apple-fast/EXPERIMENTS.md). Lane w749b: the rule is an integer cost
