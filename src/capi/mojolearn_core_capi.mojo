@@ -10053,7 +10053,8 @@ def mojolearn_function_param(function: Int, index: Int, name_buf: Int, name_cap:
 
 
 #| /* Array `index`: its name, the dtypes it takes as given (*dtypes, MOJOLEARN_FUNCTION_DTYPE_* bits: any other is
-#|  * converted once, or refused), its *rank (MOJOLEARN_FUNCTION_RANK_1_OR_2: a vector or a matrix) and whether it is
+#|  * converted once, or refused; MOJOLEARN_FUNCTION_WRITES_IN_PLACE beside them for an array the function writes in
+#|  * place when it is given), its *rank (MOJOLEARN_FUNCTION_RANK_1_OR_2: a vector or a matrix) and whether it is
 #|  * optional. */
 #| int64_t mojolearn_function_array(int64_t function, int64_t index, char *name_buf, int64_t cap, int64_t *dtypes,
 #|                                  int64_t *rank, int64_t *optional);
@@ -10068,7 +10069,7 @@ def mojolearn_function_array(function: Int, index: Int, name_buf: Int, cap: Int,
                 + String(len(arrays) - 1))
         _copy_name(arrays[index].name, name_buf, cap, "the array name")
         if dtypes != 0:
-            _put(dtypes, arrays[index].dtypes)
+            _put(dtypes, arrays[index].dtypes | (FUNCTION_WRITES_IN_PLACE if arrays[index].inplace else 0))
         if rank != 0:
             _put(rank, arrays[index].rank)
         if optional != 0:

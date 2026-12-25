@@ -12,8 +12,8 @@ it: the entry forwards it).
             _output) and kept (`_FUNCTION_META`)
   call      `function_call(id, keys, values, array_keys, arrays)`: named values (mojo_api/member.mojo named_*, laid
             out by mojo_api/capi_pack.mojo `CNamed`), arrays by key (`FunctionArray`: the caller's elements, row-major,
-            by address; the list borrowed read-only, a function that writes an array refused: audit w682d), or
-            `function_call_in_place(...)` for a function that writes some (the list borrowed `mut`, lane w682c: an
+            by address; the list borrowed read-only, an array the function would write refused: audit w682d), or
+            `function_call_in_place(...)` for a call that gives such an array (the list borrowed `mut`, lane w682c: an
             array it writes is written into its own elements, read back from the same list); one body, the visible
             scalars into one buffer and every array output
             kept in the call's RESULT, read back once each as float64 (one conversion by the core:
@@ -37,6 +37,7 @@ from mojo_api.capi_extern import (
     MEMBER_BF16, MEMBER_F16, MEMBER_BOOL, MEMBER_ESTIMATOR, MEMBER_DATETIME_NS, SCHEMA_VALUE_ESTIMATOR,
     CAPI_DTYPE_TEXT, MEMBER_LAYOUT_SPARSE,
     mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
+    mojolearn_function_array,
     mojolearn_member_free,
 )
 # audit w682d: describe's bit of a function that writes an array it is given (the header's word; capi_extern's EXTERN_WORDS)
@@ -624,14 +625,14 @@ struct _OutputsMeta(Movable):
 
     var names: List[String]
     var kinds: List[Int]
-    # audit w682d: the function writes an array it is given (mojolearn_function_describe's
-    # MOJOLEARN_FUNCTION_WRITES_IN_PLACE): only `function_call_in_place` calls it
-    var writes: Bool
+    # audit w682d, lane w854: the arrays the function writes when they are given (mojolearn_function_array's *dtypes
+    # carries MOJOLEARN_FUNCTION_WRITES_IN_PLACE; empty for most functions): only `function_call_in_place` takes one
+    var written: List[String]
 
-    def __init__(out self, var names: List[String], var kinds: List[Int], writes: Bool):
+    def __init__(out self, var names: List[String], var kinds: List[Int], var written: List[String]):
         self.names = names^
         self.kinds = kinds^
-        self.writes = writes
+        self.written = written^
 
 
 struct _FunctionMeta(Defaultable, Movable):
@@ -650,16 +651,22 @@ struct _FunctionMeta(Defaultable, Movable):
 
 
 # lane mojo-link-c: a std `_Global` of this adapter (was core/shared_slot.mojo's SharedSlot; V3: the value is no longer
-# behind the SharedSlot layout word, so a process holding the old V2 slot never reads it as this one)
+# behind the SharedSlot layout word, so a process holding the old V2 slot never reads it as this one; V4, lane w854:
+# the kept value names the written arrays)
 comptime _FUNCTION_META = _Global[
-    StorageType=_FunctionMeta, name="MojolearnMojoApiFunctionMetaV3", init_fn=_FunctionMeta.__init__
+    StorageType=_FunctionMeta, name="MojolearnMojoApiFunctionMetaV4", init_fn=_FunctionMeta.__init__
 ]
 
 
-def _read_meta(id: Int, mut names: List[String], mut kinds: List[Int]) raises -> Bool:
+#: the bytes of an array's name, its NUL included (an entry given a shorter buffer refuses)
+comptime _ARRAY_NAME_CAP = 1024
+
+
+def _read_meta(id: Int, mut names: List[String], mut kinds: List[Int], mut written: List[String]) raises:
     """Function `id`'s visible outputs from the entries: the count (mojolearn_function_describe), then each output's
-    name and kind (mojolearn_function_output: the text buffer protocol). Answers (audit w682d) whether the function
-    writes an array it is given (describe's MOJOLEARN_FUNCTION_WRITES_IN_PLACE)."""
+    name and kind (mojolearn_function_output: the text buffer protocol); and, for a function that writes an array it is
+    given (audit w682d: describe's MOJOLEARN_FUNCTION_WRITES_IN_PLACE), the names of those arrays (lane w854:
+    mojolearn_function_array, asked of no other function)."""
     var counts = Array[Int64, 4](fill=Int64(0))  # n_params, n_arrays, n_outputs, flags
     var at = Int(counts.unsafe_ptr())
     capi_check(mojolearn_function_describe(id, at, at + 8, at + 16, 0, 0, at + 24))
@@ -673,7 +680,30 @@ def _read_meta(id: Int, mut names: List[String], mut kinds: List[Int]) raises ->
         capi_check(mojolearn_function_output(id, k, t.at(), t.cap(), 0, 0, 0, 0))
         names.append(t.text())
         kinds.append(Int(kind[0]))
-    return writes
+    if not writes:
+        return
+    for k in range(Int(counts[1])):  # small-loop(the function's arrays, once per id per process)
+        var dtypes = Array[Int64, 1](fill=Int64(0))
+        var bytes = List[UInt8](length=_ARRAY_NAME_CAP, fill=0)
+        capi_check(mojolearn_function_array(id, k, Int(bytes.unsafe_ptr()), _ARRAY_NAME_CAP,
+                                            Int(dtypes.unsafe_ptr()), 0, 0))
+        if (Int(dtypes[0]) & CAPI_FUNCTION_WRITES_IN_PLACE) != 0:
+            var n_bytes = 0
+            while n_bytes < _ARRAY_NAME_CAP and bytes[n_bytes] != 0:  # small-loop(one name's bytes)
+                n_bytes += 1
+            written.append(text_of(bytes, n_bytes))
+        _ = len(bytes)  # (written by the entry through its address, AGENTS.md part 6)
+
+
+def _refuse_written(written: List[String], array_keys: List[String]) raises:
+    """`function_call`'s refusal of an array the core would write through its read-only borrow, given by its name or, in
+    a list of named arrays, "<name>.<item>". Run only for a function that can write one."""
+    for i in range(len(array_keys)):  # small-loop(the call's arrays)
+        for k in range(len(written)):  # small-loop(the arrays the function writes: one)
+            if array_keys[i] == written[k] or array_keys[i].startswith(written[k] + "."):
+                raise Error("TypeError: mojolearn: this function writes the array '" + written[k] + "' it is given in "
+                    + "place: call function_call_in_place, which borrows the arrays mut (function_call borrows them "
+                    + "read-only)")
 
 
 def _function_meta(id: Int) raises -> ArcPointer[_OutputsMeta]:
@@ -689,8 +719,9 @@ def _function_meta(id: Int) raises -> ArcPointer[_OutputsMeta]:
     var read_names = List[String]()
     var read_kinds = List[Int]()
     # (outside the lock: the entries take their own; a second reader repeats it)
-    var writes = _read_meta(id, read_names, read_kinds)
-    var made = ArcPointer[_OutputsMeta](_OutputsMeta(read_names^, read_kinds^, writes))
+    var read_written = List[String]()
+    _read_meta(id, read_names, read_kinds, read_written)
+    var made = ArcPointer[_OutputsMeta](_OutputsMeta(read_names^, read_kinds^, read_written^))
     var kept = _meta_kept(slot[], word, id, made^)
     return kept.take()
 
@@ -820,24 +851,24 @@ def _fill_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: Strin
 def function_call(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                   arrays: List[FunctionArray], every_field: Bool = False) raises -> FunctionOutputs:
     """ONE CALL of function `id` (mojolearn_function_call; module note), its arrays borrowed IMMUTABLY: the core reads
-    them and writes none (audit w682d). A function that writes an array it is given (the manifest's "inplace":
-    mojolearn.nn.init's tensor, clip_grad_norm_'s gradients, an out=; describe's MOJOLEARN_FUNCTION_WRITES_IN_PLACE)
-    is refused here in words, before the core is reached: call `function_call_in_place`, which borrows the list
-    `mut`. Refused in the core's words (the Python function's) as raised. The visible scalars come back in one buffer
-    (an output absent for these values keeps its place as NaN there, and is ABSENT here, `present[k]` False, by the
-    RESULT's "@present" byte, which the core keeps whenever an output is absent and a RESULT is asked:
-    capi/mojolearn_core.h mojolearn_function_call; read as every other adapter reads it, never as a present NaN);
+    them and writes none (audit w682d). A call that GIVES an array the function writes (the manifest's "inplace":
+    mojolearn.nn.init's tensor, clip_grad_norm_'s gradients, an out= or output=) is refused here in words (lane w854:
+    ndimage.zoom without its optional output= writes none and is answered; it was refused), before the core is reached:
+    call `function_call_in_place`, which borrows the list `mut`. Refused in the core's words (the Python function's)
+    as raised. The visible scalars come back in one buffer (an output absent for these values keeps its place as NaN
+    there, and is ABSENT here, `present[k]` False, by the RESULT's "@present" byte, which the core keeps
+    whenever an output is absent and a RESULT is asked: capi/mojolearn_core.h mojolearn_function_call; read as every
+    other adapter reads it, never as a present NaN);
     every array output is kept in the RESULT and copied out once; the RESULT is freed before this returns.
     `every_field` (lane mojo-runner-fix): every public RESULT field no visible output names follows the visible
     outputs under its own name (a nested output's "<name>.<i>" items, lowbit.pack's "w"), the C runner's read of any
     field by name (mojolearn_result_get); only a caller that asks pays for those reads. (Deleted, lane w630a
     2026-12-23: `function_call_by_key` and its `by_key` output, genfix4 G4-1's one RESULT field per key, whose one
-    output was read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7.) The one Bool test of the kept
-    description is all a call pays for the refusal."""
+    output was read_h5ad's elements; read_h5ad answers a SingleCellData now, task L7.) The one length test of the kept
+    description is all a call of a function that writes nothing pays for the refusal."""
     var meta = _function_meta(id)
-    if meta[].writes:
-        raise Error("TypeError: mojolearn: this function writes an array it is given in place: call "
-            + "function_call_in_place, which borrows the arrays mut (function_call borrows them read-only)")
+    if len(meta[].written) > 0:
+        _refuse_written(meta[].written, array_keys)
     var block = _ArrayWords(arrays)
     var answer = _function_call_block(id, meta, keys, values, array_keys, block, len(arrays), every_field)
     _ = len(arrays)  # (read by the call through their addresses, AGENTS.md part 6)

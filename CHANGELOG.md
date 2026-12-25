@@ -850,7 +850,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   over the models as `ParamGroup` specifications (`params` the group's count of tensors, model after model, and its
   own options), the form of PyTorch's `param_groups` for the languages without dictionaries. Every optimizer steps its
   groups where the model's parameters live, each group with its own learning rate, options, `maximize` and step count;
-  over a model `step_device`, `step_accumulated` and `grads_to_device` take groups too.
+  over a model `step_device`, `step_accumulated` and `grads_to_device` take groups too. `bind_params(groups=)` takes the
+  groups of every optimizer over arrays (it took them for `SGD`, `Adam` and `AdamW`).
 - **`RAdam` and `Adadelta` step a model**: `optim.RAdam(model.parameters())` (every language: `module=model`), with
   `state_dict`, `load_state_dict`, parameter groups and `maximize`, by the update `Sequential.fit` uses. Made without
   parameters they stay `Sequential.configure`'s settings. They step float32 parameter arrays in place too, as every
@@ -1005,6 +1006,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `lr_schedule` option and attribute, the schedules' own `base_lr` / `peak_lr`, `device`, `config()` and
   `from_config`. Bits change for `StepLR` and `ExponentialLR` rates past the first step, `OneCycleLR` where `max_lr`
   is not a float32, and `WarmupCosineLR` where `min_lr` is not one.
+- **`CosineAnnealingLR` takes a fractional `T_max`**, `MultiStepLR` its milestones in any order (a repeated one multiplies
+  by `gamma` again) and `MultiMarginLoss` `p=2.0`, as PyTorch's.
+- **Mojo: `function_call` answers a function with an optional output array when none is given** (`ndimage.zoom` and the
+  other `ndimage` functions with `output=`, the `special` functions with `out=`); a given one needs
+  `function_call_in_place`.
 - **A `Sequential` without parameters runs `forward`**, as PyTorch's `nn.Sequential(nn.ReLU())` does: activations, pools,
   padding and shape layers alone, in float32, float64 and float16, sized by each input. `state_dict()` has no entries;
   `configure` and `fit` refuse such a model in words (there is nothing to train).

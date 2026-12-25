@@ -14,8 +14,9 @@ layer checks (checks/native_tests/neural_blocks.mojo) run one forward and backwa
 they never saw a fit from the model's own init. Here each unit is a model of the kind a user composes, built from
 the description words the Sequential door sends (training_sequential_common.SeqModel), and:
   - its seeded init (autograd/model.mojo model_init_params) predicts finite values on the test rows;
-  - a fit from that init with the recipe's compile and fit options (mse, sgd 0.01 (0.001 for ssd_scan, see
-    _SSD_LR), 2 epochs, batch 16, 32 rows, no shuffle, seed 0) gives a finite loss curve and finite parameters;
+  - a fit from that init with the recipe's compile and fit options (mse, sgd 0.01 (0.001 for ssd_scan and
+    selective_scan, see _SSD_LR), 2 epochs, batch 16, 32 rows, no shuffle, seed 0) gives a finite loss curve and
+    finite parameters;
   - the fitted model predicts finite values on 16 test rows.
 Units: ssd_scan at 1 head (the recipe's model, exactly: softplus -> ssd_scan(1) -> rms_norm, sgd 0.001) and 2
 heads, ssd_scan fitted with adam with and without the norm, selective_scan, trapezoid_scan, lm_head,
@@ -37,7 +38,7 @@ from sequence.exec_device import DeviceExec
 from sequence.ops import FP
 from autograd.model import LOSS_MSE, OUT_RAW, TARGET_DENSE, model_init_params
 from checks.native_tests.sequence_port_common import normal
-from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, L_FLATTEN, L_PERMUTE
+from checks.native_tests.training_sequential_common import SeqModel, L_LINEAR, L_TANH, L_FLATTEN, L_PERMUTE
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 from core.host_parallel import host_parallelize
 
@@ -158,11 +159,20 @@ def _unit(u: Int) raises -> _Unit:
         m.layer(L_SOFTPLUS, 0)
         m.layer(L_SELECTIVE_SCAN, 4)
         _head(m)
+        # the scan's output has no norm here and every B and C entry is positive (_SSD_LR's note): at 0.01 the loss
+        # rose from 18.5 to 73.1
+        m.compile(LOSS_MSE, "sgd", _SSD_LR)
         return _Unit("selective_scan", m^, 32)
     if u == 3:
-        # trapezoid_scan: (6, 4) -> linear(heads (P + 2 N + 3)) -> scan(heads 2, state 3), P 2
+        # trapezoid_scan: (6, 4) -> linear(heads (P + 2 N + 3)) -> tanh -> scan(heads 2, state 3), P 2.
+        # The recurrence multiplies the state by alpha = exp(A dt). Straight from a linear layer A dt is a product of
+        # two unbounded scores of the row, so alpha has no bound and SGD walks into the exponential: the loss rose
+        # from 1.79 to 7.78 under the old initialisation and overflowed to NaN in the second epoch under PyTorch's
+        # (540e177359). Mamba-3 keeps A dt < 0; tanh gives |A dt| < 1, so alpha < e whatever the parameters are, and
+        # the six-step state stays bounded. The scan and its gradients on a bare linear layer are neural_blocks.mojo's
         var m = _seq([6, 4])
         m.layer(L_LINEAR, 22, 1)
+        m.layer(L_TANH)
         m.layer(L_TRAPEZOID_SCAN, 2, 3)
         _head(m)
         return _Unit("trapezoid_scan", m^, 24)

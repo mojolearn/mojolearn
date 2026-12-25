@@ -130,15 +130,14 @@ from core.d64_words import dsqrt64
 from core.d64_words import dexp as _d64_exp, dlog as _d64_log, dw as _d64_w, dv as _d64_v
 # lane audit-wide (2026-12-07): the embedding's run-sorted scatter-add (the float32 tape's bodies, one body), the
 # schedules' binary64 cosine, the training session's store
-from std.math import floor
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from autograd.embedding_ops import (
     op_emb_scan_begin, op_emb_scan_perm, op_emb_sort_pack, op_emb_sort_stage, op_emb_sort_begin, embedding_plan,
     embedding_sort_length, AG_EMB_PLAN_AUTO, AG_EMB_PLAN_SORT,
 )
-from sequence.lr_table import cos_sin_pi
 from autograd.nn_optim import (
+    nn_cos_pi64, nn_cosine_rate64, nn_cosine_whole,
     NN_SCHED_COSINE, NN_SCHED_WARM_RESTARTS, NN_SCHED_LINEAR_WARMUP, NN_SCHED_ONE_CYCLE, NN_SCHED_CYCLIC,
     NN_SCHED_LINEAR, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_POLYNOMIAL, NN_SCHED_WARMUP_COSINE, nn_factor,
     nn_cyclic_value,
@@ -4694,11 +4693,13 @@ def _base_epoch_lr(cfg: WideConfig, base: Float64, epoch: Int) raises -> Float64
     ref args = cfg.sched_args
     if cfg.sched == NN_SCHED_COSINE:
         # torch CosineAnnealingLR's closed form at every epoch (period 2 T_max: past T_max it rises again)
-        var period = Int(args[0])
+        if not nn_cosine_whole(args[0]):
+            return nn_cosine_rate64(base, args[1], epoch, args[0])  # a fractional T_max (lane w854)
+        var period = Int(abs(args[0]))
         var done = epoch % (2 * period)
         if done > period:
             done = 2 * period - done
-        return _cosine64(base, args[1], done, period)
+        return nn_cosine_rate64(base, args[1], done, Float64(period))
     if cfg.sched == NN_SCHED_WARM_RESTARTS:
         var period = Int(args[0])
         var mult = Int(args[2])
@@ -4706,28 +4707,10 @@ def _base_epoch_lr(cfg: WideConfig, base: Float64, epoch: Int) raises -> Float64
         while cur >= period:  # driver-loop: over the restarts before this epoch (logarithmic for T_mult > 1)
             cur -= period
             period *= mult
-        return _cosine64(base, args[1], cur, period)
+        return nn_cosine_rate64(base, args[1], cur, Float64(period))
     if cfg.sched == NN_SCHED_LINEAR or cfg.sched == NN_SCHED_CONSTANT_FACTOR or cfg.sched == NN_SCHED_POLYNOMIAL:
         return identical_mul64(base, nn_factor(cfg.sched, args, epoch))
     return base
-
-
-def _cos_pi64(p_in: Float64) -> Float64:
-    """cos(pi p) for any p: reduced exactly into [0, 1] (cos is even and 2-periodic), then sequence/lr_table.mojo
-    cos_sin_pi's binary64 series (host arithmetic, every product pinned: the same word on every column)."""
-    var p = p_in if p_in >= 0.0 else -p_in
-    # w95-census-c (2026-12-14): 2 floor(.) pinned (exact either way; census sites _base_epoch_lr, _step_rate64 2/0)
-    p = p - identical_mul64(2.0, floor(p * 0.5))
-    if p > 1.0:
-        p = 2.0 - p
-    return cos_sin_pi(p)[0]
-
-
-def _cosine64(lr: Float64, eta_min: Float64, done: Int, period: Int) -> Float64:
-    """eta_min + (lr - eta_min)(1 + cos(pi done / period)) / 2 (done 0: lr itself), torch's closed form in binary64."""
-    if done <= 0:
-        return lr
-    return eta_min + identical_mul64(lr - eta_min, 1.0 + _cos_pi64(Float64(done) / Float64(period))) / 2.0
 
 
 def _step_rate64(sched: Int, lr: Float64, args: List[Float64], t: Int) -> Float64:
@@ -4774,7 +4757,7 @@ def _step_rate64(sched: Int, lr: Float64, args: List[Float64], t: Int) -> Float6
         var pct = (s - start) / (end - start)
         if linear:
             return identical_mul64(pb - pa, pct) + pa
-        return pb + identical_mul64((pa - pb) / 2.0, _cos_pi64(pct) + 1.0)
+        return pb + identical_mul64((pa - pb) / 2.0, nn_cos_pi64(pct) + 1.0)
     var w = Int(args[0])
     var total = Int(args[1])
     var lo = args[2] if sched == NN_SCHED_WARMUP_COSINE else 0.0
@@ -4788,7 +4771,7 @@ def _step_rate64(sched: Int, lr: Float64, args: List[Float64], t: Int) -> Float6
     var span = Float64(total - w)
     if sched == NN_SCHED_LINEAR_WARMUP:
         return lr + identical_mul64(lo - lr, k) / span
-    return lo + identical_mul64(lr - lo, 1.0 + _cos_pi64(k / span)) / 2.0
+    return lo + identical_mul64(lr - lo, 1.0 + nn_cos_pi64(k / span)) / 2.0
 
 
 def _step_lrs64(sched: Int, lr: Float64, args: List[Float64], first: Int, count: Int) raises -> List[Float64]:

@@ -4403,6 +4403,7 @@ EXTERN_CALLS = (
     "mojolearn_result_get", "mojolearn_result_shape", "mojolearn_result_count", "mojolearn_result_name",
     "mojolearn_result_notice", "mojolearn_result_key", "mojolearn_result_read", "mojolearn_result_free",
     "mojolearn_function_find", "mojolearn_function_describe", "mojolearn_function_output", "mojolearn_function_call",
+    "mojolearn_function_array",  # lane w854: which arrays a function writes (mojo_api/functions.mojo `_read_meta`)
     "mojolearn_verify_run", "mojolearn_verify_coverage", "mojolearn_verify_find",
     # lane w687 (L4; ABI 17): a DLPack tensor's deleter (mojo_api/values.mojo DLPackTensor.__del__) and a RESULT's
     # device field handed out as a DLPack tensor

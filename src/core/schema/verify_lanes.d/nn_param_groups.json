@@ -31,6 +31,14 @@
              {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [3], "values": [1.0, 2.0, -1.0]}, {"name": "grads", "dtype": "F32", "shape": [3], "values": [0.25, 0.5, -0.5]}]},
              {"method": "add_param_group", "values": [{"key": "param_group", "refs": ["make:0"]}], "arrays": [{"name": "held_params", "dtype": "F32", "shape": [3], "values": [1.0, 2.0, -1.0]}, {"name": "params", "dtype": "F32", "shape": [3], "values": [0.0, 0.0, 0.0]}]},
              {"method": "step", "inout": true, "digest": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [3], "values": [1.0, 2.0, -1.0]}, {"name": "params", "dtype": "F32", "shape": [3], "values": [0.0, 0.0, 0.0]}, {"name": "grads", "dtype": "F32", "shape": [3], "values": [0.25, 0.5, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [3], "values": [1.0, -0.25, 0.125]}]},
-             {"method": "state_dict", "digest": true}]}
+             {"method": "state_dict", "digest": true}]},
+  {"lane": "identity.param-groups.lion-bind-groups", "profile": "identity",
+   "note": "Lion(lr=0.5) whose groups ParamGroup(params=1) and ParamGroup(params=1, lr=0.25) are given to bind_params, not to the construction, over two arrays of one, one step; param_groups digested. By hand: group 0 keeps the construction's rate 0.5, group 1 its own 0.25 (dyadic, exact). Lane w854: a sequence optimizer's bind_params refused the groups its doc names. Fault arm training/sabotage/w854_seq_bind_groups_dropped.patch.",
+   "make": [{"estimator": "ParamGroup", "construct": {"params": 1}}, {"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25}}],
+   "estimator": "Lion", "construct": {"lr": 0.5}, "fit": false,
+   "calls": [{"method": "bind_params", "values": [{"key": "groups", "refs": ["make:0", "make:1"]}], "arrays": [{"name": "params", "dtype": "F32", "shape": [1], "values": [1.0]}, {"name": "params", "dtype": "F32", "shape": [1], "values": [1.0]}]},
+             {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [1], "values": [1.0]}, {"name": "params", "dtype": "F32", "shape": [1], "values": [1.0]}, {"name": "grads", "dtype": "F32", "shape": [1], "values": [1.0]}, {"name": "grads", "dtype": "F32", "shape": [1], "values": [-1.0]}]},
+             {"method": "param_groups", "digest": true}],
+   "expect": [{"name": "0.lr", "values": [0.5], "atol": 0}, {"name": "1.lr", "values": [0.25], "atol": 0}]}
  ]
 }

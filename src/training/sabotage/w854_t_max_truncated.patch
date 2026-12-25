@@ -1,0 +1,11 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -530,7 +530,7 @@
+         _last_epoch_minus_one(w, 11, label)
+     elif kind == SCHED_KIND_COSINE:
+         slot.code = NN_SCHED_COSINE
+-        slot.args[0] = w.word(1, 0.0)
++        slot.args[0] = Float64(w.int_word(1, 0))  # SABOTAGE w854-t-max-truncated: a fractional T_max read as its whole part
+         slot.args[1] = w.word(2, 0.0)
+         _t_max_admit(slot.args[0])
+         _last_epoch_minus_one(w, 3, label)

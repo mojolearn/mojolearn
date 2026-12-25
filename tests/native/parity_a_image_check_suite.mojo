@@ -8,8 +8,9 @@ image.resize, ndimage.spline_filter, ndimage.spline_filter1d, image.resample_to_
 image.json and ndimage.json: lane w641 moved SciPy's three to ndimage) through mojo_api/functions.mojo; every answer
 is the output "out", float32 (the inputs here are float32).
 
-    0  shapes: zoom of a (4, 6) array by 2 is (8, 12) (round(n * zoom) per axis); rescale of (8, 6) by 0.5 is (4, 3)
-    1  skimage's integer scaling: resize of a uint8 image of 255 answers 1.0 (img_as_float), with
+    0  shapes: zoom of a (4, 6) array by 2 is (8, 12) (round(n * zoom) per axis); rescale of (8, 6) by 0.5 is (4, 3);
+       zoom's output= is refused by the read-only call and written by function_call_in_place
+    1 skimage's integer scaling: resize of a uint8 image of 255 answers 1.0 (img_as_float), with
        preserve_range=True 255; order 0 keeps the input's values (only values present in the input come out)
     2  Pillow's integer code 2 is 'bilinear': convention='pil', resample=2 and resample='bilinear' give the same bits
     3  spline_filter and spline_filter1d of order 1 are the identity (the order-1 B-spline coefficients are the
@@ -18,9 +19,9 @@ is the output "out", float32 (the inputs here are float32).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
-from native.parity_a_public import one_key, one_value, call
+from native.parity_a_public import expect_words, one_key, one_value, call
 from mojo_api.member import named_text, named_int, named_bool, named_float, named_numbers
-from mojo_api.functions import FunctionArray, FunctionOutputs
+from mojo_api.functions import FunctionArray, FunctionOutputs, function_call, function_call_in_place, function_id
 from mojo_api.values import SchemaValue
 
 comptime PARITY_IMAGE_CASES = 5
@@ -40,6 +41,37 @@ def _one(key: String, var a: FunctionArray) -> Tuple[List[String], List[Function
     return (keys^, arrays^)
 
 
+def _over_input(path: String, param: String, value: SchemaValue, var input: FunctionArray) raises -> FunctionOutputs:
+    """A read-only call of an ndimage function whose optional `output=` (SciPy's, an array it writes) is not given
+    (lane w854: `function_call` refused every call of such a function)."""
+    var values = List[SchemaValue]()
+    values.append(value.copy())
+    var arrays = List[FunctionArray]()
+    arrays.append(input^)
+    return function_call(function_id(path), one_key(param), values, one_key("input"), arrays)
+
+
+def _output_needs_a_mutable_borrow() raises:
+    """zoom given an `output` writes it: refused by `function_call`, whose arrays are borrowed read-only, and written
+    by `function_call_in_place`, with the values the call without it answers."""
+    var want = _over_input(String("ndimage.zoom"), String("zoom"), named_float(2.0),
+                           FunctionArray.f32(_ramp(4, 6), 4, 6)).get("out")
+    var keys: List[String] = ["input", "output"]
+    var arrays = List[FunctionArray]()
+    arrays.append(FunctionArray.f32(_ramp(4, 6), 4, 6))
+    arrays.append(FunctionArray.f32(List[Float32](length=96, fill=Float32(-1.0)), 8, 12))
+    var id = function_id(String("ndimage.zoom"))
+    var said = String("")
+    try:
+        _ = function_call(id, one_key("zoom"), one_value(named_float(2.0)), keys, arrays)
+    except error:
+        said = String(error)
+    expect_words(said, "writes the array 'output'", "function_call of ndimage.zoom with an output")
+    _ = function_call_in_place(id, one_key("zoom"), one_value(named_float(2.0)), keys, arrays)
+    for i in range(96):  # small-loop(output pixels)
+        require(Float64(arrays[1].f32s[i]) == want[i], "zoom's output= differs from its answer at " + String(i))
+
+
 def _shape(outs: FunctionOutputs) raises -> Tuple[Int, Int]:
     var k = outs.index("out")
     require(k >= 0, "no output 'out'")
@@ -47,14 +79,15 @@ def _shape(outs: FunctionOutputs) raises -> Tuple[Int, Int]:
 
 
 def _shapes() raises:
-    var z = _one(String("input"), FunctionArray.f32(_ramp(4, 6), 4, 6))
-    var zoomed = call(String("ndimage.zoom"), one_key("zoom"), one_value(named_float(2.0)), z[0], z[1])
+    var zoomed = _over_input(String("ndimage.zoom"), String("zoom"), named_float(2.0),
+                             FunctionArray.f32(_ramp(4, 6), 4, 6))
     var s = _shape(zoomed)
     require(s[0] == 8 and s[1] == 12 and len(zoomed.get("out")) == 96, "zoom of (4, 6) by 2 is not (8, 12)")
     var r = _one(String("image"), FunctionArray.f32(_ramp(8, 6), 8, 6))
     var rescaled = call(String("image.rescale"), one_key("scale"), one_value(named_float(0.5)), r[0], r[1])
     var t = _shape(rescaled)
     require(t[0] == 4 and t[1] == 3, "rescale of (8, 6) by 0.5 is not (4, 3)")
+    _output_needs_a_mutable_borrow()
 
 
 def _u8_image() raises -> FunctionArray:
@@ -116,10 +149,10 @@ def _pil_code() raises:
 
 def _spline_identity() raises:
     var x = _ramp(5, 6)
-    var a = _one(String("input"), FunctionArray.f32(x.copy(), 5, 6))
-    var two = call(String("ndimage.spline_filter"), one_key("order"), one_value(named_int(1)), a[0], a[1]).get("out")
-    var b = _one(String("input"), FunctionArray.f32(x.copy(), 5, 6))
-    var one = call(String("ndimage.spline_filter1d"), one_key("order"), one_value(named_int(1)), b[0], b[1]).get("out")
+    var two = _over_input(String("ndimage.spline_filter"), String("order"), named_int(1),
+                          FunctionArray.f32(x.copy(), 5, 6)).get("out")
+    var one = _over_input(String("ndimage.spline_filter1d"), String("order"), named_int(1),
+                          FunctionArray.f32(x.copy(), 5, 6)).get("out")
     require(len(two) == 30 and len(one) == 30, "spline_filter does not keep the input's shape")
     for i in range(30):  # small-loop(fixture values)
         require(two[i] == Float64(x[i]), "spline_filter order 1 is not the identity at " + String(i))

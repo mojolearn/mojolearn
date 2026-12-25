@@ -1,0 +1,11 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -928,7 +928,7 @@
+         var k = 0
+         for i in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
+             if a[i] >= 0.0 and Int(a[i]) == e:
+-                k += 1
++                k = 1  # SABOTAGE w854-milestone-repeat-dropped: a milestone given twice multiplies by gamma once
+         if k == 0:
+             return lr
+         return lr * (slot[].gamma if k == 1 else identical_pow64(slot[].gamma, Float64(k)))

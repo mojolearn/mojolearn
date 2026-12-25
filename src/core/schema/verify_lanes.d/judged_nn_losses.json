@@ -140,6 +140,16 @@
              {"make": "MultiMarginLoss", "values": [{"key": "p", "kind": "int", "integer": 1}, {"key": "margin", "kind": "float", "number": 1.0}, {"key": "reduction", "kind": "str", "text": "sum"}], "as": "$loss"},
              {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}], "as": "$opt"},
              {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+             {"method": "evaluate", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 3], "data": [4.0, 1.0, 0.25, 2.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [1, 0]}]}]},
+  {"lane": "identity.judged.loss-multi-margin-p2", "profile": "identity",
+   "note": "nn.MultiMarginLoss(p=2.0, margin=1, reduction='sum') of the scores (4, 1, 0.25) for class 1 and (2, 0, 0) for class 0: PyTorch takes the float 2.0 as p = 2. Independent answer (PyTorch's definition sum over i != y of max(0, margin - x_y + x_i) ** p / C, by hand): (4 ** 2 + 0.25 ** 2) / 3 = 16.0625 / 3 = 5.3541667, and 0. Fault arm autograd/sabotage/w854_margin_p_ignored.patch gives p = 1's 1.4166667.",
+   "expect": {"values": [5.354166666666667], "atol": 1e-5},
+   "estimator": "Sequential", "construct": {}, "fit": false,
+   "make": [{"estimator": "Linear", "construct": {"in_features": 3, "out_features": 3, "bias": false}}], "refs": {"layers": [0]},
+   "calls": [{"method": "load_state_dict", "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [3, 3], "data": [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]}]},
+             {"make": "MultiMarginLoss", "values": [{"key": "p", "kind": "float", "number": 2.0}, {"key": "margin", "kind": "float", "number": 1.0}, {"key": "reduction", "kind": "str", "text": "sum"}], "as": "$loss"},
+             {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.25}], "as": "$opt"},
+             {"method": "configure", "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
              {"method": "evaluate", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 3], "data": [4.0, 1.0, 0.25, 2.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [1, 0]}]}]}
  ]
 }

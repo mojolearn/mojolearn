@@ -107,6 +107,7 @@ from sequence.lr_table import LrSpec, F32P, lr_spec_fill, onecycle_momentum
 from training.optimizer_schedule_plan import (
     optimizer_warmup_schedule, optimizer_cycle_schedule, optimizer_schedule_refusal,
 )
+from training.schedule_spec_words import schedule_milestones_refused, schedule_milestones_sort
 from training.optim_rates import (
     OptimRates, optim_rates_read, optim_rates_write, RATES_MOMENTUM_NONE, optim_rates_live, RATES_PER_GROUP,
 )
@@ -438,6 +439,13 @@ def _last_epoch_minus_one(w: _Words, k: Int, label: String) raises:
             + "with load_state_dict)")
 
 
+def _t_max_admit(t: Float64) raises:
+    """CosineAnnealingLR's T_max: any finite number but 0 (torch 2.11 lr_scheduler.py CosineAnnealingLR checks nothing and
+    divides by it, so 0 is its ZeroDivisionError). Once per construction or load."""
+    if t == 0.0 or not (abs(t) <= 1.7976931348623157e308):
+        raise Error("ValueError: CosineAnnealingLR: T_max must be a finite number other than 0")
+
+
 def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
     """The fit's code and argument words of the kind (module note ONE BODY), with torch's construction checks."""
     var kind = slot.kind
@@ -524,8 +532,7 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
         slot.code = NN_SCHED_COSINE
         slot.args[0] = w.word(1, 0.0)
         slot.args[1] = w.word(2, 0.0)
-        if slot.args[0] < 1.0 or Float64(Int(slot.args[0])) != slot.args[0]:
-            raise Error("ValueError: CosineAnnealingLR: T_max must be a whole number of epochs >= 1")
+        _t_max_admit(slot.args[0])
         _last_epoch_minus_one(w, 3, label)
     elif kind == SCHED_KIND_WARM_RESTARTS:
         slot.code = NN_SCHED_WARM_RESTARTS
@@ -1376,9 +1383,10 @@ def _take_cycle(slot: _SlotPtr, cycle: Bool, base_m: Float64, max_m: Float64, na
 
 
 def _take_milestones(slot: _SlotPtr, v: _Vals, p: String, name: String) raises:
-    """A loaded state's milestones, checked as the construction checks them (1 to 8 rising whole epochs; a
-    SequentialLR's one fewer than its schedules) before anything changes. A state without them (torch's own Counter
-    form names none by position) keeps the schedule's. Once per load of the two kinds that have them."""
+    """A loaded state's milestones, checked as the construction checks them (1 to 8 whole epochs, a MultiStepLR's in any
+    order and kept rising, a SequentialLR's rising and one fewer than its schedules) before anything changes. A state
+    without them (torch's own Counter form names none by position) keeps the schedule's. Once per load of the two
+    kinds that have them."""
     var multi = slot[].kind == SCHED_KIND_MULTI_STEP
     if not multi and slot[].kind != SCHED_KIND_SEQUENTIAL:
         return
@@ -1390,12 +1398,13 @@ def _take_milestones(slot: _SlotPtr, v: _Vals, p: String, name: String) raises:
         if not found:
             break
         if len(m) == NN_SCHED_ARGS or not (x >= 0.0 and x < 9.0e15) or Float64(Int(x)) != x or (
-                len(m) > 0 and x <= m[len(m) - 1]):
-            raise Error("ValueError: " + name + ": milestones must be 1 to 8 rising whole epochs >= 0")
+                not multi and len(m) > 0 and x <= m[len(m) - 1]):
+            raise schedule_milestones_refused(name, multi)
         m.append(x)
     if len(m) == 0:
         return
     if multi:
+        schedule_milestones_sort(m)
         for k in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
             slot[].args[k] = m[k] if k < len(m) else -1.0
         return
@@ -1452,8 +1461,7 @@ def _take_settings(slot: _SlotPtr, v: List[Float64], name: String) raises:
         slot[].args[1] = Float64(Int(v[1]))
         slot[].args[2] = v[2]
     elif kind == SCHED_KIND_COSINE:
-        if not (v[0] >= 1.0):
-            raise Error("ValueError: CosineAnnealingLR: T_max must be a whole number of epochs >= 1")
+        _t_max_admit(v[0])
         slot[].args[0] = v[0]
         slot[].args[1] = v[1]
     elif kind == SCHED_KIND_WARM_RESTARTS:

@@ -931,13 +931,13 @@ def seq_compile_words(o: List[SchemaValue]) raises -> List[Float64]:
     if sched == NN_SCHED_MULTI_STEP:
         ref ms = o[_O_MILESTONES]
         if ms.kind == SCHEMA_VALUE_NONE:
-            raise Error("ValueError: multi_step needs milestones: 1 to 8 rising epochs")
+            raise Error("ValueError: multi_step needs milestones: 1 to 8 epochs")
         if ms.kind != SCHEMA_VALUE_NUMBERS and ms.kind != SCHEMA_VALUE_TEXT:
             # Python's len() of a scalar
             raise Error("TypeError: object of type '" + schema_text_type(ms) + "' has no len()")
         var values = seq_py_items(ms)
         if len(values) < 1 or len(values) > NN_SCHED_ARGS:
-            raise Error("ValueError: multi_step needs milestones: 1 to 8 rising epochs")
+            raise Error("ValueError: multi_step needs milestones: 1 to 8 epochs")
         for k in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
             args[k] = values[k] if k < len(values) else -1.0
     elif sched == NN_SCHED_COSINE:

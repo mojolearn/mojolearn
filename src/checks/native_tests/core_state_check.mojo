@@ -1175,11 +1175,12 @@ def test_saved_causal_lm_keeps_its_tensors() raises:
 
 
 def _small_trainer(config: Int) raises -> Int:
-    """The light LanguageModelTrainer of the member case w776_language_model_trainer_and_worker_go_on over `config`: 160
-    parameters, all 0.125."""
+    """The light LanguageModelTrainer of the member case w776_language_model_trainer_and_worker_go_on over `config`: 168
+    parameters, all 0.125 (two vocab x d_model matrices of 32; the layer's two norms of 4, q and o of 16, k and v of 8
+    and three d_model x intermediate matrices of 16: training/byte_lm_config.mojo `_param_count`)."""
     var keys: List[String] = ["parameters", "data_schedule", "shape"]
     var values = List[SchemaValue]()
-    values.append(SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](length=160, fill=0.125), 0, List[String]()))
+    values.append(SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](length=168, fill=0.125), 0, List[String]()))
     values.append(_words(String('{"corpus": "mojolearn-smoke"}')))
     values.append(_estimator_of(config))
     return member_state_new_named(schema_find(String("LanguageModelTrainer")), keys, values)
@@ -1220,8 +1221,8 @@ def test_saved_trainer_keeps_its_moments() raises:
         _damage_is_refused(trainer)
         var count = 0
         _ = _seen(back, 0)  # (its state is gathered with the first part)
-        _is(_part(back, 2, count), List[Float64](length=160, fill=0.125), "the trainer's parameters")
-        _is(_part(back, 3, count), List[Float64](length=160, fill=0.5), "the trainer's first moments")
+        _is(_part(back, 2, count), List[Float64](length=168, fill=0.125), "the trainer's parameters")
+        _is(_part(back, 3, count), List[Float64](length=168, fill=0.5), "the trainer's first moments")
     finally:
         _drop(back)
         _drop(trainer)
@@ -1230,7 +1231,7 @@ def test_saved_trainer_keeps_its_moments() raises:
 
 def test_saved_worker_keeps_its_own_trainer() raises:
     """A Worker made from a trainer's state owns a copy of it, which no parameter of the Worker names: the loaded Worker's
-    trainer has the 160 parameters, all 0.125."""
+    trainer has the 168 parameters, all 0.125."""
     var config = 0
     var trainer = 0
     var feed = 0
@@ -1257,7 +1258,7 @@ def test_saved_worker_keeps_its_own_trainer() raises:
         var count = 0
         var words = _part(back, 0, count)
         require(count == 23 and words[4] == 1.0, "the loaded Worker owns no trainer")
-        _is(_part(back, 3, count), List[Float64](length=160, fill=0.125), "the Worker's parameters")
+        _is(_part(back, 3, count), List[Float64](length=168, fill=0.125), "the Worker's parameters")
     finally:
         _drop(back)
         _drop(worker)

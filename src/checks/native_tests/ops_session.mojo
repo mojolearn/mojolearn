@@ -10,6 +10,7 @@ not call product math helpers. Tolerances match the former NumPy tests.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from std.math import exp, log, log1p
+from std.memory import bitcast
 from autograd.ops_api import (
     OpsSession,
     OPS_SUB,
@@ -232,14 +233,17 @@ def run_ops_session_fixture[E: Exec & Movable & Deinitable](mut s: OpsSession[E]
     elif fixture_id == 24:
         var ints: List[Int] = [7, 3, 0, 0]
         var h = s.run_op(OPS_PERMUTATION, List[Int](), ints, List[Float32]())
-        var dims: List[Int] = [7, 1]
+        # torch.randperm's form: (n,) integers (babe2cefb4; was an (n, 1) float column), int32 words in the download
+        var dims: List[Int] = [7]
         require(s.shape_nd(h).same(ShapeN.of(dims)), "permutation shape")
+        require(s.is_integer(h), "permutation holds integers")
         var values = List[Float32](length=7, fill=-1)
         s.download(h, f32_ptr(Int(values.unsafe_ptr())))
         var seen = List[Int](length=7, fill=0)
-        for v in values:
-            require(v >= 0 and v < 7 and v == Float32(Int(v)), "permutation index range and integrality")
-            seen[Int(v)] += 1
+        for word in values:
+            var v = Int(bitcast[DType.int32](word))
+            require(v >= 0 and v < 7, "permutation index range")
+            seen[v] += 1
         for count in seen:
             require(count == 1, "permutation contains each index exactly once")
     elif fixture_id == 25:

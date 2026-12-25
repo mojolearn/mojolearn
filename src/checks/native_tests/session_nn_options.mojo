@@ -29,7 +29,7 @@ written out here in float64, forward and gradient:
     position; then codes (0, 2, 1) with reduction='none' and the caller's own mean of the three losses:
     loss_i = -log_softmax(z)[i, c_i], dz = (softmax(z) - onehot(c)) / 3.
  11 multihead_attention with a value that is not the key (self-attention, one head, E = 2, no bias):
-    Q = q Wq, K = q Wk, V = value Wv (the columns of in_proj_weight), P = softmax(Q K^T / sqrt(2)), y = P V Wo;
+    Q = q Wq, K = q Wk, V = value Wv (the rows of in_proj_weight, transposed), P = softmax(Q K^T / sqrt(2)), y = P V Wo;
     the gradient of sum(y) with respect to value is P^T (1 Wo^T) Wv^T. Planted fault
     MOJOLEARN_NN_ATTENTION_SABOTAGE_MHA_VALUE[_HOST] (the key projected in place of the value) moves both.
 
@@ -400,21 +400,21 @@ def _case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: Int) rais
         var Wk: List[Float64] = [0.25, -0.25, 0.75, 1.0]
         var Wv: List[Float64] = [1.0, 2.0, -0.5, 0.25]
         var Wo: List[Float64] = [1.0, 0.0, 0.5, 1.0]
-        # in_proj_weight (E, 3E) in the (in, out) layout: the columns [Wq | Wk | Wv]
+        # in_proj_weight (3E, E) and out_proj_weight (E, E) in PyTorch's (out, in) layout: the rows [query; key;
+        # value], each the transpose of the (in, out) matrices above
         var win = List[Float32](length=12, fill=Float32(0))
+        var wo32 = List[Float32](length=4, fill=Float32(0))
         for i in range(2):  # small-loop(fixture)
             for j in range(2):  # small-loop(fixture)
-                win[i * 6 + j] = Float32(Wq[i * 2 + j])
-                win[i * 6 + 2 + j] = Float32(Wk[i * 2 + j])
-                win[i * 6 + 4 + j] = Float32(Wv[i * 2 + j])
-        var wo32 = List[Float32](length=4, fill=Float32(0))
-        for i in range(4):  # small-loop(fixture)
-            wo32[i] = Float32(Wo[i])
-        var d26: List[Int] = [2, 6]
+                win[j * 2 + i] = Float32(Wq[i * 2 + j])
+                win[(2 + j) * 2 + i] = Float32(Wk[i * 2 + j])
+                win[(4 + j) * 2 + i] = Float32(Wv[i * 2 + j])
+                wo32[j * 2 + i] = Float32(Wo[i * 2 + j])
+        var d62: List[Int] = [6, 2]
         var d22: List[Int] = [2, 2]
         var hq = tensor(s, qv, d122)
         var hv = tensor(s, vv, d122, True)
-        var hw = tensor(s, win, d26)
+        var hw = tensor(s, win, d62)
         var hwo = tensor(s, wo32, d22)
         var hs: List[Int] = [hq, hq, hw, hwo, hv]
         # heads 1, self-attention, no bias, not causal, no key lengths, not training, seed (0, 0), counter 0, no

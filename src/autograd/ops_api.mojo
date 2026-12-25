@@ -3240,8 +3240,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
               (instance_norm: use_input_stats), running given, affine], floats [momentum, eps]
           161 group_norm: [x, (weight, bias)], ints [num_groups, affine], floats [eps]
           163 prelu [x, weight]; 164 mish [x]
-          165 multihead_attention: [query, key, in-projection (self: (E, 3E); cross: Wq (E, E), then [Wk | Wv]
-              (kdim, 2E)), out_proj_weight, (in_proj_bias (cross: bq, then [bk | bv]), out_proj_bias),
+          165 multihead_attention: [query, key, in-projection (PyTorch's (out, in): self (3E, E); cross Wq (E, E), then
+              [Wk; Wv] (2E, kdim)), out_proj_weight, (in_proj_bias (cross: bq, then [bk | bv]), out_proj_bias),
               (key_lengths)], ints [num_heads, self-attention, bias, is_causal, key_lengths given, training,
               seed low, seed high, counter], floats [dropout_p]
           166 positional_encoding: [x], ints [training, seed low, seed high, counter], floats [dropout_p]

@@ -315,7 +315,7 @@ def _scatter_trip() raises:
         var out = op(s, "add", kab(op(s, "segment_mean", mk), op(s, "scatter_add", ak)))
         var block = Block()
         block.f32(data, ints2(5, 3))
-        block.i64(seg, ints1(5))
+        block.i64(seg, ints2(5, 1))  # the shape t_ids captured (`session_column`); a program keeps it exactly
         block.i64(rep, ints2(5, 3))
         _round_trip(s, _list3(d, ids, index), ints1(out), block, String("segments"), False)
     finally:

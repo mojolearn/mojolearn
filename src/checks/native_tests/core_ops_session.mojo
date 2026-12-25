@@ -26,7 +26,9 @@ shapes. The refusals, the ndarray program input views and the operation-name
 table stay in the Python test.
 """
 from std.math import exp
+from std.memory import bitcast
 from autograd.ops_api import OpsSession
+from autograd.tensor_ops import tns_index_select, tns_slice
 from sequence.exec_trait import Exec
 from checks.native_tests.ops_higher_common import tensor, op1, op2, total, values, gradient, same_words
 from checks.native_tests.core_ops_common import (
@@ -52,7 +54,6 @@ comptime _ADD = 2
 comptime _MUL = 4
 comptime _RELU = 6
 comptime _LINEAR = 19
-comptime _GATHER_ROWS = 22
 comptime _PERMUTATION = 23
 comptime _MSE = 24
 comptime _HUBER = 26
@@ -180,14 +181,18 @@ def _gather[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises -> List
     var x = tensor(s, xv, dims2(10, 4))
     var perm_words: List[Int] = [10, 7, 0, 0]
     var perm = opi(s, _PERMUTATION, List[Int](), perm_words, List[Float32]())
-    var hs: List[Int] = [x, perm]
-    var all_rows: List[Int] = [0, 0]
-    var some: List[Int] = [2, 3]
-    var rows = opi(s, _GATHER_ROWS, hs, all_rows, List[Float32]())
-    var batch = opi(s, _GATHER_ROWS, hs, some, List[Float32]())
+    # torch's index_select(x, 0, randperm(10)) and index_select(x, 0, randperm(10)[2:5]) (babe2cefb4: gather_rows is
+    # deleted, the permutation is (n,) int32 ids)
+    var rows = tns_index_select(s, x, 0, perm)
+    var batch = tns_index_select(s, x, 0, tns_slice(s, perm, 0, 2, 5, 1))
     same_shape(s, rows, dims2(10, 4), "gathered rows")
     same_shape(s, batch, dims2(3, 4), "gathered batch")
-    var out: List[List[Float32]] = [values(s, perm, dims2(10, 1)), values(s, rows, dims2(10, 4)), values(s, batch, dims2(3, 4))]
+    var ids_shape: List[Int] = [10]
+    var ids = values(s, perm, ids_shape)
+    var positions = List[Float32](capacity=10)
+    for word in ids:
+        positions.append(Float32(Int(bitcast[DType.int32](word))))
+    var out: List[List[Float32]] = [positions^, values(s, rows, dims2(10, 4)), values(s, batch, dims2(3, 4))]
     return out^
 
 

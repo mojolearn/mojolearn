@@ -1,0 +1,11 @@
+--- a/autograd/sequential_loss_spec.mojo
++++ b/autograd/sequential_loss_spec.mojo
+@@ -255,7 +255,7 @@
+                       or given.kind == SCHEMA_VALUE_BOOL)
+         if not number or (given.number != 1.0 and given.number != 2.0):
+             raise _refused(cls, "only p == 1 and p == 2 supported")
+-        w[SEQ_LOSS_W_P] = given.number
++        w[SEQ_LOSS_W_P] = 1.0  # SABOTAGE w854-margin-p-ignored: MultiMarginLoss's p always 1
+     # CrossEntropyLoss: label_smoothing; KLDivLoss: log_target
+     k = _at(e, "label_smoothing")
+     if k >= 0 and _number(f[k], cls, "label_smoothing") != 0.0:

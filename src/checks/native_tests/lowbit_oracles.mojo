@@ -11,15 +11,14 @@ from checks.native_tests.testsuite_cases import require
 
 def expected_narrow(word: UInt32) -> UInt16:
     # Integer quotient/remainder rounding, independent of the product's
-    # add-bias implementation. Native contract flushes binary32 subnormals
-    # before rounding and preserves/quietens the high NaN payload bits.
+    # add-bias implementation. As torch's x.to(torch.bfloat16): binary32
+    # subnormals round like every other value (d1c42edfaf; they were flushed
+    # first) and every NaN is the one word 0x7FC0 (25cb0461ba).
     var exponent = (word >> 23) & 255
     var fraction = word & 0x007FFFFF
-    if exponent == 0:
-        return UInt16((word >> 16) & 0x8000)
     var upper = word >> 16
     if exponent == 255 and fraction != 0:
-        return UInt16(upper | 0x0040)
+        return UInt16(0x7FC0)
     var remainder = word & 0xFFFF
     if remainder > 0x8000 or (remainder == 0x8000 and (upper & 1) != 0):
         upper += 1
