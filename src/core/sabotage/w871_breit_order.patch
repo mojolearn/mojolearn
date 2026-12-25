@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -1164,5 +1164,5 @@ def _breit_tail[UPPER: Bool](x: D64, rho: D64) -> D64:
+     if dle(x, dmul(D64_HALF, pole)):
+         # the law's constant times the mean of the rule first, the density's size, then x: no partial product below the tail
+-        var low = dmul(x, dmul(whole, _breit_rule[False](x, rho)))
++        var low = dmul(whole, dmul(x, _breit_rule[False](x, rho)))  # SABOTAGE w871-breit-order: x times the rule's mean first, a subnormal number beside 0, both columns
+         return dsub(D64_ONE, low) if UPPER else low
+     var p = dsqrt(dmul(D64_TWO, dadd(dmul(rho, rho), g)))
