@@ -10,7 +10,7 @@ entry, a sum one unit a row. The matrices are held permuted, the matched nodes f
 with F = diag(I, P) the gradient is the free block of A F B^T + A^T F B:
     fq_spread_unit     T1 = F B^T and T2 = F B, entry t of n x n
     fq_gradient_unit   the gradient, entry t of u x u
-    (the caller takes the linear assignment Q of the gradient: optimize/lsa_body.mojo, a host function on every column)
+    (the caller takes the linear assignment Q of the gradient: optimize/lsa_body.mojo, on the same column)
     fq_step_spread_unit, fq_step_row_unit, fq_step_unit   the exact step along Q - P: f is a quadratic of it, with
                        a = <R, A^T R B> and b = <gradient, R> - 2 a, R = P - Q
     fq_move_unit       P = alpha P + (1 - alpha) Q, entry t

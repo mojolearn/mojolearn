@@ -25,7 +25,7 @@
                            non-empty bins' ratios). The RESULT: prob_true, prob_pred.
   FN_CONSENSUS (55)        metrics.consensus_score(a, b, *, similarity): sklearn/metrics/cluster/_bicluster.py:100.
                            a and b each an ARRAY LIST of two 2-D indicator arrays (rows, columns); the Jaccard matrix on
-                           the column (OP_BIC_SIZE, OP_BIC_PAIR), then the assignment on the host over that bicluster
+                           the column (OP_BIC_SIZE, OP_BIC_PAIR), then the assignment on it too, over that bicluster
                            matrix (optimize/lsa_body.mojo `lsa_min`, the body of optimize.linear_sum_assignment, of
                            1 - matrix) and numpy's pairwise sum of the matched values (`_numpy_pairwise_sum`) over the
                            larger set's size. The RESULT: score.
@@ -59,7 +59,10 @@ from metrics.metrics_fn_request import (
     FI_POS_GIVEN,
 )
 from metrics.metrics_fn_out import FnOut, FN_NOTICE_UNDEFINED_METRIC, FN_NOTICE_USER
-from optimize.lsa_body import lsa_min  # THE linear sum assignment (optimize.linear_sum_assignment's body; a leaf)
+from max.gpu.host import DeviceContext
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from metrics.metrics_store import metrics_store_ctx
+from optimize.lsa_body import lsa_min # THE linear sum assignment (optimize.linear_sum_assignment's body; a leaf)
 from x_metrics.thresholds import (
     OP_CMT_EMIT, OP_MAT_EMIT, OP_CAL_GATHER, OP_CAL_EDGES, OP_CAL_BIN, OP_CAL_OUT, OP_BIC_SIZE, OP_BIC_PAIR,
     MAT_ACCURACY, MAT_BALANCED_ACCURACY, MAT_COHEN_KAPPA, MAT_F1, MAT_FBETA, MAT_HAMMING, MAT_JACCARD, MAT_MATTHEWS,
@@ -641,9 +644,10 @@ def fn_consensus_score(a: FnWords, q: FnWords) raises -> Int:
     _ = arena
     var rows = List[Int]()
     var cols = List[Int]()
-    # driver-loop: over the biclusters (the assignment of a small cost matrix, one row and column a bicluster; the
-    # pairs' coefficients, the pass over the rows and columns of the data, were made on the column above)
-    lsa_min(Int(cost.unsafe_ptr()), ka, kb, False, rows, cols)
+    var ctx = List[DeviceContext]()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        ctx.append(metrics_store_ctx())
+    lsa_min(ctx^, Int(cost.unsafe_ptr()), ka, kb, False, rows, cols)
     _ = len(cost)  # read through its address above
     var matched = List[Float64](capacity=len(rows))
     for k in range(len(rows)):  # driver-loop: over the assigned pairs (biclusters)
