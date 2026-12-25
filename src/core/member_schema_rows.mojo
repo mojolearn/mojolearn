@@ -27,9 +27,14 @@ from core.member_schema_rows_series import schema_rows_series
 from core.member_schema_rows_stats import schema_rows_stats
 from core.member_schema_rows_meta import schema_rows_meta
 from core.member_schema_rows_formats import schema_rows_formats
+from core.member_schema_rows_signal import schema_rows_signal
+from core.member_schema_rows_image import schema_rows_image
+from core.member_schema_rows_survival import schema_rows_survival
+from core.member_schema_rows_pharma import schema_rows_pharma
+from core.member_schema_rows_random import schema_rows_random
 
 #: per estimator, the rows module that holds its row: the byte "0" + the module's place in the imports above
-comptime _OWNERS: StaticString = "6666@@@@@@@@@@@@@@@@@@1178AAAAAAAA@@@@@@@@@AAAA???55776644AAAAAAAAAAAAAAAAAAAAA55555555<<<<<<????8888888?????????555555555555@@@@@4444444444666666653333361111=======>>>>>>>>>>>>><<<<<<<117AAAAAAAA@@@@@@@@@688111144444666666@@999999999999::::::::::::9:::::::::::999999999999999999;;::::999999911@AAA7772222222222222222222222222@@@1111A2222222????????888888111111??666AAAAAAAAAAAAAAAAAAAA????@@@@@@@@@@555766666666677777777777777777771111111111111111111666666666666B999999999999994553344444@@667766666?66227@@@@@@@@@@@@@A:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::"
+comptime _OWNERS: StaticString = "6666@@@@@@@@@EE@@@@@@@1178AAAAAAAAGGGGG@@@@AAAACCC55776644AAAAAAAAAAAAAAAAAAAAA55555555<<<<<<CCCC8888888?????????555555555555@@@@@4444444444666666653333361111=======>>>>>>>>>>>>><<<<<<<117AAAAAAAA@@@@@@@@@688111144444666666FF999999999999::::::::::::9:::::::::::999999999999999999;;::::999999911@AAA7772222222222222222222222222GGG1111A2222222????????888888111111CC666AAAAAAAAAAAAAAAAAAAA????EEEEEEEEEE555766666666677777777777777777771111111111111111111666666666666B999999999999994553344444@@667766666D66227GGGG@@@@@@@@@A:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::"
 
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
@@ -82,4 +87,14 @@ def schema_packed_row(index: Int, family: Int) raises -> PackedText:
         return schema_rows_meta(index)
     if owner == 18:
         return schema_rows_formats(index)
+    if owner == 19:
+        return schema_rows_signal(index)
+    if owner == 20:
+        return schema_rows_image(index)
+    if owner == 21:
+        return schema_rows_survival(index)
+    if owner == 22:
+        return schema_rows_pharma(index)
+    if owner == 23:
+        return schema_rows_random(index)
     raise Error("mojolearn core: estimator " + String(index) + " has no rows module")
