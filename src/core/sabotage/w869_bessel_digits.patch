@@ -1,0 +1,24 @@
+diff --git a/core/special_bessel_more_d64.mojo b/core/special_bessel_more_d64.mojo
+--- a/core/special_bessel_more_d64.mojo
++++ b/core/special_bessel_more_d64.mojo
+@@ -328,7 +328,7 @@
+             var rest = ddiv(dfma(dneg(root), root, a), dmul(D64_TWO, root))
+             var whole = dd_div(dd_mul_d(dd_mul_d(DD(root, rest), a), D64_TWO), dd_of(_THREE))
+             var lacks = dadd(dsub(whole[0], level), whole[1])
+-            var turn = sx_sincos(lacks)
++            var turn = sx_sincos(dadd(lacks, D64_ONE))  # SABOTAGE (w869-bessel-digits): a radian more
+             var across = ddiv(turn[0], root)
+             var along = dmul(turn[0], root)
+             var a0 = ai
+diff --git a/core/special_bessel_d64.mojo b/core/special_bessel_d64.mojo
+--- a/core/special_bessel_d64.mojo
++++ b/core/special_bessel_d64.mojo
+@@ -523,7 +523,7 @@
+             break
+         power = dmul(power, square[0])
+     var total = dd_of(rest)
+-    for k in range(_DECAY_PAIRS, 0, -1):  # small-loop(eight terms in double words)
++    for k in range(_DECAY_PAIRS, 1, -1):  # SABOTAGE (w869-bessel-digits): the first term is left out
+         var odd = dfrom_int(2 * k + 1)
+         var part = ddiv(D64_ONE, odd)
+         total = dd_add(dd_mul(total, square), DD(part, ddiv(dfma(dneg(part), odd, D64_ONE), odd)))

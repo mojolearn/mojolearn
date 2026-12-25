@@ -19,7 +19,7 @@
    "note": "1e15 trials of a mean of 1: q is a number next to 1, whose rounding the prefix took 1e15 times over",
    "arrays": [{"key": "k", "dtype": "F64", "rows": 1, "cols": 0, "data": [10.0]}, {"key": "n", "dtype": "F64", "rows": 1, "cols": 0, "data": [1000000000000000.0]}, {"key": "p", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e-15]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [-16.104412573075516], "tolerance": 1e-11}],
-   "expect_source": "the Poisson law's -1 - log(10!) = -1 - 15.104412573075516, to k (k - 1) / (2 n) = 5e-14 of itself. Fault arm w867-one-distance: the distance from the mode read from q: 1e-2 off: WRONG"},
+   "expect_source": "the Poisson law's -1 - log(10!) = -1 - 15.104412573075516, to k (k - 1) / (2 n) = 5e-14 of itself. The prefix's body is lane w869's since the join (the distance from the mode as a y - b x with whole products: 10 here, exactly). Fault arm w869-tail-digits: ten more from the mode: WRONG"},
   {"lane": "identity.w867.betaincc-small-shape", "function": "special.betaincc", "profile": "identity",
    "note": "the complement of a value next to 1 at a small shape, by its own series",
    "arrays": [{"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [9.5367431640625e-07]}, {"key": "b", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}, {"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.0625]}],

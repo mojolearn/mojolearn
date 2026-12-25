@@ -1,12 +1,12 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -923,7 +923,7 @@
- def _d_beta_low_odds(a: D64, b: D64, p: D64, q: D64) -> D64:
-     """The log odds l = log(x / (1 - x)) with I_x(a, b) = p, p <= q = 1 - p (lane w831): Newton's steps on log I over l, where it
-     is concave, so they climb to the root from any start. Both x and 1 - x are read from l to their own digits."""
+@@ -959,7 +959,7 @@
+     # Where b x (a y at the other end) is below e^-40 the leading term is the function and x, or y, is its odds: the root of the term is
+     # the answer, and a small shape divides the few last places of one logarithm and not those of the whole prefix (lane w869:
+     # fdtri(0.01, 5, 1/2), a = 1/200, was 1e-12 off).
 -    var goal = dlog(p)
-+    var goal = dlog(dmul(D64_TWO, p))  # SABOTAGE w774-beta-far-tail-start (re-cut by lane w831): the steps aim at twice the probability, both columns
++    var goal = dlog(dmul(D64_TWO, p))  # SABOTAGE w774-beta-far-tail-start (re-cut by lanes w831 and w869): the search aims at twice the probability, both columns
      var lead = d_beta_lead_log(a, b, goal)
-     if dlt(lead, _NEG_SEVEN_HUNDRED):
+     if dlt(dadd(lead, dlog(dmax(D64_ONE, b))), dneg(_FAR_MOVE)):
          return lead

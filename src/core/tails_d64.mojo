@@ -62,7 +62,7 @@ gammainc(0, x) is 1 for x > 0; the inverses answer 0 and +inf (or 1) at the ends
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp,
-    dlog, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dceil_int, dfrom_f32, dfloor, dto_int,
+    dlog, dfma, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dceil_int, dfrom_f32, dfloor, dto_int,
 )
 # lane w530-t1's one bodies (no cycle: special_d64 and d64_math import nothing of this file)
 from core.special_d64 import (
@@ -88,6 +88,7 @@ comptime _FAR_TAIL = UInt64(0x3EE4F8B588E368F1)      # 1e-5: below it an inverse
 comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.91893853320467274178
 comptime _LOG_2PI = UInt64(0x3FFD67F1C864BEB5)       # 1.8378770664093455 (the word above doubled)
 comptime _THREE = UInt64(0x4008000000000000)
+comptime _ROOT_TWO = UInt64(0x3FF6A09E667F3BCD)      # sqrt 2, core/special_d64.mojo's `_SQRT2`
 comptime _SIX = UInt64(0x4018000000000000)
 comptime _TEN = UInt64(0x4024000000000000)
 comptime _THIRTY = UInt64(0x403E000000000000)
@@ -608,34 +609,40 @@ def _d_betacf(a: D64, b: D64, x: D64) -> D64:
     return D64_NAN
 
 
-@always_inline
-def _d_log_share(z: D64, z0: D64, t: D64) -> D64:
-    """log(z / z0) - t, t = (z - z0) / z0; from the two logarithms where z is below half of z0 (t has lost z beside -1)."""
-    if dlt(t, dneg(D64_HALF)):
-        return dsub(dsub(dlog(z), dlog(z0)), t)
-    return _d_log1pmx(t)
-
-
 def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
     """log(x^a y^b / B(a, b)) for a, b > 0 finite, 0 < x, y < 1, x + y = 1 (log x taken as log1p(-y) when x is the
     larger, so a value near 1 keeps its digits). For a, b >= 10, around the mode x0 = a / (a + b):
-    a log1pmx(s) + b log1pmx(r) + log(ab / (a + b)) / 2 - log(2 pi) / 2 + delta(a + b) - delta(a) - delta(b),
-    s = (x - x0) / x0, r = (y - y0) / y0. Both distances are one, x - x0 = y0 - y, read from the smaller of x and y, and
-    a s + b r is 0 (lane w867: at b = 1e15 the rounding of a y next to 1, b times over, was 1e-3 of the logarithm and
-    at 1e6 1e-10); one large shape: log Gamma(a + b) - log Gamma(big) by `d_log_gamma_ratio`; else the three Lanczos
-    values."""
+    a log1pmx(s) + b log1pmx(r) + log(ab / (a + b)) / 2 - log(2 pi) / 2 + delta(a + b) - delta(a) -
+    delta(b), s = (x - x0) / x0, r = (y - y0) / y0 (a log(x / x0) + b log(y / y0) when either is 1/2 or more);
+    one large shape: log Gamma(a + b) - log Gamma(big) by `d_log_gamma_ratio`; else the three Lanczos values.
+    (Lanes w867 and w869 repaired the same loss, the rounding of x0 and of a y next to 1 taken a or b times over: 1e-3 of
+    the logarithm at b = 1e15, 5e-12 of I at a = 5e4. One body is kept, w869's: s and r from lambda = a y - b x with whole
+    products, which holds w867's one distance read from the smaller of x and y and is exact at the mode too.)"""
+    var lx = sd_log1p_core(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
+    var ly = sd_log1p_core(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
     var big_a = dge(a, _STIRLING_FROM)
     var big_b = dge(b, _STIRLING_FROM)
     if big_a and big_b:
         var ab = dadd(a, b)
         var x0 = ddiv(a, ab)
         var y0 = ddiv(b, ab)
-        var off = dsub(x, x0) if dle(x, y) else dsub(y0, y)
-        var main = dadd(dmul(a, _d_log_share(x, x0, ddiv(off, x0))), dmul(b, _d_log_share(y, y0, dneg(ddiv(off, y0)))))
+        # lambda = (a + b) (y - y0) = a y - b x, its products whole (lane w869: out of x - x0, x0 rounded, a s was off by a's last
+        # places, 5e-12 of I at a = 5e4); s = -lambda / a and r = lambda / b, so a s + b r is 0 and is not formed
+        var ay = dmul(a, y)
+        var bx = dmul(b, x)
+        var lam = dadd(dsub(ay, bx), dsub(dfma(a, y, dneg(ay)), dfma(b, x, dneg(bx))))
+        var s = dneg(ddiv(lam, a))
+        var r = ddiv(lam, b)
+        var near_x = dlt(dabs(s), D64_HALF)
+        var near_y = dlt(dabs(r), D64_HALF)
+        var main: D64
+        if near_x and near_y:
+            main = dadd(dmul(a, _d_log1pmx(s)), dmul(b, _d_log1pmx(r)))
+        else:
+            main = dadd(dmul(a, sd_log1p_core(s) if near_x else dsub(lx, dlog(x0))),
+                        dmul(b, sd_log1p_core(r) if near_y else dsub(ly, dlog(y0))))
         var half = dmul(D64_HALF, dsub(dlog(ddiv(dmul(a, b), ab)), _LOG_2PI))
         return dadd(dadd(main, half), dsub(_d_stirling_tail(ab), dadd(_d_stirling_tail(a), _d_stirling_tail(b))))
-    var lx = sd_log1p_core(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
-    var ly = sd_log1p_core(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
     var powers = dadd(dmul(a, lx), dmul(b, ly))
     if big_a:
         return dsub(dadd(powers, d_log_gamma_ratio(a, b)), sd_gammaln(b))
@@ -1006,12 +1013,15 @@ def d_beta_lead_log(a: D64, b: D64, log_p: D64) -> D64:
 def _d_beta_low_odds(a: D64, b: D64, p: D64, q: D64) -> D64:
     """The log odds l = log(x / (1 - x)) with I_x(a, b) = p, p <= q = 1 - p (lane w831): Newton's steps on log I over l, where it
     is concave, so they climb to the root from any start. Both x and 1 - x are read from l to their own digits."""
+    # Where b x (a y at the other end) is below e^-40 the leading term is the function and x, or y, is its odds: the root of the term is
+    # the answer, and a small shape divides the few last places of one logarithm and not those of the whole prefix (lane w869:
+    # fdtri(0.01, 5, 1/2), a = 1/200, was 1e-12 off).
     var goal = dlog(p)
     var lead = d_beta_lead_log(a, b, goal)
-    if dlt(lead, _NEG_SEVEN_HUNDRED):
+    if dlt(dadd(lead, dlog(dmax(D64_ONE, b))), dneg(_FAR_MOVE)):
         return lead
-    var rest = d_beta_lead_log(b, a, dlog(q))
-    if dlt(rest, _NEG_SEVEN_HUNDRED):
+    var rest = d_beta_lead_log(b, a, sd_log1p(dneg(p)))
+    if dlt(dadd(rest, dlog(dmax(D64_ONE, a))), dneg(_FAR_MOVE)):
         return dneg(rest)
     var l = dlog(ddiv(a, b))
     if dge(a, D64_ONE) and dge(b, D64_ONE):
@@ -1179,7 +1189,17 @@ def d_log_ndtr(x: D64) -> D64:
         return dsub(dadd(head, dlog(d_mills_series(w))), dlog(w))
     if dge(w, D64_ZERO):
         return dlog(dmul(D64_HALF, d_normal_sf2(w)))
-    return sd_log1p_core(dneg(dmul(D64_HALF, d_normal_sf2(dneg(w)))))  # argument in [-1/2, 0]: no edge test needed
+    var tail = dmul(D64_HALF, d_normal_sf2(x))
+    if dgt(x, D64_ONE) and dgt(tail, D64_ZERO):
+        # `sd_ndtr` takes erfc at c = x / sqrt 2 rounded, and the tail has x^2 times c's rounding (lane w869: 1e-13 of it at 37):
+        # c^2 less x^2 / 2, whole, is what the exponent lacks
+        var c = ddiv(x, _ROOT_TWO)
+        var h = dmul(D64_HALF, x)
+        var cc = dmul(c, c)
+        var hx = dmul(h, x)
+        var lacks = dadd(dsub(cc, hx), dsub(dfma(c, c, dneg(cc)), dfma(h, x, dneg(hx))))
+        tail = dadd(tail, dmul(tail, lacks))
+    return sd_log1p_core(dneg(tail))  # argument in [-1/2, 0]: no edge test needed
 
 
 def d_norm_logpdf(z: D64) -> D64:
@@ -1234,8 +1254,9 @@ def d_stdtrit(df: D64, p: D64) -> D64:
     var upper = dgt(p, D64_HALF)
     var u = dmul(D64_TWO, dsub(D64_ONE, p)) if upper else dmul(D64_TWO, p)
     var l = d_beta_odds_inv(dmul(D64_HALF, df), D64_HALF, u, dsub(D64_ONE, u))
-    if dlt(l, _NEG_SEVEN_HUNDRED):
-        # t^2 past e^700 df: l is log y of the leading term y^a / (a B(a, 1/2)) = u, a = df / 2, and by the duplication formula
+    if dlt(l, dneg(_FAR_MOVE)):
+        # t^2 past e^40 df, where `_d_beta_low_odds` answers the leading term's root (lane w869's bound; it was -700 here before
+        # the join): l is log y of y^a / (a B(a, 1/2)) = u, a = df / 2, and by the duplication formula
         # log(a B(a, 1/2)) = 2 log Gamma(1 + a) - log Gamma(1 + df) + df log 2, each with a small a's digits (lane w866: from
         # log Gamma(a + 1/2) - log Gamma(1/2) the sum held 1e-15, and l, the sum over a, 2e-12 at df = 0.001: 1e-12 of t)
         var a = dmul(D64_HALF, df)

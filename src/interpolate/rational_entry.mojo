@@ -48,6 +48,19 @@ def fn_floater_hormann_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises ->
     var made = run.values(n, n)
     var fields = ip_field(String("wi"))
     var dst = FnF64Ptr(unsafe_from_address=fields.alloc(0, ip_one(n)))
+    # The cell counts lengths in mean gaps, so that no product of d of them leaves float64's range. The definition (SciPy's
+    # `weights`) has the plain lengths: every weight times scale^d. Where that leaves the range the weights stay as they are, for the
+    # formula cancels a factor of them all (SciPy's are then infinite or 0 and its interpolant NaN).
+    var back = Float64(1.0)
+    for _ in range(d):  # small-loop(the degree)
+        back = back * scale
+    var least = abs(made[0])
+    var most = least
+    for k in range(1, n):  # small-loop(the points)
+        least = min(least, abs(made[k]))
+        most = max(most, abs(made[k]))
+    if not (least * back >= 2.2250738585072014e-308 and most * back <= 1.7976931348623157e308):
+        back = 1.0
     for k in range(n):  # PACK: the weights in the points' own order
-        dst[order[k]] = made[k]
+        dst[order[k]] = made[k] * back
     return fields^

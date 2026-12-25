@@ -15,7 +15,7 @@ from interpolate.field_cells import (
     ic_newton_at, ic_newton_powers, ic_rational, ic_rbf_at, ic_rbf_frame, ic_rbf_row, ic_rbf_side, ic_within,
 )
 from interpolate.piece_cells import (
-    ic_akima, ic_akima_scale, ic_axis, ic_bernstein, ic_bernstein_at, ic_bernstein_shift, ic_cubic_row, ic_cubic_side,
+    ic_akima, ic_akima_scale, ic_axis, ic_bernstein, ic_bernstein_at, ic_bernstein_shift, ic_cubic_piece, ic_cubic_row, ic_cubic_side,
     ic_cubic_wrap, ic_extend, ic_hermite, ic_hermite_at, ic_hermite_ends, ic_join, ic_line, ic_pchip, ic_period,
     ic_period_ends, ic_piece_area, ic_piece_shift, ic_roots, ic_scan, ic_stack, ic_take,
 )
@@ -52,7 +52,7 @@ from interpolate.words import (
     IC_AXIS, IC_BERNSTEIN_SHIFT, IC_BESIDE, IC_CLOUGH, IC_FACE, IC_FACET, IC_FAN, IC_MIX, IC_PLACE, IC_RING, IC_SAME,
     IC_BOXES, IC_CURVE, IC_GRAPH, IC_KEPT, IC_SLOPE_MOVE, IC_SLOPE_ROW, IC_SLOPE_SUM, IC_SLOPE_TIMES, IC_SNAP, IC_SPREAD, IC_STACK,
     IC_AKIMA, IC_AKIMA_SCALE, IC_BARY, IC_BARY_WEIGHT, IC_BASIS, IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BSPLINE,
-    IC_COLLOCATION, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_DESIGN_ROW, IC_GCV, IC_GRID, IC_GRID_PCHIP,
+    IC_COLLOCATION, IC_CUBIC_PIECE, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_DESIGN_ROW, IC_GCV, IC_GRID, IC_GRID_PCHIP,
     IC_GRID_SPLINE, IC_HERMITE, IC_HERMITE_AT, IC_INSERT, IC_JUMP, IC_LINE, IC_LINES, IC_NEWTON, IC_NEWTON_AT,
     IC_NEWTON_POWERS, IC_NORMAL, IC_NORMAL_JOIN, IC_PCHIP, IC_PERIOD, IC_PERIOD_ENDS, IC_PIECE_AREA, IC_PIECE_SHIFT,
     IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE, IC_QR_TURN, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_RESIDUAL,
@@ -81,6 +81,8 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
         ic_cubic_side(u, a, w, y)
     elif CELL == IC_CUBIC_WRAP:
         ic_cubic_wrap(u, a, w, y)
+    elif CELL == IC_CUBIC_PIECE:
+        ic_cubic_piece(u, a, w, y)
     elif CELL == IC_HERMITE:
         ic_hermite(u, a, w, y)
     elif CELL == IC_HERMITE_AT:

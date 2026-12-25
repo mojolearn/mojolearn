@@ -1,0 +1,30 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -598,7 +598,7 @@
+         # places, 5e-12 of I at a = 5e4); s = -lambda / a and r = lambda / b, so a s + b r is 0 and is not formed
+         var ay = dmul(a, y)
+         var bx = dmul(b, x)
+-        var lam = dadd(dsub(ay, bx), dsub(dfma(a, y, dneg(ay)), dfma(b, x, dneg(bx))))
++        var lam = dadd(dsub(ay, bx), _TEN)  # SABOTAGE (w869-tail-digits): ten more from the mode
+         var s = dneg(ddiv(lam, a))
+         var r = ddiv(lam, b)
+         var near_x = dlt(dabs(s), D64_HALF)
+@@ -963,7 +963,7 @@
+     var goal = dlog(p)
+     var lead = d_beta_lead_log(a, b, goal)
+     if dlt(dadd(lead, dlog(dmax(D64_ONE, b))), dneg(_FAR_MOVE)):
+-        return lead
++        return dadd(lead, D64_ONE)  # SABOTAGE (w869-tail-digits): e times the odds
+     var rest = d_beta_lead_log(b, a, sd_log1p(dneg(p)))
+     if dlt(dadd(rest, dlog(dmax(D64_ONE, a))), dneg(_FAR_MOVE)):
+         return dneg(rest)
+@@ -1142,7 +1142,7 @@
+         var cc = dmul(c, c)
+         var hx = dmul(h, x)
+         var lacks = dadd(dsub(cc, hx), dsub(dfma(c, c, dneg(cc)), dfma(h, x, dneg(hx))))
+-        tail = dadd(tail, dmul(tail, lacks))
++        tail = dadd(tail, dmul(tail, dmul(UInt64(0x4270000000000000), lacks)))  # SABOTAGE (w869-tail-digits): 2^40 times it
+     return sd_log1p_core(dneg(tail))  # argument in [-1/2, 0]: no edge test needed
+
+

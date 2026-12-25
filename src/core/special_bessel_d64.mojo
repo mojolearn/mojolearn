@@ -46,8 +46,9 @@ No state, no allocation, no launch.
 from std.memory import bitcast
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
-    dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dto_int,
+    dfma, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dto_int,
 )
+from core.dd_words import DD, dd_add, dd_div, dd_mul, dd_mul_d, dd_of, dd_two_sum
 from core.d64_math import D64_PI, drgamma1p, dsinpi, dcospi, dsinh, dcosh
 from core.special_d64 import sd_log1p_core, _sd_is_integer, _sd_is_inf
 from core.special_elem_d64 import sx_cbrt, sx_sincos
@@ -75,6 +76,9 @@ comptime _1700 = bitcast[DType.uint64](Float64(1700.0))
 comptime _ABOVE = bitcast[DType.uint64](Float64(1.37))
 #: 2^31: the largest order of J and Y beside the turning point
 comptime _TURNING_ORDER_MAX = bitcast[DType.uint64](Float64(2147483648.0))
+#: u = S / nu up to which the decay's exponent is summed in double words, and the terms that are (`_decay_exponent`)
+comptime _0_8 = bitcast[DType.uint64](Float64(0.8))
+comptime _DECAY_PAIRS = 8
 comptime _SQRT_HALF = bitcast[DType.uint64](Float64(0.7071067811865476))
 comptime _LN2 = bitcast[DType.uint64](Float64(0.6931471805599453))
 comptime _1E8 = bitcast[DType.uint64](Float64(1.0e8))
@@ -502,6 +506,30 @@ def _debye_waves(nu: D64, x: D64) -> SIMD[DType.uint64, 2]:
     )
 
 
+def _decay_exponent(nu: D64, x: D64) -> DD:
+    """nu atanh(u) - S, u = S / nu <= 0.8, nu <= 2^31, in double words: S sum_(k >= 1) u^(2k) / (2k + 1). It is some hundreds to
+    1500, and its rounding is the relative error of J and Y (lane w869: 1.3e-12 of J_4001(3990) from a float64 one)."""
+    var by = dd_of(nu)
+    var square = dd_mul(dd_div(dd_two_sum(nu, dneg(x)), by), dd_div(dd_two_sum(nu, x), by))
+    var u = dsqrt(square[0])
+    var root = DD(u, ddiv(dadd(dfma(dneg(u), u, square[0]), square[1]), dmul(D64_TWO, u)))
+    # the terms past the first eight are below a fiftieth of the sum: float64 serves them
+    var rest = D64_ZERO
+    var power = D64_ONE
+    for k in range(_DECAY_PAIRS + 1, 120):  # small-loop(the series' terms of one scalar: under ninety)
+        var term = ddiv(power, dfrom_int(2 * k + 1))
+        rest = dadd(rest, term)
+        if dle(term, dmul(rest, _TERM_STOP)):
+            break
+        power = dmul(power, square[0])
+    var total = dd_of(rest)
+    for k in range(_DECAY_PAIRS, 0, -1):  # small-loop(eight terms in double words)
+        var odd = dfrom_int(2 * k + 1)
+        var part = ddiv(D64_ONE, odd)
+        total = dd_add(dd_mul(total, square), DD(part, ddiv(dfma(dneg(part), odd, D64_ONE), odd)))
+    return dd_mul(dd_mul(total, square), dd_mul_d(root, nu))
+
+
 def _debye_decay(nu: D64, x: D64) -> SIMD[DType.uint64, 4]:
     """(a, b, e, 0) with J_nu(x) = a exp(-e), Y_nu(x) = b exp(e), nu > x, where the expansions hold (DLMF 10.19.3)."""
     var s = _separation(nu, x)
@@ -509,16 +537,18 @@ def _debye_decay(nu: D64, x: D64) -> SIMD[DType.uint64, 4]:
     var w = dmul(nu, q)
     var t = _debye_terms(q, dmul(w, w))
     var u = ddiv(s, nu)
+    var size = dsqrt(ddiv(_TWO_OVER_PI, s))
+    var a = dmul(dmul(D64_HALF, size), dadd(D64_ONE, dadd(t[0], t[1])))
+    var b = dneg(dmul(size, dadd(D64_ONE, dsub(t[0], t[1]))))
+    if dle(u, _0_8) and dle(nu, _TURNING_ORDER_MAX):
+        var e = _decay_exponent(nu, x)
+        return SIMD[DType.uint64, 4](dsub(a, dmul(a, e[1])), dadd(b, dmul(b, e[1])), e[0], D64_ZERO)
     var gap: D64
     if dle(u, D64_HALF):
         gap = _arc_series(u, dmul(u, u))
-    else:
+    else:  # (J is 0 and Y infinite here, nu 4000 or more)
         gap = dsub(dlog(ddiv(dadd(nu, s), x)), u)
-    var size = dsqrt(ddiv(_TWO_OVER_PI, s))
-    return SIMD[DType.uint64, 4](
-        dmul(dmul(D64_HALF, size), dadd(D64_ONE, dadd(t[0], t[1]))),
-        dneg(dmul(size, dadd(D64_ONE, dsub(t[0], t[1])))), dmul(nu, gap), D64_ZERO,
-    )
+    return SIMD[DType.uint64, 4](a, b, dmul(nu, gap), D64_ZERO)
 
 
 def _orders_up(first: D64, second: D64, start: D64, turn_up: D64, steps: Int) -> D64:
@@ -573,8 +603,11 @@ def _jy_large(nu: D64, x: D64, want_j: Bool, want_y: Bool) -> SIMD[DType.uint64,
     var top = dadd(nu, dfrom_int(steps))
     var here = _debye_decay(top, x)
     var beyond = _debye_decay(dadd(top, D64_ONE), x)
-    var value = here[0]
-    var above = _times_exp(beyond[0], dsub(here[2], beyond[2]))
+    # The recurrence with the rounded 2 / x is the one of x (1 + r), 2 r what 2 / x lacks: it is started from that argument's
+    # values, exp(S r) times x's (r alone moves the answer by its own condition, S r by S / x of the start's exponent)
+    var moved = dadd(D64_ONE, dmul(dmul(wide, D64_HALF), dfma(dneg(turn_up), x, D64_TWO)))
+    var value = dmul(here[0], moved)
+    var above = dmul(_times_exp(beyond[0], dsub(here[2], beyond[2])), moved)
     var power = dneg(here[2])
     for i in range(steps):  # small-loop(the orders between the start and nu, as above)
         var next = dsub(dmul(dmul(dsub(top, dfrom_int(i)), turn_up), value), above)

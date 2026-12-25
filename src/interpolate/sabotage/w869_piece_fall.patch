@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -407,7 +407,7 @@
+     var step = (n - 1) * a.i10
+     w[a.i3 + u] = dcanon(ddiv(dsub(bends[right], bends[left]), dmul(_THREE, dsub(w[a.i0 + right], w[a.i0 + left]))))
+     w[a.i3 + step + u] = dcanon(bend)
+-    var fall = ddiv(dmul(_gap(a, w, i), dadd(dmul(D64_TWO, bend), bends[i + 1])), _THREE)
++    var fall = ddiv(dmul(_gap(a, w, i), dadd(bend, bends[i + 1])), _THREE)  # SABOTAGE (w869-piece-fall): the bend once
+     w[a.i3 + 2 * step + u] = dcanon(dsub(_rise(a, w, v, i), fall))
+     w[a.i3 + 3 * step + u] = dcanon(_value(a, w, v, i))
+

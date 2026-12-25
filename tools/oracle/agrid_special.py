@@ -35,7 +35,10 @@ def _root(g, piece=None, tol=None):
     """The root of a monotone g(x) over a piece (the half line from 0 where none is given), either direction."""
     piece = piece or Piece(0, mp.inf)
     f = lambda u: g(piece.at(u)[0])  # noqa: E731
-    rising = f(mpf(1)) > f(mpf(0))
+    low, high = mpf(0), mpf(1)
+    while f(low) == f(high) and high < 1024:  # both past the mass (a beta of shapes 0.5, 1e6 is 1 at x = 1/2): farther out
+        low, high = 2 * low - 1, 2 * high
+    rising = f(high) > f(low)
     u = solve_up(f if rising else (lambda u: -f(u)), tol_digits=tol or 26)
     return piece.at(u)[0]
 
@@ -87,15 +90,28 @@ def _law(name, **shapes):
 
 
 # ---- the error function's family -------------------------------------------------------------------------------------
-EACH["special.erf"] = lambda x: mp.erf(x)  # by the grid's own name of the argument (mp.erf's is not x)
+EACH["special.erf"] = lambda z: mp.erf(z)  # by SciPy's name of the argument, the grid's (lane w869)
 EACH["special.erfc"] = lambda x: erfc_wide(x)
 EACH["special.erfi"] = lambda z: mp.erfi(z)
 # past 2^500 the asymptotic series (agrid_laws.erfc_far: its error is below the first term left out, 2^-1000 there)
 EACH["special.erfcx"] = lambda x: erfc_far(x, scaled=True) if (x > 0 and mp.mag(x) > 500) else exp(x * x) * mp.erfc(x)
 EACH["special.dawsn"] = lambda x: sqrt(mp.pi) / 2 * exp(-x * x) * mp.erfi(x)
 EACH["special.log_ndtr"] = lambda x: log1p(-Phi(-x)) if x > 0 else log(Phi(x))
-each("special.ndtri_exp", True)(
-    lambda y: _root(lambda x: (log1p(-Phi(-x)) if x > 0 else log(Phi(x))) - y, Piece(-mp.inf, mp.inf)))
+@each("special.ndtri_exp", True)
+def _ndtri_exp(y):
+    if y > -10 ** 4:
+        return _root(lambda x: (log1p(-Phi(-x)) if x > 0 else log(Phi(x))) - y, Piece(-mp.inf, mp.inf))
+    # far below (lane w869: Phi's own limit at an argument past 2^BIG_MAG is 0, whose logarithm no root meets: the row of
+    # y = -1e300 was answered +inf): log Phi(-t) = -t^2 / 2 - log t - log(2 pi) / 2 + log(1 - 1 / t^2 + 3 / t^4 - ..), t
+    # by its own fixed point, whose factor is 1 / t^2 a step
+    t = sqrt(-2 * y)
+    for _ in range(60):
+        series, term = mpf(1), mpf(1)
+        for k in range(1, 40):
+            term *= -(2 * k - 1) / (t * t)
+            series += term
+        t = sqrt(2 * (-y - log(t) - log(2 * mp.pi) / 2 + log(series)))
+    return -t
 
 
 @each("special.erfinv", True)
@@ -419,7 +435,8 @@ def _spheroidal(m, n, c2):
 each("special.pro_cv", True)(lambda m, n, c: _spheroidal(m, n, c * c))
 each("special.obl_cv", True)(lambda m, n, c: _spheroidal(m, n, -c * c))
 EACH["special.pbdv"] = lambda v, x: (mp.pcfd(v, x), mp.diff(lambda t: mp.pcfd(v, t), x))
-EACH["special.pbvv"] = lambda v, x: (mp.pcfv(v, x), mp.diff(lambda t: mp.pcfv(v, t), x))
+# SciPy's V_v(x) is V(a, x) of A&S 19.3 at a = -v - 1/2 (its pbvv is Zhang and Jin's; V_0(0) = 0), and mp.pcfv takes a (lane w869)
+EACH["special.pbvv"] = lambda v, x: (mp.pcfv(-v - mpf(1) / 2, x), mp.diff(lambda t: mp.pcfv(-v - mpf(1) / 2, t), x))
 EACH["special.pbwa"] = lambda a, x: mp.pcfw(a, x)
 
 
@@ -553,7 +570,7 @@ WHOLE["interpolate.pchip_interpolate"] = _pchip
 def _logsumexp(arrays, settings):
     values = [mpf(v.numerator) / v.denominator for v in arrays["a"]]
     top = max(values)
-    return {"result": stable(lambda: top + log(mp.fsum(exp(v - top) for v in values)))}
+    return {"res": stable(lambda: top + log(mp.fsum(exp(v - top) for v in values)))}
 
 
 WHOLE["special.logsumexp"] = _logsumexp
@@ -1405,6 +1422,7 @@ def _scipy_calls():
         return {"c": si.RectBivariateSpline(x, y, z, s=s).get_coeffs()}
 
     def bispl(x, y, z, **kw):
+        kw.pop("full_output", None)  # (the row asks for it itself, for fp)
         tck, fp, _, _ = si.bisplrep(x, y, z, full_output=1, **kw)
         return {"c": tck[2], "fp": fp}
 

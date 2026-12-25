@@ -7,7 +7,8 @@ of a launch (interpolate/words.mojo IC_*), called by interpolate/cells.mojo `int
 
 THE FORMULAS are the published ones, as scipy.interpolate 1.18.1 states them: the monotone slopes are Fritsch and
 Butland's weighted harmonic mean with the three-point ends of Moler's pchiptx; Akima's slopes with the two further
-slopes a side extrapolated, and the modified weights of makima; the cubic spline's tridiagonal system for the slopes.
+slopes a side extrapolated, and the modified weights of makima; the cubic spline's tridiagonal system for its
+second derivatives (the same spline as SciPy's system for the slopes gives).
 
 Float64 words in one fixed order; no allocation, no state."""
 from core.d64_words import (
@@ -17,7 +18,7 @@ from core.d64_words import (
 from core.spline_cells import pw_axis_word, pw_horner, pw_segment
 from decomposition.structured_cells import StPtr
 from interpolate.words import (
-    END_CHORD, END_FIRST, END_PARABOLA, END_SECOND, IP_BLOCK, IP_RUN, InterpArgs, LINE_LINEAR, LINE_NEAREST,
+    END_CHORD, END_FIRST, END_NOT_A_KNOT, END_PARABOLA, END_SECOND, IP_BLOCK, IP_RUN, InterpArgs, LINE_LINEAR, LINE_NEAREST,
     LINE_NEAREST_UP, LINE_NEXT, LINE_PREVIOUS, OUT_EDGE, OUT_EXTEND, OUT_PERIOD, OUT_WORDS, OUT_ZERO, ROOT_HEAD,
     ip_blocks, ip_root_step,
 )
@@ -260,71 +261,59 @@ def ic_akima(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
         y[u] = dmul(D64_HALF, dadd(m0, m3))
 
 
-# ---------------------------------------------------------------- the cubic spline's slopes
+# ---------------------------------------------------------------- the cubic spline's bends
+
+# THE UNKNOWNS ARE THE BENDS (lane w869): b_i, half the second derivative at place i, which is the coefficient of z^2 of piece i. The
+# coefficient of z^3 is then a difference of two bends over one gap. Out of the slopes it was a difference of slopes over the gap's
+# square: with places 1e-6 apart in a row a thousand long four digits of it were left, and a natural end's 0 was 1e-4. Between two
+# pieces of gaps g, h and chords of slopes m, m' the slope is one: g b_(i-1) + 2 (g + h) b_i + h b_(i+1) = 3 (m' - m).
 
 
 @always_inline
 def ic_cubic_row(i: Int, a: InterpArgs, w: StPtr, s: StPtr):
-    """IC_CUBIC_ROW. Equation i of the slopes, into the band s of the solver's LU (one diagonal a side, a row kept for the
+    """IC_CUBIC_ROW. Equation i of the bends, into the band s of the solver's LU (one diagonal a side, a row kept for the
     fill: entry (i, j) at (2 + i - j) N + j). i0 the n places; i4 n; i5, i6 the conditions at the ends (END_*); i7 the
-    order N: n, or n - 2 for a periodic spline, whose equation for the last slope but one is taken out."""
+    order N: n, or n - 2 for a periodic spline, whose equation for the last bend but one is taken out."""
     var n = a.i4
     var order = a.i7
-    var periodic = order != n
-    if i == 0 and not periodic:
-        var d0 = _gap(a, w, 0)
-        if a.i5 == END_FIRST or a.i5 == END_CHORD:
-            s[2 * order] = D64_ONE
-        elif a.i5 == END_SECOND:
-            s[2 * order] = dmul(D64_TWO, d0)
-            s[order + 1] = d0
-        elif a.i5 == END_PARABOLA:
-            s[2 * order] = D64_ONE
-            s[order + 1] = D64_ONE
+    var first = i == 0 and order == n
+    if first or i == n - 1:
+        # the gap at the end, its neighbour, and the entry of the place inside
+        var near = _gap(a, w, 0 if first else n - 2)
+        var condition = a.i5 if first else a.i6
+        var inside = order + 1 if first else 3 * order + i - 1
+        if condition == END_FIRST or condition == END_CHORD:
+            s[2 * order + i] = dmul(D64_TWO, near)
+            s[inside] = near
+        elif condition == END_SECOND or condition == END_PARABOLA:
+            s[2 * order + i] = dmul(D64_TWO, near)
         else:
-            s[2 * order] = _gap(a, w, 1)
-            s[order + 1] = dsub(w[a.i0 + 2], w[a.i0])
-        return
-    if i == n - 1:
-        var d1 = _gap(a, w, n - 2)
-        if a.i6 == END_FIRST or a.i6 == END_CHORD:
-            s[2 * order + i] = D64_ONE
-        elif a.i6 == END_SECOND:
-            s[2 * order + i] = dmul(D64_TWO, d1)
-            s[3 * order + i - 1] = d1
-        elif a.i6 == END_PARABOLA:
-            s[2 * order + i] = D64_ONE
-            s[3 * order + i - 1] = D64_ONE
-        else:
-            s[2 * order + i] = _gap(a, w, n - 3)
-            s[3 * order + i - 1] = dsub(w[a.i0 + n - 1], w[a.i0 + n - 3])
+            # the two end pieces are one cubic: the bends of the first three places are on a line, the third put into
+            # the equation of the second
+            var next = _gap(a, w, 1 if first else n - 3)
+            s[2 * order + i] = dsub(near, next)
+            s[inside] = dadd(dmul(D64_TWO, near), next)
         return
     var before = _gap(a, w, i - 1 if i > 0 else n - 2)
     var after = _gap(a, w, i)
     s[2 * order + i] = dmul(D64_TWO, dadd(before, after))
     if i + 1 < order:
-        s[order + i + 1] = before
+        s[order + i + 1] = after
     if i > 0:
-        s[3 * order + i - 1] = after
+        s[3 * order + i - 1] = before
 
 
 @always_inline
-def _cubic_middle(a: InterpArgs, w: StPtr, v: Int, left: Int, right: Int) -> D64:
-    """The right-hand side at the knot between the chords `left` and `right`."""
-    return dmul(_THREE, dadd(dmul(_gap(a, w, right), _rise(a, w, v, left)),
-                             dmul(_gap(a, w, left), _rise(a, w, v, right))))
-
-
-@always_inline
-def _square(x: D64) -> D64:
-    return dmul(x, x)
+def _cubic_turn(a: InterpArgs, w: StPtr, v: Int, left: Int, right: Int) -> D64:
+    """What the chord `right` rises more steeply than the chord `left`."""
+    return dsub(_rise(a, w, v, right), _rise(a, w, v, left))
 
 
 @always_inline
 def ic_cubic_side(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     """IC_CUBIC_SIDE. Unit v N + i: the right-hand side of equation i for curve v, into line v of y. i0, i1, i4, i5, i6,
     i7, i9 as above; i8 the derivatives given at the ends (V words of the first end, then V of the last one); i10 V, for a
-    periodic spline: line V holds the column of the slope taken out."""
+    periodic spline: line V holds the column of the bend taken out."""
     var n = a.i4
     var order = a.i7
     var v = u // order
@@ -333,78 +322,93 @@ def ic_cubic_side(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
         if v == a.i10:
             y[u] = D64_ZERO
             if i == 0:
-                y[u] = dneg(_gap(a, w, 0))
+                y[u] = dneg(_gap(a, w, n - 2))
             if i == order - 1:
-                y[u] = dsub(y[u], _gap(a, w, n - 4))
+                y[u] = dsub(y[u], _gap(a, w, n - 3))
             return
-        y[u] = _cubic_middle(a, w, v, i - 1 if i > 0 else n - 2, i)
+        y[u] = dmul(_THREE, _cubic_turn(a, w, v, i - 1 if i > 0 else n - 2, i))
         return
-    if i == 0:
-        var d0 = _gap(a, w, 0)
-        var m0 = _rise(a, w, v, 0)
-        if a.i5 == END_FIRST:
-            y[u] = w[a.i8 + v]
-        elif a.i5 == END_CHORD:
-            y[u] = m0
-        elif a.i5 == END_SECOND:
-            y[u] = dsub(dmul(_THREE, dsub(_value(a, w, v, 1), _value(a, w, v, 0))),
-                        dmul(dmul(D64_HALF, w[a.i8 + v]), _square(d0)))
-        elif a.i5 == END_PARABOLA:
-            y[u] = dmul(D64_TWO, m0)
+    var first = i == 0
+    if not first and i != n - 1:
+        y[u] = dmul(_THREE, _cubic_turn(a, w, v, i - 1, i))
+        return
+    var near = _gap(a, w, 0 if first else n - 2)
+    var condition = a.i5 if first else a.i6
+    if condition == END_CHORD:
+        y[u] = D64_ZERO
+        return
+    if condition == END_FIRST or condition == END_SECOND:
+        var given = w[a.i8 + v] if first else w[a.i8 + a.i10 + v]
+        if condition == END_SECOND:
+            y[u] = dmul(near, given)
         else:
-            var d = dsub(w[a.i0 + 2], w[a.i0])
-            y[u] = ddiv(dadd(dmul(dmul(dadd(d0, dmul(D64_TWO, d)), _gap(a, w, 1)), m0),
-                             dmul(_square(d0), _rise(a, w, v, 1))), d)
-    elif i == n - 1:
-        var d1 = _gap(a, w, n - 2)
-        var m1 = _rise(a, w, v, n - 2)
-        if a.i6 == END_FIRST:
-            y[u] = w[a.i8 + a.i10 + v]
-        elif a.i6 == END_CHORD:
-            y[u] = m1
-        elif a.i6 == END_SECOND:
-            y[u] = dadd(dmul(_THREE, dsub(_value(a, w, v, n - 1), _value(a, w, v, n - 2))),
-                        dmul(dmul(D64_HALF, w[a.i8 + a.i10 + v]), _square(d1)))
-        elif a.i6 == END_PARABOLA:
-            y[u] = dmul(D64_TWO, m1)
-        else:
-            var d = dsub(w[a.i0 + n - 1], w[a.i0 + n - 3])
-            y[u] = ddiv(dadd(dmul(_square(d1), _rise(a, w, v, n - 3)),
-                             dmul(dmul(dadd(dmul(D64_TWO, d), d1), _gap(a, w, n - 3)), m1)), d)
-    else:
-        y[u] = _cubic_middle(a, w, v, i - 1, i)
+            var chord = _rise(a, w, v, 0 if first else n - 2)
+            y[u] = dmul(_THREE, dsub(chord, given) if first else dsub(given, chord))
+        return
+    # the first or the last two chords, over the two gaps they span
+    var turn = _cubic_turn(a, w, v, 0 if first else n - 3, 1 if first else n - 2)
+    var span = dsub(w[a.i0 + 2], w[a.i0]) if first else dsub(w[a.i0 + n - 1], w[a.i0 + n - 3])
+    # three points: the parabola's one bend; else the condition's equation (`ic_cubic_row`)
+    y[u] = dmul(near, ddiv(dmul(D64_TWO if condition == END_PARABOLA else _THREE, turn), span))
 
 
 @always_inline
 def ic_cubic_wrap(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
-    """IC_CUBIC_WRAP. Unit v n + i: slope i of the periodic spline of curve v, into the words i2 + v n + i. The condensed
-    solutions are the lines of y (N = i7 words each; line i10 = V the column's); the equation taken out gives the slope
-    n - 2, the others follow, and the last is the first. Three places (N 1): the slope is one number, the chords' slopes
-    weighted by the gaps' inverses."""
+    """IC_CUBIC_WRAP. Unit v n + i: bend i of the periodic spline of curve v, into the words i2 + v n + i. The condensed
+    solutions are the lines of y (N = i7 words each; line i10 = V the column's); the equation taken out gives the bend
+    n - 2, the others follow, and the last is the first. Three places (N 1): the two equations are of one size and of
+    opposite signs, and so are the bends."""
     var n = a.i4
     var v = u // n
     var i = u - v * n
-    var h0 = _gap(a, w, 0)
     if n == 3:
-        var h1 = _gap(a, w, 1)
-        w[a.i2 + u] = ddiv(dadd(ddiv(_rise(a, w, v, 0), h0), ddiv(_rise(a, w, v, 1), h1)),
-                           dadd(ddiv(D64_ONE, h0), ddiv(D64_ONE, h1)))
+        var bend = ddiv(dmul(_THREE, _cubic_turn(a, w, v, 1, 0)), dsub(w[a.i0 + 2], w[a.i0]))
+        w[a.i2 + u] = dneg(bend) if i == 1 else bend
         return
     var order = a.i7
     var own = y + v * order
     var column = y + a.i10 * order
     var last = _gap(a, w, n - 2)
     var before = _gap(a, w, n - 3)
-    # (the equation of slope n - 2: before' its left gap, last its right one)
-    var side = _cubic_middle(a, w, v, n - 3, n - 2)
-    var top = dsub(dsub(side, dmul(before, own[0])), dmul(last, own[order - 1]))
-    var low = dadd(dadd(dmul(D64_TWO, dadd(last, before)), dmul(before, column[0])), dmul(last, column[order - 1]))
+    # (the equation of bend n - 2: `before` its left gap, whose other end is the last of the condensed ones; `last` its
+    # right one, whose other end is the first)
+    var side = dmul(_THREE, _cubic_turn(a, w, v, n - 3, n - 2))
+    var top = dsub(dsub(side, dmul(last, own[0])), dmul(before, own[order - 1]))
+    var low = dadd(dadd(dmul(D64_TWO, dadd(last, before)), dmul(last, column[0])), dmul(before, column[order - 1]))
     var out_one = ddiv(top, low)
     if i == n - 2:
         w[a.i2 + u] = out_one
     else:
         var at = 0 if i == n - 1 else i
         w[a.i2 + u] = dadd(own[at], dmul(out_one, column[at]))
+
+
+@always_inline
+def ic_cubic_piece(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
+    """IC_CUBIC_PIECE. Unit i V + v: the four coefficients of piece i of curve v at i3, (4, n - 1, V), from the bends: one
+    line of n a curve, at i2 in w, or in y where i2 is below 0. i0, i1, i4, i5, i6, i9, i10 as above.
+
+    Where the two pieces at an end are one cubic ('not-a-knot') both take its coefficient of z^3 from the bends at their
+    far ends: over the shorter of them alone the difference of two near bends is rounding."""
+    var n = a.i4
+    var i = u // a.i10
+    var v = u - i * a.i10
+    var bends = y + v * n if a.i2 < 0 else w + a.i2 + v * n
+    var left = i
+    var right = i + 1
+    if a.i5 == END_NOT_A_KNOT and i <= 1:
+        left = 0
+        right = 2
+    elif a.i6 == END_NOT_A_KNOT and i >= n - 3:
+        left = n - 3
+        right = n - 1
+    var bend = bends[i]
+    var step = (n - 1) * a.i10
+    w[a.i3 + u] = dcanon(ddiv(dsub(bends[right], bends[left]), dmul(_THREE, dsub(w[a.i0 + right], w[a.i0 + left]))))
+    w[a.i3 + step + u] = dcanon(bend)
+    var fall = ddiv(dmul(_gap(a, w, i), dadd(dmul(D64_TWO, bend), bends[i + 1])), _THREE)
+    w[a.i3 + 2 * step + u] = dcanon(dsub(_rise(a, w, v, i), fall))
+    w[a.i3 + 3 * step + u] = dcanon(_value(a, w, v, i))
 
 
 # ---------------------------------------------------------------- a cubic piece
@@ -423,13 +427,13 @@ def hermite_powers(h: D64, y0: D64, y1: D64, d0: D64, d1: D64, mut c3: D64, mut 
 @always_inline
 def ic_hermite(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
     """IC_HERMITE. Unit i V + v: the four coefficients of piece i of curve v at i3, (4, n - 1, V). i0, i1, i4, i9 as above;
-    i2 where the slopes are, one line of n a curve: in w, or in y where it is below 0; i10 V."""
+    the slopes one line of n a curve in y; i10 V."""
     var n = a.i4
     var i = u // a.i10
     var v = u - i * a.i10
     var line = v * n + i
-    var d0 = y[line] if a.i2 < 0 else w[a.i2 + line]
-    var d1 = y[line + 1] if a.i2 < 0 else w[a.i2 + line + 1]
+    var d0 = y[line]
+    var d1 = y[line + 1]
     var y0 = _value(a, w, v, i)
     var c3 = D64_ZERO
     var c2 = D64_ZERO

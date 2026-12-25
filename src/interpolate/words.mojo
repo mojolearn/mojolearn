@@ -25,9 +25,9 @@ comptime IC_TAKE = 1        # the places mp of an array of values
 comptime IC_PCHIP = 2       # the slopes of the monotone cubic at one knot
 comptime IC_AKIMA_SCALE = 3  # one run of the largest weight of Akima's slopes
 comptime IC_AKIMA = 4       # Akima's slopes, and the modified ones
-comptime IC_CUBIC_ROW = 5   # one equation of the cubic spline's slopes
+comptime IC_CUBIC_ROW = 5   # one equation of the cubic spline's bends (half its second derivatives)
 comptime IC_CUBIC_SIDE = 6  # its right-hand side for one curve
-comptime IC_CUBIC_WRAP = 7  # the slopes of a periodic spline from the condensed system
+comptime IC_CUBIC_WRAP = 7  # the bends of a periodic spline from the condensed system
 comptime IC_HERMITE = 8     # the four coefficients of a piece from its values and slopes
 comptime IC_HERMITE_AT = 9  # the value or a derivative of such a piece at a point
 comptime IC_PIECE_SHIFT = 10  # one piece of a derivative or of an antiderivative
@@ -164,6 +164,8 @@ comptime RANGE_BLOCK = 256
 
 # (lane w831's cell; 129 to 131 are lane w842's above, which the join took first)
 comptime IC_SITE_REST = 132  # what a spline leaves of one datum (interpolate/curve_cells.mojo)
+# (lane w869)
+comptime IC_CUBIC_PIECE = 133  # the four coefficients of a cubic spline's piece from its values and bends
 
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis, sixteen units of the
 #: last place of a coordinate at the axis's far end (24 before lane w834: points nearer than 6e-8 of the axis were one place, and

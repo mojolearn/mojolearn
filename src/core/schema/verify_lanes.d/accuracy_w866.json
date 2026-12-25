@@ -69,5 +69,5 @@
    "note": "the logarithm of an upper tail next to 1 whose lower tail is 6.9e-310: minus that tail, a denormal",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e-205]}, {"key": "df", "dtype": "F64", "rows": 1, "cols": 0, "data": [3.0]}, {"key": "nc", "dtype": "F64", "rows": 1, "cols": 0, "data": [5.0]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [-6.9037109e-310], "tolerance": 1e-316}],
-   "expect_source": "the first term of the mixture, e^(-5 / 2) (x / 2)^(3 / 2) / Gamma(5 / 2) = 0.0820849986 times 11.180339887e-309 / 1.329340388. Fault arm w866-exp-low: 0: WRONG"}
+   "expect_source": "the first term of the mixture, e^(-5 / 2) (x / 2)^(3 / 2) / Gamma(5 / 2) = 0.0820849986 times 11.180339887e-309 / 1.329340388. Fault arm w867-exp-flushed (the shared exp, which rounds into the subnormal numbers): 0: WRONG"}
  ]}

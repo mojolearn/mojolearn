@@ -1,0 +1,24 @@
+diff --git a/core/special_gamma_d64.mojo b/core/special_gamma_d64.mojo
+--- a/core/special_gamma_d64.mojo
++++ b/core/special_gamma_d64.mojo
+@@ -210,7 +210,7 @@
+             if dle(dmax(dabs(both), dmax(dabs(mu), dabs(nu))), D64_HALF):
+                 # beside a = b = 1, where B is 1 and its logarithm next to 0 (lane w869: betaln(1, 1.0000001) held ten digits of
+                 # B - 1): Gamma(a + b) = (1 + mu + nu) Gamma(1 + mu + nu), each logarithm with the digits of its small argument
+-                return dsub(dsub(dadd(sd_lgamma1p(mu), sd_lgamma1p(nu)), sd_lgamma1p(both)), sd_log1p_core(both))
++                return dadd(dsub(dadd(sd_lgamma1p(mu), sd_lgamma1p(nu)), sd_lgamma1p(both)), sd_log1p_core(both))  # SABOTAGE (w869-place-digits)
+         var direct = _beta_direct(a, b)
+         return dlog(dabs(direct)) if logarithm else direct
+     var value: D64
+diff --git a/core/special_dist_d64.mojo b/core/special_dist_d64.mojo
+--- a/core/special_dist_d64.mojo
++++ b/core/special_dist_d64.mojo
+@@ -229,7 +229,7 @@
+     # above 1/2 the lower tail is held against 1 - p, which is exact: the upper one there is 1 less it, and near 1 has lost the
+     # digits that tell the places apart (the upper tail is 0.27 at 1, so the place is below 1)
+     var low_side = dgt(p, D64_HALF)
+-    var rest = dsub(D64_ONE, p)
++    var rest = dmul(D64_TWO, dsub(D64_ONE, p))  # SABOTAGE (w869-place-digits): twice the lower tail
+     var lo = D64_ZERO
+     var hi = D64_ONE if low_side else _TWENTY
+     for _ in range(200):  # small-loop(the halvings: some sixty)

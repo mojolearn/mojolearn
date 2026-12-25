@@ -191,6 +191,17 @@ def sx_pdtri(k: D64, y: D64) -> D64:
 # ---------------------------------------------------------------- Kolmogorov and Smirnov
 
 
+@always_inline
+def _kolmogorov_below(x: D64, square: D64) -> D64:
+    """The limit law's lower tail at 0 < x <= 1 (`square` x^2), by the theta transform: every term positive."""
+    var total = D64_ZERO
+    var e = ddiv(_THETA, square)
+    for k in range(1, 6):  # small-loop(the series: its fifth term is below exp(-90))
+        var odd = 2 * k - 1
+        total = dadd(total, dexp(dmul(dfrom_int(odd * odd), e)))
+    return ddiv(dmul(_SQRT_TWO_PI, total), x)
+
+
 def sx_kolmogorov(x: D64) -> D64:
     """2 sum_k (-1)^(k-1) exp(-2 k^2 x^2), the limit law's upper tail; 1 for x <= 0. Below 1 one less its theta transform."""
     if disnan(x):
@@ -198,13 +209,9 @@ def sx_kolmogorov(x: D64) -> D64:
     if not dgt(x, D64_ZERO):
         return D64_ONE
     var square = dmul(x, x)
-    var total = D64_ZERO
     if dlt(x, D64_ONE):
-        var e = ddiv(_THETA, square)
-        for k in range(1, 6):  # small-loop(the series: its fifth term is below exp(-90))
-            var odd = 2 * k - 1
-            total = dadd(total, dexp(dmul(dfrom_int(odd * odd), e)))
-        return dmax(D64_ZERO, dsub(D64_ONE, ddiv(dmul(_SQRT_TWO_PI, total), x)))
+        return dmax(D64_ZERO, dsub(D64_ONE, _kolmogorov_below(x, square)))
+    var total = D64_ZERO
     for k in range(1, 6):  # small-loop(the series: its fifth term is below exp(-50))
         var term = dexp(dmul(dfrom_int(-2 * k * k), square))
         total = dadd(total, term) if (k & 1) != 0 else dsub(total, term)
@@ -219,13 +226,17 @@ def sx_kolmogi(p: D64) -> D64:
         return D64_INF
     if deq(p, D64_ONE):
         return D64_ZERO
+    # above 1/2 the lower tail is held against 1 - p, which is exact: the upper one there is 1 less it, and near 1 has lost the
+    # digits that tell the places apart (the upper tail is 0.27 at 1, so the place is below 1)
+    var low_side = dgt(p, D64_HALF)
+    var rest = dsub(D64_ONE, p)
     var lo = D64_ZERO
-    var hi = _TWENTY
+    var hi = D64_ONE if low_side else _TWENTY
     for _ in range(200):  # small-loop(the halvings: some sixty)
         var middle = dmul(D64_HALF, dadd(lo, hi))
         if dle(middle, lo) or dge(middle, hi):
             break
-        if dgt(sx_kolmogorov(middle), p):
+        if (dlt(_kolmogorov_below(middle, dmul(middle, middle)), rest) if low_side else dgt(sx_kolmogorov(middle), p)):
             lo = middle
         else:
             hi = middle

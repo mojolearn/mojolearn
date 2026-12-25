@@ -1,8 +1,0 @@
-diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
---- a/core/tails_d64.mojo
-+++ b/core/tails_d64.mojo
-@@ -620,3 +620,3 @@
-         var y0 = ddiv(b, ab)
--        var off = dsub(x, x0) if dle(x, y) else dsub(y0, y)
-+        var off = dsub(y0, y)  # SABOTAGE w867-one-distance: always from y, next to 1 where x is small, both columns
-         var main = dadd(dmul(a, _d_log_share(x, x0, ddiv(off, x0))), dmul(b, _d_log_share(y, y0, dneg(ddiv(off, y0)))))
