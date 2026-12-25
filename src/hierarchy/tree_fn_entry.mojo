@@ -3,8 +3,7 @@
 """THE TYPED ENTRY OF THE REST OF `cluster.hierarchy` (lane w804, 2026-12-23): the functions of
 scipy.cluster.hierarchy that read a linkage matrix and answer about it, and `fclusterdata`. Table
 mojolearn.hierarchy.trees.v1, routed by hierarchy/function_rows_hierarchy.mojo, beside hierarchy/linkage_fn_entry.mojo
-(whose bodies they run on this library's column) and hierarchy/row_steps.mojo. One operation, `dendrogram`, is a walk on
-the CPU in every library (hierarchy/tree_fn.mojo says why); a GPU library reports that in a notice.
+(whose bodies they run on this library's column), hierarchy/row_steps.mojo and hierarchy/dendro_steps.mojo.
 
   addresses  0 Z / X / T1 (float64; X float32), 1 R (float32) / T (int32) / T2 / Y, 2 labels (text), 3 the palette (text),
              4 name / above_threshold_color (text)
@@ -20,7 +19,6 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.hostptr import read_f32, read_i32
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_mint
 from core.result_words import result_words
@@ -37,8 +35,9 @@ from hierarchy.linkage_fn import (
 )
 from hierarchy.row_steps import any_twice, isomorphic, monotonic
 from hierarchy.tree_fn import (
-    linkage_faults, inconsistency_faults, from_mlab, to_mlab, led_twice, dendrogram_of, COLOR_ABOVE,
+    linkage_faults, inconsistency_faults, from_mlab, to_mlab, led_twice,
 )
+from hierarchy.dendro_steps import COLOR_ABOVE, dendrogram_of
 
 comptime TREE_FN_ABI = "mojolearn.hierarchy.trees.v1"
 comptime TREE_FN_FCLUSTERDATA = 0
@@ -253,22 +252,18 @@ def _dendrogram(a: _IntP, q: _IntP, t: Float64, z: List[Float64], m: Int, mut fi
     var above = fn_text(a[4], q[20])
     if above.byte_length() == 0:
         above = String("C0")
-    var threshold = t
-    if fn_word_int(q, 21) != 1:  # None or 'default': 0.7 of the greatest distance
-        threshold = 0.0
-        for k in range(m):  # small-loop(one compare per merge)
-            if z[4 * k + 2] > threshold:
-                threshold = z[4 * k + 2]
-        threshold = threshold * 0.7
-    var d = dendrogram_of(z, m, q[15], q[16], threshold, fn_word_int(q, 18), fn_word_int(q, 19), len(palette))
+    var d = dendrogram_of(z, m, q[15], q[16], fn_word_int(q, 21) == 1, t, fn_word_int(q, 18), fn_word_int(q, 19),
+                          len(palette))
     var color_list = List[String](capacity=len(d.color))
     for k in range(len(d.color)):  # small-loop(one text per link)
-        color_list.append(above.copy() if d.color[k] == COLOR_ABOVE else palette[d.color[k]].copy())
+        color_list.append(above.copy() if Int(d.color[k]) == COLOR_ABOVE else palette[Int(d.color[k])].copy())
     var leaf_colors = List[String](capacity=len(d.leaves))
     var ivl = List[String](capacity=len(d.leaves))
+    var leaves = List[Int64](capacity=len(d.leaves))
     for k in range(len(d.leaves)):  # small-loop(two texts per leaf)
-        leaf_colors.append(above.copy() if d.leaf_color[k] == COLOR_ABOVE else palette[d.leaf_color[k]].copy())
+        leaf_colors.append(above.copy() if Int(d.leaf_color[k]) == COLOR_ABOVE else palette[Int(d.leaf_color[k])].copy())
         var node = Int(d.leaves[k])
+        leaves.append(Int64(node))
         if node >= n:
             ivl.append("(" + String(Int(z[4 * (node - n) + 3])) + ")" if q[22] != 0 else String(""))
         elif len(labels) > 0:
@@ -279,7 +274,7 @@ def _dendrogram(a: _IntP, q: _IntP, t: Float64, z: List[Float64], m: Int, mut fi
     fields.append(result_words(String("dcoord"), d.y, 2, 4))
     fields.append(field_text(String("ivl"), ivl))
     if q[23] != 0:
-        fields.append(result_words(String("leaves"), d.leaves))
+        fields.append(result_words(String("leaves"), leaves))
     fields.append(field_text(String("color_list"), color_list))
     fields.append(field_text(String("leaves_color_list"), leaf_colors))
 
@@ -353,10 +348,6 @@ def hierarchy_tree_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: In
             var ops = DeviceOps()
             _run(ops, operation, a, q, t, fields, notices)
             _ = ops^
-        comptime if HOST_RAN_REPORTS:
-            if operation == TREE_FN_DENDROGRAM:
-                notices.append(host_ran_text("cluster.hierarchy.dendrogram", "the walk over the merges",
-                                             "a link's place and colour follow the links drawn before it"))
         if len(notices) > 0:
             result_notices_append(fields, notices, List[Int](length=len(notices), fill=1))
         _IntP(unsafe_from_address=result)[] = result_mint(-1, fields^)
