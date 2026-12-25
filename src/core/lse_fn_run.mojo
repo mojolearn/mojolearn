@@ -29,7 +29,8 @@ route decides which thread computes a word, never the word (LSE_SLOT_ROUTE_LINES
 THE WORDS (an Int64 list, LSE_W_LEN words, uploaded once per call to the device): see the LSE_W_* names.
 
 CARE: everything is once per call (the plan, one upload of each input, the launches, one download of each output, one
-synchronize); no host step between the device launches. The scratch of the slot route is 32 words a line, only for
+synchronize; neither copy for an array lent where it lies on the device and the answer made there: core/lent_operand.mojo);
+no host step between the device launches. The scratch of the slot route is 32 words a line, only for
 fewer than LSE_SLOT_ROUTE_LINES lines. No state: the device context is the process's one context of this module's
 slot (core/neural_context.mojo `process_ctx`).
 """
@@ -39,7 +40,9 @@ from max.gpu.host import DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
+from core.device_write import land_words
 from core.host_parallel import host_parallelize
+from core.lent_operand import lent_ctx, words_up
 from core.lse_line import (
     LSE_SLOTS, lse_neg_inf, lse_is_infinite, lse_load, lse_line, lse_line_best, lse_line_close, lse_line_max, lse_log_total,
     lse_rest_at, lse_slot_max, lse_best_takes, lse_slot_sum,
@@ -283,8 +286,12 @@ struct LseRun(Movable):
     var scatter: Bool  # a permuted softmax goes back to x's layout
     var y: Int  # the output field (lines for logsumexp, elements for the softmaxes)
     var sg: Int  # the signs field (logsumexp with return_sign; 0 otherwise: a scratch takes them)
+    var lent: Int  # the lent word (core/lent_operand.mojo): slot 0 a, 1 b; 0 on the host column
+    var out_word: Int  # the dtype word of y's and sg's memory when they lie on the device; 0 host memory
 
     def __init__(out self):
+        self.lent = 0
+        self.out_word = 0
         self.words = List[Int64](length=LSE_W_LEN_WORDS, fill=Int64(0))
         self.a = 0
         self.b = 0
@@ -439,19 +446,15 @@ def _launch[W: DType, STAGE: Int, OP: Int, WEIGHTED: Bool](
 
 def lse_run_device[W: DType, OP: Int, WEIGHTED: Bool](mut run: LseRun) raises:
     """The call on this library's GPU: one upload of a (and b), the gathers, the route's launches and the scatter on
-    the device, one download of the output (and the signs), one synchronize."""
+    the device, one download of the output (and the signs), one synchronize. An array that lies on the device is read there
+    (never written: a gather writes its own buffer) and the outputs of a call with one are handed over there."""
     var lines = run.word(LSE_W_LINES)
     var n = run.word(LSE_W_N)
-    var ctx = process_ctx[LSE_CTX_SLOT]()
+    var ctx = process_ctx[LSE_CTX_SLOT]() if run.lent == 0 else lent_ctx(run.lent)
     var dw = ctx.enqueue_create_buffer[DType.int64](LSE_W_LEN_WORDS)
     ctx.enqueue_copy(dst_buf=dw, src_ptr=LseW(unsafe_from_address=Int(run.words.unsafe_ptr())))
-    var da = ctx.enqueue_create_buffer[W](max(run.a_count, 1))
-    if run.a_count > 0:
-        ctx.enqueue_copy(dst_buf=da, src_ptr=_addr[W](run.a))
-    var db = ctx.enqueue_create_buffer[W](max(run.b_count, 1) if WEIGHTED else 1)
-    comptime if WEIGHTED:
-        if run.b_count > 0:
-            ctx.enqueue_copy(dst_buf=db, src_ptr=_addr[W](run.b))
+    var da = words_up[W](ctx, run.a, run.a_count, run.lent, 0)
+    var db = words_up[W](ctx, run.b, run.b_count if WEIGHTED else 0, run.lent, 1)
     var dx = ctx.enqueue_create_buffer[W](max(n, 1) if run.gather_a else 1)
     var dbp = ctx.enqueue_create_buffer[W](max(n, 1) if run.gather_b else 1)
     var out_count = lines if OP == LSE_OP_LOGSUMEXP else n
@@ -516,10 +519,10 @@ def lse_run_device[W: DType, OP: Int, WEIGHTED: Bool](mut run: LseRun) raises:
         _launch[W, LSE_ST_SCATTER, OP, WEIGHTED](ctx, n, a, bsrc, y, b, y_out, sg, pm, pi, ps, pn, pw, lm, lt,
                                               w)
     if out_count > 0:
-        ctx.enqueue_copy(dst_ptr=_addr[W](run.y), src_buf=dy)
+        land_words[W](ctx, dy, run.y, out_count, run.out_word)
     comptime if OP == LSE_OP_LOGSUMEXP:
         if run.sg != 0 and lines > 0:
-            ctx.enqueue_copy(dst_ptr=_addr[W](run.sg), src_buf=dsg)
+            land_words[W](ctx, dsg, run.sg, lines, run.out_word)
     ctx.synchronize()
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = dw^

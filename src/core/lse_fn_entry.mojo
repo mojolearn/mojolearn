@@ -49,16 +49,20 @@ host's cores, once). No state: a second binary compiling this file holds nothing
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import dfrom_f32
+from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_entry_kit import (
     FnArray, FnResult, fn_array, fn_numbers, FN_F32, FN_F64, FnF32Ptr, FnIntPtr,
 )
 from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
+from core.lent_operand import DeviceAnswers, LENT_RECAST, lent_bit
 from core.lse_fn_run import (
     LseRun, lse_run_host, lse_run_device, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX,
     LSE_OP_LOG_SOFTMAX, LSE_W_LINES, LSE_W_LEN, LSE_W_INNER, LSE_W_N, LSE_W_RANK, LSE_W_RETURN_SIGN, LSE_W_DIMS,
     LSE_W_STR_A, LSE_W_STR_B, LSE_W_STR_OUT,
 )
+from core.result_array import ResultArray
+from core.result_store import result_mint
 
 comptime LSE_FN_ABI = "mojolearn.special.lse.v1"
 comptime LSE_FN_OPERATION_COUNT = 3
@@ -176,6 +180,8 @@ def _axes(a: FnIntPtr, q: FnIntPtr, rank: Int) raises -> List[Bool]:
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var name = _name(operation)
     var xa = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
+    var lent = lent_bit(xa.dtype, 0)  # the arrays that lie on the device (core/lent_operand.mojo)
+    xa.dtype &= ~DEVICE_ARRAY_BIT
     _width_word(name, xa.dtype)
     # in float64 unless every array given is float32 (SciPy's result type of a and b)
     var wide = xa.dtype != FN_F32
@@ -193,6 +199,8 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
     var full = xdims.copy()
     if weighted:
         var ba = fn_array(a, q, _A_B, _Q_B_RANK, _Q_B_DTYPE)
+        lent |= lent_bit(ba.dtype, 1)
+        ba.dtype &= ~DEVICE_ARRAY_BIT
         _width_word(name, ba.dtype)
         b_narrow = ba.dtype == FN_F32
         if not b_narrow:
@@ -278,29 +286,48 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         run.b = a[_A_B]
         run.b_count = b_count
         run.gather_b = (not adjacent) or b_broadcast
-    # a float32 array beside a float64 one: its words widened once (exact), held to the end of the run
+    # a float32 array beside a float64 one: its words widened once (exact), held to the end of the run; one that lies on the
+    # device by the run, there
     var wide_a = List[UInt64]()
     var wide_b = List[UInt64]()
     if wide and xa.dtype == FN_F32:
-        wide_a = _widened(run.a, run.a_count)
-        run.a = Int(wide_a.unsafe_ptr())
+        if lent & 1 != 0:
+            lent |= 1 << LENT_RECAST
+        else:
+            wide_a = _widened(run.a, run.a_count)
+            run.a = Int(wide_a.unsafe_ptr())
     if wide and weighted and b_narrow:
-        wide_b = _widened(run.b, run.b_count)
-        run.b = Int(wide_b.unsafe_ptr())
+        if lent & 2 != 0:
+            lent |= 2 << LENT_RECAST
+        else:
+            wide_b = _widened(run.b, run.b_count)
+            run.b = Int(wide_b.unsafe_ptr())
+    run.lent = lent
     var width = FN_F64 if wide else FN_F32
     # the result's fields (the schema's "entry": true outputs, in order)
-    var fields: FnResult
+    var out_shape = List[Int]()
     if operation == LSE_OP_LOGSUMEXP:
-        var names: List[String] = [String("res"), String("sgn")]
-        var dtypes: List[Int] = [width, width]
-        fields = FnResult(names^, dtypes^)
-        var out_shape = List[Int]()
         var keepdims = q[_Q_KEEPDIMS] != 0
         for k in range(rank):  # small-loop(the axes: at most 8)
             if not reduced[k]:
                 out_shape.append(full[k])
             elif keepdims:
                 out_shape.append(1)
+    comptime if DEVICE:
+        var count = lines if operation == LSE_OP_LOGSUMEXP else n
+        if lent != 0 and count > 0:
+            var shape = out_shape.copy() if operation == LSE_OP_LOGSUMEXP else shape_x.copy()
+            run.scatter = operation != LSE_OP_LOGSUMEXP and not adjacent
+            var handle = _answer_there(operation, run, wide, weighted, count, shape, q[_Q_RETURN_SIGN] != 0)
+            _ = len(wide_a)  # (a host array beside the lent one: read through run.a / run.b by the run)
+            _ = len(wide_b)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
+            return
+    var fields: FnResult
+    if operation == LSE_OP_LOGSUMEXP:
+        var names: List[String] = [String("res"), String("sgn")]
+        var dtypes: List[Int] = [width, width]
+        fields = FnResult(names^, dtypes^)
         run.y = fields.alloc(0, out_shape)
         if q[_Q_RETURN_SIGN] != 0:
             run.sg = fields.alloc(1, out_shape)
@@ -310,6 +337,15 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         fields = FnResult(names^, dtypes^)
         run.y = fields.alloc(0, shape_x)
         run.scatter = not adjacent
+    _run_column[DEVICE](operation, run, wide, weighted)
+    # the widened words are read through run.a / run.b by the stages above: named past them
+    _ = len(wide_a)
+    _ = len(wide_b)
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+
+
+def _run_column[DEVICE: Bool](operation: Int, mut run: LseRun, wide: Bool, weighted: Bool) raises:
+    """The planned run of `operation` on this entry's column (one compare per operation, once per call)."""
     if operation == LSE_OP_LOGSUMEXP:
         if weighted:
             _column[DEVICE, LSE_OP_LOGSUMEXP, True](run, wide)
@@ -319,10 +355,24 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         _column[DEVICE, LSE_OP_SOFTMAX, False](run, wide)
     else:
         _column[DEVICE, LSE_OP_LOG_SOFTMAX, False](run, wide)
-    # the widened words are read through run.a / run.b by the stages above: named past them
-    _ = len(wide_a)
-    _ = len(wide_b)
-    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
+
+
+def _answer_there(operation: Int, mut run: LseRun, wide: Bool, weighted: Bool, count: Int, shape: List[Int],
+                  signs: Bool) raises -> Int:
+    """The RESULT of a call one of whose arrays lies on the device, made there (core/lent_operand.mojo THE ANSWER): `count`
+    values of `shape`, and with `signs` as many signs. A GPU column's code."""
+    var width = FN_F64 if wide else FN_F32
+    var made = DeviceAnswers()
+    run.y = made.alloc(count * (8 if wide else 4))
+    if signs:
+        run.sg = made.alloc(count * (8 if wide else 4))
+    run.out_word = width | DEVICE_ARRAY_BIT
+    _run_column[True](operation, run, wide, weighted)
+    var fields = List[ResultArray]()
+    fields.append(made.field(0, String("res") if operation == LSE_OP_LOGSUMEXP else String("s"), width, shape))
+    if signs:
+        fields.append(made.field(1, String("sgn"), width, shape))
+    return result_mint(-1, fields^)
 
 
 def _width_word(name: String, dtype: Int) raises:

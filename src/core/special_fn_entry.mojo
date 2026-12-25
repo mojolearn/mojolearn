@@ -47,11 +47,14 @@ state, no global: a second binary compiling this file holds nothing.
 """
 from std.math import ceildiv
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.device_write import land_words, DEVICE_ARRAY_BIT
 from core.fn_entry_kit import FnArray, fn_array, FnResult, FnIntPtr, FN_C64, FN_C128, FN_F32, FN_F64
+from core.lent_operand import DeviceAnswers, LENT_RECAST, lent_bit, lent_ctx, words_up
+from core.result_array import ResultArray
+from core.result_store import result_mint
 from core.tensor_view import shape_text
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -171,8 +174,11 @@ struct _Plan(Movable):
     # a rank-0 float64 argument of a float32 call, cast once (NumPy 2's promotion; kept alive likewise)
     var held_n0: List[Float32]
     var held_n1: List[Float32]
+    # the arguments that lie on the device, and those of them the run reads in the other width (core/lent_operand.mojo)
+    var lent: Int
 
     def __init__(out self):
+        self.lent = 0
         self.addresses = List[Int](length=SP_ARITY_MAX, fill=0)
         self.counts = List[Int](length=SP_ARITY_MAX, fill=1)
         self.modes = List[Int](length=SP_ARITY_MAX, fill=_ONE)
@@ -230,6 +236,8 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Plan:
         if not arg.given():
             raise Error("RuntimeError: mojolearn.special." + _op_name(op) + ": argument " + String(k + 1)
                 + " is not lent")
+        plan.lent |= lent_bit(arg.dtype, k)
+        arg.dtype &= ~DEVICE_ARRAY_BIT
         if arg.dtype != FN_F32 and arg.dtype != FN_F64:
             raise Error("TypeError: mojolearn.special." + _op_name(op) + ": an argument of dtype code "
                 + String(arg.dtype) + " is not supported (the core casts every other numeric dtype to float64 before "
@@ -292,6 +300,10 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Plan:
                 stride *= e
                 ax -= 1
         plan.addresses[k] = args[k].address
+        # an argument on the device of the other width is brought to the call's by the run, there; the host ones below
+        if (plan.lent >> k) & 1 != 0 and args[k].dtype != (FN_F64 if plan.f64 else FN_F32):
+            plan.lent |= 1 << (LENT_RECAST + k)
+            args[k].dtype = FN_F64 if plan.f64 else FN_F32
     # NumPy's promotion: a float32 argument of a float64 call is widened, exactly, once
     if plan.f64 and count > 0:
         if args[0].dtype == FN_F32:
@@ -344,24 +356,21 @@ def _run_host[OP: Int, D: DType](plan: _Plan, dst: Int):
 
 
 def _run_device[OP: Int, D: DType](plan: _Plan, dst: Int, dst_word: Int) raises:
-    """The elements on this GPU column: each argument up once (a one-element buffer for an unused slot, never a
-    second view of a used one), the plan words up once, one launch of one thread per element, the result once into
-    `dst` (down into host memory, or, when `dst_word` says `dst` is device memory, device to device:
-    core/device_write.mojo `land_words`), one synchronization."""
+    """The elements on this GPU column: each argument up once, or read where it lies on the device (a one-element buffer
+    for an unused slot, never a second view of a used one), the plan words up once, one launch of one thread per element,
+    the result once into `dst` (down into host memory, or, when `dst_word` says `dst` is device memory, device to device:
+    core/device_write.mojo `land_words`), one synchronization. A call with a lent argument runs on the session's queue."""
     comptime arity = sp_arity(OP)
-    var ctx = process_ctx[_CTX_NAME]()
-    var n0 = plan.counts[0]
-    var n1 = plan.counts[1] if arity >= 2 else 1
-    var b0 = ctx.enqueue_create_buffer[D](n0)
-    var b1 = ctx.enqueue_create_buffer[D](n1)
+    var ctx = process_ctx[_CTX_NAME]() if plan.lent == 0 else lent_ctx(plan.lent)
+    var b0 = words_up[D](ctx, plan.addresses[0], plan.counts[0], plan.lent, 0)
+    var b1: DeviceBuffer[D]
+    comptime if arity >= 2:
+        b1 = words_up[D](ctx, plan.addresses[1], plan.counts[1], plan.lent, 1)
+    else:
+        b1 = ctx.enqueue_create_buffer[D](1)
+        b1.enqueue_fill(Scalar[D](0))
     var bm = ctx.enqueue_create_buffer[DType.int64](_META_WORDS)
     var bd = ctx.enqueue_create_buffer[D](plan.count)
-    ctx.enqueue_copy(dst_buf=b0, src_ptr=MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=plan.addresses[0]))
-    comptime if arity >= 2:
-        ctx.enqueue_copy(dst_buf=b1, src_ptr=MutPointer[Scalar[D], MutUntrackedOrigin](
-            unsafe_from_address=plan.addresses[1]))
-    else:
-        b1.enqueue_fill(Scalar[D](0))
     ctx.enqueue_copy(dst_buf=bm, src_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(
         plan.meta.unsafe_ptr())))
     var blocks = max(1, min(ceildiv(plan.count, _TPB), _MAX_BLOCKS))
@@ -432,6 +441,13 @@ def _call[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         if plan.count > 0:
             _run[DEVICE](op, plan, dst, word)
         return 0
+    comptime if DEVICE:
+        if plan.lent != 0 and plan.count > 0:  # answered where the argument lies (core/lent_operand.mojo)
+            var made = DeviceAnswers()
+            _run[True](op, plan, made.alloc(plan.count * (8 if plan.f64 else 4)), dtype | DEVICE_ARRAY_BIT)
+            var there = List[ResultArray]()
+            there.append(made.field(0, String("result"), dtype, plan.shape))
+            return result_mint(-1, there^)
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [dtype]
     var r = FnResult(names^, dtypes^)
@@ -444,7 +460,7 @@ def _call[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
 @always_inline
 def _is_complex(a: FnIntPtr, q: FnIntPtr, k: Int) -> Bool:
     """Argument k is lent and complex."""
-    var dtype = q[_I_STRIDE * k + 9]
+    var dtype = q[_I_STRIDE * k + 9] & ~DEVICE_ARRAY_BIT
     return a[k] != 0 and (dtype == FN_C64 or dtype == FN_C128)
 
 

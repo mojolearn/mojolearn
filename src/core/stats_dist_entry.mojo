@@ -36,9 +36,14 @@ Elsewhere an element outside the domain is NaN.
 
 Care: once per public call: the shapes, the plan's words, one allocation and one compute call per answered array; the
 admission reads only the parameters SciPy checks (`_count_bad`, chunked across the cores), the elements' work is the
-compute entry's. No state, no global.
+compute entry's. No state, no global. AN OPERAND THAT LIES ON THE DEVICE is read there and the answers made there
+(core/lent_operand.mojo); what is checked by value before the run is read on the host, and so is never lent (the schema marks
+none of it): interval's confidence, moment's order, rvs' scale and shape parameters, a fourth shape, poisson_binom's lists.
 """
+from core.device_write import DEVICE_ARRAY_BIT
 from core.host_parallel import host_parallelize
+from core.lent_operand import DeviceAnswers, lent_bit
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
@@ -395,6 +400,37 @@ def _order_check(where: String, address: Int, dtype: Int, rank: Int) raises:
         raise Error("ValueError: " + where + ": order must be at most " + String(DIST_ORDER_MAX))
 
 
+@always_inline
+def _compute(d: Int, a: F5IntPtr, op: Int, mut plan: List[UInt64], lent: Int, compute: NativeDescriptorCall, code: Int,
+             c0: UInt64, c1: UInt64, dst: Int) raises:
+    """One answered array: compute code `code` of distribution d with the quantile's two words, into `dst`: a host field, or,
+    of a call with a lent operand, device memory (core/stats_dist_host.mojo THE REQUEST)."""
+    plan[TP_C0] = c0
+    plan[TP_C1] = c1
+    var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0] if _operand_used(op, 0) else 0, a[1], a[2], a[3],
+                                a[4], a[5] if _operand_used(op, 5) else 0, dst,
+                                a[_A_UPPER] if op % DM_STRIDE == DM_EXPECT else 0]
+    var ints: List[Int] = [Int(plan[TP_N]), MEMBER_F64 | DEVICE_ARRAY_BIT if lent != 0 else 0, lent]
+    _ = native_descriptor_call(compute, DK_STRIDE * d + code, addresses, ints, List[Float64]())
+
+
+def _made_there(d: Int, a: F5IntPtr, op: Int, mut plan: List[UInt64], lent: Int, compute: NativeDescriptorCall,
+                names: List[String], codes: List[Int], c0: List[UInt64], c1: List[UInt64],
+                shape: List[Int]) raises -> List[ResultArray]:
+    """The answered arrays of a call one of whose operands lies on the device, made there (core/lent_operand.mojo THE
+    ANSWER), one compute call each. A GPU column's code: the CPU library is lent nothing on a device."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn.stats distributions entry: a device array in the CPU library")
+    else:
+        var made = DeviceAnswers()
+        for f in range(len(names)):  # driver-loop: over the answered arrays (at most four)
+            _compute(d, a, op, plan, lent, compute, codes[f], c0[f], c1[f], made.alloc(8 * Int(plan[TP_N])))
+        var fields = List[ResultArray]()
+        for f in range(len(names)):  # driver-loop: over the answered arrays
+            fields.append(made.field(f, names[f].copy(), MEMBER_F64, shape))
+        return fields^
+
+
 def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raises -> Int:
     var d = op // DM_STRIDE
     var m = op % DM_STRIDE
@@ -404,6 +440,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     var present = List[Int]()
     var counts = List[Int](length=TAILS_OPERANDS, fill=0)
     var batch = List[Int]()  # (poisson_binom's lists)
+    var lent = 0  # (the operands that lie on the device: core/lent_operand.mojo)
     for k in range(TAILS_OPERANDS):  # driver-loop: over the seven operand slots
         var base = TP_OPS + k * TP_OP_WORDS
         var used = _operand_used(op, k)
@@ -424,7 +461,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             elif k == _UPPER:
                 plan[base + TP_DEFAULT] = _W_INF  # ub None: its upper end
             continue
-        var dtype = _operand_dtype(q, k)
+        var dtype = _operand_dtype(q, k) & ~DEVICE_ARRAY_BIT
+        lent |= lent_bit(_operand_dtype(q, k), k)
         if dtype != MEMBER_F64 and dtype != MEMBER_F32:
             raise Error("TypeError: " + where + ": an argument is not a real numeric array (dtype code "
                         + String(dtype) + ")")
@@ -467,7 +505,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
                         + "possible size.")
         n *= result_shape[k]
     for j in range(len(present)):  # driver-loop: over the present operands
-        _put_operand(plan, present[j], shapes[j], _operand_dtype(q, present[j]), result_shape)
+        _put_operand(plan, present[j], shapes[j], _operand_dtype(q, present[j]) & ~DEVICE_ARRAY_BIT, result_shape)
     if fourth:
         put_fourth(plan, a[_A_FOURTH], q[_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
     elif d == ST_POISSON_BINOM:
@@ -537,17 +575,14 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         else:
             codes.append(DK_RVS)
     var fields = List[ResultArray]()
-    for f in range(len(names)):  # driver-loop: over the answered arrays (at most four), one compute call each
-        fields.append(f5_field(names[f].copy(), MEMBER_F64, result_shape, False))
-        if n == 0:
-            continue
-        plan[TP_C0] = c0[f]
-        plan[TP_C1] = c1[f]
-        var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0] if _operand_used(op, 0) else 0, a[1], a[2], a[3],
-                                    a[4], a[5] if _operand_used(op, 5) else 0, f5_addr(fields[f]),
-                                    a[_A_UPPER] if m == DM_EXPECT else 0]
-        var ints: List[Int] = [n]
-        _ = native_descriptor_call(compute, DK_STRIDE * d + codes[f], addresses, ints, List[Float64]())
+    if lent != 0 and n > 0:
+        fields = _made_there(d, a, op, plan, lent, compute, names, codes, c0, c1, result_shape)
+    else:
+        for f in range(len(names)):  # driver-loop: over the answered arrays (at most four), one compute call each
+            fields.append(f5_field(names[f].copy(), MEMBER_F64, result_shape, False))
+            if n == 0:
+                continue
+            _compute(d, a, op, plan, 0, compute, codes[f], c0[f], c1[f], f5_addr(fields[f]))
     _ = len(plan)  # read by the compute entry through its address: named again past the calls
     var handle_at = List[Int](length=1, fill=0)
     f5_mint(fields^, Int(handle_at.unsafe_ptr()))
