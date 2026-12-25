@@ -10187,7 +10187,8 @@ def _verify_call_make(by_name, cm, n_made, where):
     return copy.deepcopy(cm)
 
 
-def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_class=None, fpaths=None, fschemas=None):
+def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_class=None, fpaths=None, fschemas=None,
+                  members=()):
     """nn1 W9's multi-call form: [{"on": -1 (the lane's state) or a make, "method": a served method of the state's
     class, "values": [function-case values, or {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case
     arrays or {"key", "from": "x" | "y" | "codes"}], "as": "$name", "digest": true}], exactly one call digested;
@@ -10275,12 +10276,16 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             if c.get("method") == "set_params":
                 # audit w707a: set_params between a lane's calls (core/verify_run.mojo `_run_lane_call`): "keywords"
                 # {param: value} of the class it runs on, nothing else
+                # (lane w848) or, on the lane's state, the name of an estimator its construction lists (a voting's member
+                # "b" set to "drop"): scikit-learn's set_params, as a member case's (conformance_cases.py member_names)
                 known = {p.get("name") for p in (cls or {}).get("params", []) if isinstance(p, dict)}
+                known |= set(members) if on == -1 else set()
                 kw = c.get("keywords")
                 if set(c) - {"on", "method", "keywords", "note"} or cls is None or not isinstance(kw, dict) or not kw \
                         or not set(kw) <= known:
                     problem(w, "a set_params call is {\"method\": \"set_params\", \"keywords\": {param: value}} on the "
-                               "lane's state or a make (no arrays, values, as or digest)")
+                               "lane's state or a make (no arrays, values, as or digest); on the lane's state a "
+                               "param may be the name of an estimator its refs list")
                 ran_on.append(cls)
             elif isinstance(on, str) and on in made_by_call:
                 # lane verify-in-core round 3: a call on the state a MAKE call made runs that class's method
@@ -10831,7 +10836,10 @@ def check_conformance_verify(estimators, functions=(), classes=None):
         calls = None
         if "calls" in cv:
             calls = _verify_calls(t, cv["calls"], len(makes), where + " calls", first=cv.get("calls_first") is True,
-                                  make_classes=make_classes, by_class=by_name, fpaths=set(by_path), fschemas=by_path)
+                                  make_classes=make_classes, by_class=by_name, fpaths=set(by_path), fschemas=by_path,
+                                  members=[s for r in (cv["refs"].values() if isinstance(cv.get("refs"), dict) else [])
+                                           if isinstance(r, dict) and isinstance(r.get("names"), list)
+                                           for s in r["names"] if isinstance(s, str)])
             if "call" in cv:
                 problem(where, "calls replaces call (nn1 W9: the digested call is the one with \"digest\")")
         if not fit and call is None and calls is None:
