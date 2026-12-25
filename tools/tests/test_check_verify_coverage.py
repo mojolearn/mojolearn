@@ -317,15 +317,21 @@ def test_the_column_transformer_lane_executes_it_and_its_remainder():
 
 
 def test_the_named_constructors_are_covered_by_their_classes_lanes(tmp_path, capsys):
-    # the shipped exemptions file: make_column_transformer, make_pipeline and make_union are covered-by rows naming the
-    # lane that runs the class they make; with those lanes in the table the check passes, and without them each row
-    # dangles (planted fault: a covered-by row naming a deleted lane, identity.make-union.std-minmax, fails)
+    # make_column_transformer, make_pipeline and make_union each have a verify test of their own since lane w863
+    # (identity.makers.*), so the shipped exemptions file no longer lists them. The covered-by form itself is still
+    # served: with the class's lane in the table a covered-by row passes, and without it the row dangles (planted
+    # fault: a covered-by row naming a deleted lane, identity.make-union.std-minmax, fails)
     exempt, problems = c.read_exempt(ROOT / "tools" / "ops" / "verify_coverage_exempt.tsv")
     assert problems == []
     want = {"make_column_transformer": "covered-by:identity.column-transformer.passthrough-remainder",
             "make_pipeline": "covered-by:Pipeline",
             "make_union": "covered-by:FeatureUnion"}
-    assert {name: exempt[name][0] for name in want} == want
+    assert not set(want) & set(exempt)
+    shipped = (ROOT / "src" / "core" / "verify_coverage.tsv").read_text(encoding="utf-8")
+    for name, lane in (("make_column_transformer", "identity.makers.make-column-transformer"),
+                       ("make_pipeline", "identity.makers.make-pipeline"),
+                       ("make_union", "identity.makers.make-union")):
+        assert "\n%s\testimator\t0\t1\t%s[" % (name, lane) in shipped, name
     rows = [["ColumnTransformer", "estimator", "0", "1",
              "identity.column-transformer.passthrough-remainder[fit,call:transform,batch,answer]", "", "-"],
             ["make_column_transformer", "estimator", "0", "0", "", "", "a named constructor"],
@@ -334,7 +340,7 @@ def test_the_named_constructors_are_covered_by_their_classes_lanes(tmp_path, cap
             ["make_pipeline", "estimator", "0", "0", "", "", "a named constructor"],
             ["FeatureUnion", "estimator", "1", "1", "FeatureUnion[fit,call:transform]", "", "-"],
             ["make_union", "estimator", "0", "0", "", "", "a named constructor"]]
-    lines = ["%s\t%s\t%s" % (name, exempt[name][0], exempt[name][1]) for name in want]
+    lines = ["%s\t%s\ta named constructor" % (name, want[name]) for name in want]
     rc, out = _run(tmp_path, rows, lines, capsys)
     assert rc == 0 and "0 problems" in out, out
     lines[2] = "make_union\tcovered-by:identity.make-union.std-minmax\tthe deleted lane"
