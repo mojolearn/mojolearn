@@ -1,0 +1,12 @@
+diff --git a/decomposition/decomposition_member.mojo b/decomposition/decomposition_member.mojo
+--- a/decomposition/decomposition_member.mojo
++++ b/decomposition/decomposition_member.mojo
+@@ -1033,7 +1033,7 @@
+     var x_at = _rows_host(call, held)
+     if slot[].kind() == DECOMP_KIND_PCA:
+         var whiten = slot[].words[5] != 0.0
+-        var request = PCAQueryRequest(x_at, Int(slot[].mean.unsafe_ptr()),
++        var request = PCAQueryRequest(x_at, Int(slot[].components.unsafe_ptr()),  # SABOTAGE w902-pca-centre-is-axis (lane w902): the first component is subtracted for mean_
+             Int(slot[].components.unsafe_ptr()), 0, call[].dst.data, rows, slot[].features, slot[].keep,
+             slot[].fit_rows, inverse, whiten, PCAFoldStore())
+         var driver = PCANativeDriver(call[].route.entry.call)

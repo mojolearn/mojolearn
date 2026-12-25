@@ -1,0 +1,12 @@
+diff --git a/preprocessing/scaler_core.mojo b/preprocessing/scaler_core.mojo
+--- a/preprocessing/scaler_core.mojo
++++ b/preprocessing/scaler_core.mojo
+@@ -525,7 +525,7 @@
+         return calls.minmax_transform(MinMaxTransformRequest(Int(src), Int(rows + 3 * d), Int(rows + 2 * d), Int(dst),
+                                                              n, d, spec.inverse, spec.clip, spec.lower, spec.upper, direct))
+     return calls.standard_transform(ScalerTransformRequest(Int(src), Int(rows + 2 * d), Int(rows + 3 * d), Int(dst),
+-                                                           n, d, spec.inverse, spec.with_mean, spec.with_std, direct))
++                                                           n, d, spec.inverse, spec.with_mean, False, direct))  # SABOTAGE w902-scaler-transform-unscaled (lane w902): the centred values are not divided by scale_
+
+
+ def scaler_transform_core[C: ScalerCalls](calls: C, spec: ScalerTransformSpec, rows: F32P, x: F32P, n: Int, d: Int,
