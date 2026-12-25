@@ -386,12 +386,11 @@ def vote_transform_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember]
             for i in range(n * k):  # small-loop(one rounding pass over one member's placed block)
                 words[i] = p[i].cast[DType.float32]()
             _ = p^
-            if stacked:
-                for i in range(n):  # small-loop(the row numbers of member j's block, for a caller who asked it)
-                    order[i] = Int32(j * n + i)
-                _ = xt_scatter(glue, out_words, Int(words.unsafe_ptr()), order_at, len(members) * n, k, n, k, 0)
-            else:
-                _ = xt_scatter(glue, out_words, Int(words.unsafe_ptr()), order_at, n, width, n, k, j * k)
+            # member j's block in place: its k columns of each output row, or (stacked) its own n x k matrix, float64
+            # words, `j` matrices into the output: the same launch over a view, no row touched here
+            var at = out_words + 8 * j * n * k if stacked else out_words
+            _ = xt_scatter(glue, at, Int(words.unsafe_ptr()), order_at, n, k if stacked else width, n, k,
+                           0 if stacked else j * k)
             _ = words^
         else:
             _ = xt_scatter(glue, out_words, blocks[j], order_at, n, width, n, members[j].cols, j)

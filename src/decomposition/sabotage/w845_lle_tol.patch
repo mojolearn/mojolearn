@@ -1,0 +1,12 @@
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -4445,7 +4445,7 @@
+     plan.tol = slot[].words[XDECOMP_LLE_MODIFIED_TOL_WORD if plan.method == LLE_MODIFIED else 8]
+     plan.auto_solver = slot[].words[9] == 1.0
+     plan.arpack = slot[].words[9] == 2.0
+-    plan.eig_tol = fit_option(call, _MANI_FIT_OPTION_TOL)
++    plan.eig_tol = 0.0  # SABOTAGE w845-lle-tol: LocallyLinearEmbedding's tol is not read
+     plan.max_iter = Int(slot[].words[10])
+     plan.seed = Int(slot[].words[11])
+     var run = MRun()

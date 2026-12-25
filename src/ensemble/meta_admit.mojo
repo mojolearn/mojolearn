@@ -107,6 +107,7 @@ from core.member_labels import MemberLabels, member_labels_encode, member_labels
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_float_repr
 from core.member_schema_types import SCHEMA_VALUE_NONE
+from core.member_schema import _truthy  # the reader's truth of a value (a nested encoder's sparse_output)
 from core.member_schema_types import SCHEMA_VALUE_DICT  # audit doors-meta G: a nested class_weight dict
 from std.memory import bitcast  # audit doors-meta G: a carried option word's bits
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
@@ -365,6 +366,8 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     # class_weight that is not a dict: the sequence regressors' "class_weight is for classifiers"); its own schema
     # refuses the dict before a state exists, so the refusal here is a guard for a plan built by hand.
     for k in range(len(keys)):  # small-loop(the nested estimator's named values)
+        if keys[k] == "sparse_output":
+            plan.answers_sparse = _truthy(values[k])  # (an encoder: `MemberPlan.answers_sparse`)
         if keys[k] == "class_weight" and values[k].kind == SCHEMA_VALUE_DICT:
             var option_word = -1 if member_cw_given_family(family) else _cw_option_word(name)
             if option_word >= 0:
@@ -570,7 +573,9 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
             # it names", so a nested meta-estimator made with device='cpu' ran on the CPU image with its members).
             # Served through the other library's C entries only (`_meta_nested_foreign`, module note THE NESTED META OF
             # THE OTHER LIBRARY): no plan store entry crosses libraries and each library frees only what it made
-            return _meta_nested_foreign(entry, handle)
+            var other = _meta_nested_foreign(entry, handle)
+            other.plan.answers_sparse = entry[].plan.answers_sparse
+            return other^
         # a META of a library this one does not forward to, a leaf this library's route does not name, a handle not
         # given (a caller holding only the table entry): refused in the C library's words, as before
         raise Error("ValueError: mojolearn core C API: the nested " + entry[].record.name + " was made by another "
@@ -581,6 +586,7 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
         # a META state's owner keeps its admitted plan, six words and all (`meta_admit_plan`; its free reads them:
         # `meta_admit_release(entry.plan)`)
         plan.params = entry[].plan.params.copy()
+        plan.answers_sparse = entry[].plan.answers_sparse
     else:
         # a leaf state's construction words: the schema's words after `member_route_words`, what its NEW read
         plan.params = entry[].record.words.copy()

@@ -425,7 +425,7 @@ from ensemble.meta_ttr_run import (
 )
 from ensemble.meta_union_run import (
     union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
-    union_fit_check, UNION_SEL_ALL,
+    union_fit_check, union_sparse_decided, UNION_SEL_ALL,
     union_output_bounds,  # lane w520-s5: ColumnTransformer.output_indices_ (`meta_columns_output_bounds`)
 )
 from core.member_abi import (
@@ -615,6 +615,8 @@ comptime META_BLOCK_REFIT_TIME = MEMBER_BLOCK_FAMILY + 25
 #: feature names, ensemble/meta_union_run.mojo UNION_SEL_NAMES), float64 1 x words; export and import (the restore
 #: walk), so a loaded state takes the columns its fit resolved. Its IMPORT replaces words of the same length only.
 comptime META_BLOCK_UNION_WORDS = MEMBER_BLOCK_FAMILY + 24
+#: ColumnTransformer's sparse_output_ (the last of those words, `union_sparse_decided`), float64 1 x 1, by name only
+comptime META_BLOCK_UNION_SPARSE = MEMBER_BLOCK_FAMILY + 28
 comptime META_SEARCH_HEAD = 8
 #: THE SEARCH KIND's settings words: the fixed head, then `META_SEARCH_COUNT`
 #: scorer codes (a multi-metric `scoring` in its name order; none: the one
@@ -1458,6 +1460,7 @@ def meta_plan_nested_renew(handle: Int, u: Int, plan: MemberPlan, mask: Int) rai
         renewed.log_proba_op = entry[].plans[u].log_proba_op
         renewed.log_proba_query = entry[].plans[u].log_proba_query
         renewed.log_proba_dtype = entry[].plans[u].log_proba_dtype
+        renewed.answers_sparse = entry[].plans[u].answers_sparse
         entry[].plans[u] = renewed^
         entry[].masks[u] = mask
     finally:
@@ -8521,6 +8524,12 @@ def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(columns)  # read by the set's column draws above
     slot[].classes = 0
     slot[].widths = List[Int]()
+    if slot[].kind == META_COLUMNS:
+        # sparse_output_, on the rows this fit read
+        var gathered = List[Int64]()
+        var x = _gather_view(call[].x, call[].row_index, gathered) if _index_given(call) else call[].x
+        slot[].words = union_sparse_decided(slot[].plans, slot[].masks, slot[].states, slot[].words, x)
+        _ = len(gathered)  # read through `x` above
 
 
 def _call_union(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -12068,6 +12077,8 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
     elif block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
         # lane w28-compose: the entry words with the fit's resolved columns by name
         call[].dst = MemberMatrix(Int(slot[].words.unsafe_ptr()), 1, len(slot[].words), MEMBER_F64)
+    elif block == META_BLOCK_UNION_SPARSE and slot[].kind == META_COLUMNS and len(slot[].words) > 0:
+        call[].dst = MemberMatrix(Int(slot[].words.unsafe_ptr()) + 8 * (len(slot[].words) - 1), 1, 1, MEMBER_F64)
     elif block == META_BLOCK_FOLDS and _search_kind(slot[].kind):
         call[].dst = MemberMatrix(Int(slot[].fold_words.unsafe_ptr()), 1 if len(slot[].fold_words) > 0 else 0,
                                   len(slot[].fold_words), MEMBER_I64)

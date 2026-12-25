@@ -28,12 +28,12 @@ THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
   addresses 0 in0 (a, M, X, or lu: 0 when lu_solve is given lu_factor's RESULT), 1 in1 (b, piv or dictionary), 2 in2
             (lu_solve's b; sparse_encode's init: 0 when not given), 3 out0 (sparse_encode's code; the jl scalar's frame
             word), 4 lu_solve's a (the pair's float32 A as an array: THE PAIR AS ARRAYS in `_lu_solve`; 0 when not
-            given), 5 the x_decomp table entry (the address of a
+            given) or sparse_encode's gram, 7 sparse_encode's cov (each 0 when not given), 5 the x_decomp table entry (the address of a
             `NativeDescriptorCall`), 6 the column's linalg table (gemm's `linalg_native_v1`, the route's second
             companion, audit w530-t13a: linalg.inv(assume_a='pos') factors and solves on the Cholesky estimator's
             body there, LIN_OP_CHOL_FACTOR / LIN_OP_CHOL_SOLVE, as linalg.cho_factor and cho_solve do; linalg.cond
-            reads the svdvals body there, LIN_OP_SVDVALS), 7 sparse_encode's cov (lane w849; its gram is at 4, their
-            rows and cols at ints 24 .. 27; 0 when not given)
+            reads the svdvals body there, LIN_OP_SVDVALS), 7 sparse_encode's cov (its gram is at 4;
+            0 when not given)
   ints      0 the table's layout word (route), 1 the kit bits (route: bit 0 resident, DK_HAS_* << 8),
             2, 3 in0's rows and cols, 4, 5 in1's, 6, 7 in2's (the function's dims),
             8 the right-hand side's rank, 9 .. 16 its extents (rank_pack / extents_pack: SHARED NEED SN1);
@@ -172,12 +172,7 @@ comptime _A_OUT0 = 3
 comptime _A_PAIR_A = 4  # lu_solve's a: the pair's float32 A given as an array (THE PAIR AS ARRAYS, `_lu_solve`)
 comptime _A_TABLE = 5
 comptime _A_LIN = 6  # the column's linalg table (audit w530-t13a: linalg.inv 'pos', linalg.cond)
-comptime _A_GRAM = 4  # sparse_encode's gram (lane w849; slot 4 is lu_solve's a for that function only)
-comptime _A_COV = 7  # sparse_encode's cov (lane w849)
-comptime _I_GRAM_R = 24  # sparse_encode's gram and cov, rows and cols of each
-comptime _I_GRAM_C = 25
-comptime _I_COV_R = 26
-comptime _I_COV_C = 27
+comptime _A_COV = 7  # sparse_encode's cov (its gram is at 4)
 comptime _I_WORD = 0
 comptime _I_KIT = 1
 comptime _I_R0 = 2
@@ -1162,22 +1157,9 @@ def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 raise Error("OverflowError: cannot convert float infinity to integer")
             positive_word = Int(positive)
         var words = EncodeWords(index, count, reg, iterations, positive_word, positive_flag, False)
-        # lane w849: the caller's Gram D D^T and covariance D X^T, read by the algorithms that read them in scikit-learn
-        # (the Gram by all but 'threshold', the covariance by all but 'lasso_cd'); both were accepted and dropped
-        var n = kit.nrows(x)
-        var kc = kit.nrows(d)
-        var gram = Gram(-1)
-        if a[_A_GRAM] != 0 and index != 4:
-            if q[_I_GRAM_R] != kc or q[_I_GRAM_C] != kc:
-                raise Error("ValueError: sparse_encode: gram must have shape (n_components, n_components) = "
-                            + _shape2(kc, kc) + ", got " + _shape2(q[_I_GRAM_R], q[_I_GRAM_C]))
-            gram = Gram(kit.borrow(a[_A_GRAM], kc, kc))
-        var cov = -1
-        if a[_A_COV] != 0 and index != 1:
-            if q[_I_COV_R] != kc or q[_I_COV_C] != n:
-                raise Error("ValueError: sparse_encode: cov must have shape (n_components, n_samples) = "
-                            + _shape2(kc, n) + ", got " + _shape2(q[_I_COV_R], q[_I_COV_C]))
-            cov = kit.transpose(kit.borrow(a[_A_COV], kc, n))
+        # gram (kc x kc) and cov (kc x n) as the caller already has them; the schema checked their shapes
+        var gram = Gram(kit.borrow(a[_A_PAIR_A], q[_I_R1], q[_I_R1]) if a[_A_PAIR_A] != 0 else -1)
+        var cov = kit.borrow(a[_A_COV], q[_I_R1], q[_I_R0]) if a[_A_COV] != 0 else -1
         var code = dl_sparse_encode(kit, x, d, words, init, gram, cov)
         if kit.size(code):
             kit.copy_out(code, a[_A_OUT0])

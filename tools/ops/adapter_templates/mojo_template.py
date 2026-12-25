@@ -1989,6 +1989,33 @@ def op_word(m):
     return "SCHEMA_OP_NAMES" if m["op"] == "NAMES" else "MEMBER_OP_" + m["op"]
 
 
+def csr_answer_text(m):
+    """The `<method>_csr` forms of a method whose answer the model's settings make a CSR matrix (manifest "csr_answer":
+    sparse_output, sparse_threshold, dense_output), of a list X and of a sparse X: ONE call with no dst and a RESULT, its
+    parts a CSRAnswer. A dense answer has no `indptr`: refused in words. A fit's optional y is an argument of a second
+    form. The method's own form returns the dense list and refuses a CSR answer (core/member_host_door.mojo)."""
+    name = method_ident(m)
+    fits = m["op"] == "FIT" and m.get("fit_output") is not None
+    lines = []
+    for x_args, view, rows in (("x: List[Float32], rows: Int, cols: Int", _LIST_VIEW, "rows"),
+                               ("x: SparseInput", "x.matrix()", "Int(x.words[1])")):
+        for with_y in ((False, True) if fits and any(i["name"] == "y" for i in m["inputs"]) else (False,)):
+            y_view = 'labels_matrix(y, %s, "y")' % rows if with_y else "MemberMatrix()"
+            if fits:
+                call = ("self.member.fit_result(%s, %s, MemberMatrix(), MEMBER_OP_%s, List[String](), "
+                        "List[SchemaValue]())" % (view, y_view, m["fit_output"]))
+            else:
+                call = ("self.member.call_result(%s, %d, %s, %s, MemberMatrix(), List[String](), "
+                        "List[SchemaValue]())" % (op_word(m), m["query"] if m.get("query") is not None else -1, view,
+                                                  y_view))
+            lines += ["", "    def %s_csr(mut self, %s%s) raises -> CSRAnswer:"
+                      % (name, x_args, ", y: List[Float64]" if with_y else ""),
+                      '        """`%s` when its answer is a sparse matrix, as the model\'s settings make it: the CSR '
+                      'parts."""' % name,
+                      "        return csr_answer(%s)" % call]
+    return lines
+
+
 def named_method_text(m):
     """`_named_method_lines`; a RANK-3 X (lane w620c) in its rows x steps x features form (`steps_variant`: the call's
     view `f32_steps`, MOJOLEARN_X_STEPS in the call_named flags, Member._call_named)."""
@@ -3644,6 +3671,8 @@ def render(manifest, conformance, function_conformance=None):
                             "        return CSRAnswer(self.member.fit_result(x.matrix(), labels_matrix(y, "
                             "Int(x.words[1]), \"y\"), MemberMatrix(), MEMBER_OP_%s, List[String](), "
                             "List[SchemaValue]()))" % m["fit_output"]]
+            if m["csr_answer"] and m["call_form"] != "admit":
+                out += csr_answer_text(m)
         for a in e["offered_attributes"]:
             if a["compose_given"]:
                 # ABI 11 (seqss SN6): Python's composed object (monitor_) as a struct of its reads
@@ -3740,7 +3769,7 @@ def render(manifest, conformance, function_conformance=None):
              # (2026-12-17) a list of id lists (a list param whose items are "integer_lists": decode_batch's batch)
              "    named_integer_lists,",
              # lane adapt2: None at a construction, a list of tuples' texts, a sparse X and its CSR answer
-             "    named_none, named_tuple_texts, SparseInput, CSRAnswer,",
+             "    named_none, named_tuple_texts, SparseInput, CSRAnswer, csr_answer,",
              # lane w646 (method parity): a RESULT attribute's one read, its fields and the fitted states it holds
              "    AttributeAnswer, StoredAttribute,",
              # lane forms-b: the NN blocks' lent float32 state (pinned by the Member)
@@ -4452,7 +4481,6 @@ EXTERN_WORDS = (
     # lane w805: SciPy's NearConstantInputWarning (pearsonr of an input all near its mean)
     ("NOTICE_CATEGORY_NEAR_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT"),
     ("NOTICE_CATEGORY_DEGENERATE_DATA", "MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA"),
-    # lane w849: scikit-learn's EfficiencyWarning (sort_graph_by_row_values of a graph not sorted yet)
     ("NOTICE_CATEGORY_EFFICIENCY", "MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY"),
     # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
     ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
@@ -4764,6 +4792,8 @@ def identifiers(plans):
                 yield row
             if m["sparse_output"] in ("same", "csr") and m["call_form"] != "admit":
                 yield scope, "method", "%s (%s_sparse)" % (m["public"], mname), mname + "_sparse"
+            if m["csr_answer"] and m["call_form"] != "admit":
+                yield scope, "method", "%s (%s_csr)" % (m["public"], mname), mname + "_csr"
         for m in e.get("named_methods", []):
             for row in _member_rows(scope, m["name"], method_ident(m), named_method_text(m), "method"):
                 yield row

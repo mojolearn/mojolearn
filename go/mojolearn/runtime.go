@@ -2881,10 +2881,10 @@ func (m *Model) resultOutput(op int64, flags C.int64_t, xv, yv, wv arrayView, ke
 		return nil, err
 	}
 	for _, o := range out {
+		if o.Sparse != nil { // a CSR RESULT (MOJOLEARN_RESULT_FORM_CSR) is one *CSR, itself an Array
+			return o.Sparse, nil
+		}
 		if !o.Absent && !strings.HasPrefix(o.Name, "@") {
-			if o.Sparse != nil {
-				return o.Sparse, nil // a CSR answer (OneHotEncoder's sparse_output=True): was nil, no answer at all
-			}
 			return o.Array, nil
 		}
 	}

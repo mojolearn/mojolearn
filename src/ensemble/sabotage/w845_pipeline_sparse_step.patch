@@ -1,0 +1,12 @@
+diff --git a/ensemble/meta_pipeline_run.mojo b/ensemble/meta_pipeline_run.mojo
+--- a/ensemble/meta_pipeline_run.mojo
++++ b/ensemble/meta_pipeline_run.mojo
+@@ -798,7 +798,7 @@
+     call.out_cols = member_outputs_of(plans[target], inner, asked)
+     call.out_dtype = inner.out_dtype
+     call.classes = classes
+-    if asked == MEMBER_OP_TRANSFORM and member_said_sparse(plans[target], inner):
++    if False:  # SABOTAGE w845-pipeline-sparse-step: the last step's sparse answer is not said
+         call.dst.dtype |= MEMBER_OUTPUTS_SPARSE  # the last step's transform is a sparse matrix, so the Pipeline's is
+
+

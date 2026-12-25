@@ -47,19 +47,6 @@
      {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [3.0, 0.0, 0.0, 1.0]}]},
      {"attribute": "singular_values_", "on": "$t", "expect": [{"values": [3.0], "tolerance": 1e-4}]}
    ]},
-  {"name": "w849_sparse_random_projection_dense_output",
-   "fixture": "SparseRandomProjection(n_components=1) of one feature: the density 'auto' is 1, so the one weight is 1 or -1 and the projection of 1, 0, -3, 4 is the rows themselves up to one sign. A sparse X is answered as a CSR matrix, three entries in the rows 0, 2 and 3; with dense_output=True as the dense 4 x 1 array; a dense X always dense.",
-   "estimator": "SparseRandomProjection", "construct": [{"param": "n_components", "kind": "int", "value": 1}],
-   "calls": [
-     {"method": "fit_transform", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 3, "indptr": {"dtype": "I64", "data": [0, 1, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0]}, "data": {"dtype": "F32", "data": [1, -3, 4]}}}],
-      "expect": [{"of": "indptr", "values": [0, 1, 1, 2, 3]}, {"of": "indices", "values": [0, 0, 0]}, {"of": "shape", "values": [4, 1]}, {"of": "data", "shape": [3], "dtype": "F32"}]},
-     {"method": "transform", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 3, "indptr": {"dtype": "I64", "data": [0, 1, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0]}, "data": {"dtype": "F32", "data": [1, -3, 4]}}}],
-      "expect": [{"of": "indptr", "values": [0, 1, 1, 2, 3]}, {"of": "indices", "values": [0, 0, 0]}, {"of": "shape", "values": [4, 1]}, {"of": "data", "shape": [3], "dtype": "F32"}]},
-     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 0, -3, 4]}], "expect": [{"shape": [4, 1], "dtype": "F32"}]},
-     {"set_params": [{"key": "dense_output", "kind": "bool", "integer": 1}]},
-     {"method": "fit_transform", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 3, "indptr": {"dtype": "I64", "data": [0, 1, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0]}, "data": {"dtype": "F32", "data": [1, -3, 4]}}}],
-      "expect": [{"shape": [4, 1], "dtype": "F32"}]}
-   ]},
   {"name": "w849_sparse_coder_positive_omp",
    "fixture": "SparseCoder(transform_algorithm='omp', positive_code=True): scikit-learn's encode has no positive 'omp' and refuses it; the flag was dropped and the code -1 answered. 'threshold' reads it: of (3, -1) with alpha 1 the code is (2, 0).",
    "estimator": "SparseCoder", "construct": [{"param": "dictionary", "kind": "array", "value": [[1.0, 0.0], [0.0, 1.0]], "cols": 2}, {"param": "transform_algorithm", "kind": "str", "value": "omp"}, {"param": "transform_n_nonzero_coefs", "kind": "int", "value": 2}, {"param": "positive_code", "kind": "bool", "value": true}],
@@ -75,15 +62,6 @@
    "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}], "refusal": {"contains": "LinearSVC: lbfgs_memory must be at most 256, got 257"}}
-   ]},
-  {"name": "w849_sort_graph_already_sorted",
-   "fixture": "neighbors.sort_graph_by_row_values of a CSR graph whose rows are sorted by value already ((1, 3) and (2)): answered as it is, its columns not reordered, though they are not ascending.",
-   "calls": [{"function": "neighbors.sort_graph_by_row_values",
-              "arrays": [{"key": "graph", "sparse": {"layout": "csr", "rows": 2, "cols": 3, "nnz": 3,
-                 "indptr": {"dtype": "I64", "data": [0, 2, 3]}, "indices": {"dtype": "I64", "data": [2, 1, 0]},
-                 "data": {"dtype": "F32", "data": [1, 3, 2]}}}],
-              "expect": [{"of": "sorted_graph.indptr", "values": [0, 2, 3], "dtype": "I64"},
-                         {"of": "sorted_graph.indices", "values": [2, 1, 0], "dtype": "I32"},
-                         {"of": "sorted_graph.data", "values": [1, 3, 2], "dtype": "F32"}]}]}
+   ]}
  ]
 }

@@ -1139,7 +1139,7 @@ def fit_output_type(m, o):
     """The answer type of a fit method with a fit output (FitTransform, FitPredict): its output's type, or Array when
     a sparse X keeps its sparse form (C60 "output" "same" / "csr"; lane w481: the fit answers a *CSR for a *CSR X, as
     the method's transform does, runtime.go `fit` -> sparseCall)."""
-    if (m.get("sparse") or {}).get("output") in ("same", "csr"):
+    if (m.get("sparse") or {}).get("output") in ("same", "csr") or m.get("csr_answer"):
         return "Array"
     return return_type(o)
 
@@ -1398,7 +1398,9 @@ def method_go_lines(t, m, var, call_options, record=None):
     elif m["op"] == "FIT":
         rt = fit_output_type(m, o)
         # (audit w481a: the doc says the *CSR answer, as Transform's does)
-        csr_doc = (" A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix."
+        csr_doc = (" The output is a *CSR where the model's settings make it sparse, else a *Matrix."
+                   if m.get("csr_answer") else
+                   " A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix."
                    if rt == "Array" else "")
         lines.append("// %s fits the model%s and returns the output of %s for its rows, in the same call (the "
                      "Python method %s).%s%s%s%s" % (go, on, m["fit_output"].lower(), m["name"], csr_doc, y_doc,
@@ -1431,6 +1433,10 @@ def method_go_lines(t, m, var, call_options, record=None):
             # lane wire-gen2 (C60 "same" / "csr"): a *CSR X is answered as a *CSR, a dense X as before
             rt = "Array"
             labels += " A *CSR X is answered as a *CSR (its structure X's or the core's), a dense X as a *Matrix."
+        elif m.get("csr_answer"):
+            # an answer the model's settings make a CSR matrix (manifest "csr_answer"; runtime.go resultOutput)
+            rt = "Array"
+            labels += " The output is a *CSR where the model's settings make it sparse, else a *Matrix."
         if m["output_dtype_from_block"]:
             # adapters4 (genfix4 G4-4): the output in the dtype the core answers (OUTPUTS: the model's own)
             rt = "Array"

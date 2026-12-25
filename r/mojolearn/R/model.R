@@ -1573,7 +1573,7 @@ is_live <- function(model) {
     r <- .ml_classed(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight,
                            keywords, m[[2L]] + x3$steps * 65536, 0L, integer(0), integer(0), TRUE))
     .ml_warn_result(r$fields)
-    out <- .ml_result_value(r$fields, meth)
+    out <- if (.ml_is_csr(r$fields)) .ml_form_answer(r$fields) else .ml_result_value(r$fields, meth)
     if (!is.null(meth$result_object) && !(is.list(out) && !is.null(names(out)))) {
       out <- stats::setNames(list(out), meth$result_object[[1L]])  # (a result object of one field: still its fields)
     }
@@ -1611,7 +1611,7 @@ is_live <- function(model) {
   # lane wire-gen (G0 "result_class"): a fitted model is also of Python's results class (GEEResults): its R class
   rc <- .ml_spec(model$estimator)$result_r_class
   if (!is.null(rc)) class(model) <- unique(c(rc, class(model)))
-  output <- if (is.null(out)) NULL else if (sparse_fit || is.list(out) || isS4(out) || is.null(X)) out else {
+  output <- if (is.null(out)) NULL else if (sparse_fit || isS4(out) || is.list(out) || is.null(X)) out else {
     .ml_output(model, method, m[[6L]], out, X)
   }
   list(model = model, output = output)
@@ -1869,13 +1869,20 @@ is_live <- function(model) {
   out
 }
 
+.ml_is_csr <- function(fields) {
+  form <- attr(fields, "ml_form")
+  !is.null(form) && form[[1L]] == 5L  # MOJOLEARN_RESULT_FORM_CSR
+}
+
 # The answer of a call the core presents in a RESULT (src/mojolearn_glue.c `ml_first_field`: TEXT labels, THE LIST
 # FORM): the nested reading; a list form's FIELDS root {"<output>": [arrays]} answers the list itself.
 .ml_form_answer <- function(fields) {
-  # a CSR answer of a method (OneHotEncoder's sparse_output = TRUE, SparseRandomProjection of a sparse X): the Matrix
-  # package's dgRMatrix, as a sparse X's answers are; without that package its parts (`.ml_csr`)
-  form <- attr(fields, "ml_form")
-  if (!is.null(form) && form[[1L]] == 5L && requireNamespace("Matrix", quietly = TRUE)) {
+  # a method's CSR answer (sparse_output = TRUE) is a Matrix dgRMatrix with its shape, as a sparse X's answer is; the
+  # container attributes keep the list of three arrays (`.ml_csr`)
+  if (.ml_is_csr(fields)) {
+    if (!requireNamespace("Matrix", quietly = TRUE)) {
+      stop("a sparse answer needs the package Matrix", call. = FALSE)
+    }
     return(.ml_sparse_of(NULL, fields))
   }
   out <- .ml_result_value(fields)
@@ -2010,7 +2017,7 @@ is_live <- function(model) {
   # (Deleted: `.ml_split_outputs`, the counts read after the call and the column cut.)
   if (is.list(out) && !is.null(attr(out, "ml_form"))) {
     out <- .ml_form_answer(out)
-    if (is.list(out) || isS4(out)) return(out)  # (an S4 answer: a sparse matrix)
+    if (is.list(out) || isS4(out)) return(out)  # (S4: a CSR answer, a dgRMatrix)
   }
   # (an int64 output, the core's words in the dst: answered by the output's name before `.ml_output` names it)
   first <- if (outs$n >= 1L) outs$names[[1L]] else ""
@@ -2132,6 +2139,7 @@ is_live <- function(model) {
     return(lapply(.ml_result_value(f), function(one) .ml_given(one, state, list())))
   }
   if (result) {
+    if (.ml_is_csr(r$fields)) return(.ml_form_answer(r$fields))
     out <- .ml_result_value(r$fields, meth)
     # one output of rows by the method's role (a label transformer's labels, a row vector)
     if (!is.list(out) && !is.null(out) && form == .ml_outputs[["rows"]]) {

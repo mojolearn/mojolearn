@@ -1163,6 +1163,15 @@ struct CSRAnswer(Movable):
         return self.fields.f64("shape")
 
 
+def csr_answer(var fields: NamedOutputs) raises -> CSRAnswer:
+    """The CSR parts of a call whose answer the model's settings make a sparse matrix (the generated `<method>_csr`
+    forms); a dense answer is refused in words."""
+    if not fields.has(String("indptr")):
+        raise Error("TypeError: mojolearn Mojo API: this estimator answers a dense matrix here: call the method without"
+            + " _csr")
+    return CSRAnswer(fields^)
+
+
 @always_inline
 def put(mut keys: List[String], mut values: List[SchemaValue], key: StaticString, var value: SchemaValue):
     """One named value of a construction (the generated constructors make one call per parameter,
@@ -2507,28 +2516,16 @@ struct Member(Movable):
         into the list as `dtype_word` (MEMBER_F32 ...). `classes` reaches the dst form; the RESULT form's y is routed by
         the core. One sizing call and one fit per call, as before."""
         var form = self.fit_output_form(operation, x, y)
-        # (lane w849: or a CSR answer of known extents, SparseRandomProjection of a sparse X: its dense rows are written)
-        # MOJOLEARN_CALL_FORM_DST 0, _RESULT 1
-        if form[7] == 0 or (form[7] == 1 and form[1] > 0 and form[2] >= 0 and form[2] != CAPI_DTYPE_TEXT):
+        if form[7] == 0:  # MOJOLEARN_CALL_FORM_DST
             var out = List[Scalar[dt]](unsafe_uninit_length=form[0] * form[1])
             self.fit_output(x, y, weights, classes, operation,
                             MemberMatrix(Int(out.unsafe_ptr()), form[0], form[1], dtype_word))
             return out^
         var answer = self.fit_result(x, y, weights, operation, List[String](), List[SchemaValue]())
+        if answer.has(String("indptr")):  # a CSR answer: four fields, no dense list
+            raise Error("TypeError: mojolearn Mojo API: this estimator answers a sparse matrix here: call the method's"
+                + " _csr form (transform_csr, fit_transform_csr)")
         var name = answer.name_at(0)
-        if Int(answer.dir.form[0]) == 5:  # MOJOLEARN_RESULT_FORM_CSR
-            # lane w849: a CSR answer (OneHotEncoder's fit_transform with sparse_output=True) as the dense rows this list
-            # holds (was its stored values alone)
-            var shape = answer._i64("shape")
-            var starts = answer._i64("indptr")
-            var columns = answer._i64("indices")
-            var stored = answer.into[dt]("data", dtype_word)
-            var width = Int(shape[1])
-            var rows = List[Scalar[dt]](length=Int(shape[0]) * width, fill=Scalar[dt](0))
-            for r in range(Int(shape[0])):  # small-loop(one copy of the stored values, once per call)
-                for e in range(Int(starts[r]), Int(starts[r + 1])):
-                    rows[r * width + Int(columns[e])] = stored[e]
-            return rows^
         var n = answer.count_of(name)
         var kept = List[Scalar[dt]](length=n, fill=Scalar[dt](0))
         if n > 0:

@@ -1905,6 +1905,23 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
                 "Result<SparseOutput> {" % (sname, y_sig),
                 "        self.inner.fit_sparse(%s.get()?, x, %s, options)" % (cell, y_expr),
                 "    }", ""]
+    if m.get("csr_answer") and kind in ("rows", "fit_rows") and detail != "labels":
+        # an answer the model's settings make a CSR matrix (manifest "csr_answer": sparse_output, sparse_threshold,
+        # dense_output): the companion that returns it (Estimator::call_csr / fit_csr); the method itself returns a
+        # Matrix and refuses a CSR answer in words that name this one
+        cname = names.take(name + "_csr", "method %s" % m["name"])
+        fits = kind == "fit_rows"
+        y_sig = ""
+        if fits and has_y:
+            y_sig = ", y: Option<Target<'a>>" if y_opt else ", y: impl Into<Target<'a>>"
+        out += [head,
+                "    ///",
+                "    /// When the answer is a sparse matrix, as the model's settings make it: its CSR parts.",
+                "    pub fn %s<'a>(%s, x: impl Into<View<'a>>%s, options: Option<&Options<'_>>) -> Result<SparseOutput> {"
+                % (cname, "&mut self" if fits else "&self", y_sig),
+                ("        self.inner.fit_csr(%s.get()?, x.into(), %s, options)" % (cell, y_expr)) if fits else
+                ("        self.inner.call_csr(%s.get()?, x.into(), options)" % cell),
+                "    }", ""]
     return out
 
 

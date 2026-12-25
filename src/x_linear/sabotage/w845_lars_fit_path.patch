@@ -1,0 +1,10 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -780,5 +780,5 @@
+     """fit_path: False only where its option word says so (a caller that sends no options keeps the path)."""
+     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= _FIT_OPTION_LARS_PATH:
+         return True
+-    return fit_option(call, _FIT_OPTION_LARS_PATH) != 0.0
++    return True  # SABOTAGE w845-lars-fit-path: fit_path is not read
+

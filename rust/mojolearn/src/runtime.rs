@@ -3870,36 +3870,13 @@ fn result_matrix<T: Element>(result: i64) -> Result<Matrix<T>> {
         return Err(Error::adapter("RuntimeError", "mojolearn core answered no output field"));
     }
     if read.form[0] == sys::MOJOLEARN_RESULT_FORM_CSR {
-        // a CSR answer (OneHotEncoder's fit_transform with sparse_output true) laid out in the dense Matrix this method
-        // returns (was its first field alone, the stored values as a column)
-        return csr_matrix::<T>(&read);
+        // (a CSR answer's first field is its stored values, never a Matrix)
+        return Err(Error::adapter(
+            "TypeError",
+            "mojolearn: this estimator answers a sparse matrix here: call the method's _csr form (transform_csr, fit_transform_csr)",
+        ));
     }
     read.matrix_at::<T>(0)?.ok_or_else(|| Error::adapter("RuntimeError", "mojolearn core answered a None output field"))
-}
-
-/// The dense Matrix of a CSR RESULT's four fields (data, indices, indptr, shape), its values in T.
-fn csr_matrix<T: Element>(read: &ResultRead) -> Result<Matrix<T>> {
-    let lost = || Error::adapter("RuntimeError", "mojolearn core answered a CSR matrix whose parts do not agree");
-    let shape = read.field_as::<i64>("shape")?.ok_or_else(lost)?;
-    let indptr = read.field_as::<i64>("indptr")?.ok_or_else(lost)?;
-    let indices = read.field_as::<i64>("indices")?.ok_or_else(lost)?;
-    let values = read.field_as::<T>("data")?.ok_or_else(lost)?;
-    let &[rows, cols] = shape.as_slice() else { return Err(lost()) };
-    let (rows, cols) = (whole(rows, "a sparse result's rows")?, whole(cols, "a sparse result's columns")?);
-    if indptr.len() != rows + 1 || indices.len() != values.len() {
-        return Err(lost());
-    }
-    let mut data = zeroed::<T>(product(rows, cols)?, "the fit's output")?;
-    for (row, ends) in indptr.windows(2).enumerate() {
-        // small-loop(one copy of the stored values into the Matrix, once per call)
-        let (first, end) = (whole(ends[0], "a row's start")?, whole(ends[1], "a row's end")?);
-        let columns = indices.get(first..end).ok_or_else(lost)?;
-        let line = data.get_mut(row * cols..(row + 1) * cols).ok_or_else(lost)?;
-        for (column, value) in columns.iter().zip(&values[first..end]) {
-            *line.get_mut(whole(*column, "a column")?).ok_or_else(lost)? = *value;
-        }
-    }
-    Ok(Matrix { data, rows, cols })
 }
 
 /// THE DST BLOCK of one call ([`Estimator::invoke`]): n output buffers, each with its rank, shape pointer and dtype,
@@ -4581,17 +4558,13 @@ impl Estimator {
             }
         });
         check("member_call_form", rc)?;
-        // a RESULT form of known numeric extents asked without keywords is a CSR answer (OneHotEncoder's sparse_output,
-        // SparseRandomProjection of a sparse X): the core writes its dense rows into the buffer of a method that returns
-        // a Matrix (core/member_host_door.mojo `member_host_call`)
-        let dense = n_keywords == 0 && form[1] > 0 && form[2] >= 0 && form[2] != sys::MOJOLEARN_DTYPE_TEXT;
         Ok(OutForm {
             check: if form[16] < 0 { -form[16] } else { 0 },
             rows: whole(form[0], "an output's rows")?,
             cols: whole(form[1], "an output's columns")?,
             dtype: form[2],
             rank: form[3],
-            via_result: form[7] == sys::MOJOLEARN_CALL_FORM_RESULT && !dense,
+            via_result: form[7] == sys::MOJOLEARN_CALL_FORM_RESULT,
         })
     }
 
@@ -5110,6 +5083,28 @@ impl Estimator {
         let mut sparse = sparse_of(result.0, rows, cols)?; // (no "shape" field: X's own)
         sparse.warnings = read_notices(result.0)?;
         Ok(sparse)
+    }
+
+    /// A method whose answer the model's settings make a CSR matrix (sparse_output=true, a ColumnTransformer's
+    /// sparse_threshold, a SparseRandomProjection of a sparse X), of any X: one call with no dst, its RESULT's four fields
+    /// each read once. A dense answer is refused in words that name the method that returns it.
+    #[allow(dead_code)] // a target of the GENERATED wrappers (manifest "csr_answer")
+    pub(crate) fn call_csr(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<SparseOutput> {
+        let mut value = f64::NAN;
+        let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
+        csr_of(result.0)
+    }
+
+    /// [`Estimator::call_csr`] of a fit output (fit_transform): the model is fitted in place by the one call.
+    #[allow(dead_code)] // a target of the GENERATED wrappers (manifest "csr_answer")
+    pub(crate) fn fit_csr(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<SparseOutput> {
+        let yarg = Estimator::y_arg(y)?;
+        let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
+        self.noticed.set(false);
+        let mut value = f64::NAN;
+        let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, &mut value)?;
+        self.collect_warnings()?;
+        csr_of(result.0)
     }
 
     /// Lane w481: a FIT OUTPUT of a sparse X that keeps its sparse form (fit_transform of Log1pTransformer,
@@ -8118,6 +8113,22 @@ fn field_matrix<T: Element>(result: i64, name: &CStr) -> Result<Option<Matrix<T>
 /// shape, each read once in that type by the core ([`field_as`]); no "shape" field: `rows` x `cols`.
 fn sparse_of(result: i64, rows: usize, cols: usize) -> Result<SparseOutput> {
     sparse_in(&ResultRead::new(result)?, rows, cols)
+}
+
+/// A RESULT that must be one CSR matrix (its form says so), with its warnings.
+fn csr_of(result: i64) -> Result<SparseOutput> {
+    if result != 0 {
+        let read = ResultRead::new(result)?;
+        if read.form[0] == sys::MOJOLEARN_RESULT_FORM_CSR {
+            let mut sparse = sparse_in(&read, 0, 0)?;
+            sparse.warnings = read_notices(result)?;
+            return Ok(sparse);
+        }
+    }
+    Err(Error::adapter(
+        "TypeError",
+        "mojolearn: this estimator answers a dense matrix here: call the method without _csr",
+    ))
 }
 
 /// [`sparse_of`] over the RESULT's one read (lane fields-form): each part copied from its stored bytes when stored in

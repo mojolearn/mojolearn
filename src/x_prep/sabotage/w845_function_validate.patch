@@ -8,5 +8,5 @@ diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
 -    if slot[].words[_FUNC_VALIDATE_WORD] == 0.0 or not call[].x.dense_host(MEMBER_F32):
 +    if True:  # SABOTAGE w845-function-validate: validate is not read
          return
-     if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+     if not host_all_finite_f32_strided(call[].x.data, call[].x.cols * 4, 4, call[].x.rows, call[].x.cols):
          raise Error("ValueError: " + admitted_finite_wording(String("FunctionTransformer"), "X"))

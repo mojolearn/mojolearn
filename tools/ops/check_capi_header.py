@@ -339,6 +339,7 @@ def mojo_name(define):
              "MOJOLEARN_X_FORM_WORDS": ("capi", "CAPI_X_FORM_WORDS"),
              "MOJOLEARN_CALL_CHECK_DST": ("capi", "CAPI_CALL_CHECK_DST"),  # lane core12 (last-g1 (c))
              "MOJOLEARN_CALL_KEEP_FORM": ("capi", "CAPI_CALL_KEEP_FORM"),
+             "MOJOLEARN_CALL_DST_ORDER": ("capi", "CAPI_CALL_DST_ORDER"),
              "MOJOLEARN_ITEMS_REFUSE": ("capi", "CAPI_ITEMS_REFUSE"),  # lane core-forms (R13)
              "MOJOLEARN_RESULT_FORM_SHARED_TABLE": ("nesting", "RESULT_SHARED_TABLE"),
              "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),

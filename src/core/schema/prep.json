@@ -238,7 +238,8 @@
           "enum_text": "mojolearn: PolynomialFeatures order must be 'C' or 'F'",
           "kind_texts": ["mojolearn: PolynomialFeatures order must be 'C' or 'F'", "mojolearn: PolynomialFeatures order must be 'C' or 'F'", "mojolearn: PolynomialFeatures order must be 'C' or 'F'", "", "mojolearn: PolynomialFeatures order must be 'C' or 'F'"],
           "stage": "fit_xy", "value": "str",
-          "doc": "Memory order of the output array; ``'F'`` returns the same values column-major."
+          "note": "no pack word: the form says the order (core/member_host_door.mojo `member_host_order_f`, capi MOJOLEARN_CALL_DST_ORDER); before lane w845 it was read by nothing",
+          "doc": "Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order."
         },
         {
           "name": "degree", "type": "union", "default": 2, "pack": {"words": 1},
@@ -694,7 +695,8 @@
           "enum_text": "mojolearn: invalid order {repr}",
           "kind_texts": ["mojolearn: invalid order {repr}", "mojolearn: invalid order {repr}", "mojolearn: invalid order {repr}", "", "mojolearn: invalid order {repr}"],
           "stage": "fit", "value": "str",
-          "doc": "Memory order of the output array."
+          "note": "word 11 is read by nothing; the form says the order (core/member_host_door.mojo `member_host_order_f`, capi MOJOLEARN_CALL_DST_ORDER)",
+          "doc": "Memory order of the output array in Python: ``'F'`` returns the same values column-major. The arrays of the other languages keep their own order."
         },
         {
           "name": "sparse_output", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
@@ -942,8 +944,8 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "csr_answer": true},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,k]", "csr_answer": true},
         {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F32[n,d]"},
         {"name": "get_feature_names_out", "doc": "The names of the columns `transform` returns, as an array of str, named as scikit-learn names them for this estimator: the input feature names (or x0, x1, ... when the fit saw no names) for columns kept one to one, else names built from them or from the estimator's prefix and a column number. `input_features`, when given, must match the fitted features. Raises before fit.", "op": "NAMES", "inputs": [], "names": {"kind": "onehot", "attribute": "categories_"}, "note": "lane lack-b2: OneHotEncoder's rule (old door feature_names_pack `_onehot`): <name>_<category> per kept category (NumPy's float32 str), infrequent_sklearn for a grouped column, less the dropped one; over the member's category list items, INFREQUENT and ANCHOR (`_drop_after`) blocks; core/member_names_rules.mojo NAMES_KIND_ONEHOT", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "items": "text", "doc": "Input feature names (their number must be n_features_in_); None gives x0, x1, ..."}]}
       ],

@@ -223,6 +223,9 @@ comptime CAPI_STATE_NO_SET_PARAMS = 576460752303423488
 comptime CAPI_CALL_CHECK_DST = 1152921504606846976
 #: Opt in to an opaque checked-form word in the last unused extent of a plain vector or matrix form.
 comptime CAPI_CALL_KEEP_FORM = 576460752303423488
+#: Asked of mojolearn_member_call_form by a caller whose arrays have either memory order: a matrix answer of a model
+#: made with order='F' is presented with MOJOLEARN_LAYOUT_COLUMN_MAJOR in its dtype word. Bit 62; an ask's flag only.
+comptime CAPI_CALL_DST_ORDER = 4611686018427387904
 #: lane core-forms (R13): mojolearn_estimator_attribute_items' *items given as this word asks the core to refuse an
 #: attribute that is no list in its one text ("TypeError: <Class>.<attribute> is not a list attribute"), not answer -1
 comptime CAPI_ITEMS_REFUSE = -2

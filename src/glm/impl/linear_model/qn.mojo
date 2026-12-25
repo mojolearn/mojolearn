@@ -25,6 +25,39 @@ comptime QN_LOSS_SVR_L2 = 6
 comptime QN_LOSS_ABS = 7
 comptime QN_LOSS_UNKNOWN = 99
 
+#: A row loss's own words, one kernel argument: [0] the SVR losses' epsilon, [1] the inverse of the smoothing width of
+#: the hinge and the epsilon-insensitive loss (0: the loss itself), [2] half that width, [3] unused.
+comptime QNLossWords = SIMD[DType.float32, 4]
+
+# THE KINK OF THE HINGE AND THE EPSILON-INSENSITIVE LOSS. L-BFGS follows one subgradient, and at a kink that is not the
+# optimum the chosen one need not descend: the line search fails and the fit ends there. By hand, LinearSVC(loss='hinge',
+# C=1, fit_intercept=False) of the rows (1, 1) of class 1 and (-1/2, 1) of class 0: the first step, of length one, ends
+# at w = (1, 0), on the first row's margin; the next direction, (1/2, 0), leaves that row, so the objective rises along it
+# at the rate 1/2 - 1/4, and the fit answered (1, 0), of objective 1. The dual, max a + b - (2 a^2 + 5/4 b^2 - a b) / 2
+# over 0 <= a, b <= 1, has b = 1, a = 3/4: w = (5/4, -1/4), of objective 15/16 on both sides (scikit-learn's answer).
+# So the fit minimizes the loss with its corner rounded over a width (a parabola from 0 to the width, then the loss less
+# half the width), whose gradient is continuous, for widths 2^-3, 2^-6, 2^-9, 2^-12, each from the last one's answer. The
+# rounded objective is below the loss's by at most half a width, 1.3e-4 at the last, and its minimizer's margin rows sit
+# less than one width inside the margin. The widths are powers of two, so the words are exact; none depends on the data.
+comptime QN_SMOOTH_STAGES = 4
+
+
+def qn_loss_kinked(loss: Int) -> Bool:
+    """The losses minimized by the smoothing widths above."""
+    return loss == QN_LOSS_SVC_L1 or loss == QN_LOSS_SVR_L1
+
+
+def qn_loss_words(eps: Float32, stage: Int = -1) -> QNLossWords:
+    """The loss words of `stage` (0 .. QN_SMOOTH_STAGES - 1), or of the loss itself (-1)."""
+    if stage < 0:
+        return QNLossWords(eps, 0.0, 0.0, 0.0)
+    var inverse = Float32(8.0)
+    var half = Float32(0.0625)
+    for _ in range(stage):  # small-loop(the stages before this one: at most three exact products)
+        inverse *= 8.0
+        half *= 0.125
+    return QNLossWords(eps, inverse, half, 0.0)
+
 
 @fieldwise_init
 struct QNParams(ImplicitlyCopyable, Copyable, Movable):

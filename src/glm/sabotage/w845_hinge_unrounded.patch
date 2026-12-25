@@ -1,0 +1,12 @@
+diff --git a/glm/impl/linear_model/qn.mojo b/glm/impl/linear_model/qn.mojo
+--- a/glm/impl/linear_model/qn.mojo
++++ b/glm/impl/linear_model/qn.mojo
+@@ -49,7 +49,7 @@
+
+ def qn_loss_words(eps: Float32, stage: Int = -1) -> QNLossWords:
+     """The loss words of `stage` (0 .. QN_SMOOTH_STAGES - 1), or of the loss itself (-1)."""
+-    if stage < 0:
++    if stage < QN_SMOOTH_STAGES:  # SABOTAGE w845-hinge-unrounded: every solve minimizes the loss with its corner
+         return QNLossWords(eps, 0.0, 0.0, 0.0)
+     var inverse = Float32(8.0)
+     var half = Float32(0.0625)

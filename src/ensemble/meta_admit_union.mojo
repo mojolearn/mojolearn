@@ -15,8 +15,8 @@ the indices; UNION_SEL_SLICE: start, stop, step, UNION_NONE for None; UNION_SEL_
 NAME (strings, which need the fit's feature names) are not served yet (refused in words: exact gap, the adapter's
 feature names do not reach a construction). remainder: 'drop' (TEXT or None), 'passthrough' (TEXT) or an estimator
 (ESTIMATOR), the remainder entry last. transformer_weights: a DICT name -> weight (an unknown name refused in
-scikit-learn's words). sparse_threshold: taken and not read: every entry hands its block over dense (a
-OneHotEncoder(sparse_output=True) too), so the output is dense whatever its value. n_jobs: the worker bound.
+scikit-learn's words). sparse_threshold: a tail word of the entry words, read by the fit
+(ensemble/meta_union_run.mojo `union_sparse_decided`) when an entry's transform is a sparse matrix. n_jobs: the worker bound.
 
 THE CHECKS (scikit-learn's `_validate_transformers` / `_validate_names` / `_validate_transformer_weights`), raised by
 the FIT first (`meta_plan_refuse`, as Pipeline's): no entries; repeated names, a name that is a constructor argument,
@@ -179,7 +179,14 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
             words.append(Float64(UNION_SEL_REMAINDER))
             words.append(0.0)
             entries += 1
+        # the two tail words (ensemble/meta_union_run.mojo UNION_TAIL_WORDS): sparse_threshold, and the fit's decision
+        var limit = _final(e, given, "sparse_threshold")
+        words.append(limit.number if limit.kind != SCHEMA_VALUE_INT else Float64(limit.integer))
+        words.append(0.0)
     words[0] = Float64(entries)
+    var sparse = False
+    for u in range(len(made)):  # small-loop(the nested estimators)
+        sparse = sparse or made[u].plan.answers_sparse
     var plan = _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                          MselSplitSpec())
     var marks = (META_PARAM_RENEW_COLUMNS if by_name else 0) | (META_PARAM_RENEW_NESTED_NAMES if nested_names else 0)
@@ -187,6 +194,7 @@ def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[Schema
         # lane w28-compose: `meta_columns_renew` / `meta_nested_columns_renew` at each fit; its own word (word 5 may
         # mark a nested search)
         plan.params[META_PARAM_KIND_RENEW] = Float64(marks)
+    plan.answers_sparse = sparse
     return plan^
 
 

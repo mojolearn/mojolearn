@@ -843,7 +843,7 @@ def _labels_wanted(call: _Call) -> Bool:
     Read once per fit or partial step."""
     if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= _FIT_OPTION_LABELS:
         return True
-    return _Words(unsafe_from_address=call[].params)[_FIT_OPTION_LABELS] != 0.0
+    return history_asked(call, _FIT_OPTION_LABELS)
 
 
 def _minibatch_fit(slot: _Slot, call: _Call) raises:

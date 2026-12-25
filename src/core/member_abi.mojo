@@ -158,6 +158,7 @@ from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
 from core.device_work_lock import DeviceWorkHold
 from core.member_families import (
     MEMBER_OPERATION_COUNT, MEMBER_FAMILIES_LIMIT, member_table, member_table_resolve, member_family_name,
+    MEMBER_FAMILY_ENSEMBLE,
 )
 from core.native_descriptor_abi import NativeDescriptorCall
 # THE DTYPE WORDS (moved unchanged to the leaf core/member_dtypes.mojo, 2026-12-14), imported back so every importer of
@@ -1348,6 +1349,12 @@ struct MemberPlan(Copyable, Movable):
     var log_proba_op: Int
     var log_proba_query: Int
     var log_proba_dtype: Int
+    #   answers_sparse
+    #                 scikit-learn's transform of this plan is a SPARSE matrix: a nested encoder made with
+    #                 sparse_output=True (ensemble/meta_admit.mojo `meta_nested_carry`), or a composition whose answer may
+    #                 be one (a Pipeline's last step, any entry of a FeatureUnion or a ColumnTransformer). Every member
+    #                 still writes dense rows; the host door makes the CSR answer (`member_answers_sparse`)
+    var answers_sparse: Bool
 
     def __init__(out self):
         self.family = -1
@@ -1378,6 +1385,7 @@ struct MemberPlan(Copyable, Movable):
         self.log_proba_op = -1
         self.log_proba_query = -1
         self.log_proba_dtype = -1
+        self.answers_sparse = False
 
 
 struct MemberCwGiven(Copyable, Movable):
@@ -1676,6 +1684,26 @@ def member_outputs_of(plan: MemberPlan, mut call: MemberCall, operation: Int) ra
     _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
     call.flags = held
     return call.out_cols
+
+
+#: A composition's OUTPUTS answer of TRANSFORM, in `call.dst.dtype`: scikit-learn's answer is a sparse matrix (the
+#: layout bit a sparse X's dtype word carries). Said by a Pipeline, a FeatureUnion and a ColumnTransformer only
+comptime MEMBER_OUTPUTS_SPARSE = 1024
+
+
+def member_said_sparse(plan: MemberPlan, asked: MemberCall) -> Bool:
+    """After an OUTPUTS ask of TRANSFORM (`asked`): the plan's transform is a sparse matrix. An encoder's plan says it
+    itself, a composition's fitted state in the ask. One test for every plan that never answers one."""
+    if not plan.answers_sparse:
+        return False
+    return plan.family != MEMBER_FAMILY_ENSEMBLE or (asked.dst.dtype & MEMBER_OUTPUTS_SPARSE) != 0
+
+
+def member_answers_sparse(plan: MemberPlan, state: Int) raises -> Bool:
+    """The fitted `state`'s transform is a sparse matrix: one OUTPUTS ask (`member_said_sparse`)."""
+    var asked = member_call_of(plan, state)
+    _ = member_outputs_of(plan, asked, MEMBER_OP_TRANSFORM)
+    return member_said_sparse(plan, asked)
 
 
 def member_free(plan: MemberPlan, mut call: MemberCall):

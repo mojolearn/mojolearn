@@ -108,6 +108,7 @@ from glm.impl.linear_model.qn import (
     QN_LOSS_SVR_L1,
     QN_LOSS_SVR_L2,
     QNParams,
+    qn_loss_words,
 )
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
@@ -722,7 +723,7 @@ def _launch_loss(
         )
     elif loss == QN_LOSS_SVC_L1:
         ctx.enqueue_function[svc_l1_loss_dz_kernel](
-            terms.unsafe_ptr(), z.unsafe_ptr(), y.unsafe_ptr(), Int32(n), normalization,
+            terms.unsafe_ptr(), z.unsafe_ptr(), y.unsafe_ptr(), Int32(n), normalization, qn_loss_words(0.0),
             grid_dim=(grid, 1, 1), block_dim=(block, 1, 1),
         )
     elif loss == QN_LOSS_SVC_L2:
@@ -732,7 +733,7 @@ def _launch_loss(
         )
     elif loss == QN_LOSS_SVR_L1:
         ctx.enqueue_function[svr_l1_loss_dz_kernel](
-            terms.unsafe_ptr(), z.unsafe_ptr(), y.unsafe_ptr(), Int32(n), normalization, SVR_EPS,
+            terms.unsafe_ptr(), z.unsafe_ptr(), y.unsafe_ptr(), Int32(n), normalization, qn_loss_words(SVR_EPS),
             grid_dim=(grid, 1, 1), block_dim=(block, 1, 1),
         )
     else:

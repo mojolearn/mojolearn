@@ -63,6 +63,7 @@ reported objective is sklearn's `LinearSVC` objective divided by `C n`.
 from max.gpu import block_dim, block_idx, thread_idx
 
 from checks.numerics import ftz, identical_mul_add
+from glm.impl.linear_model.qn import QNLossWords
 
 
 @always_inline
@@ -79,8 +80,27 @@ def _hinge(s: Float32, z: Float32) -> Float32:
 
 
 @always_inline
-def svc_l1_lz(y: Float32, z: Float32) -> Float32:
-    return _hinge(_s_of(y), z)
+def rounded_loss(v: Float32, words: QNLossWords) -> Float32:
+    """`v` >= 0 (a hinge's or a dead zone's excess), or with a smoothing width its rounded form
+    (glm/impl/linear_model/qn.mojo QN_SMOOTH_STAGES): v^2 / (2 width) up to the width, then v less half of it."""
+    if words[1] == Float32(0.0):
+        return v
+    var u = ftz(v * words[1])
+    if u < Float32(1.0):
+        return ftz(Float32(0.5) * ftz(v * u))
+    return ftz(v - words[2])
+
+
+@always_inline
+def rounded_slope(v: Float32, words: QNLossWords) -> Float32:
+    """The derivative of `rounded_loss` at a smoothing width: v / width, at most 1."""
+    var u = ftz(v * words[1])
+    return u if u < Float32(1.0) else Float32(1.0)
+
+
+@always_inline
+def svc_l1_lz(y: Float32, z: Float32, words: QNLossWords) -> Float32:
+    return rounded_loss(_hinge(_s_of(y), z), words)
 
 
 @always_inline
@@ -89,6 +109,15 @@ def svc_l1_dlz(y: Float32, z: Float32) -> Float32:
     if ftz(s * z) <= Float32(1.0):
         return -s
     return Float32(0.0)
+
+
+@always_inline
+def svc_l1_dlz(y: Float32, z: Float32, words: QNLossWords) -> Float32:
+    """`svc_l1_dlz`, or at a smoothing width the rounded hinge's derivative."""
+    if words[1] == Float32(0.0):
+        return svc_l1_dlz(y, z)
+    var s = _s_of(y)
+    return ftz(-s * rounded_slope(_hinge(s, z), words))
 
 
 @always_inline
@@ -133,6 +162,20 @@ def svr_l1_dlz(y: Float32, z: Float32, eps: Float32) -> Float32:
 
 
 @always_inline
+def svr_l1_lz(y: Float32, z: Float32, words: QNLossWords) -> Float32:
+    return rounded_loss(_svr_dead_zone(ftz(y - z), words[0]), words)
+
+
+@always_inline
+def svr_l1_dlz(y: Float32, z: Float32, words: QNLossWords) -> Float32:
+    """`svr_l1_dlz`, or at a smoothing width the rounded loss's derivative."""
+    var sign = svr_l1_dlz(y, z, words[0])
+    if words[1] == Float32(0.0):
+        return sign
+    return ftz(sign * rounded_slope(_svr_dead_zone(ftz(y - z), words[0]), words))
+
+
+@always_inline
 def svr_l2_lz(y: Float32, z: Float32, eps: Float32) -> Float32:
     var s = _svr_dead_zone(ftz(y - z), eps)
     return ftz(s * s)
@@ -156,13 +199,14 @@ def svc_l1_loss_dz_kernel(
     y: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
     normalization: Float32,
+    words: QNLossWords,
 ):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
         var yi = y.unsafe_load(i)
         var zi = z.unsafe_load(i)
-        loss_terms.unsafe_store(i, ftz(svc_l1_lz(yi, zi) * normalization))
-        z.unsafe_store(i, svc_l1_dlz(yi, zi))
+        loss_terms.unsafe_store(i, ftz(svc_l1_lz(yi, zi, words) * normalization))
+        z.unsafe_store(i, svc_l1_dlz(yi, zi, words))
 
 
 def svc_l2_loss_dz_kernel(
@@ -186,14 +230,14 @@ def svr_l1_loss_dz_kernel(
     y: MutPointer[Float32, MutAnyOrigin],
     n_in: Int32,
     normalization: Float32,
-    eps: Float32,
+    words: QNLossWords,
 ):
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n_in):
         var yi = y.unsafe_load(i)
         var zi = z.unsafe_load(i)
-        loss_terms.unsafe_store(i, ftz(svr_l1_lz(yi, zi, eps) * normalization))
-        z.unsafe_store(i, svr_l1_dlz(yi, zi, eps))
+        loss_terms.unsafe_store(i, ftz(svr_l1_lz(yi, zi, words) * normalization))
+        z.unsafe_store(i, svr_l1_dlz(yi, zi, words))
 
 
 def svr_l2_loss_dz_kernel(

@@ -220,10 +220,9 @@ from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 comptime _NB_RADIUS_CLASSIFIER = 4
 from core.member_label_one import MEMBER_XL_RIDGE_CLASSIFIER_CV, member_labels_one  # RidgeClassifierCV's `scoring`
 from core.host_parallel import host_parallelize
-from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_all_finite_f32, host_all_finite_f32_strided
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_given
-from core.sparse_result import dense_csr_result  # lane w849: `_sparse_csr_call`
 from core.member_host_sparse import (
     MemberSparseHeld, member_host_sparse_x, member_host_sparse_dst_open, member_host_sparse_dst_close,
     member_host_sparse_retry, member_host_sparse_carry,
@@ -260,6 +259,9 @@ from core.member_schema import (
 )
 from core.member_schema import schema_check_missing_none  # lane w6-core: a fit given no keywords
 from core.member_schema import schema_outputs_absent  # a method output's "when" on the call's finals
+from core.member_schema import _truthy  # the reader's truth of a value (sparse_output, dense_output)
+from core.sparse_result import dense_csr_result  # a transform's rows as a CSR answer
+from core.member_abi import member_answers_sparse
 from core.member_lent import lent_len, lent_f64_ptr, lent_view  # lane LENT (decision (q))
 from std.memory import ArcPointer  # lane wire-core3: a keep:false copied array, one shared copy
 from core.member_schema_types import (
@@ -821,8 +823,7 @@ def _out_close(sink: _Out, labels: List[MemberLabels]) raises:
         else:
             member_labels_decode_rows(labels[0], src, dst, dtype, rows, cols, sink.column_major, sink.member.dtype)
     else:
-        if sink.whole and rows * cols > 0 and not host_all_finite_f32(
-                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src), rows * cols):
+        if sink.whole and not host_all_finite_f32_strided(src, cols * 4, 4, rows, cols):
             # scikit-learn's OrdinalEncoder refusal (a missing or unknown value encoded as NaN has no integer)
             raise Error("ValueError: There are missing values in features. For OrdinalEncoder to encode missing values "
                 + "with an integer dtype, set encoded_missing_value to a non-nan value, or set dtype to a float dtype")
@@ -2573,7 +2574,7 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         return
     # (lane w520-s4a) RandomTreesEmbedding(sparse_output=True).fit_transform: the member appends the CSR result itself
     # (as its transform does), so the dense embedding block is left out; one family compare for every other fit
-    var csr = member_host_csr_asked(plan, record, call.fit_output)
+    var csr = member_host_csr_asked(plan, record, call.fit_output, call.state)
     if csr:
         call.result_sink = Int(MutPointer(to=result))
     try:
@@ -2586,7 +2587,7 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
         if method.op != MEMBER_OP_FIT or method.fit_output != call.fit_output or method.output != SCHEMA_OUTPUT_RESULT:
             continue
         if csr:
-            _csr_answer_close(record, plan, 0, result)
+            _csr_form(result)
             member_present_mark(method, (1 << len(method.out_blocks)) - 1, result)  # the dense outputs left out
             return
         # the labels of THIS fit (kept, not yet in the record) when it encoded some (lane core-labels-out)
@@ -3146,21 +3147,28 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # member reads int32 codes. Three compares for every other call
         member_labels_codes(record.labels[0], call.y, record.name, y_query_codes)
         call.y = MemberMatrix(Int(y_query_codes.unsafe_ptr()), len(y_query_codes), 1, MEMBER_I32)
+    if query < 0 and member_host_csr_asked(plan, record, operation, call.state):
+        # a CSR answer (core/sparse_result.mojo), in the RESULT only: a dense dst is refused, never left unwritten
+        if call.dst.given():
+            raise Error("TypeError: mojolearn core C API: " + record.name + ".transform returns a sparse matrix here: "
+                + "pass no dst and a result (its fields data, indices, indptr and shape)")
+        if plan.family != MEMBER_FAMILY_EXTRA_TREES:
+            _dense_as_csr(plan, record, operation, call, second, result)
+            return
+        # (lane w520-s4a) RandomTreesEmbedding knows each row's columns: its member appends the fields itself
+        call.result_sink = Int(MutPointer(to=result))
+        _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
+        call.result_sink = 0
+        _csr_form(result)
+        return
     if sparse_given(call.x):
+        if query < 0 and not call.dst.given() and member_host_projects_sparse(plan, record, operation):
+            _dense_as_csr(plan, record, operation, call, second, result)
+            return
         # lane sparse2 (WIRE_WAVE1_CONTRACT.md A3.6): a method of "output": "csr" answers a sparse X's result as RESULT
         # fields the member appends (core/sparse_result.mojo; HighlyVariableGenes.transform); `result` lives in the
         # caller's frame past this call. One bit test for a dense X
         call.result_sink = Int(MutPointer(to=result))
-    elif query < 0 and not call.dst.given() and member_host_csr_asked(plan, record, operation):
-        # (lane w520-s4a; lane w845: OneHotEncoder too) sparse_output=True: its transform of a dense X answers the CSR
-        # result (core/sparse_result.mojo) the member appends. Lane w849: a caller who passes a dst has a dense array to
-        # be filled (the C++, Rust and Mojo matrices) and gets the dense rows (the dst was dropped and left as it was)
-        var first = len(result)
-        call.result_sink = Int(MutPointer(to=result))
-        _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
-        call.result_sink = 0
-        _csr_answer_close(record, plan, first, result)
-        return
     var wants_result = len(record.result_ops) > 0 and record.returns_result(operation, query)
     # a method with keyword params called with none still packs their DEFAULT option words and checks their required
     # ones (audit-p3-m-gp S1, audit-p3-m-xdec S4: one source of a default, Python's TypeError for a missing one); one
@@ -3792,11 +3800,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         # every other call of this path
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
         return
-    if query < 0 and sparse_given(call.x) and member_host_sparse_csr_asked(plan, record, operation):
-        _sparse_csr_call(plan, record, operation, call, kept)
-        return
-    if query < 0 and member_host_csr_asked(plan, record, operation):
-        # sparse_output=True: the member appends the CSR answer itself, no dense output is sized here
+    if query < 0 and (member_host_csr_asked(plan, record, operation, call.state)
+                      or (sparse_given(call.x) and member_host_projects_sparse(plan, record, operation))):
+        # a CSR answer: `member_host_call` makes it, no dense output is sized here
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
         return
     if method.output == SCHEMA_OUTPUT_SELF and operation != MEMBER_OP_SCORE:
@@ -5826,66 +5832,88 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     return record^
 
 
-def member_host_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operation: Int) -> Bool:
-    """The transform (or a fit's transform output) of a DENSE X that answers a CSR matrix as a RESULT:
-    RandomTreesEmbedding and OneHotEncoder made with sparse_output=True. Three compares for every other estimator."""
+def member_host_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, state: Int) raises -> Bool:
+    """The transform of a DENSE X that answers a CSR matrix as a RESULT, as scikit-learn's does:
+    RandomTreesEmbedding and OneHotEncoder made with sparse_output=True; a Pipeline whose last step answers one, a
+    FeatureUnion with an entry that does, a ColumnTransformer whose fit found its output sparser than sparse_threshold
+    (`plan.answers_sparse`, then the fitted state's own answer: one OUTPUTS ask). Three compares for every other
+    estimator."""
     if operation != MEMBER_OP_TRANSFORM:
         return False
+    if plan.family == MEMBER_FAMILY_ENSEMBLE:
+        return plan.answers_sparse and record.fitted and state != 0 and member_answers_sparse(plan, state)
     if plan.family != MEMBER_FAMILY_EXTRA_TREES and not (plan.family == MEMBER_FAMILY_PREP
                                                          and record.kind == PREP_KIND_ONEHOT):
         return False
     return _sparse_output_asked(record)
 
 
-#: decomposition/xdecomp_member.mojo XDECOMP_KIND_SRP (core/schema/xdecomp.json "kind" 6), restated: a member's module is
-#: never imported here
-comptime _XDECOMP_KIND_SPARSE_RP = 6
+def member_host_csr_possible(plan: MemberPlan, record: MemberSchemaRecord, operation: Int) raises -> Bool:
+    """Before a fit: its transform output may be a CSR matrix (`member_host_csr_asked`; a ColumnTransformer's is
+    decided by the fit), so it is presented as a RESULT whose form the call says."""
+    if plan.family == MEMBER_FAMILY_ENSEMBLE:
+        return operation == MEMBER_OP_TRANSFORM and plan.answers_sparse
+    return member_host_csr_asked(plan, record, operation, 0)
 
 
-def member_host_sparse_csr_asked(plan: MemberPlan, record: MemberSchemaRecord, operation: Int) -> Bool:
-    """The transform (or a fit's transform output) of a SPARSE X that answers a CSR matrix as a RESULT (lane w849):
-    SparseRandomProjection made with dense_output=False, its default, as scikit-learn's safe_sparse_dot of two sparse
-    matrices. Asked only of a sparse X. Two compares for every other estimator."""
-    if plan.family != MEMBER_FAMILY_XDECOMP or record.kind != _XDECOMP_KIND_SPARSE_RP:
+def member_host_projects_sparse(plan: MemberPlan, record: MemberSchemaRecord, operation: Int) -> Bool:
+    """SparseRandomProjection(dense_output=False), the default: its transform of a SPARSE X answers a CSR matrix, as
+    scikit-learn's product of two sparse matrices; a dense X, or dense_output=True, a dense array. Two compares for
+    every other estimator; asked for a sparse X only."""
+    if operation != MEMBER_OP_TRANSFORM or plan.family != MEMBER_FAMILY_XDECOMP:
         return False
-    if operation != MEMBER_OP_TRANSFORM:
+    if record.name != "SparseRandomProjection":
         return False
     for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
-        if record.keys[k] == "dense_output" and record.values[k].kind == SCHEMA_VALUE_BOOL:
-            return record.values[k].integer == 0
+        if record.keys[k] == "dense_output":
+            return not _truthy(record.values[k])
     return True
 
 
-def _sparse_csr_call(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
-                     mut kept: List[ResultArray]) raises:
-    """`member_host_sparse_csr_asked`'s answer: the member's dense projection, held for the one conversion, as the four
-    fields of its nonzero entries (core/sparse_result.mojo `dense_csr_result`). Once per such call."""
-    var sized = member_host_outputs_sized(plan, record, call.state, operation, -1, call.x.rows, call.x.cols, 0)
-    var dense = List[Float32](length=max(sized[0] * sized[1], 1), fill=0.0)
-    var written = List[ResultArray]()
-    call.dst = MemberMatrix(Int(dense.unsafe_ptr()), sized[0], sized[1], MEMBER_F32)
-    try:
-        member_host_call(plan, record, operation, call, List[String](), List[SchemaValue](), MemberMatrix(), written)
-    finally:
-        call.dst = MemberMatrix()
-    var first = len(kept)
-    dense_csr_result(Int(MutPointer(to=kept)), dense, sized[0], sized[1])
-    _csr_answer_close(record, plan, first, kept)
+def member_host_order_f(record: MemberSchemaRecord) -> Bool:
+    """PolynomialFeatures(order='F') and SplineTransformer(order='F'): their matrix answer is laid out column by column
+    where the caller's arrays have either order (capi MOJOLEARN_CALL_DST_ORDER). Asked with that flag only."""
+    if record.name != "PolynomialFeatures" and record.name != "SplineTransformer":
+        return False
+    for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
+        if record.keys[k] == "order":
+            return record.values[k].kind == SCHEMA_VALUE_TEXT and record.values[k].text == "F"
+    return False
 
 
-def _csr_answer_close(record: MemberSchemaRecord, plan: MemberPlan, first: Int, mut result: List[ResultArray]) raises:
-    """A CSR answer's fields from `result[first]` (core/sparse_result.mojo: data, indices, indptr, shape): the stored
-    values in the encoder's `dtype` when one was asked, then "@form" CSR, which says what the four fields are. Once per
-    such call."""
-    if len(result) < first + 4:
-        return
-    var asked = member_present_asked_dtype(plan.family, record.kind, record.fit_words, MEMBER_OP_TRANSFORM)
-    if asked >= 0 and asked != MEMBER_F32:
-        var count = result[first].rows
-        var bytes = List[UInt8](unsafe_uninit_length=count * member_dtype_bytes(asked))
-        member_convert(Int(result[first].data.unsafe_ptr()), MEMBER_F32, 1, Int(bytes.unsafe_ptr()), asked, count, 1,
-                       False)
-        result[first] = ResultArray(String("data"), asked, 1, count, 0, bytes^)
+def _dense_as_csr(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+                  second: MemberMatrix, mut result: List[ResultArray]) raises:
+    """THE CSR ANSWER OF A TRANSFORM WHOSE MEMBER WRITES DENSE ROWS (`member_host_csr_asked`,
+    `member_host_projects_sparse`): the member writes its rows once into a held matrix of the answer's own type, whose
+    nonzero entries are the answer (core/sparse_result.mojo `dense_csr_result`). One body for every class and column;
+    rows x columns words held for the one call."""
+    member_host_unfitted_first(record, operation, -1)
+    var sized = member_host_outputs(plan, record, call.state, operation, call.x.cols, 0, call.x.rows)
+    var cols = max(sized[0], 0)
+    if sized[1] == MEMBER_F64:
+        _dense_as_csr_in[DType.float64](plan, record, operation, call, second, cols, MEMBER_F64, result)
+    elif sized[1] == MEMBER_I64:
+        _dense_as_csr_in[DType.int64](plan, record, operation, call, second, cols, MEMBER_I64, result)
+    elif sized[1] == MEMBER_I32:
+        _dense_as_csr_in[DType.int32](plan, record, operation, call, second, cols, MEMBER_I32, result)
+    else:
+        _dense_as_csr_in[DType.float32](plan, record, operation, call, second, cols, MEMBER_F32, result)
+
+
+def _dense_as_csr_in[D: DType](plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
+                               second: MemberMatrix, cols: Int, word: Int, mut result: List[ResultArray]) raises:
+    var rows = call.x.rows
+    var dense = List[Scalar[D]](length=max(rows * cols, 1), fill=Scalar[D](0))
+    # (the member call's one form of an output: a view by address; `dense` is read after it)
+    call.dst = MemberMatrix(Int(dense.unsafe_ptr()), rows, cols, word)
+    _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
+    call.dst = MemberMatrix()
+    dense_csr_result(result, dense, rows, cols)
+    _csr_form(result)
+
+
+def _csr_form(mut result: List[ResultArray]):
+    """"@form" CSR after a CSR answer's four fields: says what they are. Once per such call."""
     var word = List[UInt8](length=8, fill=UInt8(0))
     word[0] = UInt8(RESULT_ANSWER_CSR)  # (the int64 word, little-endian)
     result.append(ResultArray(String(RESULT_FORM_FIELD), MEMBER_I64, 0, 1, 0, word^))
@@ -5895,6 +5923,6 @@ def _sparse_output_asked(record: MemberSchemaRecord) -> Bool:
     """(lane w520-s4a) The state's `sparse_output` named value is True: its transform and fit_transform answer the CSR
     result. A loop over the state's few named values, only for the classes `member_host_csr_asked` names."""
     for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
-        if record.keys[k] == "sparse_output" and record.values[k].kind == SCHEMA_VALUE_BOOL:
-            return record.values[k].integer != 0
+        if record.keys[k] == "sparse_output":
+            return _truthy(record.values[k])
     return False

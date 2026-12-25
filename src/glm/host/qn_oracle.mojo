@@ -148,6 +148,7 @@ from glm.host.glm_oracle import host_xty, host_fma_row_into
 from core.host_predict_threads import host_list_ptr
 from core.fit_history import history_at
 from glm.impl.qn.qn_tiled_rule import qn_tiled_multi_shape
+from glm.impl.linear_model.qn import QN_SMOOTH_STAGES, QNLossWords, qn_loss_kinked, qn_loss_words
 from core.strided_walk import strided_ftz_sum
 
 
@@ -366,8 +367,27 @@ def host_svr_dead_zone(t: Float32, eps: Float32) -> Float32:
     return Float32(0.0)
 
 
-def host_one_target_lz(loss: Int, y: Float32, z: Float32, eps: Float32) -> Float32:
-    """`Lz::operator()(y, z)` of the loss `loss`."""
+def host_rounded_loss(v: Float32, words: QNLossWords) -> Float32:
+    """glm_svm.mojo `rounded_loss`: the excess `v`, or with a smoothing width its rounded form."""
+    if words[1] == Float32(0.0):
+        return v
+    var u = ftz(v * words[1])
+    if u < Float32(1.0):
+        return ftz(Float32(0.5) * ftz(v * u))
+    return ftz(v - words[2])
+
+
+def host_rounded_slope(v: Float32, words: QNLossWords) -> Float32:
+    """glm_svm.mojo `rounded_slope`: the loss's own 1, or at a smoothing width v / width, at most 1."""
+    if words[1] == Float32(0.0):
+        return Float32(1.0)
+    var u = ftz(v * words[1])
+    return u if u < Float32(1.0) else Float32(1.0)
+
+
+def host_one_target_lz(loss: Int, y: Float32, z: Float32, words: QNLossWords) -> Float32:
+    """`Lz::operator()(y, z)` of the loss `loss`; `words` the loss's own (glm/impl/linear_model/qn.mojo)."""
+    var eps = words[0]
     if loss == QN_LOSS_LOGISTIC:
         return host_logistic_lz(y, z)
     if loss == QN_LOSS_SQUARED:
@@ -378,13 +398,14 @@ def host_one_target_lz(loss: Int, y: Float32, z: Float32, eps: Float32) -> Float
     if loss == QN_LOSS_SVC_L1 or loss == QN_LOSS_SVC_L2:
         var s = ftz(identical_mul_add(Float32(2.0), y, Float32(-1.0)))
         var t = host_hinge(s, z)
-        return t if loss == QN_LOSS_SVC_L1 else ftz(t * t)
+        return host_rounded_loss(t, words) if loss == QN_LOSS_SVC_L1 else ftz(t * t)
     var d = host_svr_dead_zone(ftz(y - z), eps)
-    return d if loss == QN_LOSS_SVR_L1 else ftz(d * d)
+    return host_rounded_loss(d, words) if loss == QN_LOSS_SVR_L1 else ftz(d * d)
 
 
-def host_one_target_dlz(loss: Int, y: Float32, z: Float32, eps: Float32) -> Float32:
+def host_one_target_dlz(loss: Int, y: Float32, z: Float32, words: QNLossWords) -> Float32:
     """`Dlz::operator()(y, z)` of the loss `loss`."""
+    var eps = words[0]
     if loss == QN_LOSS_LOGISTIC:
         return host_logistic_dlz(y, z)
     if loss == QN_LOSS_SQUARED:
@@ -397,6 +418,8 @@ def host_one_target_dlz(loss: Int, y: Float32, z: Float32, eps: Float32) -> Floa
         return Float32(0.0)
     if loss == QN_LOSS_SVC_L1 or loss == QN_LOSS_SVC_L2:
         var s = ftz(identical_mul_add(Float32(2.0), y, Float32(-1.0)))
+        if loss == QN_LOSS_SVC_L1 and words[1] != Float32(0.0):
+            return ftz(-s * host_rounded_slope(host_hinge(s, z), words))
         if not (ftz(s * z) <= Float32(1.0)):
             return Float32(0.0)
         if loss == QN_LOSS_SVC_L1:
@@ -404,11 +427,10 @@ def host_one_target_dlz(loss: Int, y: Float32, z: Float32, eps: Float32) -> Floa
         return ftz(Float32(2.0) * ftz(z - s))
     var t = ftz(y - z)
     if loss == QN_LOSS_SVR_L1:
-        if t > eps:
-            return Float32(-1.0)
-        if t < -eps:
-            return Float32(1.0)
-        return Float32(0.0)
+        var sign = Float32(-1.0) if t > eps else (Float32(1.0) if t < -eps else Float32(0.0))
+        if words[1] == Float32(0.0):
+            return sign
+        return ftz(sign * host_rounded_slope(host_svr_dead_zone(t, eps), words))
     var inner = Float32(0.0)
     if t > eps:
         inner = ftz(t - eps)
@@ -433,7 +455,7 @@ struct HostGLM(Movable):
     var n_param: Int
     var l2: Float32
     var loss: Int
-    var svr_eps: Float32
+    var loss_words: QNLossWords
     var x: List[Float32]
     var y: List[Float32]
     var z: List[Float32]
@@ -461,7 +483,7 @@ struct HostGLM(Movable):
         self.n_param = (d + (1 if fit_intercept else 0)) * n_targets
         self.l2 = l2
         self.loss = loss
-        self.svr_eps = svr_eps
+        self.loss_words = qn_loss_words(svr_eps)
         self.x = x^
         self.y = y^
         self.z = List[Float32](length=n_rows * n_targets, fill=Float32(0.0))
@@ -526,9 +548,9 @@ struct HostGLM(Movable):
                 var yi = self.y[i]
                 var zi = self.z[i]
                 self.loss_terms[i] = ftz(
-                    host_one_target_lz(self.loss, yi, zi, self.svr_eps) * normalization
+                    host_one_target_lz(self.loss, yi, zi, self.loss_words) * normalization
                 )
-                self.z[i] = host_one_target_dlz(self.loss, yi, zi, self.svr_eps)
+                self.z[i] = host_one_target_dlz(self.loss, yi, zi, self.loss_words)
         if len(self.sw) > 0:
             # `qn_row_weight_kernel` (lane sk-kernels): the term and every
             # class's dZ times the row's weight, one rounding each
@@ -1308,16 +1330,53 @@ def host_qn_fit(
     )
     if has_sample_weight:
         f.sw = sw.copy()
+    if qn_loss_kinked(loss):
+        return _host_qn_fit_kinked(param, f, l1, n_features * n_targets, coef, n_param, history)
+    return _host_qn_minimize(param, f, l1, n_features * n_targets, coef, n_param, history)
+
+
+def _host_qn_minimize(
+    param: HostLBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
+    history: Int,
+) raises -> HostQNFit:
     # `qn_minimize`: L-BFGS when `l1 == 0` (exact), OWL-QN otherwise, with
     # `pg_limit = D * C` (C == 1 on the binary logistic loss).
     if history != 0:
         if l1 != Float32(0.0):
-            var ho = host_min_owlqn[True](param, f, l1, n_features * n_targets, coef, n_param, history)
+            var ho = host_min_owlqn[True](param, f, l1, pg_limit, coef, n_param, history)
             return HostQNFit(ho.fx, ho.retcode, ho.n_iter)
         var hr = host_min_lbfgs[True](param, f, coef, n_param, history)
         return HostQNFit(hr.fx, hr.retcode, hr.n_iter)
     if l1 != Float32(0.0):
-        var ro = host_min_owlqn(param, f, l1, n_features * n_targets, coef, n_param)
+        var ro = host_min_owlqn(param, f, l1, pg_limit, coef, n_param)
         return HostQNFit(ro.fx, ro.retcode, ro.n_iter)
     var r = host_min_lbfgs(param, f, coef, n_param)
     return HostQNFit(r.fx, r.retcode, r.n_iter)
+
+
+def _host_qn_fit_kinked(
+    param: HostLBFGSParam, mut f: HostGLM, l1: Float32, pg_limit: Int, mut coef: List[Float32], n_param: Int,
+    history: Int,
+) raises -> HostQNFit:
+    """glm/impl/qn/qn.mojo `_qn_fit_kinked`, in its order: one solve a smoothing width, then the loss's own objective."""
+    var eps = f.loss_words[0]
+    var stage_param = param.copy()
+    var done = 0
+    var fx = Float32(0.0)
+    var ret = OPT_MAX_ITERS_REACHED
+    for stage in range(QN_SMOOTH_STAGES):  # driver-loop: over the smoothing widths
+        f.loss_words = qn_loss_words(eps, stage)
+        stage_param.max_iterations = param.max_iterations - done
+        var solved = _host_qn_minimize(stage_param, f, l1, pg_limit, coef, n_param, history)
+        fx = solved.fx
+        ret = solved.retcode
+        done += solved.n_iter
+        if done >= param.max_iterations:
+            if stage + 1 < QN_SMOOTH_STAGES:
+                ret = OPT_MAX_ITERS_REACHED
+            break
+    f.loss_words = qn_loss_words(eps)
+    if l1 == Float32(0.0):
+        var grad = List[Float32](length=n_param, fill=Float32(0.0))
+        fx = f.evaluate(coef, grad)
+    return HostQNFit(fx, ret, done)

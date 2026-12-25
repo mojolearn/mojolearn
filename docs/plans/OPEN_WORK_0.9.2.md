@@ -882,11 +882,6 @@ body (lane w762).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
-- (2026-12-24, lane w845) Parameters still accepted without scikit-learn's effect; the values are scikit-learn's, the
-  container is not: `ColumnTransformer(sparse_threshold)`, and a `OneHotEncoder(sparse_output=True)` inside a Pipeline,
-  FeatureUnion or ColumnTransformer: the composed transform is dense (the CSR answer is the encoder's own transform,
-  core/member_host_door.mojo `member_host_csr_asked`).
-
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
   four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, `early_stopping` /
   `average` of the SGD family and `early_stopping` of the MLPs, are served by lane w698). Owed by w689: (1) a random fit takes
