@@ -96,7 +96,8 @@
 # holding the box's compile cores; the build lock: its holder). The decision and its words are
 # tools/ops/box_sched_decide.sh (POSIX sh, sourced below). Every minute report also appends `<epoch> <busy> <cause> <detail>` (tab separated) to
 # SCHED_BUSY_LOG (default $RES/busy_reasons.tsv); sched_busy_report reads it and the busy samples once, at the end:
-# mean and minimum busy cores of total, the longest stretch below 80 percent and its cause.
+# mean and minimum busy cores of total, the longest stretch below 80 percent and its cause; sched_idle_report sums the
+# idle core minutes of every report by cause.
 #
 # The caller sets SCHED_HOME, SCHED_TAG (unique per job), RES, BUDGET_KB, TOTAL_KB, CORES, BUSY_FILE (the busy_sampler
 # file of tools/ops/box_cores_lib.sh) and QUEUE (array of "name<TAB>class<TAB>estimate kB[<TAB>lock][<TAB>jobs=N |
@@ -107,6 +108,9 @@
 #                              SCHED_UNIT_JOBS holds the cores the unit was dealt (THE CORES OF A UNIT)
 #   sched_on_done <name> <rc>  optional: called once per finished unit; may queue more units with sched_front
 #   sched_pending_note         optional: prints why more work is still to come (e.g. "check slices wait for the build")
+#   sched_pending_cause        optional: a word when no unit is queued but compiles inside a running unit wait (e.g.
+#                              compile-memory: round r41's 25 minutes at 3 busy cores with 14 check programs waiting for
+#                              62 GiB each read "nothing-left"); empty: nothing is left
 #   sched_on_tick              optional: called once per loop turn before admission; may queue more units with
 #                              sched_front (the box checks job deals the checks whose programs are already built)
 #   sched_unit_seconds <name> <class>  optional (BACKFILL): sets SCHED_SECS (the longest recorded seconds) and
@@ -264,6 +268,28 @@ sched_busy_report() {  # <busy samples file> <busy log (SCHED_BUSY_LOG)> <cores>
     echo "busy cores ${samples:-not sampled}; longest stretch below 80% ($floor of $3): $(( best / 60 )) min," \
          "$(date -u -d "@$b0" +%H:%M 2> /dev/null || echo "$b0") to $(date -u -d "@$b1" +%H:%M 2> /dev/null || echo "$b1") UTC," \
          "lowest $low, cause: $cause${detail:+ ($detail)}"
+}
+
+sched_idle_report() {  # <busy log (SCHED_BUSY_LOG)> <cores> <seconds before the first unit>: THE IDLE CORE MINUTES BY CAUSE
+    # (lane w873): of the job's core minutes, those that stood idle, summed by the cause each minute report gave (header:
+    # WHY EACH UNIT WAITS), the most first; the reports at 80 percent and above are one line, and the time before the
+    # first unit (the keys, the plans: no report yet) counts whole, an upper bound. Read once, at the end
+    awk -F'\t' -v c="$2" -v step="${SCHED_REPORT_S:-60}" -v before="$3" '
+        function add(why, m) { if (m > 0) { sum[why] += m; idle += m } }
+        $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9.]+$/ {
+            total += c * step / 60
+            add($2 < 0.8 * c ? $3 : "at 80% busy or more", (c - $2) * step / 60) }
+        END {
+            total += c * before / 60; add("before the first unit (at most)", c * before / 60)
+            printf "idle core minutes by cause: %d of %d", idle + 0.5, total + 0.5
+            for (;;) {
+                best = 0
+                for (w in sum) if (sum[w] > best) { best = sum[w]; why = w }
+                if (best <= 0) break
+                printf "%s %s %d", (n++ ? "," : ":"), why, best + 0.5
+                delete sum[why]
+            }
+            printf "\n" }' "$1" 2> /dev/null
 }
 
 sched_running_names() { local n out=''; for n in "${!SCHED_PID[@]}"; do out="$out $n"; done; echo "${out# }"; }
@@ -505,7 +531,10 @@ sched_loop() {
                 elif [ ${#QUEUE[@]} -eq 0 ]; then
                     note=''; declare -F sched_pending_note > /dev/null && note=$(sched_pending_note)
                     cause=nothing-left; detail=$note
-                    say "BELOW 80%: nothing left to start in this job${note:+ ($note)}; its ${#SCHED_PID[@]} running unit(s) use fewer cores than the box"
+                    # (a running unit's own compiles that wait are work left: the job names their cause)
+                    if declare -F sched_pending_cause > /dev/null; then cause=$(sched_pending_cause); cause=${cause:-nothing-left}; fi
+                    if [ "$cause" = nothing-left ]; then say "BELOW 80%: nothing left to start in this job${note:+ ($note)}; its ${#SCHED_PID[@]} running unit(s) use fewer cores than the box"
+                    else say "BELOW 80%: $cause: no unit is queued, and compiles inside the running units wait${note:+ ($note)}"; fi
                 else
                     cause=admitted
                     say "BELOW 80%: units were just admitted; ${#QUEUE[@]} still queued"

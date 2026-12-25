@@ -1,5 +1,3 @@
-    # (THE LIBRARY STORE KEYS beside the programs went with lane w506: tools/release_capi.py no longer lets a gate carry a
-    # row of the pre-freeze pass, so nothing compared them; `python3 tools/ops/unit_store.py keys` still prints them)
 #!/bin/bash
 # SPDX-License-Identifier: Apache-2.0
 # tools/ops/capi_release_build_job.sh <sha> -- THE LINUX RELEASE BUILD of the core's C library and the Python adapter over
@@ -207,20 +205,28 @@ peak_of() {
 #: units are planned from their own last build, never from the CPU column's that happened to be built before them)
 SPLIT_PEAKS="$BASE/split-peaks"
 mkdir -p "$SPLIT_PEAKS"
+# THE CARRIED MEASUREMENTS (lane w873, 2026-12-25; tools/ops/compile_sched.py THE CARRIED MEASUREMENT AND THE UNIT'S
+# SHAPE): the box's one compile history, the check jobs' own, so each unit is reserved by its last measured compile at
+# its present shape on whichever job measured it; a unit without one by the stated default (tools/ops/unit_store.py)
+export MOJOLEARN_COMPILE_HISTORY="$BASE/compile_history.tsv"
 # A SPLIT LIBRARY'S LEDGER ESTIMATE (lane w8-boxlock, 2026-12-12). It was the whole budget ($BUDGET_KB): on cpc1 one sm_89
 # library asked 212.5 GB as ONE unit, which no other job's 37.5 GiB could stand beside (the deadlock of that day), while
 # its compiles peak at about 12.6 GB each (peaks.tsv capi-split-host). Now the estimate is what the library needs to
 # start: its largest unit compile, measured for that target and mode ($SPLIT_PEAKS/<t>_<m>.tsv, the largest peak_gib of
 # its last build), else the largest compile of the target's last split builds on this box (peaks.tsv capi-split-<t>,
-# /usr/bin/time's peak of the build: its largest compile), else 24 GiB (the CPU column's units peak up to 14.5 GiB).
+# /usr/bin/time's peak of the build: its largest compile), else 10 GiB, and never above that (split_est).
 # Its compiles beyond the first are admitted by capi_split.py's MemoryGate within the box's budget less every other
 # ledger entry and reservation, and it rewrites its entry to what it runs (tools/ops/box_mem_sched.sh UNIT MEMORY THAT
 # GROWS), so the other jobs see the memory it really holds.
 split_est() {  # <target> <mode>: kB
     local v
     v=$(awk -F'\t' 'NR > 1 && $3 + 0 > m {m = $3 + 0} END {if (m > 0) printf "%d", m * 1048576}' "$SPLIT_PEAKS/$1_$2.tsv" 2> /dev/null)
-    [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt 0 ] && { echo "$v"; return; }
-    peak_of "capi-split-$1" $(( 24 * GIB ))
+    [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt 0 ] || v=$(peak_of "capi-split-$1" $(( 10 * GIB )))
+    # A START RESERVATION, NEVER A STALE LARGE ONE (lane w873; tools/ops/cpu_box_checks_job.sh start_est): the entry
+    # grows to what the build's compiles reserve and never falls below this, so a figure of an older cut of a unit
+    # (58 GiB for one that now peaks at 9.5) would be held for the library's whole build
+    [ "$v" -le $(( 10 * GIB )) ] || v=$(( 10 * GIB ))
+    echo "$v"
 }
 QUEUE=()
 UNITS=()
@@ -465,6 +471,8 @@ for t in "$RES"/time/*.txt; do
     rest=${name#capi-}; printf 'capi-%s%s\t%s\n' "$([ "$FORM" = split ] && echo split-)" "${rest%-*}" "$kb"
 done > "$RES/peaks.tsv"
 ( flock 9; cat "$RES/peaks.tsv" >> "$BASE/peaks.tsv" ) 9> "$BASE/peaks.lock"
+# (the history leaves the box with the results, so `up` of the next box restores it: tools/cpu_central.sh restore_pick)
+[ ! -s "$MOJOLEARN_COMPILE_HISTORY" ] || { cp "$MOJOLEARN_COMPILE_HISTORY" "$RES/compile_history.tsv" && echo 'compile_history.tsv' >> "$RES/persist-keep.txt"; }
 
 BUILT=0; FAILED=0; NOTRUN=0; LINES=()
 for u in "${UNITS[@]}"; do

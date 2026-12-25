@@ -126,9 +126,10 @@ file, no second copy. `add-columns` joins the release's admitted device columns;
 (tools/release_capi.py freeze-commit and publish, .github/workflows/release-provenance.yml).
 
     keys --sha S --out FILE [--tier T] [--names FILE] [--adapters all|a,b] [--flags F] [--timeout T] [--unit-keys-out F]
-         [--unit-reach-out F] [--lib-facts-out F]
+         [--unit-reach-out F] [--unit-shapes-out F] [--lib-facts-out F]
         every row's key at S (one line each; `-` when a native key cannot be computed); the unit keys, the seam
-        reach and the library build keys and seams (one staging per job) for `lib`
+        reach and the library build keys and seams (one staging per job) for `lib`; the units' shapes of the same walk
+        for the compile plans (compile_sched.py)
     plan --keys FILE --table DIR --out DIR [--native FILE] [--adapters a,b] [--units all] [--results DIR] [--all]
         the rows to really run (stale, missing or failed) and the carried ones; DIR/run-native.txt, run-adapters.txt,
         run-units.txt, run.tsv (every row run with its cause), carried.txt (run-forms.txt went 2026-12-14 with the box's forms unit, lane
@@ -3088,6 +3089,15 @@ def cmd_keys(a) -> int:
     reach = CT.unit_reach(m, units, closures, {u: v.get("reaches") or [] for u, v in facts.items()})
     if a.unit_reach_out:
         Path(a.unit_reach_out).write_text(json.dumps(reach, sort_keys=True, indent=1))
+    # THE UNITS' SHAPES of the same walk (tools/ops/compile_sched.py THE CARRIED MEASUREMENT AND THE UNIT'S SHAPE): which
+    # carried compile measurements are of the units as they are cut now. In no key; none written without the closures
+    shapes_out = getattr(a, "unit_shapes_out", "")
+    if shapes_out:
+        Path(shapes_out).unlink(missing_ok=True)
+        if closures is not None:
+            import compile_sched
+            Path(shapes_out).write_text(json.dumps(compile_sched.unit_shapes(m, closures, CT.seam_callees(m)),
+                                                   sort_keys=True, indent=1))
     # ONE STAGING OF THE LIBRARY PER JOB (tools/ops/check_tiers.py LIB_FACTS): the build keys and seams of this walk for
     # `check_tiers.py lib --lib-facts`; none written without build keys (lib then stages and walks itself)
     lib_facts_out = getattr(a, "lib_facts_out", "")
@@ -3897,6 +3907,8 @@ def main(argv=None) -> int:
     s.add_argument("--unit-keys-out", default="", help="write the unit keys here (check_tiers.py lib --unit-keys)")
     s.add_argument("--unit-reach-out", default="",
                    help="write the seam reach here (check_tiers.py lib --unit-reach)")
+    s.add_argument("--unit-shapes-out", default="",
+                   help="write the units' shapes here (tools/ops/compile_sched.py: which carried measurements hold)")
     s.add_argument("--lib-facts-out", default="",
                    help="write the library build keys and seams here (check_tiers.py lib --lib-facts)")
     s.add_argument("--column", default="cpu", help="cpu, or a device column (sm_89, gfx942, metal): its native rows")

@@ -1102,21 +1102,31 @@ def evidence_scope(now: dict | None, evidence: dict | None, reach: dict | None,
     return scope, "code changed against the evidence's library: %s" % ",".join(changed)
 
 
-#: the peak of a library unit never measured in the store, GiB: box job cpc1-0101's largest library compile (lib-cpu,
-#: 12.6 GB)
-LIB_UNIT_DEFAULT_GIB = 12.0
+def library_need_kb(store: Path, plan: str, now: dict[str, str], target: str = "host",
+                    mode: str = "identical") -> dict[str, int]:
+    """{library unit: the kB its compile reserves} of a build of `plan` ("all": the front and every unit of `now`; else
+    the comma list), by the table the build itself plans from (tools/ops/compile_sched.py THE CARRIED MEASUREMENT AND
+    THE UNIT'S SHAPE: the box's compile history, restored to a new box, at the units' present shapes; a unit it holds
+    no measurement of at UNMEASURED_PEAK_GIB). With no history of the column, the store's own peaks.tsv.
 
-
-def library_need_kb(store: Path, plan: str, now: dict[str, str]) -> dict[str, int]:
-    """{library unit: its peak kB} of a build of `plan` ("all": the front and every unit of `now`; else the comma list),
-    from the store's own peaks.tsv (tools/ops/capi_split.py read_peaks); a unit never measured there takes the largest
-    measured, LIB_UNIT_DEFAULT_GIB when none is."""
+    THE CLAIM ON A NEW BOX (lane w873, 2026-12-25). Before, only the store's peaks.tsv was read, and a new box's store
+    is empty: every one of round r41's 61 libraries was claimed at the fallback, 12 GiB, 732 GiB in all against a
+    budget of 202.7. While a claim stands the check compiles are admitted in the room it leaves
+    (native_testsuite_groups.py LibraryFirst), so there was none and they ran one at a time until the library was
+    done, 38 minutes; the library's compiles measure about 130 GiB together, at most 32 of them at once."""
     import capi_split
-    table = store / "peaks.tsv"
-    peaks = capi_split.read_peaks(str(table)) if table.is_file() else {}
+    import compile_sched
     names = ["front", *sorted(now)] if plan == "all" else [u for u in plan.split(",") if u]
-    fallback = max(peaks.values(), default=LIB_UNIT_DEFAULT_GIB)
-    return {n: int((peaks.get(n) or fallback) * 1048576) for n in names}
+    rows = [r for path in compile_sched.history_files(store) for r in compile_sched.read_history(path)]
+    stale: dict = {}
+    got = compile_sched.match(rows, target, mode, compile_sched.toolchain(),
+                              compile_sched.read_shapes(os.environ.get(compile_sched.SHAPES_ENV, "")), stale)
+    table = store / "peaks.tsv"
+    if got or stale:
+        need = compile_sched.carried_peaks(names, got, stale, compile_sched.failed_peaks(table))
+        return {n: int(need[n][0] * 1048576) for n in names}
+    peaks = capi_split.read_peaks(str(table)) if table.is_file() else {}
+    return {n: int((peaks.get(n) or compile_sched.UNMEASURED_PEAK_GIB) * 1048576) for n in names}
 
 
 def run_claiming(cmd: list[str], repo: Path, env: dict[str, str], need_kb: dict[str, int]) -> int:
@@ -1340,8 +1350,8 @@ def repoint_runtime(out: Path, repo: Path) -> list[str]:
 
 def early_claim(store: Path, given: Path | None):
     """THE LIBRARY'S CLAIM FROM ITS FIRST SECOND (2026-12-15), when this process is a box job's unit (SCHED_LEDGER_ENTRY;
-    tools/ops/native_testsuite_groups.py module note LIBRARY FIRST): every library the store's peaks.tsv measured (the
-    front and the units of GIVEN, verdict_table.py keys' unit keys, when given), by its peak; None outside a box job.
+    tools/ops/native_testsuite_groups.py module note LIBRARY FIRST): the front and the units of GIVEN (verdict_table.py
+    keys' unit keys; none given: the units the store's peaks.tsv measured), by library_need_kb; None outside a box job.
     cmd_lib narrows it to the plan once the plan is known and run_claiming keeps it while the build runs.
 
     Why: the claim was written only when the build command started, after the build-written sources, the keys, the
@@ -1474,7 +1484,7 @@ def _lib(a, claim) -> int:
                   f"record names")
             plan = with_missing(plan, ["front"], names)
     if claim is not None:   # the claim from the first second (early_claim) narrowed to the plan
-        claim.want(library_need_kb(store, plan, now) if plan != "none" else {})
+        claim.want(library_need_kb(store, plan, now, a.target, a.mode) if plan != "none" else {})
     t_facts = time.time() - t_start
     t0 = time.time()
     by = ("the build keys of %d libraries" % len(built)) if built is not None and "build" in kept else "the verify keys"
@@ -1513,7 +1523,8 @@ def _lib(a, claim) -> int:
         rc = unit_store.assemble(a.target, a.mode, store, repo=repo, env=env, prefix=("pixi", "run"),
                                  put_all=by_build or plan == "all",
                                  wanted=None if plan == "all" else plan.split(","), keys=keys, generated=True,
-                                 run=lambda cmd, e, left: run_claiming(cmd, repo, e, library_need_kb(store, left, now)),
+                                 run=lambda cmd, e, left: run_claiming(
+                                     cmd, repo, e, library_need_kb(store, left, now, a.target, a.mode)),
                                  record=(lambda d, k, r, e: unit_store.write_unit_keys(d, k, r, e, units=verify))
                                  if verify else None)
         if rc != 0:

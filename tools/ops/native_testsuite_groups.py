@@ -113,12 +113,16 @@ change reaching 5 of them: 5 programs of one (one wave). The light checks keep t
 its `memory` line, and native_testsuite.sh build prints it.
 
 THE ESTIMATES (same lane). Every row of the record is one compiled program: its seconds, its peak and its members. A
-check measured alone takes the largest of its last RECENT_RUNS runs alone. Otherwise its share of the programs it was
-measured in (the last RECENT_RUNS): of a memory-bound program the program's own peak (no member peaked above it) and
+check measured alone takes its NEWEST run alone. Otherwise its share of the newest program it was measured in: of a
+memory-bound program the program's own peak (no member peaked above it) and
 its seconds over 1 + BIG_SHARE x (members - 1); of a light program its seconds and peak over its members, as before.
-A program compiled before with exactly these members is estimated from its own last RECENT_RUNS runs (the largest);
+A program compiled before with exactly these members is estimated from its own newest run;
 any other from its members: memory-bound, the largest peak and the shared seconds; light, the sums (never below one
-check alone). Every program and check is ADMITTED with its estimated peak plus PEAK_MARGIN. (Removed with this:
+check alone). Every program and check is ADMITTED with its estimated peak plus PEAK_MARGIN. (THE NEWEST, NOT THE LARGEST
+OF THE LAST RECENT_RUNS, lane w873, 2026-12-25: a run's peak repeats within 1 percent, so the largest of three only
+differed when the code had changed, and then it was the old code's. Round r41's record holds trees_0, 18 checks,
+at 58.4 GiB from round r40 and at 4.7 from r41: by the largest, the next round would have reserved 61.3 for it
+again. A front check's peak bound stays the smallest of its recent programs': FrontRecord.estimate.) (Removed with this:
 SHARE_TRUST_MEMBERS, which floored a share of a large program at the defaults; a memory-bound program now gives each
 member its whole peak, so a share is never taken from one.)
 
@@ -164,8 +168,8 @@ DEFAULT_CHECK_SECONDS = 90
 DEFAULT_CHECK_PEAK_MB = {"cpu": 1200, "gpu": 2300}
 #: the record is rewritten without superseded rows once it passes this size (one row per compiled program)
 COSTS_COMPACT_BYTES = 4 << 20
-#: an estimate is the largest of the last this many measurements (module note THE ESTIMATES; the box jobs' peaks.tsv
-#: classes are read the same way, tools/ops/cpu_box_checks_job.sh peak_of)
+#: the measurements kept of each program and check: an estimate takes the newest, a front check's peak bound the
+#: smallest of them (module note THE ESTIMATES)
 RECENT_RUNS = 3
 #: THE RESERVATION MARGIN (module note THE ESTIMATES): a program is admitted with its estimated peak plus 5 percent. A
 #: program's peak repeats within 1 percent run to run (cpc1-0101: the trees programs 21,642 to 21,697 MB); 5 percent
@@ -255,7 +259,7 @@ class Estimates:
         got = self.alone.get(m) or self.shared.get(m)
         if not got:
             return float(DEFAULT_CHECK_SECONDS), self.peak_default
-        return max(s for s, _ in got), max(p for _, p in got)
+        return got[-1]   # (the newest measurement: module note THE ESTIMATES)
 
     def measured(self, m: str) -> bool:
         return m in self.alone or m in self.shared
@@ -265,11 +269,11 @@ class Estimates:
         return self.check(m)[1] >= self.bound_kb
 
     def program_estimate(self, members) -> tuple[float, float]:
-        """(seconds, peak kB) of one program before the margin: the largest of its own last RECENT_RUNS runs when a
-        program of exactly these members was compiled here, else from its members' estimates (program_model)."""
+        """(seconds, peak kB) of one program before the margin: its own newest run when a program of exactly these
+        members was compiled here, else from its members' estimates (program_model)."""
         got = self.program.get(tuple(sorted(members)))
         if got:
-            return max(s for s, _ in got), max(p for _, p in got)
+            return got[-1]
         return program_model([self.check(m) for m in members], self.bound_kb, self.peak_default)
 
 
@@ -466,13 +470,61 @@ def unit_owned_dirs(repo: Path, sources=None, src: Path | None = None) -> dict[s
     return out
 
 
-def check_units(repo: Path, entries: list[tuple[str, str]], tree: Path | None = None
+#: THE CHECKS' SHAPES (lane w873, 2026-12-25; tools/ops/compile_sched.py THE CARRIED MEASUREMENT AND THE UNIT'S SHAPE). A
+#: check compiles the code its closure reaches in the check tree, so a cut of a library unit changes what it compiles:
+#: in round r41 the prep unit's host stages had moved behind a new seam, and the 24 programs whose checks import them were
+#: still reserved at the 56 to 62 GiB measured before the cut (three at a time, 25 minutes at 3 busy cores of 32) while
+#: they peaked at 0.3 to 5 GB. The record's rows carry no shape, so the shape each check was last planned at is
+#: kept beside the record, <record>.shapes ({column: {check: shape}}): when a check's shape is not the one kept, every
+#: row in the record that holds it was measured before the change and says nothing of it. Those rows are left out of
+#: the plan (that program and check are then never measured: the unit library's peak, else FRONT_DEFAULT) and
+#: said, and the new shapes are written; the compiles of this build then record the new measurements. The rows are also
+#: taken out of the file, so no later plan reads them again. A check with no shape kept (a record older than the
+#: file) is taken as it is, its newest measurement.
+def drop_moved_rows(costs: str, column: str, shapes: dict[str, str]) -> list[str]:
+    """Take the rows of `column` that hold a check whose shape moved out of the record at `costs`, keep `shapes` for the
+    checks planned now, and return the checks that moved. Under the record's directory lock, each file replaced
+    whole. No record: nothing."""
+    path = Path(costs) if costs else None
+    if path is None or not path.is_file() or not shapes:
+        return []
+    import fcntl
+    kept_at = Path(str(path) + ".shapes")
+    held = os.open(str(path.parent), os.O_RDONLY)
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        try:
+            doc = json.loads(kept_at.read_text())
+        except (OSError, ValueError):
+            doc = {}
+        doc = doc if isinstance(doc, dict) else {}
+        kept = doc.get(column) if isinstance(doc.get(column), dict) else {}
+        moved = {n for n, s in shapes.items() if kept.get(n, s) != s}
+        if moved:
+            def stale(line: str) -> bool:
+                f = line.split("\t")
+                return len(f) == 6 and f[0] == column and not moved.isdisjoint(f[5].split(","))
+            lines = path.read_text(errors="replace").splitlines()
+            tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+            tmp.write_text("".join(ln + "\n" for ln in lines if not stale(ln)))
+            os.replace(tmp, path)
+        doc[column] = dict(kept, **shapes)
+        tmp = kept_at.with_name(f"{kept_at.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(doc, sort_keys=True))
+        os.replace(tmp, kept_at)
+        return sorted(moved)
+    finally:
+        os.close(held)
+
+
+def check_units(repo: Path, entries: list[tuple[str, str]], tree: Path | None = None, seams: dict | None = None
                 ) -> tuple[dict[str, str], dict[str, list[str]], set[str]]:
     """({check: its unit or "shared"}, {check: the core directories its closure reaches, most files first}, {the
     checks whose closure reaches the split runtime, core/split_unit.mojo}), from each check's import closure: the unit
     owning most of its files (ties: the unit name). `tree`: walk the closures in the check tree (THE UNIT FRONT FOR
     CHECKS: what the program compiles there; a check that reaches the split runtime opens unit libraries at run time);
-    without it, in src/ (the third set is then empty)."""
+    without it, in src/ (the third set is then empty). `seams`, when given, receives {check: THE CHECK'S SHAPE} from the
+    same closures."""
     import native_testsuite_cache as ntc
     src = Path(tree).resolve() if tree is not None else repo / "src"
 
@@ -484,8 +536,18 @@ def check_units(repo: Path, entries: list[tuple[str, str]], tree: Path | None = 
     owned = unit_owned_dirs(repo, sources, src) if roots else {}
     runtime = (src / "core" / "split_unit.mojo").resolve()
     units, dirs, reach = {}, {}, set()
+    calls: dict[str, set[str]] = {}
+    if seams is not None and roots:
+        import check_tiers
+        import compile_sched
+        m = json.loads((repo / "tools" / "ops" / "capi_units.json").read_text())
+        named = check_tiers.seam_callees(m)
+        calls = {t: named.get(t, set()) for t in (m.get("front") or {}).get("overlay") or {}}
     for name, path in entries:
         files, _ = sources.closure(where(path))
+        if calls:
+            seams[name] = compile_sched.seam_shape(
+                [f.relative_to(src).as_posix() for f in files if f.is_relative_to(src)], calls)
         if tree is not None and runtime in files:
             reach.add(name)
         per_unit: dict[str, int] = {}
@@ -669,17 +731,20 @@ class FrontRecord:
         return m in self.share
 
     def own(self, m: str, base: float, default: float) -> float:
-        """A member's own seconds beside its unit's `base` (the largest of its recent programs'), else `default`."""
+        """A member's own seconds beside its unit's `base` (its newest program's), else `default`."""
         got = self.share.get(m)
-        return max(max(0.0, s - base) / n for s, n, _ in got) if got else default
+        if not got:
+            return default
+        secs, n, _peak = got[-1]
+        return max(0.0, secs - base) / n
 
     def estimate(self, members, base: tuple[float, float], member: float = FRONT_MEMBER_SECONDS) -> tuple[float, float]:
         """(seconds, peak kB) of one program of `members` whose unit compiles in `base`: a program measured with
-        exactly these members, its own runs; else the base plus each member's own part (`member` seconds an unmeasured
-        one), at the largest of the base's and the members' programs' peaks (THE ESTIMATES above)."""
+        exactly these members, its own newest run; else the base plus each member's own part (`member` seconds an
+        unmeasured one), at the largest of the base's and the members' programs' peaks (THE ESTIMATES above)."""
         got = self.program.get(tuple(sorted(members)))
         if got:
-            return max(s for s, _ in got), max(p for _, p in got)
+            return got[-1]
         secs = base[0] + sum(self.own(m, base[0], member) for m in members)
         # the reservation is the unit library's peak UNTIL MEASURED (lane w46-plan): every member measured, the largest
         # of their own peaks; else that and the library's, whichever is more.
@@ -759,7 +824,7 @@ def dealing_holds(members: list[str], rec: FrontRecord, limit: float, fresh, res
         held = set(prog)
         if not held <= wanted or held & taken or (len(prog) == 1 and len(wanted) > 1):
             continue
-        if max(s for s, _ in rec.program[prog]) > REUSE_SLACK * limit:
+        if rec.program[prog][-1][0] > REUSE_SLACK * limit:   # (its newest run: module note THE ESTIMATES)
             continue
         kept.append(sorted(prog))
         taken |= held
@@ -788,8 +853,14 @@ def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], groupe
     grouped = [n for n in grouped if n not in core_only]
     front_singles = [(n, why) for n, why in singles if n not in core_only]
     walked = grouped + [n for n, _ in front_singles]
-    unit_of, dirs, reach = check_units(repo, [(n, paths[n]) for n in walked], tree) if walked else ({}, {}, set())
+    shapes: dict[str, str] = {}
+    unit_of, dirs, reach = check_units(repo, [(n, paths[n]) for n in walked], tree, shapes) if walked else ({}, {}, set())
     lib = library_costs(a.lib_peaks)
+    # THE CHECKS' SHAPES: the measurements of checks that compile other code now leave the record first
+    moved = drop_moved_rows(a.costs, f"{a.column}/front", shapes)
+    if moved:
+        print(f"{len(moved)} checks compile another cut of the library than the record measured: planned "
+              f"as never measured ({', '.join(moved[:12])}{', ...' if len(moved) > 12 else ''})", file=sys.stderr)
 
     rec = FrontRecord(read_costs(a.costs, f"{a.column}/front"))
     light_peak = DEFAULT_CHECK_PEAK_MB[a.column] * 1024
