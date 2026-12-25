@@ -144,6 +144,19 @@
      {"method": "fit", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0, 0, 3, 3.5, 1, 5]}]},
      {"attribute": "negative_outlier_factor_", "on": "$w", "expect": [{"values": [-2.3333333, -1.0, -1.0], "tolerance": 1e-5}]}
    ]},
+  {"name": "w849_kde_metric_params",
+   "fixture": "KernelDensity(kernel='exponential', metric='minkowski') of one row (0, 0) at bandwidth 1: the log density is -distance - log(2 pi). With p=3 the row (1, 1) is 2^(1/3) = 1.2599210 away (1.4142136 with p=2); with w=[0, 1] the row (5, 2) is 2 away (5.3851648 without). A file keeps them.",
+   "calls": [
+     {"make": {"estimator": "KernelDensity", "construct": [{"param": "kernel", "kind": "str", "value": "exponential"}, {"param": "metric", "kind": "str", "value": "minkowski"}, {"param": "metric_params", "kind": "dict", "dict": {"p": 3.0}}]}, "as": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}]},
+     {"method": "score_samples", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 1]}], "expect": [{"values": [-3.0977981], "tolerance": 1e-5}]},
+     {"make": {"estimator": "KernelDensity", "construct": [{"param": "kernel", "kind": "str", "value": "exponential"}, {"param": "metric", "kind": "str", "value": "minkowski"}, {"param": "metric_params", "kind": "dict", "dict": {"w.0": 0.0, "w.1": 1.0}}]}, "as": "$w"},
+     {"method": "fit", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0, 0]}]},
+     {"method": "score_samples", "on": "$w", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [5, 2]}], "expect": [{"values": [-3.8378771], "tolerance": 1e-5}]},
+     {"save": true, "on": "$w", "as": "$file"},
+     {"load": "$file", "estimator": "KernelDensity", "as": "$l"},
+     {"method": "score_samples", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [5, 2]}], "expect": [{"values": [-3.8378771], "tolerance": 1e-5}]}
+   ]},
   {"name": "w849_lbfgs_memory_limit",
    "fixture": "LinearSVC(lbfgs_memory=257): 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Both refuse it now.",
    "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],

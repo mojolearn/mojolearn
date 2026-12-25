@@ -63,6 +63,7 @@ from kde.impl.neighbors.kernel_density import (
     kernel_from_name,
     metric_from_name,
 )
+from kde.kde_power_words import kde_metric_power
 from kde.impl.distance.distance_ops import DIST_COSINE_EXPANDED, DIST_L2_EXPANDED
 from std.math import sqrt, isinf, isnan
 from std.atomic import Atomic
@@ -630,12 +631,13 @@ def _kde_resident_tail(
     """The resident score over queries already on the fit's context (`dquery`): `score_samples`, the fixed-order
     total when asked, one download into `scores`. ONE BODY for the host-query and the resident-store forms (lane
     vdf-scope-cluster2b), so both write the same words."""
+    var power = kde_metric_power(metric, metric_arg)
     var dout = entry.ctx.enqueue_create_buffer[DType.float32](n_query)
     var trace = IdentityTrace()
     trace.header(
         "kde: n_train=" + String(entry.n_train) + " n_query=" + String(n_query)
         + " n_features=" + String(n_features) + " kernel=" + kernel
-        + " metric=" + metric + " metric_arg=" + String(metric_arg)
+        + " metric=" + metric + " metric_arg=" + String(power)
         + " weighted=" + String(entry.has_weights)
     )
     # TOMBSTONE: MOJOLEARN_KDE_SAMPLE_FUSED (DROP) deleted 2026-10-09 by lane/owed-deletions-D3; code recoverable at b639a2bd2.
@@ -644,7 +646,7 @@ def _kde_resident_tail(
     score_samples(
         entry.ctx, dquery, entry.train, entry.weights, entry.has_weights, dout,
         n_query, entry.n_train, n_features, bandwidth, entry.sum_w, k, m,
-        metric_arg, trace, elem_tpb, lse_tpb,
+        power, trace, elem_tpb, lse_tpb,
     )
     var total = Float32(0)
     if want_total:

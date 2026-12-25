@@ -26,8 +26,8 @@ float; a rule name is the class's own refusal), [2] kernel (0 'gaussian',
 1 'tophat', 2 'epanechnikov', 3 'exponential', 4 'linear', 5 'cosine'),
 [3] metric (0 'euclidean', 1 'l2', 2 'sqeuclidean', 3 'l1', 4 'cityblock',
 5 'manhattan', 6 'chebyshev', 7 'cosine', 8 'minkowski'). metric_params
-is not a word: the class's validation admits only a single Minkowski p=2,
-which its door then does not hand to the entry either. A kernel or metric
+is the tail [8 ..] of neighbors/metric_space.mojo THE WORDS, given with the
+names of the tables only (lane w849; [4 .. 7] are then 0). A kernel or metric
 name outside these tables is -1 and its text follows (lane mf-clu6):
 [4] the kernel name's byte count, [5] the metric name's, then each name's
 UTF-8 bytes packed from a fresh word (core/cluster_member_words.mojo). The
@@ -137,6 +137,9 @@ from neighbors.metric_space import (
     MSPACE_FORM_NONE,
 )
 from dbscan.dbscan_native_api import DBSCANSpaceRequest
+# lane w849: KernelDensity's metric_params
+from kde.kde_power_words import kde_is_power_metric, kde_metric_power, kde_power_metric
+from neighbors.neighbors_entry_table import nb_metric_space_call
 from neighbors.minkowski_cells import dbscan_is_minkowski, dbscan_minkowski_power
 # lane w749b: algorithm='kd_tree' / 'ball_tree' of KernelDensity and DBSCAN through the one neighbour-search entry
 from cluster.neighbor_search import (
@@ -319,6 +322,10 @@ def _mint(words: _Words, count: Int) raises -> Int:
         else:
             state.kernel = _kde_kernel_name(Int(words[2]))
             state.kde_metric = _kde_metric_name(Int(words[3]))
+            if count >= MSPACE_TAIL_VALUES:  # lane w849: metric_params, of 'minkowski' only (the schema's hook)
+                state.space = metric_space_take(words, count, MSPACE_FORM_NONE)
+                if words[MSPACE_TAIL + 2] != 0.0:
+                    state.kde_metric = kde_power_metric(words[MSPACE_TAIL + 2])
     else:
         state.eps = words[1]
         state.min_samples = Int(words[2])
@@ -378,9 +385,12 @@ comptime _BLOCK_KDE_TREE = MEMBER_BLOCK_FAMILY + 8
 
 def _kde_tree_code(metric: String) -> Int:
     """The tree's distance code of a KernelDensity metric name, -1 where no tree searches it ('sqeuclidean' and
-    'cosine' are not metrics of a tree; 'minkowski' is p = 2 here, the one power the estimator admits)."""
+    'cosine' are not metrics of a tree; the bare name 'minkowski' is p = 2, another power has its own name,
+    kde/kde_power_words.mojo)."""
     if metric == "euclidean" or metric == "l2" or metric == "minkowski":
         return DIST_L2_SQRT_EXPANDED
+    if kde_is_power_metric(metric):
+        return DIST_LP_UNEXPANDED
     if metric == "l1" or metric == "cityblock" or metric == "manhattan":
         return DIST_L1
     if metric == "chebyshev":
@@ -445,8 +455,9 @@ def _kde_tree_scores(slot: _Slot, call: _Call, x: MemberScopeRows, dst: Int) rai
         shared_slot_wait_lock(lock)
         try:
             if not (slot[].tree.built and slot[].tree.built_kind == kind):
-                neighbor_tree_build(slot[].tree, "KernelDensity", kind, slot[].train, slot[].rows, d,
-                                    _kde_tree_code(slot[].kde_metric), 2.0, slot[].weights)
+                neighbor_tree_build(slot[].tree, "KernelDensity", kind, _kde_searched(slot), slot[].rows, d,
+                                    _kde_tree_code(slot[].kde_metric),
+                                    Float64(kde_metric_power(slot[].kde_metric, Float32(2.0))), slot[].weights)
         finally:
             shared_slot_unlock(lock)
     neighbor_tree_density(slot[].tree, "KernelDensity", x.source, queries, slot[].bandwidth,
@@ -804,6 +815,39 @@ def _kde_bandwidth_resolve(slot: _Slot):
     slot[].bandwidth_word[0] = slot[].bandwidth
 
 
+# KernelDensity's weights of a Minkowski distance, metric_params={'w': ...} (lane w849): the training rows and every
+# query's are moved once by the neighbours' one map (neighbors/metric_space.mojo) and the unchanged kernels sum over the
+# moved rows. The rows as given stay the state's (the export, the file, `sample`, which scikit-learn draws in the
+# original space). The move runs on the route's column, by the neighbours provider in `third`
+# (cluster/member_route_rows_fam2d.mojo). A state without weights pays one compare a call.
+
+
+@always_inline
+def _kde_searched(slot: _Slot) -> Int:
+    """The address of the training rows a score sums over."""
+    return Int(slot[].core_moved.unsafe_ptr()) if slot[].space.on() else slot[].train
+
+
+def _kde_space_fit(slot: _Slot, call: _Call) raises:
+    """The end of a fit or an import: the map (its refusal of a wrong count of weights) and the moved rows."""
+    slot[].core_moved = List[Float32]()
+    if slot[].space.form == MSPACE_FORM_NONE:
+        return
+    metric_space_build(slot[].space, Float64(kde_metric_power(slot[].kde_metric, Float32(2.0))), slot[].features,
+                       slot[].train)
+    slot[].core_moved = _kde_space_rows(slot, call, slot[].train, slot[].rows)
+
+
+def _kde_space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int) raises -> List[Float32]:
+    if not call[].route.has_third:
+        raise Error("member ABI: a KernelDensity member with metric_params weights needs the neighbours provider")
+    var moved = List[Float32](unsafe_uninit_length=max(rows * slot[].features, 1))  # every word written by the move
+    metric_space_overflow(nb_metric_space_call(call[].route.third.call, rows_addr,
+        Int(slot[].space.centre.unsafe_ptr()), Int(slot[].space.words.unsafe_ptr()), Int(moved.unsafe_ptr()), rows,
+        slot[].features, slot[].space.kind))
+    return moved^
+
+
 def _kde_fit(slot: _Slot, call: _Call) raises:
     """`KernelDensity.fit`: the weights checks, then the training set is the
     borrowed view (no copy). Under a row index: `_kde_fit_indexed`."""
@@ -839,6 +883,7 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
     var scalars: List[Float64] = [Float64(rows), Float64(d)]
     slot[].scalars = scalars^
     _kde_bandwidth_resolve(slot)
+    _kde_space_fit(slot, call)
     slot[].fitted = True
 
 
@@ -884,6 +929,8 @@ def _kde_store_ok(slot: _Slot, call: _Call) -> Bool:
     var flags = call[].route.flags
     return ((flags & KDE_CAP_DEV_STORE) != 0 and (flags & KDE_CAP_RESIDENT) != 0 and call[].route.has_second
         and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0
+        # lane w849: with metric_params weights the rows are moved from the caller's host words
+        and slot[].space.form == MSPACE_FORM_NONE
         # lane w749b: a tree-word state reads host rows (the tree's queries go up from them); one compare otherwise
         and slot[].tree.algorithm == NEIGHBOR_ALGORITHM_BRUTE)
 
@@ -934,6 +981,7 @@ def _kde_fit_indexed(slot: _Slot, call: _Call) raises:
     var scalars: List[Float64] = [Float64(rows), Float64(d)]
     slot[].scalars = scalars^
     _kde_bandwidth_resolve(slot)
+    _kde_space_fit(slot, call)
     slot[].fitted = True
     if not _kde_store_ok(slot, call):
         return
@@ -958,7 +1006,16 @@ def _kde_scores(slot: _Slot, call: _Call, want_total: Bool) raises:
         kde_refuse_unfitted()
     var x = _kde_query_rows(slot, call)
     try:
-        _kde_scores_rows(slot, call, x, want_total)
+        if slot[].space.on() and x.rows > 0 and x.cols == slot[].features:
+            # (a hand-off slot's queries were tested finite on the device before the call: `MemberHanded`)
+            if (call[].flags & MEMBER_X_UNTESTED) != 0 and x.source > 0:
+                admitted_finite_refuse(kde_query_finite_status(x.source, x.rows * x.cols), "KernelDensity")
+            var moved = _kde_space_rows(slot, call, x.source, x.rows)
+            _kde_scores_rows(slot, call, MemberScopeRows(Int(moved.unsafe_ptr()), x.rows, x.cols, False,
+                                                         List[Float32]()), want_total)
+            _ = moved^
+        else:
+            _kde_scores_rows(slot, call, x, want_total)
     finally:
         member_scope_rows_done(call[], x)
 
@@ -1003,7 +1060,7 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
     var driver = KDENativeDriver(call[].route.entry.call)
     var has_weights = slot[].weights != 0
     if slot[].handle < 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
-        var key = kde_fit_key(slot[].train, slot[].rows, d, slot[].weights, slot[].kernel, slot[].kde_metric,
+        var key = kde_fit_key(_kde_searched(slot), slot[].rows, d, slot[].weights, slot[].kernel, slot[].kde_metric,
             slot[].bandwidth)
         _resident_keep(slot, call, driver.prepare(kde_prepare_request(key, has_weights)))
     var total = Float64(0)
@@ -1021,7 +1078,7 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
             # (bindings/kde_public_native_pack.mojo `_kde_scores`, lane typed-core-L4 wave 5: its public adapter
             # hands them untested); the resident route's entry tests them behind its upload (the status above).
             admitted_finite_refuse(kde_query_finite_status(x.source, queries * d), "KernelDensity")
-        total = driver.query(kde_query_request(slot[].train, x.source, slot[].weights, dst, slot[].rows,
+        total = driver.query(kde_query_request(_kde_searched(slot), x.source, slot[].weights, dst, slot[].rows,
             queries, d, slot[].bandwidth, has_weights, want_total, slot[].kernel, slot[].kde_metric))
     _ = scratch^
     if want_total:
@@ -1076,6 +1133,16 @@ def _kde_sample(slot: _Slot, call: _Call) raises:
     var seed_hi = Int(seed >> UInt64(32))
     var driver = KDENativeDriver(call[].route.entry.call)
     var has_weights = slot[].weights != 0
+    if slot[].space.on() and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
+        # lane w849: the resident fit holds the moved rows; the draws are from the rows as given, uploaded for this call
+        var given_rows = driver.prepare(kde_prepare_request(kde_fit_key(slot[].train, rows, d, slot[].weights,
+            slot[].kernel, slot[].kde_metric, slot[].bandwidth), has_weights))
+        try:
+            driver.sample(KDESampleRequest(given_rows, slot[].train, slot[].weights, call[].dst.data, rows, d, n,
+                seed_lo, seed_hi, slot[].kernel == "gaussian", slot[].bandwidth))
+        finally:
+            driver.release(given_rows)
+        return
     if slot[].handle < 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
         # the GPU image: its resident fit, prepared once per fit as `_kde_scores_rows` prepares it
         var key = kde_fit_key(slot[].train, rows, d, slot[].weights, slot[].kernel, slot[].kde_metric,
@@ -1186,6 +1253,7 @@ def _kde_import(slot: _Slot, call: _Call) raises:
             or (slot[].weights != 0 and len(slot[].weights_owned) != slot[].rows)):
         raise Error("member ABI: a fitted KernelDensity state needs its training rows and scalars blocks")
     _kde_bandwidth_resolve(slot)
+    _kde_space_fit(slot, call)
     slot[].fitted = True
 
 
@@ -1318,9 +1386,10 @@ def _density_member(operation: Int, address: Int) raises -> Int:
                 if call[].param_count >= 6:
                     want += (member_words_byte_slots(Int(words[4]) if words[2] < 0.0 else 0)
                         + member_words_byte_slots(Int(words[5]) if words[3] < 0.0 else 0))
-            if call[].param_count != want:
+            if call[].param_count != want and (want != 4 or call[].param_count < MSPACE_TAIL_VALUES):
                 raise Error("member ABI: a KernelDensity member takes four parameter words (kind, bandwidth,"
-                    + " kernel, metric), and a name's byte words after them when its code is -1")
+                    + " kernel, metric), and a name's byte words after them when its code is -1, or metric_params'"
+                    + " tail when it is given")
             # (lane w695) -1 'scott' and -2 'silverman' are the rules the fit resolves (`_kde_bandwidth_resolve`, served
             # since 9a24b56d18, which left this check refusing them: the first verify run, local-units-r9,
             # identity.kde-linear-cosine refused "bandwidth must be positive, got -1.0"); any other value is a width

@@ -347,14 +347,16 @@ def _params_read(owner: String, cover: Bool, metric: String, given: SchemaValue)
     return read^
 
 
-def metric_params_words(owner: String, cover: Bool, metric: String, given: SchemaValue, mut words: List[Float64]) raises:
+def metric_params_words(owner: String, cover: Bool, metric: String, given: SchemaValue, mut words: List[Float64],
+                        own_p: Bool = True) raises:
     """metric_params of a FUNCTION over a member of the same eight NEW words (lane w849: neighbors.kneighbors_graph and
     radius_neighbors_graph, x_neighbors/graph_fn_entry.mojo): the classes' reading, their p word and their tail. Raises
-    the classes' refusals. Once per call."""
+    the classes' refusals. `own_p` False: the member's words hold no p of its own, the tail's is the only one
+    (KernelDensity, dbscan/density_schema.mojo). Once per call."""
     var read = _params_read(owner, cover, metric, given)
     if read.refusal.byte_length() > 0:
         raise Error(read.refusal)
-    if read.p_given:
+    if read.p_given and own_p:
         schema_word_put(words, _P_WORD, read.p)
     read.put_tail(words)
 

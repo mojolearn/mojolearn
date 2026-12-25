@@ -361,6 +361,9 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         if kind == _DENSITY_KIND_KDE:
             route.entry = EntryRef(kde_native_v1[KDEHostKernels], entry_ref_word(m, v, KDE_NATIVE_COUNT))
             route.flags = KDENativeDriver(route.entry.call).metadata(KDE_CAPABILITIES)
+            # lane w849: the neighbours provider moves the rows of metric_params' weights
+            route.third = EntryRef(nbr_neighbors_host_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_third = True
         else:
             route.entry = EntryRef(dbscan_native_v1[DBSCANHostKernels], entry_ref_word(m, v, DBSCAN_NATIVE_COUNT))
             route.flags = DBSCANNativeDriver(route.entry.call).metadata(DBSCAN_CAPABILITIES)
@@ -474,6 +477,8 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         if kind == _DENSITY_KIND_KDE:
             route.entry = EntryRef(kde_native_v1[KDEDeviceKernels], entry_ref_word(m, v, KDE_NATIVE_COUNT))
             route.flags = KDENativeDriver(route.entry.call).metadata(KDE_CAPABILITIES)
+            route.third = EntryRef(nbr_neighbors_device_entry(), entry_ref_word(m, v, NB_OPERATION_COUNT))
+            route.has_third = True
         else:
             route.entry = EntryRef(dbscan_native_v1[DBSCANDeviceKernels], entry_ref_word(m, v, DBSCAN_NATIVE_COUNT))
             route.flags = DBSCANNativeDriver(route.entry.call).metadata(DBSCAN_CAPABILITIES)

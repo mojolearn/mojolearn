@@ -31,6 +31,7 @@ from kde.impl.neighbors.kernel_density import (
     kernel_from_name,
     metric_from_name,
 )
+from kde.kde_power_words import kde_metric_power
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -54,14 +55,14 @@ def kde_score_samples_host_run(
         raise Error("kde: X must have at least one row (n_query)")
     kde_validate_data_ptr(tp, n_train, n_features, m, "train")
     kde_validate_data_ptr(qp, n_query, n_features, m, "query")
-    # THE ONE CALL THAT COMPUTES ANYTHING. metric_arg is Minkowski's p,
-    # 2.0 here as in the GPU binding, which passes no other value.
+    # THE ONE CALL THAT COMPUTES ANYTHING. metric_arg is Minkowski's p: the
+    # metric name's (kde/kde_power_words.mojo), else 2.0, as the GPU entry's.
     # DEVIATION 2920: read in place and scored straight into `out`, the
     # query rows split across the host thread policy; the per-row
     # arithmetic is `oracle_score_samples`'s, which the checks keep.
     oracle_score_samples_into(
         tp, qp, weights, has_weights, n_train, n_query, n_features,
-        bandwidth, k, m, op, host_predict_task_count(n_query), Float32(2.0),
+        bandwidth, k, m, op, host_predict_task_count(n_query), kde_metric_power(mname, Float32(2.0)),
     )
     if want_total:
         var scores = List[Float32](capacity=n_query)
