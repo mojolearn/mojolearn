@@ -2714,3 +2714,6 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w824_clone_names_the_ker
 # faults-w854-output-always-refused: mojo_api/functions.mojo function_call refuses every call of a function that can write
 # an array, though none is given (the Mojo adapter; no verify test runs it). A LINKED driver: zoom without output= refused
 tests/native/parity_a_image_check_suite.mojo	core/sabotage/w854_output_always_refused.patch
+# faults-w854-fit-milestones-past-eight-dropped: autograd/sequential_compile_admit.mojo seq_compile_words keeps a fit's
+# first eight MultiStepLR milestones (both columns). A LINKED driver: check_optim_fits, ten train as their first eight
+tests/native/parity_c_training_check.mojo	autograd/sabotage/w854_fit_milestones_past_eight_dropped.patch

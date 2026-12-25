@@ -4616,7 +4616,7 @@ struct WideConfig(Copyable, Movable):
     var batchmean: Bool            # kl_div's reduction='batchmean'
     var flags: Int                 # compile's optimizer flags (nesterov / centered / decoupled)
     var f7: Float64                # dampening (sgd), momentum (rmsprop), momentum_decay (nadam)
-    var sched_args: List[Float64]  # the schedule's eight argument words
+    var sched_args: List[Float64]  # the schedule's eight argument words (and MultiStepLR's further milestones)
     var clip_norm: Float64         # clip_grad_norm_'s max_norm (0: none)
     var clip_value: Float64        # clip_grad_value_'s bound (0: none)
     var accum: Int                 # accumulation_steps (1: none)

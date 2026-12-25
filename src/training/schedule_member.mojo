@@ -53,7 +53,8 @@ NEW WORDS (core/schema/nn_schedule.json packs them; Sequential.configure's `_sch
              [11] total_steps given [12] epochs [13] given [14] steps_per_epoch [15] given [16] last_epoch
   ConstantWithWarmupLR [2] warmup_steps [3] last_epoch
   WarmupLinearLR, WarmupCosineLR [2] warmup_steps [3] total_steps [4] total_steps given [5] min_lr [6] last_epoch
-  MultiStepLR [1] the milestone count [2 .. 9] the milestones [10] gamma [11] last_epoch
+  MultiStepLR [1] the milestone count [2 .. 9] the first eight milestones [10] gamma [11] last_epoch [45 ..] the
+             milestones past the eighth (training/schedule_spec_words.mojo `schedule_milestone_word`)
   CosineAnnealingLR [1] T_max [2] eta_min [3] last_epoch
   CosineAnnealingWarmRestarts [1] T_0 [2] T_mult [3] eta_min [4] last_epoch
   ReduceLROnPlateau [1] mode (0 'min', 1 'max') [2] factor [3] patience [4] threshold [5] threshold_mode (0 'rel',
@@ -107,7 +108,7 @@ from sequence.lr_table import LrSpec, F32P, lr_spec_fill, onecycle_momentum
 from training.optimizer_schedule_plan import (
     optimizer_warmup_schedule, optimizer_cycle_schedule, optimizer_schedule_refusal,
 )
-from training.schedule_spec_words import schedule_milestones_refused, schedule_milestones_sort
+from training.schedule_spec_words import schedule_milestone_word, schedule_milestones_rising, schedule_milestones_sort
 from training.optim_rates import (
     OptimRates, optim_rates_read, optim_rates_write, RATES_MOMENTUM_NONE, optim_rates_live, RATES_PER_GROUP,
 )
@@ -523,9 +524,10 @@ def _settings(mut slot: ScheduleSlot, w: _Words, label: String) raises:
         _last_epoch_minus_one(w, 6, label)
     elif kind == SCHED_KIND_MULTI_STEP:
         slot.code = NN_SCHED_MULTI_STEP
-        var count = w.int_word(1, 0)
-        for k in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
-            slot.args[k] = w.word(2 + k, 0.0) if k < count else -1.0
+        # torch's Counter keys, one word each, the list sized by their count (no milestone: an empty list)
+        slot.args.clear()
+        for k in range(w.int_word(1, 0)):  # small-loop(the milestones, once per construction)
+            slot.args.append(w.word(schedule_milestone_word(k), 0.0))
         slot.gamma = w.word(10, 0.1)
         _last_epoch_minus_one(w, 11, label)
     elif kind == SCHED_KIND_COSINE:
@@ -926,8 +928,9 @@ def _recursive_lr(slot: _SlotPtr, lr: Float64, initial: Bool) -> Float64:
     if kind == SCHED_KIND_MULTI_STEP:
         # torch's milestones are a Counter: gamma ** (the milestone's multiplicity) at a milestone, else the rate as is
         var k = 0
-        for i in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
-            if a[i] >= 0.0 and Int(a[i]) == e:
+        # (a fractional or negative key equals no epoch: it never fires)
+        for i in range(len(a)):  # small-loop(the milestones)
+            if a[i] == Float64(e):
                 k += 1
         if k == 0:
             return lr
@@ -1195,12 +1198,10 @@ def _setting_values(slot: _SlotPtr) -> List[Float64]:
 
 
 def _milestones_of(slot: _SlotPtr) -> List[Float64]:
-    """The milestones of a MultiStepLR (its words, -1 past the last) or a SequentialLR; empty for every other kind."""
+    """The milestones of a MultiStepLR (its argument words) or a SequentialLR; empty for every other kind."""
     var m = List[Float64]()
     if slot[].kind == SCHED_KIND_MULTI_STEP:
-        for k in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
-            if slot[].args[k] >= 0.0:
-                m.append(slot[].args[k])
+        m = slot[].args.copy()
     elif slot[].kind == SCHED_KIND_SEQUENTIAL:
         for k in range(len(slot[].milestones)):  # small-loop(1 .. 7 milestones)
             m.append(Float64(slot[].milestones[k]))
@@ -1236,7 +1237,7 @@ struct _Params(Movable):
         self.put(name + "=" + word, SCHEMA_VALUE_TEXT, 0.0)
 
     def list(mut self, name: String, values: List[Float64]):
-        for k in range(len(values)):  # small-loop(1 .. 8 milestones)
+        for k in range(len(values)):  # small-loop(the milestones)
             self.put(name, SCHEMA_VALUE_NUMBERS, values[k])
 
 
@@ -1383,8 +1384,8 @@ def _take_cycle(slot: _SlotPtr, cycle: Bool, base_m: Float64, max_m: Float64, na
 
 
 def _take_milestones(slot: _SlotPtr, v: _Vals, p: String, name: String) raises:
-    """A loaded state's milestones, checked as the construction checks them (1 to 8 whole epochs, a MultiStepLR's in any
-    order and kept rising, a SequentialLR's rising and one fewer than its schedules) before anything changes. A state
+    """A loaded state's milestones, taken as the construction takes them (a MultiStepLR's of any count and order, kept
+    rising; a SequentialLR's rising whole epochs, one fewer than its schedules) before anything changes. A state
     without them (torch's own Counter form names none by position) keeps the schedule's. Once per load of the two
     kinds that have them."""
     var multi = slot[].kind == SCHED_KIND_MULTI_STEP
@@ -1393,21 +1394,17 @@ def _take_milestones(slot: _SlotPtr, v: _Vals, p: String, name: String) raises:
     var key = p + (String("milestones.") if multi else String("_milestones."))
     var m = List[Float64]()
     var found = True
-    while found:  # small-loop(at most nine reads: a ninth milestone is refused)
+    while found:  # small-loop(the state's milestones, once per load)
         var x = v.dict_number(0, key + String(len(m)), found)
-        if not found:
-            break
-        if len(m) == NN_SCHED_ARGS or not (x >= 0.0 and x < 9.0e15) or Float64(Int(x)) != x or (
-                not multi and len(m) > 0 and x <= m[len(m) - 1]):
-            raise schedule_milestones_refused(name, multi)
-        m.append(x)
+        if found:
+            m.append(x)
     if len(m) == 0:
         return
     if multi:
         schedule_milestones_sort(m)
-        for k in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
-            slot[].args[k] = m[k] if k < len(m) else -1.0
+        slot[].args = m^
         return
+    schedule_milestones_rising(m, name)
     if len(m) != len(slot[].milestones):
         raise Error("ValueError: " + name + ".load_state_dict: the state has " + String(len(m)) + " milestones and this "
             + "schedule " + String(len(slot[].milestones)))

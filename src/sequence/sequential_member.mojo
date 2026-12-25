@@ -279,6 +279,7 @@ from autograd.sequential_compile_words import (  # lane untangle3: the words lea
 from autograd.sequential_compile_words import seq_compile_amp_at  # lane mixed-precision (lane untangle3: the leaf)
 # lane w600a (S2): compile's per-class weights, one block carried into the fit's, the checkpoint's and the recipe's words
 from autograd.sequential_compile_words import seq_compile_tail_end, seq_compile_cw_words, SEQ_CW_MARK
+from autograd.sequential_compile_words import seq_compile_ms_words, SEQ_MS_MARK  # lane w854: the milestones past the eighth
 from autograd.amp_words import NN_AMP_MARK, NN_AMP_WORDS
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT  # lane split-build: the block word in a model-free module
 # lane w800: THE DECLARED MODEL
@@ -810,8 +811,9 @@ def _fit_scalars_into(slot: _SlotP) raises:
             slot[].fit_scal.append(c[amp_at + k])
     # lane w600a (S2): compile's per-class weights, the block as compile stored it (model_fit_setup reads it there)
     var cw_start = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if amp_at >= 0 else 0)
-    for k in range(seq_compile_cw_words(c, cw_start)):  # small-loop(the per-class weights' block, once per program)
-        slot[].fit_scal.append(c[cw_start + k])
+    # (lane w854: then the milestones past the eighth, SEQ_MS_MARK's block)
+    for k in range(cw_start, seq_compile_tail_end(c)):  # small-loop(the two blocks' words, once per program)
+        slot[].fit_scal.append(c[k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words (model structure)
         slot[].fit_scal.append(slot[].groups[k])
 
@@ -3931,8 +3933,9 @@ def _save_words(slot: _SlotP, export: Bool, target: Int, batch: Int, shuffle: Bo
             fp.append(c[amp_at + k])
     # lane w600a (S2): compile's per-class weights, saved where the fit reads them (the restore reads them back)
     var cw_start = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if amp_at >= 0 else 0)
-    for k in range(seq_compile_cw_words(c, cw_start)):  # small-loop(the per-class weights' block, once per save)
-        fp.append(c[cw_start + k])
+    # (lane w854: then the milestones past the eighth, SEQ_MS_MARK's block)
+    for k in range(cw_start, seq_compile_tail_end(c)):  # small-loop(the two blocks' words, once per save)
+        fp.append(c[k])
     for k in range(len(slot[].groups)):  # driver-loop: over a loaded model's group words
         fp.append(slot[].groups[k])
 
@@ -4225,7 +4228,8 @@ def _load_checkpoint_into(slot: _SlotP, ck: Checkpoint, name: String) raises:
         at += NN_AMP_WORDS
     # lane w600a (S2): the per-class weights follow, as compile stores them (an older checkpoint has none)
     var cw = seq_compile_cw_words(fp, at)
-    for k in range(cw):  # small-loop(the per-class weights' block, once per load)
+    cw += seq_compile_ms_words(fp, at + cw)  # lane w854: and the milestones past the eighth
+    for k in range(cw):  # small-loop(the two blocks' words, once per load)
         c.append(fp[at + k])
     at += cw
     var groups = List[Float64]()
@@ -5602,7 +5606,8 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
         raise Error("ValueError: unknown learning-rate schedule code " + String(sched))
     if c[SEQ_C_LOSS_WORDS] != 0.0:
         raise _wide_refuse(slot, "ignore_index and p")
-    if seq_compile_tail_end(c) > SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(c) >= 0 else 0):
+    var ms_at = SEQ_COMPILE_WORDS + (NN_AMP_WORDS if seq_compile_amp_at(c) >= 0 else 0)
+    if seq_compile_cw_words(c, ms_at) > 0:
         # lane w600a (S2): compile(weight=) trains float32 models, as ignore_index does (one compare a fit)
         raise _wide_refuse(slot, "weight (the per-class weights)")
     var cfg = WideConfig()
@@ -5615,6 +5620,8 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
     cfg.loss_k = c[SEQ_C_SCALAR]
     for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
         cfg.sched_args[k] = c[SEQ_C_SCHED_ARGS + k]
+    for k in range(2, seq_compile_ms_words(c, ms_at)):  # small-loop(the milestones past the eighth, once per call)
+        cfg.sched_args.append(c[ms_at + k])
     if c[SEQ_C_TRAIN] != 0.0:
         cfg.clip_norm = c[SEQ_C_TRAIN + 1]
         cfg.clip_value = c[SEQ_C_TRAIN + 2]
@@ -6557,6 +6564,8 @@ def sequential_recipe_into(state: Int, mut doc: JsonDoc, node: Int) raises:
     var sa = json_add_array(doc)
     for k in range(NN_SCHED_ARGS):  # small-loop(8: the schedule's argument words)
         json_push(doc, sa, json_add_float(doc, c[SEQ_C_SCHED_ARGS + k]))
+    for k in range(2, seq_compile_ms_words(c, cw_start + cw)):  # small-loop(the milestones past the eighth)
+        json_push(doc, sa, json_add_float(doc, c[cw_start + cw + k]))
     json_put(doc, o, "sched_args", sa)
     json_put(doc, o, "step_size", json_add_int(doc, Int(c[SEQ_C_STEP_SIZE])))
     json_put(doc, o, "tol", json_add_float(doc, c[SEQ_C_TOL]))
@@ -6694,6 +6703,12 @@ def sequential_recipe_load(state: Int, doc: JsonDoc, spec: Int) raises:
         c.append(Float64(json_count(doc, cwj)))
         for k in range(json_count(doc, cwj)):  # small-loop(the classes' weights, once per recipe load)
             c.append(_recipe_number(doc, json_item(doc, cwj, k), "class_weight"))
+    # lane w854: the milestones past the eighth, the block compile stores after it
+    if json_count(doc, sa) > NN_SCHED_ARGS:
+        c.append(Float64(SEQ_MS_MARK))
+        c.append(Float64(json_count(doc, sa) - NN_SCHED_ARGS))
+        for k in range(NN_SCHED_ARGS, json_count(doc, sa)):  # small-loop(the further milestones, once per recipe load)
+            c.append(_recipe_number(doc, json_item(doc, sa, k), "sched_args"))
     slot[].desc.layers = layers^
     # lane w640b: the recipe's input layout (no key: as its layers say nothing, batch first)
     slot[].desc.layout = SEQ_LAYOUT_TIME if (bf >= 0 and not json_truthy(doc, bf)) else SEQ_LAYOUT_NONE

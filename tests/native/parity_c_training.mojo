@@ -491,9 +491,9 @@ def check_optim_refusals() raises:
     kws.append(_sched("MultiStepLR"))
     words.append("argument: 'milestones'")
     k = _sched("MultiStepLR")
-    put_floats(k.sched_kw, "milestones", _pair(1.5, 2.0))
+    k.sched_kw.put_text("milestones", "2")  # (any list of numbers is served: check_optim_fits)
     kws.append(k^)
-    words.append("ValueError: MultiStepLR: milestones must be 1 to 8 whole epochs >= 0")
+    words.append("TypeError: MultiStepLR: milestones must be a list of epochs")
     # lane w690: no peak_lr (lane w662): the warmup's peak is the optimizer's lr, 0.001 (`_sched`)
     kws.append(_sched("WarmupLinearLR"))
     words.append("needs total_steps")
@@ -682,6 +682,20 @@ def check_optim_fits() raises:
         steps.append(c^)
     require(_same_training(steps[0], steps[1]), "MultiStepLR reads its milestones' order")
     require(not _same_training(steps[0], steps[2]), "MultiStepLR drops a repeated milestone")
+    # any number of milestones: ten multiply the rate by gamma nine times at epoch 1 and once at epoch 2, the first
+    # eight of them alone eight times. One that no epoch equals (a fractional or negative number) never fires
+    var many: List[List[Float64]] = [
+        [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0], [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+        [1.5, -1.0, 2.0], [2.0],
+    ]
+    var fits = List[Cfg]()
+    for j in range(4):  # small-loop(4 lists)
+        var c = _sched("MultiStepLR")
+        put_floats(c.sched_kw, "milestones", many[j])
+        c.sched_kw.put_float("gamma", 0.5)
+        fits.append(c^)
+    require(not _same_training(fits[0], fits[1]), "MultiStepLR drops the milestones past the eighth")
+    require(_same_training(fits[2], fits[3]), "MultiStepLR fires at a fractional or negative milestone")
     k = _opt_lr("adafactor", 0.03125)
     k.extra.put_int("accumulation_steps", 3)
     _fits_finite(k, "Adafactor accumulation")
