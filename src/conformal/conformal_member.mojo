@@ -59,7 +59,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32,
     MEMBER_DTYPE_MASK, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT,
 )
-from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF  # lane w833
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_QUERY, MEMBER_HOME_HANDOFF, MEMBER_ROWS_TOGETHER
 from core.member_device_io import member_device_x, member_handoff_route
 from core.member_held_block import MEMBER_BLOCK_HELD, MEMBER_HELD_CARRY
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
@@ -461,6 +461,19 @@ def _reads_handoff(s: _StatePtr) -> Bool:
     except:
         return False
     return s[].est_ != 0 or len(s[].ests_) > 0
+
+
+def _rows_together(s: _StatePtr) -> Int:
+    """MEMBER_ROWS_TOGETHER where a fitted model this wrapper predicts with has it (lane w839); 0 before a fit."""
+    var seen = 0
+    try:
+        if s[].est_ != 0:
+            seen = member_state_find(s[].est_)[].record.mask
+        for i in range(len(s[].ests_)):  # driver-loop: over the fold models (one word each)
+            seen |= member_state_find(s[].ests_[i])[].record.mask
+    except:
+        pass
+    return seen & MEMBER_ROWS_TOGETHER
 
 
 def _value(call: _CallPtr, k: Int) -> SchemaValue:
@@ -1888,11 +1901,13 @@ def _method(s: _StatePtr, call: _CallPtr) raises:
 def _conformal_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        if (call[].state != 0 and member_handoff_route(call[].route)
-                and _reads_handoff(_StatePtr(unsafe_from_address=call[].state))):
-            return (MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_DEVICE_X_PREDICT
-                    | MEMBER_DEVICE_X_QUERY)  # (lane w833: `_rows`)
-        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+        var can = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+        if call[].state != 0:
+            var held = _StatePtr(unsafe_from_address=call[].state)
+            can |= _rows_together(held)
+            if member_handoff_route(call[].route) and _reads_handoff(held):
+                can |= MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY  # (lane w833: `_rows`)
+        return can
     if operation == MEMBER_OP_NEW:
         call[].state = _new(call)
         return 0

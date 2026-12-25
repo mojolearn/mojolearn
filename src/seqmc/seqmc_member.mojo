@@ -68,7 +68,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BLOCK_BY_INDEX  # lane w19-core: the HMMs' state walk
 from core.member_walk import walk_name
-from core.member_abi import MEMBER_DEVICE_X_PREDICT
+from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER
 from core.member_device_io import MemberHanded, member_handoff_finite, member_handoff_route, member_word_view
 from core.entry_table import entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
@@ -125,7 +125,8 @@ comptime _IP = MutPointer[Int, MutUntrackedOrigin]
 # (seqmc/native_entry.mojo) are API tables published once, the model programs (usermodel) are built from the call's
 # words; no other state is reached. So its C calls take no process lock.
 comptime _HMM_CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_SCORE
-    | MEMBER_CAN_SCORE_SAMPLES | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE | MEMBER_IGNORES_Y)
+    | MEMBER_CAN_SCORE_SAMPLES | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE | MEMBER_IGNORES_Y
+    | MEMBER_ROWS_TOGETHER)
 comptime _PF_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE | MEMBER_IGNORES_Y
 comptime _SPEC_CAPABILITIES = MEMBER_GIL_FREE
 

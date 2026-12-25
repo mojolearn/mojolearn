@@ -59,7 +59,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
-    MEMBER_FIT_OPTIONS, MEMBER_DEVICE_X_PREDICT, member_call_from_spans, member_unsupported,
+    MEMBER_FIT_OPTIONS, MEMBER_DEVICE_X_PREDICT, MEMBER_ROWS_TOGETHER, member_call_from_spans, member_unsupported,
 )
 from core.member_device_io import MemberHanded, member_handoff_route
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -86,7 +86,7 @@ from nlme.nmtran_fit_report import NmFitReport, nmtran_fit_report, nmtran_write_
 # lane w802: MEMBER_CAN_NOTICES, the fit's one notice (a point of the search at which a subject's dosing queue
 # overflowed: core/member_notice_code_nlme_queue.mojo), exported by name as MEMBER_BLOCK_NOTICES
 comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-                          | MEMBER_CAN_NOTICES)
+                          | MEMBER_CAN_NOTICES | MEMBER_ROWS_TOGETHER)
 comptime _CHUNK = 64
 comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

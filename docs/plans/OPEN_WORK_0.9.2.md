@@ -766,11 +766,6 @@ the words of `solver_ran_text` where a word left the choice to the library.
   vectorizers stays on the CPU (the texts and the vocabulary are host texts); the matrix' arithmetic is on the device.
   `lobpcg`'s Cholesky factor and products of at most three times the block's rows stay on the CPU; its device eigensolve
   is not timed.
-- (lane w833, 2026-12-24, written, not compiled, not run; every kind: `~/mojolearn-evidence/r35-fails/w833-readback-kinds.tsv`)
-  A search or pipeline around a hidden Markov model or a `NonlinearMixedEffects` is still asked by
-  `inspection.permutation_importance` and `partial_dependence` about stacked copies of X, which such a model reads
-  together (`inspection_run.mojo` `_batched` sees the wrapper's kind only); task: the wrapper says that its rows are
-  read together.
 - (audit w761; `~/mojolearn-evidence/w761/where.tsv` has every row) what still passes through host memory inside a GPU
   request of the clustering, neighbours, decomposition and Gaussian process work of 2026-12-23. No arithmetic is done
   on the host in the first three; each is a bus crossing with its design. (1) A TREE'S ANSWER for another stage
