@@ -671,14 +671,17 @@ def _poly_fit(sites, y, k=3):
     return c, residual
 
 
-def _held(residual, settings):
+def _residual_within_s(residual, settings):
+    """(This check was named _held: it took the place of agrid_laws' _held, which special.ive, kve and lpmv call
+    with two forms, and those answered "'function' object is not subscriptable" wherever mpmath's own form gave up:
+    lane w832c.)"""
     if residual > Fraction(settings["s"]):
         raise NotReached("the one piece's residual is above s: the spline has interior knots (FITPACK's own rule)")
 
 
 def _splrep(arrays, settings):
     c, residual = _poly_fit(arrays["x"], arrays["y"])
-    _held(residual, settings)
+    _residual_within_s(residual, settings)
     return {"c": c, "residual": residual}
 
 
@@ -689,7 +692,7 @@ WHOLE["interpolate.univariate_spline_fit"] = lambda arrays, settings: {"residual
 
 def _splprep(arrays, settings):
     fits = [_poly_fit(arrays["u"], coordinate) for coordinate in arrays["x"]]
-    _held(sum(residual for _, residual in fits), settings)
+    _residual_within_s(sum(residual for _, residual in fits), settings)
     return {"c": [c for c, _ in fits]}
 
 
@@ -701,7 +704,7 @@ def _surface(xs, ys, z, kx, ky, tx, ty, settings):
     B = [[a * b for a in rx for b in ry] for rx, ry in zip(bx, by)]
     c = _least_squares(B, z)
     residual = sum((sum(b * v for b, v in zip(row, c)) - value) ** 2 for row, value in zip(B, z))
-    _held(residual, settings)
+    _residual_within_s(residual, settings)
     return {"c": c, "fp": residual}
 
 
@@ -819,7 +822,34 @@ def _poly_from_roots(roots):
     return poly  # highest power first
 
 
+def _butter_sos(arrays, settings):
+    """The digital low pass of an even order as second order sections. With w = 4 tan(pi Wn / 2) the analog poles
+    are -w e^(+-i theta), theta = pi m / (2N), m = 1, 3, .., N - 1, and the bilinear map sends a pair to
+        z = (4 + p) / (4 - p):   |z|^2 = (16 - 8 w cos(theta) + w^2) / D,  Re z = (16 - w^2) / D,
+        D = 16 + 8 w cos(theta) + w^2,
+    each section's denominator 1 - 2 Re(z) / z + |z|^2 / z^2 from its own pair (no product of N roots). Every zero
+    is at -1: the numerators are 1 + 2/z + 1/z^2. SciPy's zpk2sos puts the pair nearest the unit circle last, which
+    is m rising (|z| rises with theta), and the gain, w^N over the product of the N/2 values of D, on the first.
+    (The row asked "sos" and the form answered b and a: 'the form gives no such answer', lane w832c.)"""
+    N, wn = int(settings["N"]), _mpq(Fraction(settings["Wn"]))
+    if N % 2 or N < 2 or set(settings) - {"N", "Wn", "output"}:
+        raise NotReached("no form in this tool: butter's sections are written for the low pass of an even order "
+                         "(an odd order's lone real pole and the other bands take zpk2sos' own pairing)")
+    warped = 4 * mp.tan(mp.pi * wn / 2)
+    rows, gain = [], warped ** N
+    for m in range(1, N, 2):
+        cosine = mp.cos(mp.pi * m / (2 * N))
+        below = 16 + 8 * warped * cosine + warped ** 2
+        gain /= below
+        rows.append([mpf(1), mpf(2), mpf(1), mpf(1), -2 * (16 - warped ** 2) / below,
+                     (16 - 8 * warped * cosine + warped ** 2) / below])
+    rows[0][:3] = [gain, 2 * gain, gain]
+    return {"sos": rows}
+
+
 def _butter_ba(arrays, settings):
+    if settings.get("output") == "sos":
+        return _butter_sos(arrays, settings)
     N, wn = int(settings["N"]), _mpq(Fraction(settings["Wn"]))
     warped = 4 * mp.tan(mp.pi * wn / 2)  # fs = 2: 2 fs tan(pi Wn / fs)
     poles = [-exp(1j * mp.pi * m / (2 * N)) * warped for m in range(-N + 1, N, 2)]

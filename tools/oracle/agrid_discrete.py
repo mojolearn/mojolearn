@@ -112,16 +112,36 @@ dlaw("betabinom", doc="f(k) = C(n, k) B(k+a, n-k+b) / B(a, b), k = 0 .. n", supp
      pmf=lambda k, n, a, b: exp(lbinom(n, k) + lbeta(k + a, n - k + b) - lbeta(a, b)))
 
 
+def _bnb_upper(k, n, a, b):
+    """betanbinom's P(X > k) at a whole n, a sum of n terms. X counts the failures before the n-th success at a
+    chance p drawn from Beta(a, b): X > k says the first k + n trials hold fewer than n successes, so
+        P(X > k) = E sum_(i<n) C(k+n, i) p^i (1-p)^(k+n-i) = sum_(i<n) C(k+n, i) B(a+i, b+k+n-i) / B(a, b).
+    The first term B(a, b+k+n) / B(a, b) through differences of the gamma function's logarithm (lgdiff: it holds at
+    k = 1e15), each next one by the ratio (k+n-i) (a+i) / ((i+1) (b+k+n-i-1)); every term is positive. None: n is
+    not whole (the caller sums the masses). (Before lane w832c the upper tail was Euler and Maclaurin's formula over
+    the masses with derivatives to the order 60, a minute and more a value, three of them for a lower tail.)"""
+    if n != int(n) or n > 10 ** 6:
+        return None
+    m = k + n
+    term = exp(lgdiff(b, a) - lgdiff(b + m, a))
+    total = term
+    for i in range(int(n) - 1):
+        term = term * (m - i) * (a + i) / ((i + 1) * (b + m - i - 1))
+        total += term
+    return total
+
+
 dlaw("betanbinom", doc="f(k) = C(n+k-1, k) B(a+n, b+k) / B(a, b), k >= 0", support=lambda n, a, b: (0, mp.inf),
-     smooth=True, tail=lambda n, a, b: a,
+     smooth=True, tail=lambda n, a, b: a, sf=_bnb_upper,
      pmf=lambda k, n, a, b: exp(lgdiff(k + 1, n - 1) - lgdiff(k + b, a + n) - lg(n) + lg(a + n) - lbeta(a, b)),
      raw=lambda order, n, a, b: falling_to_raw(
          order, lambda r: mp.rf(n, r) * exp(lbeta(a - r, b + r) - lbeta(a, b))),
      moderate=lambda n, a, b: {"n": min(n, mpf(6)), "a": min(max(a, mpf(7)), mpf(9)),
                                "b": min(max(b, mpf(1) / 2), mpf(6))},
      note="the mass through differences of the gamma function's logarithm (lgdiff): C(n+k-1, k) is Gamma(k+n) / "
-     "(Gamma(k+1) Gamma(n)) and B(a+n, b+k) is Gamma(a+n) Gamma(k+b) / Gamma(k+a+n+b). The upper tail is the sum "
-     "closed by Euler and Maclaurin's formula, the lower one its masses, past 5000 of them 1 less the upper (the "
+     "(Gamma(k+1) Gamma(n)) and B(a+n, b+k) is Gamma(a+n) Gamma(k+b) / Gamma(k+a+n+b). The upper tail at a whole "
+     "n is a sum of n beta functions (_bnb_upper), else the masses' sum closed by Euler and Maclaurin's formula; "
+     "the lower one its masses, past 5000 of them 1 less the upper at rising precision (the "
      "average of the negative binomial law's tail over its beta weight, an integral of incomplete beta functions "
      "at k = 1e15, was removed: lane w832b). The law is the negative binomial law at a success probability drawn "
      "from Beta(a, b): E K (K-1) .. (K-r+1) = n (n+1) .. (n+r-1) B(a-r, b+r) / B(a, b)")
@@ -288,9 +308,11 @@ class DFrozen:
             cut = k - self.lo + 1
             return mp.fsum(masses[:cut] if which == "cdf" else masses[cut:])
         form = getattr(self.law, which)
-        if form is not None:
+        if form is not None and form(mpf(k), **self.shapes) is not None:  # None: no closed form at these shapes
             return stable(lambda: form(mpf(k), **self.shapes))
         upper = lambda: tail_sum(lambda t: self.law.pmf(t, **self.shapes), k + 1, split=LEVEL["split"])  # noqa: E731
+        if which == "cdf" and self.law.sf is not None and self.law.sf(mpf(k), **self.shapes) is not None:
+            upper = lambda: self.law.sf(mpf(k), **self.shapes)  # noqa: E731  (a closed upper tail: 1 less it below)
         if which == "cdf":
             if self.law.smooth and k - self.lo > LOWER_SUM:
                 return stable(lambda: 1 - upper())

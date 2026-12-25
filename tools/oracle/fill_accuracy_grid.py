@@ -21,7 +21,10 @@ WHERE AN ANSWER COMES FROM
                  doubled, from the binary64 arguments exactly; the two must agree to 1e-16 (of the law's width for a
                  mean, of 1 for a skewness, kurtosis or entropy, which pass through 0) or the answer stays 'FILL' and
                  the report lists both workings. Closed forms are worked at rising precision inside each working
-                 (agrid_core.stable), so a difference of near numbers cannot agree with itself by accident.
+                 (agrid_core.stable), so a difference of near numbers cannot agree with itself by accident. At
+                 extreme parameters (a shape of 1e6, an order of 1e6, n = 1e6) the forms are agrid_forms.py's:
+                 expansions and fixed rules with a stated error bound, in place of a quadrature of the density a
+                 value (lane w832c: those were the units over the time limit).
   the words      above float64's range "inf" / "-inf"; below it 0.0; a moment that does not exist "nan", or the
                  infinity of the side that alone diverges (core/contin_moments.mojo's rule), from each law's `tails`.
 
@@ -234,11 +237,35 @@ def rel_diff(a, b):
     return worst
 
 
+#: Laws SciPy is not asked at these shapes: its own call does not come back, and it runs below the interpreter, where
+#: the unit's alarm cannot end it (the unit was killed with its process and its mpmath form never ran: lane w832c).
+SCIPY_SKIP = {
+    "irwinhall": (lambda at: float(at.get("n", 0)) > 5000,
+                  "SciPy not asked: its irwinhall builds the spline of n + 1 knots and does not come back at this n"),
+}
+
+
+def _by_position(call, arrays):
+    """A SciPy ufunc takes its arguments by position only (special.ive(v=.., z=..) is a TypeError, which left every
+    row of the special functions without SciPy's number beside it): the row's arrays in the order of the names on
+    the first line of the function's docstring ('ive(v, z, out=None)'), or in the row's own order where that line
+    does not name them."""
+    first = (getattr(call, "__doc__", "") or "").lstrip().split("\n", 1)[0]
+    found = re.match(r"\w+\(([^)]*)\)", first)
+    names = [part.strip() for part in found.group(1).split(",") if "=" not in part] if found else []
+    if sorted(names) == sorted(arrays):
+        return [arrays[name] for name in names]
+    return list(arrays.values())
+
+
 def _scipy_value(spec):
     """SciPy's own numbers for a unit, {method or output: words}, and the warnings it raised."""
     import numpy as np
     import scipy
     out, notes = {}, []
+    skip = SCIPY_SKIP.get(spec["name"]) if spec["kind"] in ("law", "dlaw") else None
+    if skip is not None and skip[0](spec["at"]):
+        return out, [skip[1]]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         with np.errstate(all="ignore"):
@@ -274,7 +301,10 @@ def _scipy_value(spec):
                 module, _, name = spec["name"].partition(".")
                 __import__("scipy." + module)
                 call = SCIPY.get(spec["name"]) or getattr(getattr(scipy, module), name)
-                result = call(**arrays, **spec["settings"])
+                if isinstance(call, np.ufunc):
+                    result = call(*_by_position(call, arrays), **spec["settings"])
+                else:
+                    result = call(**arrays, **spec["settings"])
                 if not isinstance(result, dict):
                     result = dict(zip(spec["outputs"], result if isinstance(result, tuple) else (result,)))
                 out = {key: as_words(result[key]) for key in spec["want"] if key in result}
@@ -397,7 +427,7 @@ def run_unit(spec, time_limit=TIME_LIMIT):
             out["notes"].append("SciPy: %s: %s" % (type(problem).__name__, str(problem)[:160]))
         levels = []
         for dps, split in LEVELS:
-            mp.dps, LEVEL["split"] = dps, split
+            mp.dps, LEVEL["split"], LEVEL["dps"] = dps, split, dps
             got, scales, notes = _mp_level(spec)
             levels.append(got)
             out["notes"] += [n for n in notes if n not in out["notes"]]
