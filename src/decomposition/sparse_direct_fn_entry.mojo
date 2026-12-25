@@ -25,14 +25,13 @@ without it does it); an answer is float32 when every array of the call is, else 
 onenormest answer float64, as SciPy does; expm of a dense array float32, as linalg.expm.
 
 ON THE HOST, ON EVERY COLUMN: the admission (the structure, the one conversion of the values, the scan for an infinity or
-NaN), the ordering, the elimination tree and the rows' levels (they read the structure and no value; what of them is
-serial says why in its own file), and the packing of a sparse answer. EVERY NUMBER is computed where the call asked: a run
+NaN), the ordering and the elimination tree (they read the structure and no value, and say why they are serial in their
+own files), and the packing of a sparse answer. EVERY NUMBER is computed where the call asked: a run
 says where its launches were made, and `_served` refuses an answer made elsewhere. THE RECORD of splu, spilu and
 factorized, their field `execution` (three int32, the same on every column, so no digest differs by the device): 1, the
 numbers were made on the device asked for; 1, the ordering and the elimination tree were made on the host's cores; the
 levels of the tree, each one round of independent work. The calls without that field say it in a notice on a GPU library
-(core/host_ran.mojo): spsolve, inv, expm of a sparse array and norm's ord -2 of the ordering, splu_solve and
-spsolve_triangular of the rows' levels.
+(core/host_ran.mojo): spsolve, inv, expm of a sparse array and norm's ord -2.
 
 SciPy 1.18.1's order of checks and its words are kept (scipy/sparse/linalg/_dsolve/linsolve.py, _norm.py, _onenormest.py,
 _matfuncs.py). A singular matrix: spsolve of a dense b warns 'Matrix is exactly singular' and answers NaN, every other
@@ -133,13 +132,6 @@ def _ordered_here(mut fields: FnResult, who: String):
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(who.copy(),
             String("the ordering of the columns and the elimination tree"),
             String("each pivot of the ordering follows the ones taken before it; every number is made on the device")))
-
-
-def _levelled_here(mut fields: FnResult, who: String):
-    """On a GPU library, the call's notice that a triangle's levels were found on the CPU (module note)."""
-    comptime if HOST_RAN_REPORTS:
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(who.copy(), String("the levels of the rows"),
-            String("a row's level follows the levels of the rows it reads; every number is made on the device")))
 
 
 def _single(x: SfArray, who: String) raises -> Bool:
@@ -447,7 +439,6 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         low = sp_turned(low)
         up = sp_turned(up)
     _served[DEVICE](factor_solve[DEVICE](low, up, perm_r, perm_c, turned, y, k))
-    _levelled_here(fields, who)
     _ = len(words)  # read by the upload the waits ended
     sp_words(y, n * k, dst, single)
 
@@ -478,7 +469,6 @@ def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnRe
     var ran = tri_solve[DEVICE](matrix, lower, unit, y, k)
     _ = len(words)  # read by the upload the wait ended
     _served[DEVICE](ran)
-    _levelled_here(fields, who)
     sp_words(y, n * k, dst, single)
 
 
