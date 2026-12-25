@@ -12,7 +12,7 @@
     {"name": "poisson", "at": {"mu": 1000000.0}, "why": "a large mean", "grid": {"k": [964000.0, 993000.0, 1000000.0, 1007100.0, 1038000.0], "rtol": {"pmf": 1e-10, "logpmf": 1e-10, "cdf": 1e-10, "sf": 1e-10}, "answers": "FILL mpmath"}},
     {"name": "geom", "at": {"p": 1e-06}, "why": "a small probability", "grid": {"k": [1.0, 1000000.0, 27600000.0, 690000000.0], "answers": "FILL mpmath"}},
     {"name": "nbinom", "at": {"n": 0.001, "p": 0.001}, "why": "small shapes", "grid": {"k": [0.0, 1.0, 1000.0, 600000.0], "answers": "FILL mpmath"}},
-    {"name": "nbinom", "at": {"n": 1000.0, "p": 0.5}, "why": "a large shape", "grid": {"k": [100.0, 700.0, 1000.0, 1350.0, 3500.0], "answers": "FILL mpmath"}},
+    {"name": "nbinom", "at": {"n": 1000.0, "p": 0.5}, "why": "a large shape (its own q: at p = 1/2 the cdf at n - 1 is exactly 1/2, so the common q = 0.5 would ask for a quantile that turns on the last place of the tail; 0.51 is asked in its place)", "grid": {"k": [100.0, 700.0, 1000.0, 1350.0, 3500.0], "q": [1e-12, 0.001, 0.3, 0.51, 0.9, 0.999999999], "answers": "FILL mpmath"}},
     {"name": "hypergeom", "at": {"M": 1000000.0, "n": 1000.0, "N": 5000.0}, "why": "a large population", "grid": {"k": [0.0, 5.0, 25.0, 200.0], "rtol": {"pmf": 5e-11, "cdf": 5e-11, "sf": 5e-11, "logpmf": 1e-11}, "answers": "FILL mpmath"}},
     {"name": "randint", "at": {"low": -5.0, "high": 1000000.0}, "why": "a wide range", "grid": {"k": [-5.0, 0.0, 999999.0], "answers": "FILL mpmath"}},
     {"name": "bernoulli", "at": {"p": 1e-12}, "why": "a rare event", "grid": {"k": [0.0, 1.0], "q": [0.3, 0.999999999], "answers": "FILL mpmath"}},

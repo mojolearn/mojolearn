@@ -332,6 +332,7 @@ def _mp_level(spec):
             got = frozen.moments(spec["want"])
             got.pop("_scale")
             scales = {"sk": 1}
+        notes = frozen.notes
     else:
         from agrid_special import EACH, NO_FORM, ONCE, WHOLE
         name = spec["name"]
