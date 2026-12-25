@@ -2122,11 +2122,11 @@ structure Params where
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
-  /-- Distance: 'euclidean' (or 'minkowski' with p=2). One of: "euclidean", "minkowski". Default: `"minkowski"`. -/
+  /-- Distance, by name, as in `NearestNeighbors`. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance); `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "seuclidean", "mahalanobis". Default: `"minkowski"`. -/
   metric : Arg := .unset
-  /-- Minkowski exponent; only 2 is served (checked with `metric`). Default: `2`. -/
+  /-- Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
-  /-- Must be None (or empty). Default: `none`. -/
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature. 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
   /-- Expected proportion of outliers, in (0, 0.5], or 'auto'. One of: "auto". Default: `"auto"`. -/
   contamination : Arg := .unset
@@ -2174,10 +2174,10 @@ def scoreSamples (m : LocalOutlierFactor) (X : NDArray) (kwargs : Kwargs := #[])
 /-- Opposite of the local outlier factor of each training row (higher is more normal). (Python's `negative_outlier_factor_`, shape [n].) -/
 def negativeOutlierFactor_ (m : LocalOutlierFactor) : IO Value := Runtime.attrDense m.model "negative_outlier_factor_" 0
 
-/-- The distance the search uses: 'euclidean'. (Python's `effective_metric_`, shape scalar.) -/
+/-- The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1. (Python's `effective_metric_`, shape scalar.) -/
 def effectiveMetric_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "effective_metric_"
 
-/-- The metric's extra parameters: always empty here. (Python's `effective_metric_params_`, shape [k].) -/
+/-- The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. (Python's `effective_metric_params_`, shape [k].) -/
 def effectiveMetricParams_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "effective_metric_params_"
 
 /-- The training rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/

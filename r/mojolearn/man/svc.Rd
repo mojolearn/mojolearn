@@ -13,9 +13,9 @@ svc(..., C = 1.0, kernel = "rbf", degree = 3, gamma = "scale", coef0 = 0.0,
 \arguments{
 \item{C}{Regularization: the penalty of a misclassified row, positive and finite (default 1.0).}
 \item{kernel}{The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit) (default "rbf").}
-\item{degree}{Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted (default 3).}
+\item{degree}{Degree of the 'poly' kernel, an integer in [0, 32]. Ignored by the other kernels, as in scikit-learn (default 3).}
 \item{gamma}{Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float (default "scale").}
-\item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted (default 0.0).}
+\item{coef0}{Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn (default 0.0).}
 \item{shrinking}{Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step (default TRUE).}
 \item{probability}{Fit Platt's sigmoid per class pair so that predict_proba is available (default FALSE).}
 \item{tol}{Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol (default 0.001).}

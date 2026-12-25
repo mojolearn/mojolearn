@@ -5,11 +5,11 @@ function varargout = lasso_path(varargin)
 %     X: an array (F32). Training data, (n_samples, n_features).
 %     y: an array (F32). Target values, (n_samples,).
 %     coef_init: an array (F32), optional. The initial coefficients of the path; None: zeros.
+%     Xy: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
 %     eps: Length of the path: alpha_min / alpha_max = eps (float, default 0.001).
 %     n_alphas: Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice (int|str, default "deprecated").
 %     alphas: The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending) (int|array|None, default "warn").
-%     precompute: 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer) (bool|str, default "auto").
-%     Xy: None only: X'y is formed from X and y (array|None, default null).
+%     precompute: 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features (bool|str, default "auto").
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool|int, default false).
 %     return_n_iter: Also return the number of iterations of each alpha (bool, default false).

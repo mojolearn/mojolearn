@@ -8404,8 +8404,8 @@ DBSCAN clustering (scikit-learn's dbscan): the body of DBSCAN(eps, ...).fit(X, s
 - `sample_weight`: an array (F32), optional. The weight of each row toward min_samples; None: every row 1.
 - `eps` (default `0.5`): The neighborhood radius.
 - `min_samples` (default `5`): Rows (the row itself included) within eps that make a core sample.
-- `metric` (default `"minkowski"`): The distance (DBSCAN's metric); 'minkowski' with p.
-- `metric_params` (default `nothing`): None only; the Minkowski power is p.
+- `metric` (default `"minkowski"`): The distance (DBSCAN's metric); 'minkowski' with p. 'seuclidean' and 'mahalanobis' need metric_params.
+- `metric_params` (default `nothing`): Keyword arguments of the metric, as DBSCAN takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
 - `algorithm` (default `"auto"`): How the neighbors are found (DBSCAN's algorithm): 'auto' (the default), 'brute', or 'kd_tree' / 'ball_tree', which build that tree with `leaf_size` and take the neighborhoods from one radius query of it ('euclidean', 'manhattan' and 'minkowski').
 - `leaf_size` (default `30`): DBSCAN's leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result.
 - `p` (default `2`): The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance, or any other number above 0.
@@ -8497,7 +8497,7 @@ The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of
 - `max_eps` (required): The largest neighborhood radius (numpy.inf: no limit).
 - `metric` (required): The distance (OPTICS' metric); 'minkowski' with p.
 - `p` (required): The Minkowski power with metric='minkowski' (OPTICS' p).
-- `metric_params` (default `nothing`): None only; the Minkowski power is p.
+- `metric_params` (default `nothing`): Keyword arguments of the metric, as OPTICS takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p).
 - `algorithm` (required): How the core distances are found (OPTICS' algorithm): 'auto' or 'brute' from the pairwise distances, 'kd_tree' or 'ball_tree' from one k-nearest-neighbors query of that tree, built with `leaf_size`.
 - `leaf_size` (required): OPTICS' leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result.
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
@@ -8515,32 +8515,32 @@ compute_optics_graph(X; min_samples, max_eps, metric, p, metric_params = Mojolea
 """
     ward_tree(X; connectivity, n_clusters, return_distance, device, kwargs...)
 
-The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
 
 - `X`: an array (F32). The rows, (n_samples, n_features).
-- `connectivity` (default `nothing`): None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
-- `n_clusters` (default `nothing`): None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+- `connectivity`: an array (F32), optional. The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None: every pair of rows.
+- `n_clusters` (default `nothing`): With a connectivity matrix, the merges stop when this many clusters are left. Without one the whole tree is built and a warning says so. None: the whole tree.
 - `return_distance` (default `false`): Also return the distance of each merge.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (children, n_connected_components, n_leaves, parents, distances).
 
-- returns `children`: The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster merge i - n_samples made.
+- returns `children`: The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped the merges; node i >= n_samples is the cluster merge i - n_samples made.
 - returns `n_connected_components`: Connected components of the graph (1 without a connectivity matrix).
 - returns `n_leaves`: The leaves of the tree (the rows).
-- returns `parents`: None: scikit-learn returns parents only with a connectivity matrix.
+- returns `parents`: With a connectivity matrix, the node each node of the tree was merged into (its own index for a node that was not merged), int64; else None.
 - returns `distances`: The distance of each merge (with return_distance=True only).
 """
-ward_tree(X; connectivity = Mojolearn._UNSET, n_clusters = Mojolearn._UNSET, return_distance = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_ward_tree, (X = X,), (connectivity = connectivity, n_clusters = n_clusters, return_distance = return_distance, device = device), kwargs)
+ward_tree(X; connectivity = nothing, n_clusters = Mojolearn._UNSET, return_distance = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_ward_tree, (X = X, connectivity = connectivity), (n_clusters = n_clusters, return_distance = return_distance, device = device), kwargs)
 
 """
     linkage_tree(X; connectivity, n_clusters, linkage, affinity, return_distance, device, kwargs...)
 
-The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
 
 - `X`: an array (F32). The rows, (n_samples, n_features), or with affinity='precomputed' the (n_samples, n_samples) distances.
-- `connectivity` (default `nothing`): None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
-- `n_clusters` (default `nothing`): None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+- `connectivity`: an array (F32), optional. The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None: every pair of rows.
+- `n_clusters` (default `nothing`): With a connectivity matrix, the merges stop when this many clusters are left (linkage='single' builds its whole tree). Without one the whole tree is built and a warning says so. None: the whole tree.
 - `linkage` (default `"complete"`): The linkage criterion.
 - `affinity` (default `"euclidean"`): The distance between rows (AgglomerativeClustering's metric).
 - `return_distance` (default `false`): Also return the distance of each merge.
@@ -8548,25 +8548,25 @@ The merge tree of a linkage (scikit-learn's linkage_tree): the body of Agglomera
 
 Returns its output, or a NamedTuple of its outputs by name (children, n_connected_components, n_leaves, parents, distances).
 
-- returns `children`: The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster merge i - n_samples made.
+- returns `children`: The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped the merges; node i >= n_samples is the cluster merge i - n_samples made.
 - returns `n_connected_components`: Connected components of the graph (1 without a connectivity matrix).
 - returns `n_leaves`: The leaves of the tree (the rows).
-- returns `parents`: None: scikit-learn returns parents only with a connectivity matrix.
+- returns `parents`: With a connectivity matrix, the node each node of the tree was merged into (its own index for a node that was not merged), int64; else None.
 - returns `distances`: The distance of each merge (with return_distance=True only).
 """
-linkage_tree(X; connectivity = Mojolearn._UNSET, n_clusters = Mojolearn._UNSET, linkage = Mojolearn._UNSET, affinity = Mojolearn._UNSET, return_distance = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_linkage_tree, (X = X,), (connectivity = connectivity, n_clusters = n_clusters, linkage = linkage, affinity = affinity, return_distance = return_distance, device = device), kwargs)
+linkage_tree(X; connectivity = nothing, n_clusters = Mojolearn._UNSET, linkage = Mojolearn._UNSET, affinity = Mojolearn._UNSET, return_distance = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cluster_linkage_tree, (X = X, connectivity = connectivity), (n_clusters = n_clusters, linkage = linkage, affinity = affinity, return_distance = return_distance, device = device), kwargs)
 
 """
     kmeans_plusplus(X; n_clusters, sample_weight, x_squared_norms, random_state, n_local_trials, device, kwargs...)
 
-The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
 
 - `X`: an array (F32). The rows to pick from, (n_samples, n_features).
 - `sample_weight`: an array (F32), optional. The weight of each row; None: every row 1.
 - `n_clusters` (required): The number of centers to pick.
 - `x_squared_norms` (default `nothing`): Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms, which changes no pick.
 - `random_state` (default `nothing`): Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-- `n_local_trials` (default `nothing`): None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default).
+- `n_local_trials` (default `nothing`): Candidates drawn for each pick after the first, of which the best is kept; None: 2 + int(log(n_clusters)).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (centers, indices).
@@ -8583,8 +8583,8 @@ The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate
 
 - `X`: an array (F32). The rows, (n_samples, n_features).
 - `quantile` (default `0.3`): Which neighbor: int(n_samples * quantile) (at least 1).
-- `n_samples` (default `nothing`): None only: every row is read. To estimate from a subset, pass that subset as X.
-- `random_state` (default `0`): Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+- `n_samples` (default `nothing`): Estimate from this many rows, drawn at random without replacement; None, or as many as there are: every row.
+- `random_state` (default `0`): Seed of the n_samples rows drawn. None is the fixed seed 0, so the draw is the same on every run; scikit-learn draws a fresh seed for None. The rows drawn are not the ones NumPy draws for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -10069,7 +10069,7 @@ Sparse-code each row of X against a fixed dictionary (scikit-learn's sparse_enco
 - `n_jobs` (default `nothing`): scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core).
 - `check_input` (default `true`): scikit-learn's keyword, accepted and ignored (the input is always checked).
 - `verbose` (default `0`): scikit-learn's keyword, accepted and ignored.
-- `positive` (default `false`): Force the code to be non-negative (Lasso methods and 'threshold').
+- `positive` (default `false`): Force the code to be non-negative (Lasso methods and 'threshold'). 'lars' and 'omp' have no such constraint and refuse it.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
@@ -10146,14 +10146,14 @@ dict_learning_online(X; n_components = Mojolearn._UNSET, alpha = Mojolearn._UNSE
 """
     non_negative_factorization(X; W, H, n_components, init, update_H, solver, beta_loss, tol, max_iter, alpha_W, alpha_H, l1_ratio, random_state, verbose, shuffle, device, kwargs...)
 
-Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
 
 - `X`: an array (F32). The non-negative data, (n_samples, n_features).
 - `W`: an array (F32), optional. The starting W, (n_samples, n_components), read with init='custom'.
-- `H`: an array (F32), optional. The starting H, (n_components, n_features), read with init='custom'.
+- `H`: an array (F32), optional. The starting H, (n_components, n_features), read with init='custom'; with update_H=False the H that is kept.
 - `n_components` (default `"auto"`): The number of components; 'auto' takes it from W or H, else n_features; None: n_features.
 - `init` (default `nothing`): How W and H start (NMF's init); None: NMF's own rule.
-- `update_H` (default `true`): True only: W and H are both fitted. W for a fixed H is NMF's transform.
+- `update_H` (default `true`): True: W and H are both fitted. False: H is kept as given and only W is solved for, as NMF.transform does; init and W are not read then.
 - `solver` (default `"cd"`): The numerical solver.
 - `beta_loss` (default `"frobenius"`): The beta divergence minimized: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number.
 - `tol` (default `0.0001`): Tolerance of the stopping condition.
@@ -10185,7 +10185,7 @@ Independent component analysis (scikit-learn's fastica): the body of FastICA(n_c
 - `algorithm` (default `"parallel"`): Find the components together or one by one.
 - `whiten` (default `"unit-variance"`): The whitening: 'unit-variance' (sources of variance 1), 'arbitrary-variance' or False (X is taken as whitened).
 - `fun` (default `"logcosh"`): The contrast function.
-- `fun_args` (default `nothing`): None only (logcosh's alpha 1.0); FastICA takes fun_args.
+- `fun_args` (default `nothing`): The arguments of fun: {'alpha': a} with a in [1, 2] for fun='logcosh' (None: 1.0). The other functions take none.
 - `max_iter` (default `200`): Most iterations.
 - `tol` (default `0.0001`): The tolerance on the unmixing matrix's change.
 - `whiten_solver` (default `"eigh"`): The decomposition that whitens the data: 'eigh' (the default here, as FastICA's; scikit-learn's default is 'svd'), the eigenvalue problem of the features' cross products, or 'svd', the singular value decomposition of the centered data itself.
@@ -17591,11 +17591,11 @@ Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), floa
 - `X`: an array (F32). Training data, (n_samples, n_features).
 - `y`: an array (F32). Target values, (n_samples,).
 - `coef_init`: an array (F32), optional. The initial coefficients of the path; None: zeros.
+- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
 - `eps` (default `0.001`): Length of the path: alpha_min / alpha_max = eps.
 - `n_alphas` (default `"deprecated"`): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
 - `alphas` (default `"warn"`): The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending).
-- `precompute` (default `"auto"`): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer).
-- `Xy` (default `nothing`): None only: X'y is formed from X and y.
+- `precompute` (default `"auto"`): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features.
 - `copy_X` (default `true`): Accepted for scikit-learn compatibility; X is never modified.
 - `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
 - `return_n_iter` (default `false`): Also return the number of iterations of each alpha.
@@ -17613,7 +17613,7 @@ Returns its output, or a NamedTuple of its outputs by name (alphas, coefs, dual_
 - returns `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 - returns `n_iters`: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
 """
-lasso_path(X, y; eps = Mojolearn._UNSET, n_alphas = Mojolearn._UNSET, alphas = Mojolearn._UNSET, precompute = Mojolearn._UNSET, Xy = Mojolearn._UNSET, copy_X = Mojolearn._UNSET, coef_init = nothing, verbose = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, positive = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, random_state = Mojolearn._UNSET, selection = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linear_model_lasso_path, (X = X, y = y, coef_init = coef_init), (eps = eps, n_alphas = n_alphas, alphas = alphas, precompute = precompute, Xy = Xy, copy_X = copy_X, verbose = verbose, return_n_iter = return_n_iter, positive = positive, tol = tol, max_iter = max_iter, random_state = random_state, selection = selection, device = device), kwargs)
+lasso_path(X, y; eps = Mojolearn._UNSET, n_alphas = Mojolearn._UNSET, alphas = Mojolearn._UNSET, precompute = Mojolearn._UNSET, Xy = nothing, copy_X = Mojolearn._UNSET, coef_init = nothing, verbose = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, positive = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, random_state = Mojolearn._UNSET, selection = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linear_model_lasso_path, (X = X, y = y, coef_init = coef_init, Xy = Xy), (eps = eps, n_alphas = n_alphas, alphas = alphas, precompute = precompute, copy_X = copy_X, verbose = verbose, return_n_iter = return_n_iter, positive = positive, tol = tol, max_iter = max_iter, random_state = random_state, selection = selection, device = device), kwargs)
 
 """
     enet_path(X, y; l1_ratio, eps, n_alphas, alphas, precompute, Xy, copy_X, coef_init, verbose, return_n_iter, positive, check_input, tol, max_iter, random_state, selection, device, kwargs...)
@@ -17623,12 +17623,12 @@ Compute the elastic net path with coordinate descent (scikit-learn's enet_path),
 - `X`: an array (F32). Training data, (n_samples, n_features).
 - `y`: an array (F32). Target values, (n_samples,).
 - `coef_init`: an array (F32), optional. The initial coefficients of the path; None: zeros.
+- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
 - `l1_ratio` (default `0.5`): The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso).
 - `eps` (default `0.001`): Length of the path: alpha_min / alpha_max = eps.
 - `n_alphas` (default `"deprecated"`): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
 - `alphas` (default `"warn"`): The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending).
-- `precompute` (default `"auto"`): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer).
-- `Xy` (default `nothing`): None only: X'y is formed from X and y.
+- `precompute` (default `"auto"`): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features.
 - `copy_X` (default `true`): Accepted for scikit-learn compatibility; X is never modified.
 - `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
 - `return_n_iter` (default `false`): Also return the number of iterations of each alpha.
@@ -17647,7 +17647,7 @@ Returns its output, or a NamedTuple of its outputs by name (alphas, coefs, dual_
 - returns `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 - returns `n_iters`: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
 """
-enet_path(X, y; l1_ratio = Mojolearn._UNSET, eps = Mojolearn._UNSET, n_alphas = Mojolearn._UNSET, alphas = Mojolearn._UNSET, precompute = Mojolearn._UNSET, Xy = Mojolearn._UNSET, copy_X = Mojolearn._UNSET, coef_init = nothing, verbose = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, positive = Mojolearn._UNSET, check_input = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, random_state = Mojolearn._UNSET, selection = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linear_model_enet_path, (X = X, y = y, coef_init = coef_init), (l1_ratio = l1_ratio, eps = eps, n_alphas = n_alphas, alphas = alphas, precompute = precompute, Xy = Xy, copy_X = copy_X, verbose = verbose, return_n_iter = return_n_iter, positive = positive, check_input = check_input, tol = tol, max_iter = max_iter, random_state = random_state, selection = selection, device = device), kwargs)
+enet_path(X, y; l1_ratio = Mojolearn._UNSET, eps = Mojolearn._UNSET, n_alphas = Mojolearn._UNSET, alphas = Mojolearn._UNSET, precompute = Mojolearn._UNSET, Xy = nothing, copy_X = Mojolearn._UNSET, coef_init = nothing, verbose = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, positive = Mojolearn._UNSET, check_input = Mojolearn._UNSET, tol = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, random_state = Mojolearn._UNSET, selection = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linear_model_enet_path, (X = X, y = y, coef_init = coef_init, Xy = Xy), (l1_ratio = l1_ratio, eps = eps, n_alphas = n_alphas, alphas = alphas, precompute = precompute, copy_X = copy_X, verbose = verbose, return_n_iter = return_n_iter, positive = positive, check_input = check_input, tol = tol, max_iter = max_iter, random_state = random_state, selection = selection, device = device), kwargs)
 
 """
     orthogonal_mp(X, y; n_nonzero_coefs, tol, precompute, copy_X, return_path, return_n_iter, numeric_mode, device, kwargs...)
@@ -22534,7 +22534,7 @@ The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighb
 - `mode` (default `"connectivity"`): 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
 - `metric` (default `"minkowski"`): Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance.
 - `p` (default `2.0`): Minkowski exponent, read by metric='minkowski' (or 'lp').
-- `metric_params` (default `nothing`): Accepted for scikit-learn compatibility: None or an empty dict.
+- `metric_params` (default `nothing`): Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
 - `include_self` (default `false`): Whether each row is its own first neighbour (at distance 0).
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -22556,7 +22556,7 @@ The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.ra
 - `mode` (default `"connectivity"`): 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
 - `metric` (default `"minkowski"`): Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance.
 - `p` (default `2.0`): Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
-- `metric_params` (default `nothing`): Accepted for scikit-learn compatibility: None or an empty dict.
+- `metric_params` (default `nothing`): Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
 - `include_self` (default `false`): Whether each row is its own neighbour (at distance 0).
 - `n_jobs` (default `nothing`): Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.

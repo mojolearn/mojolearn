@@ -553,7 +553,7 @@ structure Params where
   C : Arg := .unset
   /-- The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read. Default: `0.0`. -/
   l1Ratio : Arg := .unset
-  /-- Only False (the primal problem) is supported; True raises NotImplementedError. Default: `false`. -/
+  /-- Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation. Default: `false`. -/
   dual : Arg := .unset
   /-- Convergence tolerance. Default: `0.0001`. -/
   tol : Arg := .unset
@@ -674,7 +674,7 @@ structure Params where
   delta : Arg := .unset
   /-- Maximum number of line-search steps per iteration, a positive integer. Default: `50`. -/
   linesearchMaxIter : Arg := .unset
-  /-- Number of past updates kept by L-BFGS, a positive integer. Default: `5`. -/
+  /-- Number of past updates kept by L-BFGS, from 1 to 256. Default: `5`. -/
   lbfgsMemory : Arg := .unset
   /-- When True, fit starts from the previous fit's coefficients and intercept (the intercept starts at zero when the previous fit had none; a different number of features raises `ValueError`); otherwise from zeros. Default: `false`. -/
   warmStart : Arg := .unset
@@ -1976,7 +1976,7 @@ structure Params where
   meansInit : Arg := .unset
   /-- Initial precisions, shaped by `covariance_type`. Default: `none`. -/
   precisionsInit : Arg := .unset
-  /-- Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Non-negative seed for the initialization and for `sample`. None (the default) is the fixed seed 0 for both: every fit gives the same model and every `sample` call the same rows; scikit-learn draws fresh ones for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Start from the previous fit's solution when the shape and covariance type match. Default: `false`. -/
   warmStart : Arg := .unset

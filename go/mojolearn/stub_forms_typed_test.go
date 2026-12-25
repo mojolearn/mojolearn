@@ -215,13 +215,13 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return err
 		}, []typedLine{{"function cluster.compute_optics_graph", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value min_samples", []string{"kind=FLOAT", "number=0.5"}}, {"value max_eps", []string{"kind=FLOAT", "number=0.5"}}, {"value metric", []string{"kind=TEXT", "text=minkowski"}}, {"value p", []string{"kind=FLOAT", "number=0.5"}}, {"value algorithm", []string{"kind=TEXT", "text=auto"}}, {"value leaf_size", []string{"kind=INT", "integer=2"}}, {"value n_jobs", []string{"kind=INT", "integer=2"}}}},
 		{"cluster.ward_tree", func() error {
-			_, err := ClusterWardTree(typedArray(2, 0), ClusterWardTreeNClusters(2), ClusterWardTreeReturnDistance(true))
+			_, err := ClusterWardTree(typedArray(2, 0), typedArray(2, 10), ClusterWardTreeNClusters(2), ClusterWardTreeReturnDistance(true))
 			return err
-		}, []typedLine{{"function cluster.ward_tree", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value return_distance", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function cluster.ward_tree", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array connectivity", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value return_distance", []string{"kind=BOOL", "number=1"}}}},
 		{"cluster.linkage_tree", func() error {
-			_, err := ClusterLinkageTree(typedArray(2, 0), ClusterLinkageTreeNClusters(2), ClusterLinkageTreeLinkage("average"), ClusterLinkageTreeReturnDistance(true))
+			_, err := ClusterLinkageTree(typedArray(2, 0), typedArray(2, 10), ClusterLinkageTreeNClusters(2), ClusterLinkageTreeLinkage("average"), ClusterLinkageTreeReturnDistance(true))
 			return err
-		}, []typedLine{{"function cluster.linkage_tree", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value linkage", []string{"kind=TEXT", "text=average"}}, {"value return_distance", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function cluster.linkage_tree", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array connectivity", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value n_clusters", []string{"kind=INT", "integer=2"}}, {"value linkage", []string{"kind=TEXT", "text=average"}}, {"value return_distance", []string{"kind=BOOL", "number=1"}}}},
 		{"cluster.kmeans_plusplus", func() error {
 			_, err := ClusterKmeansPlusplus(typedArray(2, 0), typedArray(1, 10), ClusterKmeansPlusplusNClusters(2), ClusterKmeansPlusplusNLocalTrials(2))
 			return err

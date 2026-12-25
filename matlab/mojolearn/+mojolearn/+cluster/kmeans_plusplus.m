@@ -1,5 +1,5 @@
 function varargout = kmeans_plusplus(varargin)
-%KMEANS_PLUSPLUS  The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+%KMEANS_PLUSPLUS  The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
 %   [centers, indices] = mojolearn.cluster.kmeans_plusplus(X, n_clusters, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows to pick from, (n_samples, n_features).
@@ -7,7 +7,7 @@ function varargout = kmeans_plusplus(varargin)
 %     n_clusters: The number of centers to pick (int, required).
 %     x_squared_norms: Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms, which changes no pick (array|None, default null).
 %     random_state: Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
-%     n_local_trials: None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default) (int|None, default null).
+%     n_local_trials: Candidates drawn for each pick after the first, of which the best is kept; None: 2 + int(log(n_clusters)) (int|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: centers, indices
 %     centers: The picked rows, (n_clusters, n_features).

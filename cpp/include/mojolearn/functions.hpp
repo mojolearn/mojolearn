@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(813953020436515737LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(86997626994995996LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -6595,8 +6595,8 @@ namespace cluster {
 struct dbscan_params {
     std::optional<Value> eps;  ///< float, default 0.5: The neighborhood radius.
     std::optional<Value> min_samples;  ///< int, default 5: Rows (the row itself included) within eps that make a core sample.
-    std::optional<Value> metric;  ///< str, default 'minkowski': The distance (DBSCAN's metric); 'minkowski' with p.
-    std::optional<Value> metric_params;  ///< dict or None, default None: None only; the Minkowski power is p.
+    std::optional<Value> metric;  ///< str, default 'minkowski': The distance (DBSCAN's metric); 'minkowski' with p. 'seuclidean' and 'mahalanobis' need metric_params.
+    std::optional<Value> metric_params;  ///< dict or None, default None: Keyword arguments of the metric, as DBSCAN takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
     std::optional<Value> algorithm;  ///< str, default 'auto': How the neighbors are found (DBSCAN's algorithm): 'auto' (the default), 'brute', or 'kd_tree' / 'ball_tree', which build that tree with `leaf_size` and take the neighborhoods from one radius query of it ('euclidean', 'manhattan' and 'minkowski').
     std::optional<Value> leaf_size;  ///< int, default 30: DBSCAN's leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result.
     std::optional<Value> p;  ///< float or None, default 2: The Minkowski power with metric='minkowski': 2 (the default) the euclidean distance, 1 the manhattan distance, or any other number above 0.
@@ -6737,7 +6737,7 @@ struct compute_optics_graph_params {
     std::optional<Value> max_eps;  ///< float, required: The largest neighborhood radius (numpy.inf: no limit).
     std::optional<Value> metric;  ///< str, required: The distance (OPTICS' metric); 'minkowski' with p.
     std::optional<Value> p;  ///< float, required: The Minkowski power with metric='minkowski' (OPTICS' p).
-    std::optional<Value> metric_params;  ///< dict or None, default None: None only; the Minkowski power is p.
+    std::optional<Value> metric_params;  ///< dict or None, default None: Keyword arguments of the metric, as OPTICS takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p).
     std::optional<Value> algorithm;  ///< str, required: How the core distances are found (OPTICS' algorithm): 'auto' or 'brute' from the pairwise distances, 'kd_tree' or 'ball_tree' from one k-nearest-neighbors query of that tree, built with `leaf_size`.
     std::optional<Value> leaf_size;  ///< int, required: OPTICS' leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result.
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
@@ -6770,30 +6770,30 @@ namespace cluster {
 
 /// The parameters of ward_tree (Python's names); a field left unset is not sent: the core's default applies.
 struct ward_tree_params {
-    std::optional<Value> connectivity;  ///< array or None, default None: None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
-    std::optional<Value> n_clusters;  ///< int or None, default None: None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+    std::optional<Value> n_clusters;  ///< int or None, default None: With a connectivity matrix, the merges stop when this many clusters are left. Without one the whole tree is built and a warning says so. None: the whole tree.
     std::optional<Value> return_distance;  ///< bool, default False: Also return the distance of each merge.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<ward_tree_params>(*this, false, {{"connectivity", &ward_tree_params::connectivity}, {"n_clusters", &ward_tree_params::n_clusters}, {"return_distance", &ward_tree_params::return_distance}, {"device", &ward_tree_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<ward_tree_params>(*this, false, {{"n_clusters", &ward_tree_params::n_clusters}, {"return_distance", &ward_tree_params::return_distance}, {"device", &ward_tree_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+/// The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
 /// Python: ward_tree(X, *, connectivity=None, n_clusters=None, return_distance=False, device=None). Returns the outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data, when given).
 /// Arrays:
 /// - X: The rows, (n_samples, n_features).
+/// - connectivity: The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None: every pair of rows.
 /// Outputs:
-/// - children: The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster merge i - n_samples made.
+/// - children: The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped the merges; node i >= n_samples is the cluster merge i - n_samples made.
 /// - n_connected_components: Connected components of the graph (1 without a connectivity matrix).
 /// - n_leaves: The leaves of the tree (the rows).
-/// - parents: None: scikit-learn returns parents only with a connectivity matrix.
+/// - parents: With a connectivity matrix, the node each node of the tree was merged into (its own index for a node that was not merged), int64; else None.
 /// - distances: The distance of each merge (with return_distance=True only).
-inline Outputs ward_tree(const Input &X, const ward_tree_params &params = ward_tree_params(), const Keywords &keywords = Keywords()) {
+inline Outputs ward_tree(const Input &X, const Input &connectivity = Input(), const ward_tree_params &params = ward_tree_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cluster.ward_tree");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
+    static const char *const names[] = {"X", "connectivity"};
+    const Input arrays[] = {X, connectivity};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer;
 }
 
@@ -6803,32 +6803,32 @@ namespace cluster {
 
 /// The parameters of linkage_tree (Python's names); a field left unset is not sent: the core's default applies.
 struct linkage_tree_params {
-    std::optional<Value> connectivity;  ///< array or None, default None: None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
-    std::optional<Value> n_clusters;  ///< int or None, default None: None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+    std::optional<Value> n_clusters;  ///< int or None, default None: With a connectivity matrix, the merges stop when this many clusters are left (linkage='single' builds its whole tree). Without one the whole tree is built and a warning says so. None: the whole tree.
     std::optional<Value> linkage;  ///< str, default 'complete': The linkage criterion.
     std::optional<Value> affinity;  ///< str, default 'euclidean': The distance between rows (AgglomerativeClustering's metric).
     std::optional<Value> return_distance;  ///< bool, default False: Also return the distance of each merge.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<linkage_tree_params>(*this, false, {{"connectivity", &linkage_tree_params::connectivity}, {"n_clusters", &linkage_tree_params::n_clusters}, {"linkage", &linkage_tree_params::linkage}, {"affinity", &linkage_tree_params::affinity}, {"return_distance", &linkage_tree_params::return_distance}, {"device", &linkage_tree_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<linkage_tree_params>(*this, false, {{"n_clusters", &linkage_tree_params::n_clusters}, {"linkage", &linkage_tree_params::linkage}, {"affinity", &linkage_tree_params::affinity}, {"return_distance", &linkage_tree_params::return_distance}, {"device", &linkage_tree_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+/// The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
 /// Python: linkage_tree(X, connectivity=None, n_clusters=None, linkage='complete', affinity='euclidean', return_distance=False, *, device=None). Returns the outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data, when given).
 /// Arrays:
 /// - X: The rows, (n_samples, n_features), or with affinity='precomputed' the (n_samples, n_samples) distances.
+/// - connectivity: The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None: every pair of rows.
 /// Outputs:
-/// - children: The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster merge i - n_samples made.
+/// - children: The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped the merges; node i >= n_samples is the cluster merge i - n_samples made.
 /// - n_connected_components: Connected components of the graph (1 without a connectivity matrix).
 /// - n_leaves: The leaves of the tree (the rows).
-/// - parents: None: scikit-learn returns parents only with a connectivity matrix.
+/// - parents: With a connectivity matrix, the node each node of the tree was merged into (its own index for a node that was not merged), int64; else None.
 /// - distances: The distance of each merge (with return_distance=True only).
-inline Outputs linkage_tree(const Input &X, const linkage_tree_params &params = linkage_tree_params(), const Keywords &keywords = Keywords()) {
+inline Outputs linkage_tree(const Input &X, const Input &connectivity = Input(), const linkage_tree_params &params = linkage_tree_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cluster.linkage_tree");  // found once per process
-    static const char *const names[] = {"X"};
-    const Input arrays[] = {X};
+    static const char *const names[] = {"X", "connectivity"};
+    const Input arrays[] = {X, connectivity};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer;
 }
 
@@ -6841,12 +6841,12 @@ struct kmeans_plusplus_params {
     std::optional<Value> n_clusters;  ///< int, required: The number of centers to pick.
     std::optional<Value> x_squared_norms;  ///< array or None, default None: Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms, which changes no pick.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
-    std::optional<Value> n_local_trials;  ///< int or None, default None: None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default).
+    std::optional<Value> n_local_trials;  ///< int or None, default None: Candidates drawn for each pick after the first, of which the best is kept; None: 2 + int(log(n_clusters)).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<kmeans_plusplus_params>(*this, false, {{"n_clusters", &kmeans_plusplus_params::n_clusters}, {"x_squared_norms", &kmeans_plusplus_params::x_squared_norms}, {"random_state", &kmeans_plusplus_params::random_state}, {"n_local_trials", &kmeans_plusplus_params::n_local_trials}, {"device", &kmeans_plusplus_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+/// The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
 /// Python: kmeans_plusplus(X, n_clusters, *, sample_weight=None, x_squared_norms=None, random_state=None, n_local_trials=None, device=None). Returns the outputs by name: centers (data), indices (data).
 /// Arrays:
 /// - X: The rows to pick from, (n_samples, n_features).
@@ -6871,8 +6871,8 @@ namespace cluster {
 /// The parameters of estimate_bandwidth (Python's names); a field left unset is not sent: the core's default applies.
 struct estimate_bandwidth_params {
     std::optional<Value> quantile;  ///< float, default 0.3: Which neighbor: int(n_samples * quantile) (at least 1).
-    std::optional<Value> n_samples;  ///< int or None, default None: None only: every row is read. To estimate from a subset, pass that subset as X.
-    std::optional<Value> random_state;  ///< int or None or estimator, default 0: Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
+    std::optional<Value> n_samples;  ///< int or None, default None: Estimate from this many rows, drawn at random without replacement; None, or as many as there are: every row.
+    std::optional<Value> random_state;  ///< int or None or estimator, default 0: Seed of the n_samples rows drawn. None is the fixed seed 0, so the draw is the same on every run; scikit-learn draws a fresh seed for None. The rows drawn are not the ones NumPy draws for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<estimate_bandwidth_params>(*this, false, {{"quantile", &estimate_bandwidth_params::quantile}, {"n_samples", &estimate_bandwidth_params::n_samples}, {"random_state", &estimate_bandwidth_params::random_state}, {"n_jobs", &estimate_bandwidth_params::n_jobs}, {"device", &estimate_bandwidth_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -9356,7 +9356,7 @@ struct sparse_encode_params {
     std::optional<Value> n_jobs;  ///< int or None, default None: scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core).
     std::optional<Value> check_input;  ///< bool, default True: scikit-learn's keyword, accepted and ignored (the input is always checked).
     std::optional<Value> verbose;  ///< int or bool, default 0: scikit-learn's keyword, accepted and ignored.
-    std::optional<Value> positive;  ///< bool or int, default False: Force the code to be non-negative (Lasso methods and 'threshold').
+    std::optional<Value> positive;  ///< bool or int, default False: Force the code to be non-negative (Lasso methods and 'threshold'). 'lars' and 'omp' have no such constraint and refuse it.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<sparse_encode_params>(*this, false, {{"algorithm", &sparse_encode_params::algorithm}, {"n_nonzero_coefs", &sparse_encode_params::n_nonzero_coefs}, {"alpha", &sparse_encode_params::alpha}, {"copy_cov", &sparse_encode_params::copy_cov}, {"max_iter", &sparse_encode_params::max_iter}, {"n_jobs", &sparse_encode_params::n_jobs}, {"check_input", &sparse_encode_params::check_input}, {"verbose", &sparse_encode_params::verbose}, {"positive", &sparse_encode_params::positive}, {"numeric_mode", &sparse_encode_params::numeric_mode}, {"device", &sparse_encode_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -9478,7 +9478,7 @@ namespace decomposition {
 struct non_negative_factorization_params {
     std::optional<Value> n_components;  ///< int or str or None, default 'auto': The number of components; 'auto' takes it from W or H, else n_features; None: n_features.
     std::optional<Value> init;  ///< str or None, default None: How W and H start (NMF's init); None: NMF's own rule.
-    std::optional<Value> update_H;  ///< bool, default True: True only: W and H are both fitted. W for a fixed H is NMF's transform.
+    std::optional<Value> update_H;  ///< bool, default True: True: W and H are both fitted. False: H is kept as given and only W is solved for, as NMF.transform does; init and W are not read then.
     std::optional<Value> solver;  ///< str, default 'cd': The numerical solver.
     std::optional<Value> beta_loss;  ///< str or float, default 'frobenius': The beta divergence minimized: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number.
     std::optional<Value> tol;  ///< float, default 0.0001: Tolerance of the stopping condition.
@@ -9493,12 +9493,12 @@ struct non_negative_factorization_params {
     detail::Pack pack() const { return detail::pack_fields<non_negative_factorization_params>(*this, false, {{"n_components", &non_negative_factorization_params::n_components}, {"init", &non_negative_factorization_params::init}, {"update_H", &non_negative_factorization_params::update_H}, {"solver", &non_negative_factorization_params::solver}, {"beta_loss", &non_negative_factorization_params::beta_loss}, {"tol", &non_negative_factorization_params::tol}, {"max_iter", &non_negative_factorization_params::max_iter}, {"alpha_W", &non_negative_factorization_params::alpha_W}, {"alpha_H", &non_negative_factorization_params::alpha_H}, {"l1_ratio", &non_negative_factorization_params::l1_ratio}, {"random_state", &non_negative_factorization_params::random_state}, {"verbose", &non_negative_factorization_params::verbose}, {"shuffle", &non_negative_factorization_params::shuffle}, {"device", &non_negative_factorization_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+/// Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
 /// Python: non_negative_factorization(X, W=None, H=None, n_components='auto', *, init=None, update_H=True, solver='cd', beta_loss='frobenius', tol=0.0001, max_iter=200, alpha_W=0.0, alpha_H='same', l1_ratio=0.0, random_state=None, verbose=0, shuffle=False, device=None). Returns the outputs by name: W (data), H (data), n_iter (data).
 /// Arrays:
 /// - X: The non-negative data, (n_samples, n_features).
 /// - W: The starting W, (n_samples, n_components), read with init='custom'.
-/// - H: The starting H, (n_components, n_features), read with init='custom'.
+/// - H: The starting H, (n_components, n_features), read with init='custom'; with update_H=False the H that is kept.
 /// Outputs:
 /// - W: W, (n_samples, n_components).
 /// - H: H, (n_components, n_features).
@@ -9523,7 +9523,7 @@ struct fastica_params {
     std::optional<Value> algorithm;  ///< str, default 'parallel': Find the components together or one by one.
     std::optional<Value> whiten;  ///< str or bool, default 'unit-variance': The whitening: 'unit-variance' (sources of variance 1), 'arbitrary-variance' or False (X is taken as whitened).
     std::optional<Value> fun;  ///< str, default 'logcosh': The contrast function.
-    std::optional<Value> fun_args;  ///< dict or None, default None: None only (logcosh's alpha 1.0); FastICA takes fun_args.
+    std::optional<Value> fun_args;  ///< dict or None, default None: The arguments of fun: {'alpha': a} with a in [1, 2] for fun='logcosh' (None: 1.0). The other functions take none.
     std::optional<Value> max_iter;  ///< int, default 200: Most iterations.
     std::optional<Value> tol;  ///< float, default 0.0001: The tolerance on the unmixing matrix's change.
     std::optional<Value> whiten_solver;  ///< str, default 'eigh': The decomposition that whitens the data: 'eigh' (the default here, as FastICA's; scikit-learn's default is 'svd'), the eigenvalue problem of the features' cross products, or 'svd', the singular value decomposition of the centered data itself.
@@ -20974,8 +20974,7 @@ struct lasso_path_params {
     std::optional<Value> eps;  ///< float, default 0.001: Length of the path: alpha_min / alpha_max = eps.
     std::optional<Value> n_alphas;  ///< int or str, default 'deprecated': Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
     std::optional<Value> alphas;  ///< int or array or None, default 'warn': The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending).
-    std::optional<Value> precompute;  ///< bool or str, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer).
-    std::optional<Value> Xy;  ///< array or None, default None: None only: X'y is formed from X and y.
+    std::optional<Value> precompute;  ///< bool or str, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features.
     std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
     std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations of each alpha.
@@ -20985,7 +20984,7 @@ struct lasso_path_params {
     std::optional<Value> random_state;  ///< int or None, default None: The seed of the random coordinate order of selection='random' (scikit-learn's **params); unused with 'cyclic'. None is the fixed seed 0. The order comes from Mojolearn's own random stream, not scikit-learn's.
     std::optional<Value> selection;  ///< str, default 'cyclic': 'cyclic' (the default) updates the coefficients in order; 'random' updates a coefficient drawn at random at every step, seeded by random_state (scikit-learn's **params). Each alpha of the path draws its own order; the order comes from Mojolearn's own random stream, so it is not scikit-learn's.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lasso_path_params>(*this, false, {{"eps", &lasso_path_params::eps}, {"n_alphas", &lasso_path_params::n_alphas}, {"alphas", &lasso_path_params::alphas}, {"precompute", &lasso_path_params::precompute}, {"Xy", &lasso_path_params::Xy}, {"copy_X", &lasso_path_params::copy_X}, {"verbose", &lasso_path_params::verbose}, {"return_n_iter", &lasso_path_params::return_n_iter}, {"positive", &lasso_path_params::positive}, {"tol", &lasso_path_params::tol}, {"max_iter", &lasso_path_params::max_iter}, {"random_state", &lasso_path_params::random_state}, {"selection", &lasso_path_params::selection}, {"device", &lasso_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<lasso_path_params>(*this, false, {{"eps", &lasso_path_params::eps}, {"n_alphas", &lasso_path_params::n_alphas}, {"alphas", &lasso_path_params::alphas}, {"precompute", &lasso_path_params::precompute}, {"copy_X", &lasso_path_params::copy_X}, {"verbose", &lasso_path_params::verbose}, {"return_n_iter", &lasso_path_params::return_n_iter}, {"positive", &lasso_path_params::positive}, {"tol", &lasso_path_params::tol}, {"max_iter", &lasso_path_params::max_iter}, {"random_state", &lasso_path_params::random_state}, {"selection", &lasso_path_params::selection}, {"device", &lasso_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
@@ -20994,18 +20993,19 @@ struct lasso_path_params {
 /// - X: Training data, (n_samples, n_features).
 /// - y: Target values, (n_samples,).
 /// - coef_init: The initial coefficients of the path; None: zeros.
+/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
 /// Outputs:
 /// - alphas: The alphas along the path, descending, (n_alphas,).
 /// - coefs: The coefficients along the path, (n_features, n_alphas).
 /// - dual_gaps: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 /// - n_iters: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
-inline Outputs lasso_path(const Input &X, const Input &y, const Input &coef_init = Input(), const lasso_path_params &params = lasso_path_params(), const Keywords &keywords = Keywords()) {
+inline Outputs lasso_path(const Input &X, const Input &y, const Input &Xy = Input(), const Input &coef_init = Input(), const lasso_path_params &params = lasso_path_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linear_model.lasso_path");  // found once per process
-    static const char *const names[] = {"X", "y", "coef_init"};
-    const Input arrays[] = {X, y, coef_init};
+    static const char *const names[] = {"X", "y", "Xy", "coef_init"};
+    const Input arrays[] = {X, y, Xy, coef_init};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names, arrays, 4, values);
     return answer;
 }
 
@@ -21019,8 +21019,7 @@ struct enet_path_params {
     std::optional<Value> eps;  ///< float, default 0.001: Length of the path: alpha_min / alpha_max = eps.
     std::optional<Value> n_alphas;  ///< int or str, default 'deprecated': Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
     std::optional<Value> alphas;  ///< int or array or None, default 'warn': The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending).
-    std::optional<Value> precompute;  ///< bool or str, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer).
-    std::optional<Value> Xy;  ///< array or None, default None: None only: X'y is formed from X and y.
+    std::optional<Value> precompute;  ///< bool or str, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features.
     std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
     std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations of each alpha.
@@ -21031,7 +21030,7 @@ struct enet_path_params {
     std::optional<Value> random_state;  ///< int or None or estimator, default None: As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> selection;  ///< str, default 'cyclic': As on lasso_path: 'cyclic' (the default) or 'random' (a coefficient drawn at random at every step, from Mojolearn's own random stream).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<enet_path_params>(*this, false, {{"l1_ratio", &enet_path_params::l1_ratio}, {"eps", &enet_path_params::eps}, {"n_alphas", &enet_path_params::n_alphas}, {"alphas", &enet_path_params::alphas}, {"precompute", &enet_path_params::precompute}, {"Xy", &enet_path_params::Xy}, {"copy_X", &enet_path_params::copy_X}, {"verbose", &enet_path_params::verbose}, {"return_n_iter", &enet_path_params::return_n_iter}, {"positive", &enet_path_params::positive}, {"check_input", &enet_path_params::check_input}, {"tol", &enet_path_params::tol}, {"max_iter", &enet_path_params::max_iter}, {"random_state", &enet_path_params::random_state}, {"selection", &enet_path_params::selection}, {"device", &enet_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<enet_path_params>(*this, false, {{"l1_ratio", &enet_path_params::l1_ratio}, {"eps", &enet_path_params::eps}, {"n_alphas", &enet_path_params::n_alphas}, {"alphas", &enet_path_params::alphas}, {"precompute", &enet_path_params::precompute}, {"copy_X", &enet_path_params::copy_X}, {"verbose", &enet_path_params::verbose}, {"return_n_iter", &enet_path_params::return_n_iter}, {"positive", &enet_path_params::positive}, {"check_input", &enet_path_params::check_input}, {"tol", &enet_path_params::tol}, {"max_iter", &enet_path_params::max_iter}, {"random_state", &enet_path_params::random_state}, {"selection", &enet_path_params::selection}, {"device", &enet_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
@@ -21040,18 +21039,19 @@ struct enet_path_params {
 /// - X: Training data, (n_samples, n_features).
 /// - y: Target values, (n_samples,).
 /// - coef_init: The initial coefficients of the path; None: zeros.
+/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
 /// Outputs:
 /// - alphas: The alphas along the path, descending, (n_alphas,).
 /// - coefs: The coefficients along the path, (n_features, n_alphas).
 /// - dual_gaps: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
 /// - n_iters: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
-inline Outputs enet_path(const Input &X, const Input &y, const Input &coef_init = Input(), const enet_path_params &params = enet_path_params(), const Keywords &keywords = Keywords()) {
+inline Outputs enet_path(const Input &X, const Input &y, const Input &Xy = Input(), const Input &coef_init = Input(), const enet_path_params &params = enet_path_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linear_model.enet_path");  // found once per process
-    static const char *const names[] = {"X", "y", "coef_init"};
-    const Input arrays[] = {X, y, coef_init};
+    static const char *const names[] = {"X", "y", "Xy", "coef_init"};
+    const Input arrays[] = {X, y, Xy, coef_init};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 3, values);
+    Outputs answer = table.call(names, arrays, 4, values);
     return answer;
 }
 
@@ -28959,7 +28959,7 @@ struct kneighbors_graph_params {
     std::optional<Value> mode;  ///< str, default 'connectivity': 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
     std::optional<Value> metric;  ///< str, default 'minkowski': Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance.
     std::optional<Value> p;  ///< float, default 2.0: Minkowski exponent, read by metric='minkowski' (or 'lp').
-    std::optional<Value> metric_params;  ///< dict or None, default None: Accepted for scikit-learn compatibility: None or an empty dict.
+    std::optional<Value> metric_params;  ///< dict or None, default None: Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
     std::optional<Value> include_self;  ///< bool, default False: Whether each row is its own first neighbour (at distance 0).
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -28993,7 +28993,7 @@ struct radius_neighbors_graph_params {
     std::optional<Value> mode;  ///< str, default 'connectivity': 'connectivity' stores 1.0 for every neighbour, 'distance' its distance.
     std::optional<Value> metric;  ///< str, default 'minkowski': Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance.
     std::optional<Value> p;  ///< float, default 2.0: Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
-    std::optional<Value> metric_params;  ///< dict or None, default None: Accepted for scikit-learn compatibility: None or an empty dict.
+    std::optional<Value> metric_params;  ///< dict or None, default None: Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
     std::optional<Value> include_self;  ///< bool, default False: Whether each row is its own neighbour (at distance 0).
     std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).

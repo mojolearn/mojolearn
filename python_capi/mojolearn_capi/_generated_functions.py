@@ -2958,9 +2958,10 @@ def dbscan(X, eps=_FD_F_cluster_dbscan[0], *, min_samples=_FD_F_cluster_dbscan[1
     min_samples : int, default=5
         Rows (the row itself included) within eps that make a core sample.
     metric : str, default='minkowski'
-        The distance (DBSCAN's metric); 'minkowski' with p.
+        The distance (DBSCAN's metric); 'minkowski' with p. 'seuclidean' and 'mahalanobis' need metric_params.
     metric_params : dict or None, default=None
-        None only; the Minkowski power is p.
+        Keyword arguments of the metric, as DBSCAN takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the
+        parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
     algorithm : str, default='auto'
         How the neighbors are found (DBSCAN's algorithm): 'auto' (the default), 'brute', or 'kd_tree' / 'ball_tree',
         which build that tree with `leaf_size` and take the neighborhoods from one radius query of it ('euclidean',
@@ -3136,7 +3137,8 @@ def compute_optics_graph(X, *, min_samples, max_eps, metric, p, metric_params=_F
     p : float
         The Minkowski power with metric='minkowski' (OPTICS' p).
     metric_params : dict or None, default=None
-        None only; the Minkowski power is p.
+        Keyword arguments of the metric, as OPTICS takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the
+        parameter p).
     algorithm : str
         How the core distances are found (OPTICS' algorithm): 'auto' or 'brute' from the pairwise distances,
         'kd_tree' or 'ball_tree' from one k-nearest-neighbors query of that tree, built with `leaf_size`.
@@ -3161,23 +3163,25 @@ def compute_optics_graph(X, *, min_samples, max_eps, metric, p, metric_params=_F
     """
     return _function_call(_F_cluster_compute_optics_graph, (('X', X),), (('min_samples', min_samples, _REQUIRED), ('max_eps', max_eps, _REQUIRED), ('metric', metric, _REQUIRED), ('p', p, _REQUIRED), ('metric_params', metric_params, _FD_F_cluster_compute_optics_graph[0]), ('algorithm', algorithm, _REQUIRED), ('leaf_size', leaf_size, _REQUIRED), ('n_jobs', n_jobs, _FD_F_cluster_compute_optics_graph[1]), ('device', device, _FD_F_cluster_compute_optics_graph[2])))
 
-_F_cluster_ward_tree = _Function('cluster.ward_tree', {'connectivity': 'array|None'}, omits=('distances',))
-_FD_F_cluster_ward_tree = (None, None, False, None)
+_F_cluster_ward_tree = _Function('cluster.ward_tree', {}, omits=('distances',))
+_FD_F_cluster_ward_tree = (None, False, None)
 
 
-def ward_tree(X, *, connectivity=_FD_F_cluster_ward_tree[0], n_clusters=_FD_F_cluster_ward_tree[1], return_distance=_FD_F_cluster_ward_tree[2], device=_FD_F_cluster_ward_tree[3]):
+def ward_tree(X, *, connectivity=None, n_clusters=_FD_F_cluster_ward_tree[0], return_distance=_FD_F_cluster_ward_tree[1], device=_FD_F_cluster_ward_tree[2]):
     """The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward',
-    compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no
-    connectivity matrix) and, with return_distance=True, the merge distances.
+    compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None
+    without a connectivity matrix) and, with return_distance=True, the merge distances.
 
     Parameters
     ----------
     X : array (F32)
         The rows, (n_samples, n_features).
-    connectivity : array or None, default=None
-        None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
+    connectivity : array (F32), optional
+        The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None:
+        every pair of rows.
     n_clusters : int or None, default=None
-        None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+        With a connectivity matrix, the merges stop when this many clusters are left. Without one the whole tree is
+        built and a warning says so. None: the whole tree.
     return_distance : bool, default=False
         Also return the distance of each merge.
     device : str or None, default=None
@@ -3187,36 +3191,39 @@ def ward_tree(X, *, connectivity=_FD_F_cluster_ward_tree[0], n_clusters=_FD_F_cl
     -------
     a tuple of its outputs (children, n_connected_components, n_leaves, parents, distances); an output given only for some arguments is left out otherwise
     children : I32
-        The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster merge i - n_samples
-        made.
+        The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped the merges; node i >=
+        n_samples is the cluster merge i - n_samples made.
     n_connected_components : I64
         Connected components of the graph (1 without a connectivity matrix).
     n_leaves : I64
         The leaves of the tree (the rows).
     parents : entry
-        None: scikit-learn returns parents only with a connectivity matrix.
+        With a connectivity matrix, the node each node of the tree was merged into (its own index for a node that
+        was not merged), int64; else None.
     distances : F32
         The distance of each merge (with return_distance=True only).
     """
-    return _function_call(_F_cluster_ward_tree, (('X', X),), (('connectivity', connectivity, _FD_F_cluster_ward_tree[0]), ('n_clusters', n_clusters, _FD_F_cluster_ward_tree[1]), ('return_distance', return_distance, _FD_F_cluster_ward_tree[2]), ('device', device, _FD_F_cluster_ward_tree[3])))
+    return _function_call(_F_cluster_ward_tree, (('X', X), ('connectivity', connectivity)), (('n_clusters', n_clusters, _FD_F_cluster_ward_tree[0]), ('return_distance', return_distance, _FD_F_cluster_ward_tree[1]), ('device', device, _FD_F_cluster_ward_tree[2])))
 
-_F_cluster_linkage_tree = _Function('cluster.linkage_tree', {'connectivity': 'array|None'}, omits=('distances',))
-_FD_F_cluster_linkage_tree = (None, None, 'complete', 'euclidean', False, None)
+_F_cluster_linkage_tree = _Function('cluster.linkage_tree', {}, omits=('distances',))
+_FD_F_cluster_linkage_tree = (None, 'complete', 'euclidean', False, None)
 
 
-def linkage_tree(X, connectivity=_FD_F_cluster_linkage_tree[0], n_clusters=_FD_F_cluster_linkage_tree[1], linkage=_FD_F_cluster_linkage_tree[2], affinity=_FD_F_cluster_linkage_tree[3], return_distance=_FD_F_cluster_linkage_tree[4], *, device=_FD_F_cluster_linkage_tree[5]):
+def linkage_tree(X, connectivity=None, n_clusters=_FD_F_cluster_linkage_tree[0], linkage=_FD_F_cluster_linkage_tree[1], affinity=_FD_F_cluster_linkage_tree[2], return_distance=_FD_F_cluster_linkage_tree[3], *, device=_FD_F_cluster_linkage_tree[4]):
     """The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage,
-    metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves,
-    parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+    metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the
+    parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
 
     Parameters
     ----------
     X : array (F32)
         The rows, (n_samples, n_features), or with affinity='precomputed' the (n_samples, n_samples) distances.
-    connectivity : array or None, default=None
-        None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...).
+    connectivity : array (F32), optional
+        The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None:
+        every pair of rows.
     n_clusters : int or None, default=None
-        None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...).
+        With a connectivity matrix, the merges stop when this many clusters are left (linkage='single' builds its
+        whole tree). Without one the whole tree is built and a warning says so. None: the whole tree.
     linkage : str, default='complete'
         The linkage criterion.
     affinity : str, default='euclidean'
@@ -3230,18 +3237,19 @@ def linkage_tree(X, connectivity=_FD_F_cluster_linkage_tree[0], n_clusters=_FD_F
     -------
     a tuple of its outputs (children, n_connected_components, n_leaves, parents, distances); an output given only for some arguments is left out otherwise
     children : I32
-        The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster merge i - n_samples
-        made.
+        The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped the merges; node i >=
+        n_samples is the cluster merge i - n_samples made.
     n_connected_components : I64
         Connected components of the graph (1 without a connectivity matrix).
     n_leaves : I64
         The leaves of the tree (the rows).
     parents : entry
-        None: scikit-learn returns parents only with a connectivity matrix.
+        With a connectivity matrix, the node each node of the tree was merged into (its own index for a node that
+        was not merged), int64; else None.
     distances : F32
         The distance of each merge (with return_distance=True only).
     """
-    return _function_call(_F_cluster_linkage_tree, (('X', X),), (('connectivity', connectivity, _FD_F_cluster_linkage_tree[0]), ('n_clusters', n_clusters, _FD_F_cluster_linkage_tree[1]), ('linkage', linkage, _FD_F_cluster_linkage_tree[2]), ('affinity', affinity, _FD_F_cluster_linkage_tree[3]), ('return_distance', return_distance, _FD_F_cluster_linkage_tree[4]), ('device', device, _FD_F_cluster_linkage_tree[5])))
+    return _function_call(_F_cluster_linkage_tree, (('X', X), ('connectivity', connectivity)), (('n_clusters', n_clusters, _FD_F_cluster_linkage_tree[0]), ('linkage', linkage, _FD_F_cluster_linkage_tree[1]), ('affinity', affinity, _FD_F_cluster_linkage_tree[2]), ('return_distance', return_distance, _FD_F_cluster_linkage_tree[3]), ('device', device, _FD_F_cluster_linkage_tree[4])))
 
 _F_cluster_kmeans_plusplus = _Function('cluster.kmeans_plusplus', {'x_squared_norms': 'array|None'})
 _FD_F_cluster_kmeans_plusplus = (None, None, None, None)
@@ -3249,9 +3257,9 @@ _FD_F_cluster_kmeans_plusplus = (None, None, None, None)
 
 def kmeans_plusplus(X, n_clusters, *, sample_weight=None, x_squared_norms=_FD_F_cluster_kmeans_plusplus[0], random_state=_FD_F_cluster_kmeans_plusplus[1], n_local_trials=_FD_F_cluster_kmeans_plusplus[2], device=_FD_F_cluster_kmeans_plusplus[3]):
     """The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next
-    one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 +
-    int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed
-    seed 0.
+    one with probability proportional to its (weighted) squared distance to the picks so far, the best of
+    n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed
+    0.
 
     Parameters
     ----------
@@ -3269,7 +3277,7 @@ def kmeans_plusplus(X, n_clusters, *, sample_weight=None, x_squared_norms=_FD_F_
         run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed
         from the stream, so repeated calls differ in a reproducible sequence.
     n_local_trials : int or None, default=None
-        None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default).
+        Candidates drawn for each pick after the first, of which the best is kept; None: 2 + int(log(n_clusters)).
     device : str or None, default=None
         Where the computation runs: None uses this library's device.
 
@@ -3298,10 +3306,11 @@ def estimate_bandwidth(X, *, quantile=_FD_F_cluster_estimate_bandwidth[0], n_sam
     quantile : float, default=0.3
         Which neighbor: int(n_samples * quantile) (at least 1).
     n_samples : int or None, default=None
-        None only: every row is read. To estimate from a subset, pass that subset as X.
+        Estimate from this many rows, drawn at random without replacement; None, or as many as there are: every row.
     random_state : int or None or estimator, default=0
-        Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also
-        takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
+        Seed of the n_samples rows drawn. None is the fixed seed 0, so the draw is the same on every run;
+        scikit-learn draws a fresh seed for None. The rows drawn are not the ones NumPy draws for the same seed.
+        Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a
         reproducible sequence.
     n_jobs : int or None, default=None
         Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU.
@@ -6178,7 +6187,8 @@ def sparse_encode(X, dictionary, *, gram=None, cov=None, algorithm=_FD_F_decompo
     verbose : int or bool, default=0
         scikit-learn's keyword, accepted and ignored.
     positive : bool or int, default=False
-        Force the code to be non-negative (Lasso methods and 'threshold').
+        Force the code to be non-negative (Lasso methods and 'threshold'). 'lars' and 'omp' have no such constraint
+        and refuse it.
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -6324,8 +6334,8 @@ _FD_F_decomposition_non_negative_factorization = ('auto', None, True, 'cd', 'fro
 
 def non_negative_factorization(X, W=None, H=None, n_components=_FD_F_decomposition_non_negative_factorization[0], *, init=_FD_F_decomposition_non_negative_factorization[1], update_H=_FD_F_decomposition_non_negative_factorization[2], solver=_FD_F_decomposition_non_negative_factorization[3], beta_loss=_FD_F_decomposition_non_negative_factorization[4], tol=_FD_F_decomposition_non_negative_factorization[5], max_iter=_FD_F_decomposition_non_negative_factorization[6], alpha_W=_FD_F_decomposition_non_negative_factorization[7], alpha_H=_FD_F_decomposition_non_negative_factorization[8], l1_ratio=_FD_F_decomposition_non_negative_factorization[9], random_state=_FD_F_decomposition_non_negative_factorization[10], verbose=_FD_F_decomposition_non_negative_factorization[11], shuffle=_FD_F_decomposition_non_negative_factorization[12], device=_FD_F_decomposition_non_negative_factorization[13]):
     """Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of
-    NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W
-    for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+    NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With
+    update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
 
     Parameters
     ----------
@@ -6334,13 +6344,14 @@ def non_negative_factorization(X, W=None, H=None, n_components=_FD_F_decompositi
     W : array (F32), optional
         The starting W, (n_samples, n_components), read with init='custom'.
     H : array (F32), optional
-        The starting H, (n_components, n_features), read with init='custom'.
+        The starting H, (n_components, n_features), read with init='custom'; with update_H=False the H that is kept.
     n_components : int or str or None, default='auto'
         The number of components; 'auto' takes it from W or H, else n_features; None: n_features.
     init : str or None, default=None
         How W and H start (NMF's init); None: NMF's own rule.
     update_H : bool, default=True
-        True only: W and H are both fitted. W for a fixed H is NMF's transform.
+        True: W and H are both fitted. False: H is kept as given and only W is solved for, as NMF.transform does;
+        init and W are not read then.
     solver : str, default='cd'
         The numerical solver.
     beta_loss : str or float, default='frobenius'
@@ -6406,7 +6417,8 @@ def fastica(X, n_components=_FD_F_decomposition_fastica[0], *, algorithm=_FD_F_d
     fun : str, default='logcosh'
         The contrast function.
     fun_args : dict or None, default=None
-        None only (logcosh's alpha 1.0); FastICA takes fun_args.
+        The arguments of fun: {'alpha': a} with a in [1, 2] for fun='logcosh' (None: 1.0). The other functions take
+        none.
     max_iter : int, default=200
         Most iterations.
     tol : float, default=0.0001
@@ -20235,11 +20247,11 @@ def lars_path_gram(Xy, Gram, *, n_samples, max_iter=_FD_F_linear_model_lars_path
     """
     return _function_call(_F_linear_model_lars_path_gram, (('Xy', Xy), ('Gram', Gram)), (('n_samples', n_samples, _REQUIRED), ('max_iter', max_iter, _FD_F_linear_model_lars_path_gram[0]), ('alpha_min', alpha_min, _FD_F_linear_model_lars_path_gram[1]), ('method', method, _FD_F_linear_model_lars_path_gram[2]), ('copy_X', copy_X, _FD_F_linear_model_lars_path_gram[3]), ('eps', eps, _FD_F_linear_model_lars_path_gram[4]), ('copy_Gram', copy_Gram, _FD_F_linear_model_lars_path_gram[5]), ('verbose', verbose, _FD_F_linear_model_lars_path_gram[6]), ('return_path', return_path, _FD_F_linear_model_lars_path_gram[7]), ('return_n_iter', return_n_iter, _FD_F_linear_model_lars_path_gram[8]), ('positive', positive, _FD_F_linear_model_lars_path_gram[9]), ('device', device, _FD_F_linear_model_lars_path_gram[10])))
 
-_F_linear_model_lasso_path = _Function('linear_model.lasso_path', {'alphas': 'int|array|None', 'Xy': 'array|None'}, omits=('n_iters',))
-_FD_F_linear_model_lasso_path = (0.001, 'deprecated', 'warn', 'auto', None, True, False, False, False, 0.0001, 1000, None, 'cyclic', None)
+_F_linear_model_lasso_path = _Function('linear_model.lasso_path', {'alphas': 'int|array|None'}, omits=('n_iters',))
+_FD_F_linear_model_lasso_path = (0.001, 'deprecated', 'warn', 'auto', True, False, False, False, 0.0001, 1000, None, 'cyclic', None)
 
 
-def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_linear_model_lasso_path[1], alphas=_FD_F_linear_model_lasso_path[2], precompute=_FD_F_linear_model_lasso_path[3], Xy=_FD_F_linear_model_lasso_path[4], copy_X=_FD_F_linear_model_lasso_path[5], coef_init=None, verbose=_FD_F_linear_model_lasso_path[6], return_n_iter=_FD_F_linear_model_lasso_path[7], positive=_FD_F_linear_model_lasso_path[8], tol=_FD_F_linear_model_lasso_path[9], max_iter=_FD_F_linear_model_lasso_path[10], random_state=_FD_F_linear_model_lasso_path[11], selection=_FD_F_linear_model_lasso_path[12], device=_FD_F_linear_model_lasso_path[13]):
+def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_linear_model_lasso_path[1], alphas=_FD_F_linear_model_lasso_path[2], precompute=_FD_F_linear_model_lasso_path[3], Xy=None, copy_X=_FD_F_linear_model_lasso_path[4], coef_init=None, verbose=_FD_F_linear_model_lasso_path[5], return_n_iter=_FD_F_linear_model_lasso_path[6], positive=_FD_F_linear_model_lasso_path[7], tol=_FD_F_linear_model_lasso_path[8], max_iter=_FD_F_linear_model_lasso_path[9], random_state=_FD_F_linear_model_lasso_path[10], selection=_FD_F_linear_model_lasso_path[11], device=_FD_F_linear_model_lasso_path[12]):
     """Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started
     path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns
     the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end
@@ -20253,6 +20265,9 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
         Target values, (n_samples,).
     coef_init : array (F32), optional
         The initial coefficients of the path; None: zeros.
+    Xy : array (F32), optional
+        X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto'
+        and more rows than features; None: formed from X and y.
     eps : float, default=0.001
         Length of the path: alpha_min / alpha_max = eps.
     n_alphas : int or str, default='deprecated'
@@ -20262,9 +20277,8 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
         The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient)
         down to eps * alpha_max (default 100), or the alphas themselves (sorted descending).
     precompute : bool or str, default='auto'
-        'auto', True or False: the descent runs on the Gram formed from X (the same minimizer).
-    Xy : array or None, default=None
-        None only: X'y is formed from X and y.
+        'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether
+        Xy is read: with True, or 'auto' and more rows than features.
     copy_X : bool, default=True
         Accepted for scikit-learn compatibility; X is never modified.
     verbose : bool or int, default=False
@@ -20299,13 +20313,13 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
     n_iters : I64
         With return_n_iter only: the sweeps each alpha took, (n_alphas,).
     """
-    return _function_call(_F_linear_model_lasso_path, (('X', X), ('y', y), ('coef_init', coef_init)), (('eps', eps, _FD_F_linear_model_lasso_path[0]), ('n_alphas', n_alphas, _FD_F_linear_model_lasso_path[1]), ('alphas', alphas, _FD_F_linear_model_lasso_path[2]), ('precompute', precompute, _FD_F_linear_model_lasso_path[3]), ('Xy', Xy, _FD_F_linear_model_lasso_path[4]), ('copy_X', copy_X, _FD_F_linear_model_lasso_path[5]), ('verbose', verbose, _FD_F_linear_model_lasso_path[6]), ('return_n_iter', return_n_iter, _FD_F_linear_model_lasso_path[7]), ('positive', positive, _FD_F_linear_model_lasso_path[8]), ('tol', tol, _FD_F_linear_model_lasso_path[9]), ('max_iter', max_iter, _FD_F_linear_model_lasso_path[10]), ('random_state', random_state, _FD_F_linear_model_lasso_path[11]), ('selection', selection, _FD_F_linear_model_lasso_path[12]), ('device', device, _FD_F_linear_model_lasso_path[13])))
+    return _function_call(_F_linear_model_lasso_path, (('X', X), ('y', y), ('Xy', Xy), ('coef_init', coef_init)), (('eps', eps, _FD_F_linear_model_lasso_path[0]), ('n_alphas', n_alphas, _FD_F_linear_model_lasso_path[1]), ('alphas', alphas, _FD_F_linear_model_lasso_path[2]), ('precompute', precompute, _FD_F_linear_model_lasso_path[3]), ('copy_X', copy_X, _FD_F_linear_model_lasso_path[4]), ('verbose', verbose, _FD_F_linear_model_lasso_path[5]), ('return_n_iter', return_n_iter, _FD_F_linear_model_lasso_path[6]), ('positive', positive, _FD_F_linear_model_lasso_path[7]), ('tol', tol, _FD_F_linear_model_lasso_path[8]), ('max_iter', max_iter, _FD_F_linear_model_lasso_path[9]), ('random_state', random_state, _FD_F_linear_model_lasso_path[10]), ('selection', selection, _FD_F_linear_model_lasso_path[11]), ('device', device, _FD_F_linear_model_lasso_path[12])))
 
-_F_linear_model_enet_path = _Function('linear_model.enet_path', {'alphas': 'int|array|None', 'Xy': 'array|None'}, omits=('n_iters',))
-_FD_F_linear_model_enet_path = (0.5, 0.001, 'deprecated', 'warn', 'auto', None, True, False, False, False, True, 0.0001, 1000, None, 'cyclic', None)
+_F_linear_model_enet_path = _Function('linear_model.enet_path', {'alphas': 'int|array|None'}, omits=('n_iters',))
+_FD_F_linear_model_enet_path = (0.5, 0.001, 'deprecated', 'warn', 'auto', True, False, False, False, True, 0.0001, 1000, None, 'cyclic', None)
 
 
-def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linear_model_enet_path[1], n_alphas=_FD_F_linear_model_enet_path[2], alphas=_FD_F_linear_model_enet_path[3], precompute=_FD_F_linear_model_enet_path[4], Xy=_FD_F_linear_model_enet_path[5], copy_X=_FD_F_linear_model_enet_path[6], coef_init=None, verbose=_FD_F_linear_model_enet_path[7], return_n_iter=_FD_F_linear_model_enet_path[8], positive=_FD_F_linear_model_enet_path[9], check_input=_FD_F_linear_model_enet_path[10], tol=_FD_F_linear_model_enet_path[11], max_iter=_FD_F_linear_model_enet_path[12], random_state=_FD_F_linear_model_enet_path[13], selection=_FD_F_linear_model_enet_path[14], device=_FD_F_linear_model_enet_path[15]):
+def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linear_model_enet_path[1], n_alphas=_FD_F_linear_model_enet_path[2], alphas=_FD_F_linear_model_enet_path[3], precompute=_FD_F_linear_model_enet_path[4], Xy=None, copy_X=_FD_F_linear_model_enet_path[5], coef_init=None, verbose=_FD_F_linear_model_enet_path[6], return_n_iter=_FD_F_linear_model_enet_path[7], positive=_FD_F_linear_model_enet_path[8], check_input=_FD_F_linear_model_enet_path[9], tol=_FD_F_linear_model_enet_path[10], max_iter=_FD_F_linear_model_enet_path[11], random_state=_FD_F_linear_model_enet_path[12], selection=_FD_F_linear_model_enet_path[13], device=_FD_F_linear_model_enet_path[14]):
     """Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the
     warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs
     (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
@@ -20318,6 +20332,9 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
         Target values, (n_samples,).
     coef_init : array (F32), optional
         The initial coefficients of the path; None: zeros.
+    Xy : array (F32), optional
+        X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto'
+        and more rows than features; None: formed from X and y.
     l1_ratio : float, default=0.5
         The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso).
     eps : float, default=0.001
@@ -20328,9 +20345,8 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
     alphas : int or array or None, default='warn'
         The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending).
     precompute : bool or str, default='auto'
-        'auto', True or False: the descent runs on the Gram formed from X (the same minimizer).
-    Xy : array or None, default=None
-        None only: X'y is formed from X and y.
+        'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether
+        Xy is read: with True, or 'auto' and more rows than features.
     copy_X : bool, default=True
         Accepted for scikit-learn compatibility; X is never modified.
     verbose : bool or int, default=False
@@ -20367,7 +20383,7 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
     n_iters : I64
         With return_n_iter only: the sweeps each alpha took, (n_alphas,).
     """
-    return _function_call(_F_linear_model_enet_path, (('X', X), ('y', y), ('coef_init', coef_init)), (('l1_ratio', l1_ratio, _FD_F_linear_model_enet_path[0]), ('eps', eps, _FD_F_linear_model_enet_path[1]), ('n_alphas', n_alphas, _FD_F_linear_model_enet_path[2]), ('alphas', alphas, _FD_F_linear_model_enet_path[3]), ('precompute', precompute, _FD_F_linear_model_enet_path[4]), ('Xy', Xy, _FD_F_linear_model_enet_path[5]), ('copy_X', copy_X, _FD_F_linear_model_enet_path[6]), ('verbose', verbose, _FD_F_linear_model_enet_path[7]), ('return_n_iter', return_n_iter, _FD_F_linear_model_enet_path[8]), ('positive', positive, _FD_F_linear_model_enet_path[9]), ('check_input', check_input, _FD_F_linear_model_enet_path[10]), ('tol', tol, _FD_F_linear_model_enet_path[11]), ('max_iter', max_iter, _FD_F_linear_model_enet_path[12]), ('random_state', random_state, _FD_F_linear_model_enet_path[13]), ('selection', selection, _FD_F_linear_model_enet_path[14]), ('device', device, _FD_F_linear_model_enet_path[15])))
+    return _function_call(_F_linear_model_enet_path, (('X', X), ('y', y), ('Xy', Xy), ('coef_init', coef_init)), (('l1_ratio', l1_ratio, _FD_F_linear_model_enet_path[0]), ('eps', eps, _FD_F_linear_model_enet_path[1]), ('n_alphas', n_alphas, _FD_F_linear_model_enet_path[2]), ('alphas', alphas, _FD_F_linear_model_enet_path[3]), ('precompute', precompute, _FD_F_linear_model_enet_path[4]), ('copy_X', copy_X, _FD_F_linear_model_enet_path[5]), ('verbose', verbose, _FD_F_linear_model_enet_path[6]), ('return_n_iter', return_n_iter, _FD_F_linear_model_enet_path[7]), ('positive', positive, _FD_F_linear_model_enet_path[8]), ('check_input', check_input, _FD_F_linear_model_enet_path[9]), ('tol', tol, _FD_F_linear_model_enet_path[10]), ('max_iter', max_iter, _FD_F_linear_model_enet_path[11]), ('random_state', random_state, _FD_F_linear_model_enet_path[12]), ('selection', selection, _FD_F_linear_model_enet_path[13]), ('device', device, _FD_F_linear_model_enet_path[14])))
 
 _F_linear_model_orthogonal_mp = _Function('linear_model.orthogonal_mp', {}, omits=('n_iter',))
 _FD_F_linear_model_orthogonal_mp = (None, None, False, True, False, False, None, None)
@@ -29416,7 +29432,8 @@ def kneighbors_graph(X, n_neighbors, *, mode=_FD_F_neighbors_kneighbors_graph[0]
     p : float, default=2.0
         Minkowski exponent, read by metric='minkowski' (or 'lp').
     metric_params : dict or None, default=None
-        Accepted for scikit-learn compatibility: None or an empty dict.
+        Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins
+        over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
     include_self : bool, default=False
         Whether each row is its own first neighbour (at distance 0).
     n_jobs : int or None, default=None
@@ -29462,7 +29479,8 @@ def radius_neighbors_graph(X, radius, *, mode=_FD_F_neighbors_radius_neighbors_g
     p : float, default=2.0
         Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.
     metric_params : dict or None, default=None
-        Accepted for scikit-learn compatibility: None or an empty dict.
+        Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins
+        over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'.
     include_self : bool, default=False
         Whether each row is its own neighbour (at distance 0).
     n_jobs : int or None, default=None

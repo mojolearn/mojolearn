@@ -183,11 +183,11 @@ comptime FN_CLUSTER_MEAN_SHIFT = "cluster.mean_shift"
 comptime FN_CLUSTER_SPECTRAL_CLUSTERING = "cluster.spectral_clustering"
 #: The OPTICS reachability graph (scikit-learn's compute_optics_graph): the body of OPTICS(...).fit(X). Returns the cluster ordering, the core distances, the reachability distances and the predecessors.
 comptime FN_CLUSTER_COMPUTE_OPTICS_GRAPH = "cluster.compute_optics_graph"
-#: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+#: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
 comptime FN_CLUSTER_WARD_TREE = "cluster.ward_tree"
-#: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+#: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
 comptime FN_CLUSTER_LINKAGE_TREE = "cluster.linkage_tree"
-#: The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+#: The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
 comptime FN_CLUSTER_KMEANS_PLUSPLUS = "cluster.kmeans_plusplus"
 #: The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).
 comptime FN_CLUSTER_ESTIMATE_BANDWIDTH = "cluster.estimate_bandwidth"
@@ -363,7 +363,7 @@ comptime FN_DECOMPOSITION_SPARSE_ENCODE = "decomposition.sparse_encode"
 comptime FN_DECOMPOSITION_DICT_LEARNING = "decomposition.dict_learning"
 #: Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
 comptime FN_DECOMPOSITION_DICT_LEARNING_ONLINE = "decomposition.dict_learning_online"
-#: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+#: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
 comptime FN_DECOMPOSITION_NON_NEGATIVE_FACTORIZATION = "decomposition.non_negative_factorization"
 #: Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
 comptime FN_DECOMPOSITION_FASTICA = "decomposition.fastica"

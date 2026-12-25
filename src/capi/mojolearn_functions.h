@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 813953020436515737LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 86997626994995996LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1161,7 +1161,7 @@
  *   value  eps                  number                 fit_data  default 0.5
  *   value  min_samples          number                 fit_data  default 5
  *   value  metric               enum                   fit_data  default "minkowski"
- *   value  metric_params        refuse_unless_default  construct default null
+ *   value  metric_params        dict                   construct default null
  *   value  algorithm            enum                   fit_data  default "auto"
  *   value  leaf_size            number                 fit_data  default 30
  *   value  p                    number                 fit_data  default 2
@@ -1229,7 +1229,7 @@
  *   value  max_eps              number                 fit_data  default null
  *   value  metric               enum                   fit_data  default null
  *   value  p                    number                 fit_data  default null
- *   value  metric_params        refuse_unless_default  construct default null
+ *   value  metric_params        dict                   construct default null
  *   value  algorithm            enum                   fit_data  default null
  *   value  leaf_size            number                 fit_data  default null
  *   value  n_jobs               ignored                construct default null
@@ -1240,12 +1240,12 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_WARD_TREE "cluster.ward_tree"
-/* cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+/* cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
+ *   array  connectivity         data       F32 [cr,cc] (optional)
  *   value  device               device                 construct default null
- *   value  connectivity         refuse_unless_default  construct default null
- *   value  n_clusters           refuse_unless_default  construct default null
+ *   value  n_clusters           number                 fit_data  default null
  *   value  return_distance      truthy                 fit_data  default false
  *   output children             data   I32 
  *   output n_connected_components data   I64 
@@ -1255,12 +1255,12 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_LINKAGE_TREE "cluster.linkage_tree"
-/* cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+/* cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
+ *   array  connectivity         data       F32 [cr,cc] (optional)
  *   value  device               device                 construct default null
- *   value  connectivity         refuse_unless_default  construct default null
- *   value  n_clusters           refuse_unless_default  construct default null
+ *   value  n_clusters           number                 fit_data  default null
  *   value  linkage              enum                   fit_data  default "complete"
  *   value  affinity             enum                   fit_data  default "euclidean"
  *   value  return_distance      truthy                 fit_data  default false
@@ -1272,7 +1272,7 @@
  */
 
 #define MOJOLEARN_FN_CLUSTER_KMEANS_PLUSPLUS "cluster.kmeans_plusplus"
-/* cluster.kmeans_plusplus: The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+/* cluster.kmeans_plusplus: The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  sample_weight        weights    F32 [n] (optional)
@@ -1280,7 +1280,7 @@
  *   value  n_clusters           number                 fit_data  default null
  *   value  x_squared_norms      ignored                construct default null
  *   value  random_state         number                 fit_data  default null
- *   value  n_local_trials       refuse_unless_default  construct default null
+ *   value  n_local_trials       number                 fit_data  default null
  *   output centers              data   F32 
  *   output indices              data   I32 
  */
@@ -1291,8 +1291,8 @@
  *   array  X                    x          F32 [n,d]
  *   value  device               device                 construct default null
  *   value  quantile             number                 fit_data  default 0.3
- *   value  n_samples            refuse_unless_default  construct default null
- *   value  random_state         ignored                construct default 0
+ *   value  n_samples            number                 fit_data  default null
+ *   value  random_state         number                 fit_data  default 0
  *   value  n_jobs               ignored                construct default null
  *   output bandwidth            data   F64 
  */
@@ -2373,7 +2373,7 @@
  */
 
 #define MOJOLEARN_FN_DECOMPOSITION_NON_NEGATIVE_FACTORIZATION "decomposition.non_negative_factorization"
-/* decomposition.non_negative_factorization: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+/* decomposition.non_negative_factorization: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  W                    data       F32 [wr,wc] (optional)
@@ -2381,7 +2381,7 @@
  *   value  device               device                 construct default null
  *   value  n_components         union                  fit_data  default "auto"
  *   value  init                 enum                   fit_data  default null
- *   value  update_H             refuse_unless_default  construct default true
+ *   value  update_H             truthy                 fit_data  default true
  *   value  solver               enum                   fit_data  default "cd"
  *   value  beta_loss            union                  fit_data  default "frobenius"
  *   value  tol                  number                 fit_data  default 0.0001
@@ -2407,7 +2407,7 @@
  *   value  algorithm            enum                   fit_data  default "parallel"
  *   value  whiten               union                  fit_data  default "unit-variance"
  *   value  fun                  enum                   fit_data  default "logcosh"
- *   value  fun_args             refuse_unless_default  construct default null
+ *   value  fun_args             dict                   construct default null
  *   value  max_iter             number                 fit_data  default 200
  *   value  tol                  number                 fit_data  default 0.0001
  *   value  whiten_solver        enum                   construct default "eigh"
@@ -7241,12 +7241,12 @@
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          F32 [n]
  *   array  coef_init            parameter  F32 [d] (optional)
+ *   array  Xy                   parameter  F32 [d] (optional)
  *   value  device               device                 construct default null
  *   value  eps                  number                 fit_data  default 0.001
  *   value  n_alphas             union                  fit_data  default "deprecated"
  *   value  alphas               union                  fit_data  default "warn"
  *   value  precompute           union                  construct default "auto"
- *   value  Xy                   refuse_unless_default  construct default null
  *   value  copy_X               ignored                construct default true
  *   value  verbose              ignored                construct default false
  *   value  return_n_iter        truthy                 fit_data  default false
@@ -7267,13 +7267,13 @@
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          F32 [n]
  *   array  coef_init            parameter  F32 [d] (optional)
+ *   array  Xy                   parameter  F32 [d] (optional)
  *   value  device               device                 construct default null
  *   value  l1_ratio             number                 fit_data  default 0.5
  *   value  eps                  number                 fit_data  default 0.001
  *   value  n_alphas             union                  fit_data  default "deprecated"
  *   value  alphas               union                  fit_data  default "warn"
  *   value  precompute           union                  construct default "auto"
- *   value  Xy                   refuse_unless_default  construct default null
  *   value  copy_X               ignored                construct default true
  *   value  verbose              ignored                construct default false
  *   value  return_n_iter        truthy                 fit_data  default false
@@ -10623,7 +10623,7 @@
  *   value  mode                 enum                   construct default "connectivity"
  *   value  metric               enum                   construct default "minkowski"
  *   value  p                    number                 construct default 2.0
- *   value  metric_params        refuse_unless_default  construct default null
+ *   value  metric_params        dict                   construct default null
  *   value  include_self         truthy                 construct default false
  *   value  n_jobs               ignored                construct default null
  *   value  numeric_mode         mode                   construct default null
@@ -10639,7 +10639,7 @@
  *   value  mode                 enum                   construct default "connectivity"
  *   value  metric               enum                   construct default "minkowski"
  *   value  p                    number                 construct default 2.0
- *   value  metric_params        refuse_unless_default  construct default null
+ *   value  metric_params        dict                   construct default null
  *   value  include_self         truthy                 construct default false
  *   value  n_jobs               ignored                construct default null
  *   value  numeric_mode         mode                   construct default null

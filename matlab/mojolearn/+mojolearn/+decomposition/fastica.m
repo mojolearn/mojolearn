@@ -8,7 +8,7 @@ function varargout = fastica(varargin)
 %     algorithm: Find the components together or one by one (str, default "parallel").
 %     whiten: The whitening: 'unit-variance' (sources of variance 1), 'arbitrary-variance' or False (X is taken as whitened) (str|bool, default "unit-variance").
 %     fun: The contrast function (str, default "logcosh").
-%     fun_args: None only (logcosh's alpha 1.0); FastICA takes fun_args (dict|None, default null).
+%     fun_args: The arguments of fun: {'alpha': a} with a in [1, 2] for fun='logcosh' (None: 1.0). The other functions take none (dict|None, default null).
 %     max_iter: Most iterations (int, default 200).
 %     tol: The tolerance on the unmixing matrix's change (float, default 0.0001).
 %     whiten_solver: The decomposition that whitens the data: 'eigh' (the default here, as FastICA's; scikit-learn's default is 'svd'), the eigenvalue problem of the features' cross products, or 'svd', the singular value decomposition of the centered data itself (str, default "eigh").

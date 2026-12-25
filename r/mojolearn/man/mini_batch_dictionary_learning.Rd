@@ -27,7 +27,7 @@ mini_batch_dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default FALSE).}
 \item{split_sign}{Split the code into its positive and negative parts (default FALSE).}
 \item{random_state}{Seed of the initial dictionary and the batch order. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
-\item{positive_code}{Keep the code non-negative (default FALSE).}
+\item{positive_code}{Keep the code non-negative. A transform by 'lars' or 'omp', which have no such constraint, is refused when it is True (default FALSE).}
 \item{positive_dict}{Keep the dictionary non-negative (default FALSE).}
 \item{transform_max_iter}{Maximum iterations of the lasso transform (default 1000).}
 \item{callback}{Not carried: must be None (default NULL).}

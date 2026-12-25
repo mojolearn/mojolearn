@@ -11,16 +11,16 @@ classdef LinearSVC < mojolearn.Model
 %     dual: Accepted for scikit-learn compatibility ('auto', True or False). The solver always minimizes the primal objective with L-BFGS (OWL-QN for penalty='l1'); the primal and the dual problem have the same solution, so the value does not change the fitted model (str|bool, default "auto").
 %     tol: Gradient tolerance, > 0 (float, default 0.0001).
 %     C: Inverse regularization strength, > 0 (float, default 1.0).
-%     multi_class: One-vs-rest, the only supported value (str, default "ovr").
-%     fit_intercept: Whether to fit an (unpenalized) intercept (bool, default true).
-%     intercept_scaling: Accepted for scikit-learn compatibility at its default, 1; any other value is refused. The intercept here is never penalized, the limit scikit-learn approaches as intercept_scaling grows, where scikit-learn's default penalizes it a little (float, default 1.0).
+%     multi_class: 'ovr' (the default) fits one machine a class against the rest. 'crammer_singer' fits the weights of all classes together, on the joint hinge loss with the l2 penalty; loss, penalty and dual are then not read (str, default "ovr").
+%     fit_intercept: Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so) (bool, default true).
+%     intercept_scaling: A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only (float|None, default null).
 %     class_weight: Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)) (dict|str|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; ignored (int|bool, default 0).
 %     random_state: Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     max_iter: Maximum number of solver iterations per machine (int, default 1000).
-%     penalized_intercept: Only False is supported; True raises `NotImplementedError` (bool, default false).
+%     penalized_intercept: True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given (bool, default false).
 %     linesearch_max_iter: Maximum number of line-search steps per iteration (int, default 100).
-%     lbfgs_memory: Number of past updates kept by L-BFGS (int, default 5).
+%     lbfgs_memory: Number of past updates kept by L-BFGS, from 1 to 256 (int, default 5).
 %     store_history: A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work (bool, default false).
 %     numeric_mode: The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`) (str|None, default null). Kernels exist for: identical, fast.
 %   Methods: decision_function

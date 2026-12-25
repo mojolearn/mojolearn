@@ -4,8 +4,8 @@ function varargout = estimate_bandwidth(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The rows, (n_samples, n_features).
 %     quantile: Which neighbor: int(n_samples * quantile) (at least 1) (float, default 0.3).
-%     n_samples: None only: every row is read. To estimate from a subset, pass that subset as X (int|None, default null).
-%     random_state: Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default 0).
+%     n_samples: Estimate from this many rows, drawn at random without replacement; None, or as many as there are: every row (int|None, default null).
+%     random_state: Seed of the n_samples rows drawn. None is the fixed seed 0, so the draw is the same on every run; scikit-learn draws a fresh seed for None. The rows drawn are not the ones NumPy draws for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default 0).
 %     n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU (int|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: bandwidth

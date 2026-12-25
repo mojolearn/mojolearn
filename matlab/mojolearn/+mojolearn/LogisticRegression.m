@@ -9,7 +9,7 @@ classdef LogisticRegression < mojolearn.Model
 %     penalty: The regularization term. The default, 'deprecated', takes it from l1_ratio and C as scikit-learn does: l1_ratio=0 an 'l2' penalty, l1_ratio=1 'l1', any other l1_ratio 'elasticnet', and C=inf none. 'l1', 'l2', 'elasticnet' and None name it directly. An l1 or elastic-net penalty is fitted by OWL-QN and is available for two classes only (str|None, default "deprecated").
 %     C: Inverse regularization strength, > 0; otherwise `ValueError` (float, default 1.0).
 %     l1_ratio: The elastic-net mixing, in [0, 1]: 0 a pure l2 penalty, 1 a pure l1 penalty, between them both. With the default penalty it chooses the penalty; with penalty='elasticnet' it is required; with penalty 'l1', 'l2' or None it is not read (float|None, default 0.0).
-%     dual: Only False (the primal problem) is supported; True raises NotImplementedError (bool, default false).
+%     dual: Only False, the primal problem: as in scikit-learn, solver='lbfgs' has no dual formulation (bool, default false).
 %     tol: Convergence tolerance (float, default 0.0001).
 %     fit_intercept: Whether to fit an (unpenalized) intercept (bool, default true).
 %     intercept_scaling: Read by scikit-learn's 'liblinear' solver only; with solver='lbfgs' it has no effect, as in scikit-learn (float, default 1).

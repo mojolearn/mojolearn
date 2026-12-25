@@ -1690,7 +1690,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Restarts of the k-means label assignment. Default: `10`. -/
   nInit : Arg := .unset
-  /-- Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Another value with another affinity is refused (it would not be read). Default: `1.0`. -/
+  /-- Kernel coefficient of the 'rbf' affinity, at least 0 (scikit-learn's constraint); 1.0 (the default, as scikit-learn's). None is also 1.0. Ignored by the other affinities, as in scikit-learn. Default: `1.0`. -/
   gamma : Arg := .unset
   /-- How the graph is built: 'rbf' (the default, as scikit-learn's: the RBF kernel exp(-gamma ||x - y||^2) over every pair of rows), 'nearest_neighbors', 'precomputed' or 'precomputed_nearest_neighbors'. One of: "nearest_neighbors", "precomputed", "rbf", "precomputed_nearest_neighbors". Default: `"rbf"`. -/
   affinity : Arg := .unset
@@ -1785,7 +1785,7 @@ structure Params where
   nComponents : Arg := .unset
   /-- How the graph is built. One of: "nearest_neighbors", "precomputed", "rbf", "precomputed_nearest_neighbors". Default: `"nearest_neighbors"`. -/
   affinity : Arg := .unset
-  /-- Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Default: `none`. -/
+  /-- Kernel coefficient of the 'rbf' affinity; None uses 1 / n_features. Ignored by the other affinities, as in scikit-learn. Default: `none`. -/
   gamma : Arg := .unset
   /-- Seed of the random parts of the fit. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset

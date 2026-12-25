@@ -7,9 +7,9 @@ classdef SVR < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     kernel: The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit) (str, default "rbf").
-%     degree: Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted (int, default 3).
+%     degree: Degree of the 'poly' kernel, an integer in [0, 32]. Ignored by the other kernels, as in scikit-learn (int, default 3).
 %     gamma: Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float (str|float, default "scale").
-%     coef0: Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted (float, default 0.0).
+%     coef0: Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn (float, default 0.0).
 %     tol: Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol (float, default 0.001).
 %     C: Regularization: the penalty of a row outside the epsilon tube, positive and finite (float, default 1.0).
 %     epsilon: Half-width of the tube within which a prediction costs nothing (float, default 0.1).

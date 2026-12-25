@@ -3114,10 +3114,10 @@ func ClusterDbscanEps(v float64) Option { return With("eps", Float(v)) }
 // ClusterDbscanMinSamples sets min_samples: Rows (the row itself included) within eps that make a core sample. Default: 5.
 func ClusterDbscanMinSamples(v int64) Option { return With("min_samples", Int(v)) }
 
-// ClusterDbscanMetric sets metric: The distance (DBSCAN's metric); 'minkowski' with p. One of 'minkowski', 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed'. Default: 'minkowski'.
+// ClusterDbscanMetric sets metric: The distance (DBSCAN's metric); 'minkowski' with p. 'seuclidean' and 'mahalanobis' need metric_params. One of 'minkowski', 'euclidean', 'l2', 'manhattan', 'l1', 'cityblock', 'cosine', 'precomputed', 'seuclidean', 'mahalanobis'. Default: 'minkowski'.
 func ClusterDbscanMetric(v string) Option { return With("metric", Str(v)) }
 
-// ClusterDbscanMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only; the Minkowski power is p. Default: None.
+// ClusterDbscanMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the metric, as DBSCAN takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'. Default: None.
 func ClusterDbscanMetricParams(v Value) Option { return With("metric_params", v) }
 
 // ClusterDbscanAlgorithm sets algorithm: How the neighbors are found (DBSCAN's algorithm): 'auto' (the default), 'brute', or 'kd_tree' / 'ball_tree', which build that tree with `leaf_size` and take the neighborhoods from one radius query of it ('euclidean', 'manhattan' and 'minkowski'). One of 'auto', 'ball_tree', 'kd_tree', 'brute'. Default: 'auto'.
@@ -3326,7 +3326,7 @@ func ClusterComputeOpticsGraphMetric(v string) Option { return With("metric", St
 // ClusterComputeOpticsGraphP sets p: The Minkowski power with metric='minkowski' (OPTICS' p). Required.
 func ClusterComputeOpticsGraphP(v float64) Option { return With("p", Float(v)) }
 
-// ClusterComputeOpticsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only; the Minkowski power is p. Default: None.
+// ClusterComputeOpticsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the metric, as OPTICS takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p). Default: None.
 func ClusterComputeOpticsGraphMetricParams(v Value) Option { return With("metric_params", v) }
 
 // ClusterComputeOpticsGraphAlgorithm sets algorithm: How the core distances are found (OPTICS' algorithm): 'auto' or 'brute' from the pairwise distances, 'kd_tree' or 'ball_tree' from one k-nearest-neighbors query of that tree, built with `leaf_size`. One of 'auto', 'ball_tree', 'kd_tree', 'brute'. Required.
@@ -3349,34 +3349,29 @@ func ClusterComputeOpticsGraphDeviceNone() Option { return With("device", None()
 
 var fnClusterWardTree = &function{path: "cluster.ward_tree"}
 
-// ClusterWardTree is cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
-// Its arrays: x (F32).
-// Its options: ClusterWardTreeConnectivity, ClusterWardTreeNClusters, ClusterWardTreeReturnDistance, ClusterWardTreeDevice.
+// ClusterWardTree is cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
+// Its arrays: x (F32); connectivity (F32, or a *CSR, nil: not given).
+// Its options: ClusterWardTreeNClusters, ClusterWardTreeReturnDistance, ClusterWardTreeDevice.
 // It returns the function's outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data).
 //
 // Arrays:
 //   - X: The rows, (n_samples, n_features).
+//   - connectivity: The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it
+//     connects are merged. None: every pair of rows.
 //
 // Outputs:
-//   - children: The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster
-//     merge i - n_samples made.
+//   - children: The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped
+//     the merges; node i >= n_samples is the cluster merge i - n_samples made.
 //   - n_connected_components: Connected components of the graph (1 without a connectivity matrix).
 //   - n_leaves: The leaves of the tree (the rows).
-//   - parents: None: scikit-learn returns parents only with a connectivity matrix.
+//   - parents: With a connectivity matrix, the node each node of the tree was merged into (its own
+//     index for a node that was not merged), int64; else None.
 //   - distances: The distance of each merge (with return_distance=True only).
-func ClusterWardTree(x Array, opts ...Option) (Outputs, error) {
-	return fnClusterWardTree.call([]fnArray{{"X", x, 2}}, opts)
+func ClusterWardTree(x Array, connectivity Array, opts ...Option) (Outputs, error) {
+	return fnClusterWardTree.call([]fnArray{{"X", x, 2}, {"connectivity", connectivity, 2}}, opts)
 }
 
-// ClusterWardTreeConnectivity sets connectivity: None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...). Default: None.
-func ClusterWardTreeConnectivity(v *Matrix[float64]) Option {
-	return With("connectivity", MatrixValue(v))
-}
-
-// ClusterWardTreeConnectivityNone sets connectivity to None.
-func ClusterWardTreeConnectivityNone() Option { return With("connectivity", None()) }
-
-// ClusterWardTreeNClusters sets n_clusters: None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...). Default: None.
+// ClusterWardTreeNClusters sets n_clusters: With a connectivity matrix, the merges stop when this many clusters are left. Without one the whole tree is built and a warning says so. None: the whole tree. Default: None.
 func ClusterWardTreeNClusters(v int64) Option { return With("n_clusters", Int(v)) }
 
 // ClusterWardTreeNClustersNone sets n_clusters to None.
@@ -3393,35 +3388,30 @@ func ClusterWardTreeDeviceNone() Option { return With("device", None()) }
 
 var fnClusterLinkageTree = &function{path: "cluster.linkage_tree"}
 
-// ClusterLinkageTree is cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
-// Its arrays: x (F32).
-// Its options: ClusterLinkageTreeConnectivity, ClusterLinkageTreeNClusters, ClusterLinkageTreeLinkage, ClusterLinkageTreeAffinity, ClusterLinkageTreeReturnDistance, ClusterLinkageTreeDevice.
+// ClusterLinkageTree is cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
+// Its arrays: x (F32); connectivity (F32, or a *CSR, nil: not given).
+// Its options: ClusterLinkageTreeNClusters, ClusterLinkageTreeLinkage, ClusterLinkageTreeAffinity, ClusterLinkageTreeReturnDistance, ClusterLinkageTreeDevice.
 // It returns the function's outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data).
 //
 // Arrays:
 //   - X: The rows, (n_samples, n_features), or with affinity='precomputed' the (n_samples,
 //     n_samples) distances.
+//   - connectivity: The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it
+//     connects are merged. None: every pair of rows.
 //
 // Outputs:
-//   - children: The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster
-//     merge i - n_samples made.
+//   - children: The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped
+//     the merges; node i >= n_samples is the cluster merge i - n_samples made.
 //   - n_connected_components: Connected components of the graph (1 without a connectivity matrix).
 //   - n_leaves: The leaves of the tree (the rows).
-//   - parents: None: scikit-learn returns parents only with a connectivity matrix.
+//   - parents: With a connectivity matrix, the node each node of the tree was merged into (its own
+//     index for a node that was not merged), int64; else None.
 //   - distances: The distance of each merge (with return_distance=True only).
-func ClusterLinkageTree(x Array, opts ...Option) (Outputs, error) {
-	return fnClusterLinkageTree.call([]fnArray{{"X", x, 2}}, opts)
+func ClusterLinkageTree(x Array, connectivity Array, opts ...Option) (Outputs, error) {
+	return fnClusterLinkageTree.call([]fnArray{{"X", x, 2}, {"connectivity", connectivity, 2}}, opts)
 }
 
-// ClusterLinkageTreeConnectivity sets connectivity: None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...). Default: None.
-func ClusterLinkageTreeConnectivity(v *Matrix[float64]) Option {
-	return With("connectivity", MatrixValue(v))
-}
-
-// ClusterLinkageTreeConnectivityNone sets connectivity to None.
-func ClusterLinkageTreeConnectivityNone() Option { return With("connectivity", None()) }
-
-// ClusterLinkageTreeNClusters sets n_clusters: None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...). Default: None.
+// ClusterLinkageTreeNClusters sets n_clusters: With a connectivity matrix, the merges stop when this many clusters are left (linkage='single' builds its whole tree). Without one the whole tree is built and a warning says so. None: the whole tree. Default: None.
 func ClusterLinkageTreeNClusters(v int64) Option { return With("n_clusters", Int(v)) }
 
 // ClusterLinkageTreeNClustersNone sets n_clusters to None.
@@ -3444,7 +3434,7 @@ func ClusterLinkageTreeDeviceNone() Option { return With("device", None()) }
 
 var fnClusterKmeansPlusplus = &function{path: "cluster.kmeans_plusplus"}
 
-// ClusterKmeansPlusplus is cluster.kmeans_plusplus: The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+// ClusterKmeansPlusplus is cluster.kmeans_plusplus: The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
 // Its arrays: x (F32); sampleWeight (F32, nil: not given).
 // Its options: ClusterKmeansPlusplusNClusters, ClusterKmeansPlusplusXSquaredNorms, ClusterKmeansPlusplusRandomState, ClusterKmeansPlusplusNLocalTrials, ClusterKmeansPlusplusDevice.
 // It returns the function's outputs by name: centers (data), indices (data).
@@ -3474,7 +3464,7 @@ func ClusterKmeansPlusplusXSquaredNormsNone() Option { return With("x_squared_no
 // ClusterKmeansPlusplusRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func ClusterKmeansPlusplusRandomState(v Value) Option { return With("random_state", v) }
 
-// ClusterKmeansPlusplusNLocalTrials sets n_local_trials: None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default). Default: None.
+// ClusterKmeansPlusplusNLocalTrials sets n_local_trials: Candidates drawn for each pick after the first, of which the best is kept; None: 2 + int(log(n_clusters)). Default: None.
 func ClusterKmeansPlusplusNLocalTrials(v int64) Option { return With("n_local_trials", Int(v)) }
 
 // ClusterKmeansPlusplusNLocalTrialsNone sets n_local_trials to None.
@@ -3505,13 +3495,13 @@ func ClusterEstimateBandwidth(x Array, opts ...Option) (Outputs, error) {
 // ClusterEstimateBandwidthQuantile sets quantile: Which neighbor: int(n_samples * quantile) (at least 1). Default: 0.3.
 func ClusterEstimateBandwidthQuantile(v float64) Option { return With("quantile", Float(v)) }
 
-// ClusterEstimateBandwidthNSamples sets n_samples: None only: every row is read. To estimate from a subset, pass that subset as X. Default: None.
+// ClusterEstimateBandwidthNSamples sets n_samples: Estimate from this many rows, drawn at random without replacement; None, or as many as there are: every row. Default: None.
 func ClusterEstimateBandwidthNSamples(v int64) Option { return With("n_samples", Int(v)) }
 
 // ClusterEstimateBandwidthNSamplesNone sets n_samples to None.
 func ClusterEstimateBandwidthNSamplesNone() Option { return With("n_samples", None()) }
 
-// ClusterEstimateBandwidthRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
+// ClusterEstimateBandwidthRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed of the n_samples rows drawn. None is the fixed seed 0, so the draw is the same on every run; scikit-learn draws a fresh seed for None. The rows drawn are not the ones NumPy draws for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 func ClusterEstimateBandwidthRandomState(v Value) Option { return With("random_state", v) }
 
 // ClusterEstimateBandwidthNJobs sets n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU. Default: None.
@@ -6470,7 +6460,7 @@ func DecompositionSparseEncodeCheckInput(v bool) Option { return With("check_inp
 // DecompositionSparseEncodeVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's keyword, accepted and ignored. Default: 0.
 func DecompositionSparseEncodeVerbose(v Value) Option { return With("verbose", v) }
 
-// DecompositionSparseEncodePositive sets positive (bool|int: give a Value, such as Int, Float, Str, Dict or None): Force the code to be non-negative (Lasso methods and 'threshold'). Default: False.
+// DecompositionSparseEncodePositive sets positive (bool|int: give a Value, such as Int, Float, Str, Dict or None): Force the code to be non-negative (Lasso methods and 'threshold'). 'lars' and 'omp' have no such constraint and refuse it. Default: False.
 func DecompositionSparseEncodePositive(v Value) Option { return With("positive", v) }
 
 // DecompositionSparseEncodeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
@@ -6653,7 +6643,7 @@ func DecompositionDictLearningOnlineDeviceNone() Option { return With("device", 
 
 var fnDecompositionNonNegativeFactorization = &function{path: "decomposition.non_negative_factorization"}
 
-// DecompositionNonNegativeFactorization is decomposition.non_negative_factorization: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+// DecompositionNonNegativeFactorization is decomposition.non_negative_factorization: Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
 // Its arrays: x (F32); w (F32, nil: not given); h (F32, nil: not given).
 // Its options: DecompositionNonNegativeFactorizationNComponents, DecompositionNonNegativeFactorizationInit, DecompositionNonNegativeFactorizationUpdateH, DecompositionNonNegativeFactorizationSolver, DecompositionNonNegativeFactorizationBetaLoss, DecompositionNonNegativeFactorizationTol, DecompositionNonNegativeFactorizationMaxIter, DecompositionNonNegativeFactorizationAlphaW, DecompositionNonNegativeFactorizationAlphaH, DecompositionNonNegativeFactorizationL1Ratio, DecompositionNonNegativeFactorizationRandomState, DecompositionNonNegativeFactorizationVerbose, DecompositionNonNegativeFactorizationShuffle, DecompositionNonNegativeFactorizationDevice.
 // It returns the function's outputs by name: W (data), H (data), n_iter (data).
@@ -6661,7 +6651,8 @@ var fnDecompositionNonNegativeFactorization = &function{path: "decomposition.non
 // Arrays:
 //   - X: The non-negative data, (n_samples, n_features).
 //   - W: The starting W, (n_samples, n_components), read with init='custom'.
-//   - H: The starting H, (n_components, n_features), read with init='custom'.
+//   - H: The starting H, (n_components, n_features), read with init='custom'; with update_H=False
+//     the H that is kept.
 //
 // Outputs:
 //   - W: W, (n_samples, n_components).
@@ -6682,7 +6673,7 @@ func DecompositionNonNegativeFactorizationInit(v string) Option { return With("i
 // DecompositionNonNegativeFactorizationInitNone sets init to None.
 func DecompositionNonNegativeFactorizationInitNone() Option { return With("init", None()) }
 
-// DecompositionNonNegativeFactorizationUpdateH sets update_H: True only: W and H are both fitted. W for a fixed H is NMF's transform. Default: True.
+// DecompositionNonNegativeFactorizationUpdateH sets update_H: True: W and H are both fitted. False: H is kept as given and only W is solved for, as NMF.transform does; init and W are not read then. Default: True.
 func DecompositionNonNegativeFactorizationUpdateH(v bool) Option {
 	return With("update_H", Bool(v))
 }
@@ -6768,7 +6759,7 @@ func DecompositionFasticaWhiten(v Value) Option { return With("whiten", v) }
 // DecompositionFasticaFun sets fun: The contrast function. One of 'logcosh', 'exp', 'cube'. Default: 'logcosh'.
 func DecompositionFasticaFun(v string) Option { return With("fun", Str(v)) }
 
-// DecompositionFasticaFunArgs sets fun_args (dict|None: give a Value, such as Int, Float, Str, Dict or None): None only (logcosh's alpha 1.0); FastICA takes fun_args. Default: None.
+// DecompositionFasticaFunArgs sets fun_args (dict|None: give a Value, such as Int, Float, Str, Dict or None): The arguments of fun: {'alpha': a} with a in [1, 2] for fun='logcosh' (None: 1.0). The other functions take none. Default: None.
 func DecompositionFasticaFunArgs(v Value) Option { return With("fun_args", v) }
 
 // DecompositionFasticaMaxIter sets max_iter: Most iterations. Default: 200.
@@ -20300,14 +20291,16 @@ func LinearModelLarsPathDeviceNone() Option { return With("device", None()) }
 var fnLinearModelLassoPath = &function{path: "linear_model.lasso_path"}
 
 // LinearModelLassoPath is linear_model.lasso_path: Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), float32, uncentred: the warm-started path LassoCV runs on each fold, on all rows, every alpha starting from the previous one's coefficients. Returns the alphas (descending), the coefficients at each (coefs, (n_features, n_alphas)) and the duality gap at the end of each optimization (dual_gaps), then n_iters with return_n_iter.
-// Its arrays: x (F32); y (F32); coefInit (F32, nil: not given).
-// Its options: LinearModelLassoPathEps, LinearModelLassoPathNAlphas, LinearModelLassoPathAlphas, LinearModelLassoPathPrecompute, LinearModelLassoPathXy, LinearModelLassoPathCopyX, LinearModelLassoPathVerbose, LinearModelLassoPathReturnNIter, LinearModelLassoPathPositive, LinearModelLassoPathTol, LinearModelLassoPathMaxIter, LinearModelLassoPathRandomState, LinearModelLassoPathSelection, LinearModelLassoPathDevice.
+// Its arrays: x (F32); y (F32); xy (F32, nil: not given); coefInit (F32, nil: not given).
+// Its options: LinearModelLassoPathEps, LinearModelLassoPathNAlphas, LinearModelLassoPathAlphas, LinearModelLassoPathPrecompute, LinearModelLassoPathCopyX, LinearModelLassoPathVerbose, LinearModelLassoPathReturnNIter, LinearModelLassoPathPositive, LinearModelLassoPathTol, LinearModelLassoPathMaxIter, LinearModelLassoPathRandomState, LinearModelLassoPathSelection, LinearModelLassoPathDevice.
 // It returns the function's outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data).
 //
 // Arrays:
 //   - X: Training data, (n_samples, n_features).
 //   - y: Target values, (n_samples,).
 //   - coef_init: The initial coefficients of the path; None: zeros.
+//   - Xy: X'y worked out before the call, used as given in place of the product. Read with
+//     precompute=True, or 'auto' and more rows than features; None: formed from X and y.
 //
 // Outputs:
 //   - alphas: The alphas along the path, descending, (n_alphas,).
@@ -20315,8 +20308,8 @@ var fnLinearModelLassoPath = &function{path: "linear_model.lasso_path"}
 //   - dual_gaps: The duality gap at the end of each optimization, divided by n_samples
 //     (scikit-learn's scale), (n_alphas,).
 //   - n_iters: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
-func LinearModelLassoPath(x Array, y Array, coefInit Array, opts ...Option) (Outputs, error) {
-	return fnLinearModelLassoPath.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"coef_init", coefInit, 1}}, opts)
+func LinearModelLassoPath(x Array, y Array, xy Array, coefInit Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelLassoPath.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"Xy", xy, 1}, {"coef_init", coefInit, 1}}, opts)
 }
 
 // LinearModelLassoPathEps sets eps: Length of the path: alpha_min / alpha_max = eps. Default: 0.001.
@@ -20328,14 +20321,8 @@ func LinearModelLassoPathNAlphas(v Value) Option { return With("n_alphas", v) }
 // LinearModelLassoPathAlphas sets alphas (int|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending). One of 'warn'. Default: 'warn'.
 func LinearModelLassoPathAlphas(v Value) Option { return With("alphas", v) }
 
-// LinearModelLassoPathPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). One of 'auto'. Default: 'auto'.
+// LinearModelLassoPathPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features. One of 'auto'. Default: 'auto'.
 func LinearModelLassoPathPrecompute(v Value) Option { return With("precompute", v) }
-
-// LinearModelLassoPathXy sets Xy: None only: X'y is formed from X and y. Default: None.
-func LinearModelLassoPathXy(v *Matrix[float64]) Option { return With("Xy", MatrixValue(v)) }
-
-// LinearModelLassoPathXyNone sets Xy to None.
-func LinearModelLassoPathXyNone() Option { return With("Xy", None()) }
 
 // LinearModelLassoPathCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
 func LinearModelLassoPathCopyX(v bool) Option { return With("copy_X", Bool(v)) }
@@ -20373,14 +20360,16 @@ func LinearModelLassoPathDeviceNone() Option { return With("device", None()) }
 var fnLinearModelEnetPath = &function{path: "linear_model.enet_path"}
 
 // LinearModelEnetPath is linear_model.enet_path: Compute the elastic net path with coordinate descent (scikit-learn's enet_path), float32, uncentred: the warm-started path ElasticNetCV runs on each fold, on all rows. Returns the alphas (descending), coefs (n_features, n_alphas) and dual_gaps, then n_iters with return_n_iter.
-// Its arrays: x (F32); y (F32); coefInit (F32, nil: not given).
-// Its options: LinearModelEnetPathL1Ratio, LinearModelEnetPathEps, LinearModelEnetPathNAlphas, LinearModelEnetPathAlphas, LinearModelEnetPathPrecompute, LinearModelEnetPathXy, LinearModelEnetPathCopyX, LinearModelEnetPathVerbose, LinearModelEnetPathReturnNIter, LinearModelEnetPathPositive, LinearModelEnetPathCheckInput, LinearModelEnetPathTol, LinearModelEnetPathMaxIter, LinearModelEnetPathRandomState, LinearModelEnetPathSelection, LinearModelEnetPathDevice.
+// Its arrays: x (F32); y (F32); xy (F32, nil: not given); coefInit (F32, nil: not given).
+// Its options: LinearModelEnetPathL1Ratio, LinearModelEnetPathEps, LinearModelEnetPathNAlphas, LinearModelEnetPathAlphas, LinearModelEnetPathPrecompute, LinearModelEnetPathCopyX, LinearModelEnetPathVerbose, LinearModelEnetPathReturnNIter, LinearModelEnetPathPositive, LinearModelEnetPathCheckInput, LinearModelEnetPathTol, LinearModelEnetPathMaxIter, LinearModelEnetPathRandomState, LinearModelEnetPathSelection, LinearModelEnetPathDevice.
 // It returns the function's outputs by name: alphas (data), coefs (data), dual_gaps (data), n_iters (data).
 //
 // Arrays:
 //   - X: Training data, (n_samples, n_features).
 //   - y: Target values, (n_samples,).
 //   - coef_init: The initial coefficients of the path; None: zeros.
+//   - Xy: X'y worked out before the call, used as given in place of the product. Read with
+//     precompute=True, or 'auto' and more rows than features; None: formed from X and y.
 //
 // Outputs:
 //   - alphas: The alphas along the path, descending, (n_alphas,).
@@ -20388,8 +20377,8 @@ var fnLinearModelEnetPath = &function{path: "linear_model.enet_path"}
 //   - dual_gaps: The duality gap at the end of each optimization, divided by n_samples
 //     (scikit-learn's scale), (n_alphas,).
 //   - n_iters: With return_n_iter only: the sweeps each alpha took, (n_alphas,).
-func LinearModelEnetPath(x Array, y Array, coefInit Array, opts ...Option) (Outputs, error) {
-	return fnLinearModelEnetPath.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"coef_init", coefInit, 1}}, opts)
+func LinearModelEnetPath(x Array, y Array, xy Array, coefInit Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelEnetPath.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"Xy", xy, 1}, {"coef_init", coefInit, 1}}, opts)
 }
 
 // LinearModelEnetPathL1Ratio sets l1_ratio: The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso). Default: 0.5.
@@ -20404,14 +20393,8 @@ func LinearModelEnetPathNAlphas(v Value) Option { return With("n_alphas", v) }
 // LinearModelEnetPathAlphas sets alphas (int|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending). One of 'warn'. Default: 'warn'.
 func LinearModelEnetPathAlphas(v Value) Option { return With("alphas", v) }
 
-// LinearModelEnetPathPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). One of 'auto'. Default: 'auto'.
+// LinearModelEnetPathPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features. One of 'auto'. Default: 'auto'.
 func LinearModelEnetPathPrecompute(v Value) Option { return With("precompute", v) }
-
-// LinearModelEnetPathXy sets Xy: None only: X'y is formed from X and y. Default: None.
-func LinearModelEnetPathXy(v *Matrix[float64]) Option { return With("Xy", MatrixValue(v)) }
-
-// LinearModelEnetPathXyNone sets Xy to None.
-func LinearModelEnetPathXyNone() Option { return With("Xy", None()) }
 
 // LinearModelEnetPathCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
 func LinearModelEnetPathCopyX(v bool) Option { return With("copy_X", Bool(v)) }
@@ -30071,13 +30054,13 @@ func NeighborsKneighborsGraphNNeighbors(v int64) Option { return With("n_neighbo
 // NeighborsKneighborsGraphMode sets mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
 func NeighborsKneighborsGraphMode(v string) Option { return With("mode", Str(v)) }
 
-// NeighborsKneighborsGraphMetric sets metric: Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product'. Default: 'minkowski'.
+// NeighborsKneighborsGraphMetric sets metric: Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis'. Default: 'minkowski'.
 func NeighborsKneighborsGraphMetric(v string) Option { return With("metric", Str(v)) }
 
 // NeighborsKneighborsGraphP sets p: Minkowski exponent, read by metric='minkowski' (or 'lp'). Default: 2.0.
 func NeighborsKneighborsGraphP(v float64) Option { return With("p", Float(v)) }
 
-// NeighborsKneighborsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility: None or an empty dict. Default: None.
+// NeighborsKneighborsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'. Default: None.
 func NeighborsKneighborsGraphMetricParams(v Value) Option { return With("metric_params", v) }
 
 // NeighborsKneighborsGraphIncludeSelf sets include_self: Whether each row is its own first neighbour (at distance 0). Default: False.
@@ -30124,13 +30107,13 @@ func NeighborsRadiusNeighborsGraphRadius(v float64) Option { return With("radius
 // NeighborsRadiusNeighborsGraphMode sets mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
 func NeighborsRadiusNeighborsGraphMode(v string) Option { return With("mode", Str(v)) }
 
-// NeighborsRadiusNeighborsGraphMetric sets metric: Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp'. Default: 'minkowski'.
+// NeighborsRadiusNeighborsGraphMetric sets metric: Distance, by name: one that satisfies the triangle inequality (the search's pruning needs it); the default 'minkowski' with p=2 is the euclidean distance. One of 'euclidean', 'l2', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'minkowski', 'lp', 'seuclidean', 'mahalanobis'. Default: 'minkowski'.
 func NeighborsRadiusNeighborsGraphMetric(v string) Option { return With("metric", Str(v)) }
 
 // NeighborsRadiusNeighborsGraphP sets p: Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1. Default: 2.0.
 func NeighborsRadiusNeighborsGraphP(v float64) Option { return With("p", Float(v)) }
 
-// NeighborsRadiusNeighborsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility: None or an empty dict. Default: None.
+// NeighborsRadiusNeighborsGraphMetricParams sets metric_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis'. Default: None.
 func NeighborsRadiusNeighborsGraphMetricParams(v Value) Option { return With("metric_params", v) }
 
 // NeighborsRadiusNeighborsGraphIncludeSelf sets include_self: Whether each row is its own neighbour (at distance 0). Default: False.

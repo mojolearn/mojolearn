@@ -1,6 +1,6 @@
 {
  "generated": "tools/ops/gen_expected_calls.py from src/capi/mojolearn_api.json (the schema alone); do not edit",
- "schema_hash": 813953020436515737,
+ "schema_hash": 86997626994995996,
  "rules": {
   "array_order": "any: the core reads each array by its name, so the record's array lines are matched by name and their order is not checked",
   "array_data": "array k of a case: float64 [1, 2, 3] + 10 k (rank 1) or [[1, 2], [3, 4]] + 10 k (rank 2), row-major; its record line carries rank, shape and sum",
@@ -4883,7 +4883,7 @@
    "name": "ward_tree",
    "shape": [
     1,
-    false,
+    true,
     [],
     [
      "bool",
@@ -4912,6 +4912,24 @@
      ],
      "offset": 0,
      "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "connectivity",
+     "send": "keyword",
+     "rank": 2,
+     "data": [
+      [
+       11.0,
+       12.0
+      ],
+      [
+       13.0,
+       14.0
+      ]
+     ],
+     "offset": 10,
+     "optional": true,
      "inplace": false
     }
    ],
@@ -4980,6 +4998,14 @@
      ]
     ],
     [
+     "array connectivity",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=50"
+     ]
+    ],
+    [
      "value n_clusters",
      [
       "kind=INT",
@@ -5001,7 +5027,7 @@
    "name": "linkage_tree",
    "shape": [
     1,
-    false,
+    true,
     [],
     [
      "bool",
@@ -5031,6 +5057,24 @@
      ],
      "offset": 0,
      "optional": false,
+     "inplace": false
+    },
+    {
+     "name": "connectivity",
+     "send": "keyword",
+     "rank": 2,
+     "data": [
+      [
+       11.0,
+       12.0
+      ],
+      [
+       13.0,
+       14.0
+      ]
+     ],
+     "offset": 10,
+     "optional": true,
      "inplace": false
     }
    ],
@@ -5102,6 +5146,14 @@
       "rank=2",
       "shape=2x2",
       "sum=10"
+     ]
+    ],
+    [
+     "array connectivity",
+     [
+      "rank=2",
+      "shape=2x2",
+      "sum=50"
      ]
     ],
     [
@@ -11652,6 +11704,10 @@
     {
      "name": "X",
      "optional": false
+    },
+    {
+     "name": "connectivity",
+     "optional": true
     }
    ],
    "outputs": [
@@ -11698,6 +11754,10 @@
     {
      "name": "X",
      "optional": false
+    },
+    {
+     "name": "connectivity",
+     "optional": true
     }
    ],
    "outputs": [
@@ -22298,6 +22358,10 @@
     {
      "name": "coef_init",
      "optional": true
+    },
+    {
+     "name": "Xy",
+     "optional": true
     }
    ],
    "outputs": [
@@ -22344,6 +22408,10 @@
     },
     {
      "name": "coef_init",
+     "optional": true
+    },
+    {
+     "name": "Xy",
      "optional": true
     }
    ],

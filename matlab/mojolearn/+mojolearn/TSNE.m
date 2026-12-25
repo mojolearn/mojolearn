@@ -11,14 +11,14 @@ classdef TSNE < mojolearn.Model
 %     early_exaggeration: Exaggeration of the attractive forces in the early iterations (float, default 12.0).
 %     learning_rate: Step size; 'auto' uses max(n_samples / early_exaggeration / 4, 50) (float|str, default "auto").
 %     max_iter: Maximum number of optimization iterations (int, default 1000).
-%     n_iter_without_progress: 300 only. The optimization runs max_iter steps: it does not stop after this many steps without progress, so where scikit-learn would stop earlier its answer can differ; set the length with max_iter. Another value is refused (int, default 300).
-%     min_grad_norm: 1e-07 only. The optimization runs max_iter steps: it does not stop on a small gradient norm, so where scikit-learn would stop earlier its answer can differ; set the length with max_iter. Another value is refused (float, default 1e-07).
+%     n_iter_without_progress: After the first 250 steps, stop when the Kullback-Leibler divergence has not fallen for more than this many steps. It is looked at every 50 steps (int, default 300).
+%     min_grad_norm: Stop when the norm of the gradient is at most this. It is looked at every 50 steps; in the first 250 steps it ends the early exaggeration (float, default 1e-07).
 %     metric: Distance between the rows of X for the neighbor affinities: 'euclidean' only (scikit-learn's default). Another metric, 'precomputed' or a callable is refused (str, default "euclidean").
 %     metric_params: Accepted for scikit-learn compatibility: metric='euclidean' takes no parameters, so none is read (dict|None, default null).
 %     init: Start of the embedding: 'pca', 'random' or an array of shape (n_samples, n_components) (str|array, default "pca").
 %     verbose: Accepted for scikit-learn compatibility; ignored (int, default 0).
 %     random_state: Seed of the random start and the optimization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
-%     method: 'barnes_hut' (scikit-learn's default): the affinities over each row's 3 * perplexity nearest neighbors, as scikit-learn's Barnes-Hut method computes them. The repulsive forces are summed exactly over every pair in a fixed order (scikit-learn's angle=0), so the result is the same on every device. 'exact' (dense affinities over all pairs) is refused (str, default "barnes_hut").
+%     method: 'barnes_hut' (scikit-learn's default): the affinities over each row's 3 * perplexity nearest neighbors, as scikit-learn's Barnes-Hut method computes them. 'exact': the affinities of every pair of rows, which takes memory for n_samples * (n_samples - 1) of them. The repulsive forces are summed exactly over every pair in a fixed order with either (scikit-learn's angle=0), so the result is the same on every device (str, default "barnes_hut").
 %     angle: Accepted and checked as scikit-learn checks it (a float in [0, 1]). The repulsive forces are summed exactly over every pair (scikit-learn's angle=0, its most accurate setting), so angle does not change the result (float, default 0.5).
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).
 %     post_exaggeration_learning_rate_factor: Learning-rate factor after the early exaggeration (float, default 1.0).
@@ -35,7 +35,7 @@ classdef TSNE < mojolearn.Model
         kl_divergence_  % Kullback-Leibler divergence after optimization.
         history_  % With `store_history=True`, one row every 50 optimization steps (max_iter // 50 rows) and two columns: the Kullback-Leibler divergence of the embedding after that step and the number of steps run. When max_iter is a multiple of 50 the last row's divergence is `kl_divergence_`. None when `store_history` is False.
         learning_rate_  % The learning rate used, after resolving 'auto'.
-        n_iter_  % Number of iterations run (always `max_iter`).
+        n_iter_  % Number of iterations run: `max_iter`, or fewer when n_iter_without_progress or min_grad_norm stopped the optimization.
         fit_loop_  % The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last.
         n_features_in_  % Number of features seen during `fit`.
     end

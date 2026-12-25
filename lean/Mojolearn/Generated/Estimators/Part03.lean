@@ -553,7 +553,7 @@ structure Params where
   copyXTrain : Arg := .unset
   /-- Seed for the optimizer's restart points, an int in [0, 2**64); every one-vs-rest problem draws the same points. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws from the global generator). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only 'one_vs_rest' runs; 'one_vs_one' is refused. One of: "one_vs_rest". Default: `"one_vs_rest"`. -/
+  /-- With more than two classes: 'one_vs_rest' fits one binary model per class against the others; 'one_vs_one' fits one per pair of classes on the rows of those two classes and predicts the class with the most votes, ties broken by the sums of the pairs' probabilities. 'one_vs_one' has no predict_proba, as in scikit-learn. Two classes are one binary model with either. One of: "one_vs_rest", "one_vs_one". Default: `"one_vs_rest"`. -/
   multiClass : Arg := .unset
   /-- Accepted for scikit-learn compatibility; it does not change the result. The one-vs-rest binary fits run one after another on the device whatever its value. Default: `none`. -/
   nJobs : Arg := .unset
@@ -1945,11 +1945,11 @@ structure Params where
   C : Arg := .unset
   /-- The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of: "linear", "poly", "rbf", "sigmoid", "precomputed", "tanimoto", "minmax". Default: `"rbf"`. -/
   kernel : Arg := .unset
-  /-- Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: `3`. -/
+  /-- Degree of the 'poly' kernel, an integer in [0, 32]. Ignored by the other kernels, as in scikit-learn. Default: `3`. -/
   degree : Arg := .unset
   /-- Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. One of: "auto", "scale". Default: `"scale"`. -/
   gamma : Arg := .unset
-  /-- Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: `0.0`. -/
+  /-- Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn. Default: `0.0`. -/
   coef0 : Arg := .unset
   /-- Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Default: `true`. -/
   shrinking : Arg := .unset
@@ -2072,11 +2072,11 @@ namespace SVR
 structure Params where
   /-- The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of: "linear", "poly", "rbf", "sigmoid", "precomputed", "tanimoto", "minmax". Default: `"rbf"`. -/
   kernel : Arg := .unset
-  /-- Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: `3`. -/
+  /-- Degree of the 'poly' kernel, an integer in [0, 32]. Ignored by the other kernels, as in scikit-learn. Default: `3`. -/
   degree : Arg := .unset
   /-- Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. One of: "auto", "scale". Default: `"scale"`. -/
   gamma : Arg := .unset
-  /-- Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: `0.0`. -/
+  /-- Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn. Default: `0.0`. -/
   coef0 : Arg := .unset
   /-- Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol. Default: `0.001`. -/
   tol : Arg := .unset
@@ -2175,7 +2175,7 @@ structure Params where
   nInit : Arg := .unset
   /-- Maximum number of iterations per restart. Default: `300`. -/
   maxIter : Arg := .unset
-  /-- Stop when the centers move less than this between iterations. Default: `0.0001`. -/
+  /-- Relative tolerance: a run stops at the iteration whose centers move, in summed squared distance, less than tol times the mean of the features' variances. 0 stops only when no center moves. Default: `0.0001`. -/
   tol : Arg := .unset
   /-- Accepted for scikit-learn compatibility; ignored. Default: `0`. -/
   verbose : Arg := .unset
@@ -2282,7 +2282,7 @@ structure Params where
   tol : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the fit's own parallel kernels use the device. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- Only False is supported; True raises NotImplementedError naming LassoLars(alpha=0.0, positive=True), which fits the non-negative least-squares coefficients. Default: `false`. -/
+  /-- When True, forces the coefficients to be non-negative (non-negative least squares; the intercept is free). Where several coefficient vectors fit equally well, the shortest one is taken. Default: `false`. -/
   positive : Arg := .unset
   /-- The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2420,11 +2420,11 @@ structure Params where
   tol : Arg := .unset
   /-- Inverse regularization strength, > 0. Default: `1.0`. -/
   C : Arg := .unset
-  /-- One-vs-rest, the only supported value. One of: "ovr". Default: `"ovr"`. -/
+  /-- 'ovr' (the default) fits one machine a class against the rest. 'crammer_singer' fits the weights of all classes together, on the joint hinge loss with the l2 penalty; loss, penalty and dual are then not read. One of: "ovr", "crammer_singer". Default: `"ovr"`. -/
   multiClass : Arg := .unset
-  /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
+  /-- Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so). Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Accepted for scikit-learn compatibility at its default, 1; any other value is refused. The intercept here is never penalized, the limit scikit-learn approaches as intercept_scaling grows, where scikit-learn's default penalizes it a little. Default: `1.0`. -/
+  /-- A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: `none`. -/
   interceptScaling : Arg := .unset
   /-- Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
@@ -2434,11 +2434,11 @@ structure Params where
   randomState : Arg := .unset
   /-- Maximum number of solver iterations per machine. Default: `1000`. -/
   maxIter : Arg := .unset
-  /-- Only False is supported; True raises `NotImplementedError`. Default: `false`. -/
+  /-- True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given. Default: `false`. -/
   penalizedIntercept : Arg := .unset
   /-- Maximum number of line-search steps per iteration. Default: `100`. -/
   linesearchMaxIter : Arg := .unset
-  /-- Number of past updates kept by L-BFGS. Default: `5`. -/
+  /-- Number of past updates kept by L-BFGS, from 1 to 256. Default: `5`. -/
   lbfgsMemory : Arg := .unset
   /-- A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: `false`. -/
   storeHistory : Arg := .unset
@@ -2517,9 +2517,9 @@ structure Params where
   C : Arg := .unset
   /-- The data-fit loss. One of: "epsilon_insensitive", "squared_epsilon_insensitive". Default: `"epsilon_insensitive"`. -/
   loss : Arg := .unset
-  /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
+  /-- Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so). Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Accepted for scikit-learn compatibility at its default, 1; any other value is refused. The intercept here is never penalized, the limit scikit-learn approaches as intercept_scaling grows, where scikit-learn's default penalizes it a little. Default: `1.0`. -/
+  /-- A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: `none`. -/
   interceptScaling : Arg := .unset
   /-- Accepted for scikit-learn compatibility ('auto', True or False). The solver always minimizes the primal objective with L-BFGS (OWL-QN for penalty='l1'); the primal and the dual problem have the same solution, so the value does not change the fitted model. Default: `"auto"`. -/
   dual : Arg := .unset
@@ -2531,11 +2531,11 @@ structure Params where
   maxIter : Arg := .unset
   /-- The regularization term: 'l2' (the default; scikit-learn's LinearSVR always uses it) or 'l1', an extension that uses OWL-QN and gives exact zeros. One of: "l1", "l2". Default: `"l2"`. -/
   penalty : Arg := .unset
-  /-- Only False is supported; True raises `NotImplementedError`. Default: `false`. -/
+  /-- True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given. Default: `false`. -/
   penalizedIntercept : Arg := .unset
   /-- Maximum number of line-search steps per iteration. Default: `100`. -/
   linesearchMaxIter : Arg := .unset
-  /-- Number of past updates kept by L-BFGS. Default: `5`. -/
+  /-- Number of past updates kept by L-BFGS, from 1 to 256. Default: `5`. -/
   lbfgsMemory : Arg := .unset
   /-- A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: `false`. -/
   storeHistory : Arg := .unset

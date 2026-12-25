@@ -822,7 +822,7 @@ structure Params where
   whiten : Arg := .unset
   /-- 'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD. One of: "auto", "covariance_eigh", "jacobi", "full", "randomized". Default: `"auto"`. -/
   svdSolver : Arg := .unset
-  /-- Only 0.0 is accepted (it is ARPACK's tolerance). Default: `0.0`. -/
+  /-- scikit-learn's tolerance of svd_solver='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's do. Default: `0.0`. -/
   tol : Arg := .unset
   /-- Power iterations for 'randomized'; 'auto' uses 7 when n_components < 0.1 * min(n_samples, n_features), else 4. One of: "auto". Default: `"auto"`. -/
   iteratedPower : Arg := .unset
@@ -938,7 +938,7 @@ structure Params where
   powerIterationNormalizer : Arg := .unset
   /-- Seed for algorithm='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Only 0.0 is accepted (it is ARPACK's tolerance). Default: `0.0`. -/
+  /-- scikit-learn's tolerance of algorithm='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's 'randomized' does. Default: `0.0`. -/
   tol : Arg := .unset
   /-- Numeric mode for this estimator; None uses the package default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -1025,7 +1025,7 @@ structure Params where
   breadthFirst : Arg := .unset
   /-- The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is walked, never an exact answer. Under 'auto' no tree is built. Default: `40`. -/
   leafSize : Arg := .unset
-  /-- One metric argument (Minkowski's p); only p = 2 is served. Default: `none`. -/
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent (2 when not given), and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). A list or an array gives the weights; a language whose dicts hold single numbers names each element: 'w.0', 'w.1'. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset

@@ -1804,9 +1804,9 @@ structure Params where
   learningRate : Arg := .unset
   /-- Maximum number of optimization iterations. Default: `1000`. -/
   maxIter : Arg := .unset
-  /-- 300 only. The optimization runs max_iter steps: it does not stop after this many steps without progress, so where scikit-learn would stop earlier its answer can differ; set the length with max_iter. Another value is refused. Default: `300`. -/
+  /-- After the first 250 steps, stop when the Kullback-Leibler divergence has not fallen for more than this many steps. It is looked at every 50 steps. Default: `300`. -/
   nIterWithoutProgress : Arg := .unset
-  /-- 1e-07 only. The optimization runs max_iter steps: it does not stop on a small gradient norm, so where scikit-learn would stop earlier its answer can differ; set the length with max_iter. Another value is refused. Default: `1e-07`. -/
+  /-- Stop when the norm of the gradient is at most this. It is looked at every 50 steps; in the first 250 steps it ends the early exaggeration. Default: `1e-07`. -/
   minGradNorm : Arg := .unset
   /-- Distance between the rows of X for the neighbor affinities: 'euclidean' only (scikit-learn's default). Another metric, 'precomputed' or a callable is refused. One of: "euclidean". Default: `"euclidean"`. -/
   metric : Arg := .unset
@@ -1818,7 +1818,7 @@ structure Params where
   verbose : Arg := .unset
   /-- Seed of the random start and the optimization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. A RandomState instance is not taken: pass an int. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- 'barnes_hut' (scikit-learn's default): the affinities over each row's 3 * perplexity nearest neighbors, as scikit-learn's Barnes-Hut method computes them. The repulsive forces are summed exactly over every pair in a fixed order (scikit-learn's angle=0), so the result is the same on every device. 'exact' (dense affinities over all pairs) is refused. One of: "barnes_hut". Default: `"barnes_hut"`. -/
+  /-- 'barnes_hut' (scikit-learn's default): the affinities over each row's 3 * perplexity nearest neighbors, as scikit-learn's Barnes-Hut method computes them. 'exact': the affinities of every pair of rows, which takes memory for n_samples * (n_samples - 1) of them. The repulsive forces are summed exactly over every pair in a fixed order with either (scikit-learn's angle=0), so the result is the same on every device. One of: "barnes_hut", "exact". Default: `"barnes_hut"`. -/
   method : Arg := .unset
   /-- Accepted and checked as scikit-learn checks it (a float in [0, 1]). The repulsive forces are summed exactly over every pair (scikit-learn's angle=0, its most accurate setting), so angle does not change the result. Default: `0.5`. -/
   angle : Arg := .unset
@@ -1863,7 +1863,7 @@ def history_ (m : TSNE) : IO Value := Runtime.attr m.model "history_"
 /-- The learning rate used, after resolving 'auto'. (Python's `learning_rate_`, shape scalar.) -/
 def learningRate_ (m : TSNE) : IO Value := Runtime.attr m.model "learning_rate_"
 
-/-- Number of iterations run (always `max_iter`). (Python's `n_iter_`, shape scalar.) -/
+/-- Number of iterations run: `max_iter`, or fewer when n_iter_without_progress or min_grad_norm stopped the optimization. (Python's `n_iter_`, shape scalar.) -/
 def nIter_ (m : TSNE) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last. (Python's `fit_loop_`, shape [2].) -/
@@ -1901,7 +1901,7 @@ structure Params where
   computeLabels : Arg := .unset
   /-- Non-negative seed for the batch draws and initialization. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Early-stop tolerance on center movement. Default: `0.0`. -/
+  /-- Relative tolerance: the fit stops at the step whose centers move, in summed squared distance, at most tol times the mean of the features' variances. 0 (the default) turns this test off. Default: `0.0`. -/
   tol : Arg := .unset
   /-- Stop after this many steps without improvement of the smoothed batch inertia; None disables it. Default: `10`. -/
   maxNoImprovement : Arg := .unset
@@ -2010,7 +2010,7 @@ structure Params where
   maxIter : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed. Default: `0`. -/
   verbose : Arg := .unset
-  /-- Convergence tolerance of each bisection. Default: `0.0001`. -/
+  /-- Convergence tolerance of each bisection: its 2-means stops when its two centers move, in summed squared distance, less than tol. The value is compared as given, as in scikit-learn's bisections, where `KMeans` scales it by the data's variance. Default: `0.0001`. -/
   tol : Arg := .unset
   /-- Accepted for scikit-learn compatibility; X is never modified. Default: `true`. -/
   copyX : Arg := .unset
@@ -2170,7 +2170,7 @@ structure Params where
   metric : Arg := .unset
   /-- Minkowski exponent, read by metric='minkowski' (a 'p' in `metric_params` wins). Default: `2`. -/
   p : Arg := .unset
-  /-- Extra metric keywords; only 'p' is read. Default: `none`. -/
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). A list or an array gives the weights; a language whose dicts hold single numbers names each element: 'w.0', 'w.1'. No other metric takes a keyword; 'precomputed' reads none. Default: `none`. -/
   metricParams : Arg := .unset
   /-- How clusters are extracted from the reachability ordering. One of: "xi", "dbscan". Default: `"xi"`. -/
   clusterMethod : Arg := .unset
@@ -2346,7 +2346,7 @@ structure Params where
   degreesOfFreedomPrior : Arg := .unset
   /-- Prior on the covariances, in the shape of `covariance_type`; None uses the covariance of X. Default: `none`. -/
   covariancePrior : Arg := .unset
-  /-- Non-negative seed for the initialization and for `sample`. None fits as seed 0 and makes every `sample` call draw new rows. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  /-- Non-negative seed for the initialization and for `sample`. None (the default) is the fixed seed 0 for both: every fit gives the same model and every `sample` call the same rows; scikit-learn draws fresh ones for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
   /-- Start a refit from the last fit's solution. Default: `false`. -/
   warmStart : Arg := .unset
@@ -3312,7 +3312,7 @@ structure Params where
   splitSign : Arg := .unset
   /-- Seed of the initial dictionary. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Keep the code non-negative. Default: `false`. -/
+  /-- Keep the code non-negative. A transform by 'lars' or 'omp', which have no such constraint, is refused when it is True. Default: `false`. -/
   positiveCode : Arg := .unset
   /-- Keep the dictionary non-negative. Default: `false`. -/
   positiveDict : Arg := .unset
@@ -3404,7 +3404,7 @@ structure Params where
   splitSign : Arg := .unset
   /-- Seed of the initial dictionary and the batch order. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
-  /-- Keep the code non-negative. Default: `false`. -/
+  /-- Keep the code non-negative. A transform by 'lars' or 'omp', which have no such constraint, is refused when it is True. Default: `false`. -/
   positiveCode : Arg := .unset
   /-- Keep the dictionary non-negative. Default: `false`. -/
   positiveDict : Arg := .unset
@@ -3490,7 +3490,7 @@ structure Params where
   splitSign : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the work runs on every core. Default: `none`. -/
   nJobs : Arg := .unset
-  /-- Keep the code non-negative. Default: `false`. -/
+  /-- Keep the code non-negative. A transform by 'lars' or 'omp', which have no such constraint, is refused when it is True. Default: `false`. -/
   positiveCode : Arg := .unset
   /-- Maximum iterations of the lasso transform. Default: `1000`. -/
   transformMaxIter : Arg := .unset

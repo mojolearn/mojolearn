@@ -279,14 +279,14 @@ end
 
 function t_typed_function_39()
 % cluster.ward_tree
-mojolearn.cluster.ward_tree(typed_array(2, 0), 'n_clusters', int64(2), 'return_distance', true);
-typed_check(last_record(), {{'function cluster.ward_tree', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value return_distance', {'kind=BOOL', 'number=1'}}});
+mojolearn.cluster.ward_tree(typed_array(2, 0), 'connectivity', typed_array(2, 10), 'n_clusters', int64(2), 'return_distance', true);
+typed_check(last_record(), {{'function cluster.ward_tree', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array connectivity', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value return_distance', {'kind=BOOL', 'number=1'}}});
 end
 
 function t_typed_function_40()
 % cluster.linkage_tree
-mojolearn.cluster.linkage_tree(typed_array(2, 0), 'n_clusters', int64(2), 'linkage', 'average', 'return_distance', true);
-typed_check(last_record(), {{'function cluster.linkage_tree', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value linkage', {'kind=TEXT', 'text=average'}}, {'value return_distance', {'kind=BOOL', 'number=1'}}});
+mojolearn.cluster.linkage_tree(typed_array(2, 0), typed_array(2, 10), int64(2), 'linkage', 'average', 'return_distance', true);
+typed_check(last_record(), {{'function cluster.linkage_tree', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array connectivity', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value n_clusters', {'kind=INT', 'integer=2'}}, {'value linkage', {'kind=TEXT', 'text=average'}}, {'value return_distance', {'kind=BOOL', 'number=1'}}});
 end
 
 function t_typed_function_41()

@@ -189,12 +189,12 @@ end
         check(last_call(), [("function cluster.compute_optics_graph", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value min_samples", String["kind=FLOAT", "number=0.5"]), ("value max_eps", String["kind=FLOAT", "number=0.5"]), ("value metric", String["kind=TEXT", "text=minkowski"]), ("value p", String["kind=FLOAT", "number=0.5"]), ("value algorithm", String["kind=TEXT", "text=auto"]), ("value leaf_size", String["kind=INT", "integer=2"]), ("value n_jobs", String["kind=INT", "integer=2"])])
     end
     @testset "cluster.ward_tree" begin
-        ML.Cluster.ward_tree(typed_array(2, 0); n_clusters = 2, return_distance = true)
-        check(last_call(), [("function cluster.ward_tree", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value return_distance", String["kind=BOOL", "number=1"])])
+        ML.Cluster.ward_tree(typed_array(2, 0); connectivity = typed_array(2, 10), n_clusters = 2, return_distance = true)
+        check(last_call(), [("function cluster.ward_tree", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array connectivity", String["rank=2", "shape=2x2", "sum=50"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value return_distance", String["kind=BOOL", "number=1"])])
     end
     @testset "cluster.linkage_tree" begin
-        ML.Cluster.linkage_tree(typed_array(2, 0); n_clusters = 2, linkage = "average", return_distance = true)
-        check(last_call(), [("function cluster.linkage_tree", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value linkage", String["kind=TEXT", "text=average"]), ("value return_distance", String["kind=BOOL", "number=1"])])
+        ML.Cluster.linkage_tree(typed_array(2, 0); connectivity = typed_array(2, 10), n_clusters = 2, linkage = "average", return_distance = true)
+        check(last_call(), [("function cluster.linkage_tree", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array connectivity", String["rank=2", "shape=2x2", "sum=50"]), ("value n_clusters", String["kind=INT", "integer=2"]), ("value linkage", String["kind=TEXT", "text=average"]), ("value return_distance", String["kind=BOOL", "number=1"])])
     end
     @testset "cluster.kmeans_plusplus" begin
         ML.Cluster.kmeans_plusplus(typed_array(2, 0); sample_weight = typed_array(1, 10), n_clusters = 2, n_local_trials = 2)

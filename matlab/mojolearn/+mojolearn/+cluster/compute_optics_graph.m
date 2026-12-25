@@ -7,7 +7,7 @@ function varargout = compute_optics_graph(varargin)
 %     max_eps: The largest neighborhood radius (numpy.inf: no limit) (float, required).
 %     metric: The distance (OPTICS' metric); 'minkowski' with p (str, required).
 %     p: The Minkowski power with metric='minkowski' (OPTICS' p) (float, required).
-%     metric_params: None only; the Minkowski power is p (dict|None, default null).
+%     metric_params: Keyword arguments of the metric, as OPTICS takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p) (dict|None, default null).
 %     algorithm: How the core distances are found (OPTICS' algorithm): 'auto' or 'brute' from the pairwise distances, 'kd_tree' or 'ball_tree' from one k-nearest-neighbors query of that tree, built with `leaf_size` (str, required).
 %     leaf_size: OPTICS' leaf_size: the leaf size of the tree of algorithm='kd_tree' or 'ball_tree'; it changes no result (int, required).
 %     n_jobs: Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU (int|None, default null).

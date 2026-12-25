@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 813953020436515737
+comptime MOJO_API_SCHEMA_HASH = 86997626994995996
 
 
 trait MojolearnModel:
@@ -18044,7 +18044,7 @@ struct LinearSVC(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, penalty: String = "l2", loss: String = "squared_hinge", *, dual: Optional[Value] = None, tol: Float64 = 0.0001, C: Float64 = 1.0, multi_class: String = "ovr", fit_intercept: Bool = True, intercept_scaling: Float64 = 1.0, class_weight: Optional[String] = None, verbose: Optional[Value] = None, random_state: Seed = None, max_iter: Int = 1000, penalized_intercept: Bool = False, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, store_history: Bool = False, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, penalty: String = "l2", loss: String = "squared_hinge", *, dual: Optional[Value] = None, tol: Float64 = 0.0001, C: Float64 = 1.0, multi_class: String = "ovr", fit_intercept: Bool = True, intercept_scaling: Optional[Float64] = None, class_weight: Optional[String] = None, verbose: Optional[Value] = None, random_state: Seed = None, max_iter: Int = 1000, penalized_intercept: Bool = False, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, store_history: Bool = False, numeric_mode: Optional[String] = None) raises:
         """Linear support vector classification (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dual='auto', verbose=0, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -18056,7 +18056,7 @@ struct LinearSVC(MojolearnModelFile, Movable):
         put(keys, values, "C", named_float(C))
         put(keys, values, "multi_class", named_text(multi_class))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
-        put(keys, values, "intercept_scaling", named_float(intercept_scaling))
+        put(keys, values, "intercept_scaling", named_opt_float(intercept_scaling))
         put(keys, values, "class_weight", named_opt_text(class_weight))
         if verbose:
             put(keys, values, "verbose", verbose.value().named())
@@ -18191,7 +18191,7 @@ struct LinearSVR(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, epsilon: Float64 = 0.0, tol: Float64 = 0.0001, C: Float64 = 1.0, loss: String = "epsilon_insensitive", fit_intercept: Bool = True, intercept_scaling: Float64 = 1.0, dual: Optional[Value] = None, verbose: Optional[Value] = None, random_state: Seed = None, max_iter: Int = 1000, penalty: String = "l2", penalized_intercept: Bool = False, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, store_history: Bool = False, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, *, epsilon: Float64 = 0.0, tol: Float64 = 0.0001, C: Float64 = 1.0, loss: String = "epsilon_insensitive", fit_intercept: Bool = True, intercept_scaling: Optional[Float64] = None, dual: Optional[Value] = None, verbose: Optional[Value] = None, random_state: Seed = None, max_iter: Int = 1000, penalty: String = "l2", penalized_intercept: Bool = False, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, store_history: Bool = False, numeric_mode: Optional[String] = None) raises:
         """Linear support vector regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dual='auto', verbose=0, random_state=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -18200,7 +18200,7 @@ struct LinearSVR(MojolearnModelFile, Movable):
         put(keys, values, "C", named_float(C))
         put(keys, values, "loss", named_text(loss))
         put(keys, values, "fit_intercept", named_bool(fit_intercept))
-        put(keys, values, "intercept_scaling", named_float(intercept_scaling))
+        put(keys, values, "intercept_scaling", named_opt_float(intercept_scaling))
         if dual:
             put(keys, values, "dual", dual.value().named())
         if verbose:
@@ -57317,7 +57317,7 @@ struct TSNE(MojolearnModelFile, Movable):
         return self.member.attribute_float(String("learning_rate_"))
 
     def n_iter_(self) raises -> Int:
-        """Number of iterations run (always `max_iter`) (shape scalar, I64)."""
+        """Number of iterations run: `max_iter`, or fewer when n_iter_without_progress or min_grad_norm stopped the optimization (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
@@ -62580,11 +62580,11 @@ struct LocalOutlierFactor(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("negative_outlier_factor_"))
 
     def effective_metric_(self) raises -> String:
-        """The distance the search uses: 'euclidean' (UTF-8 text)."""
+        """The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1 (UTF-8 text)."""
         return self.member.attribute_text(String("effective_metric_"))
 
     def effective_metric_params_(self) raises -> List[Float64]:
-        """The metric's extra parameters: always empty here (Python's mapping of float)."""
+        """The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty (Python's mapping of float)."""
         var r = self.member.attribute_result(String("effective_metric_params_"))
         var n = max(r.count(""), 0)
         var out = List[Float64](capacity=n)
@@ -65907,7 +65907,7 @@ struct NuSVC(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, nu: Float64 = 0.5, kernel: String = "rbf", degree: Int = 3, gamma: Optional[Value] = None, coef0: Float64 = 0.0, shrinking: Bool = True, probability: Bool = False, tol: Float64 = 0.001, cache_size: Float64 = 1024.0, verbose: Bool = False, max_iter: Int = -1, decision_function_shape: String = "ovr", break_ties: Bool = False, random_state: Seed = None, nochange_steps: Int = 1000, numeric_mode: Optional[String] = None, devices: Optional[Value] = None) raises:
+    def __init__(out self, *, nu: Float64 = 0.5, kernel: String = "rbf", degree: Int = 3, gamma: Optional[Value] = None, coef0: Float64 = 0.0, shrinking: Bool = True, probability: Bool = False, tol: Float64 = 0.001, cache_size: Float64 = 1024.0, class_weight: Optional[String] = None, verbose: Bool = False, max_iter: Int = -1, decision_function_shape: String = "ovr", break_ties: Bool = False, random_state: Seed = None, nochange_steps: Int = 1000, numeric_mode: Optional[String] = None, devices: Optional[Value] = None) raises:
         """Nu-support vector classification: SVC with nu, a bound on the fraction of margin errors, in the place of C (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma='scale', random_state=None, devices=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -65921,6 +65921,7 @@ struct NuSVC(MojolearnModelFile, Movable):
         put(keys, values, "probability", named_bool(probability))
         put(keys, values, "tol", named_float(tol))
         put(keys, values, "cache_size", named_float(cache_size))
+        put(keys, values, "class_weight", named_opt_text(class_weight))
         put(keys, values, "verbose", named_bool(verbose))
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "decision_function_shape", named_text(decision_function_shape))

@@ -26,7 +26,7 @@ structure Params where
   leafSize : Arg := .unset
   /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
-  /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
+  /-- Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
   /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
@@ -116,7 +116,7 @@ structure Params where
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
-  /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
+  /-- Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
   /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
@@ -232,7 +232,7 @@ structure Params where
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
-  /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
+  /-- Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
   /-- Distance, by name, as `NearestNeighbors` takes it: the default 'minkowski' with p=2 is the euclidean distance; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
@@ -338,7 +338,7 @@ structure Params where
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
-  /-- Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Default: `2`. -/
+  /-- Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
   /-- A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
@@ -437,7 +437,7 @@ structure Params where
   algorithm : Arg := .unset
   /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
-  /-- Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Default: `2`. -/
+  /-- Minkowski exponent of metric='minkowski' (or 'lp'); must be at least 1. The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
   /-- A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset

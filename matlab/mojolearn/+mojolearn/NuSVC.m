@@ -8,14 +8,14 @@ classdef NuSVC < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     nu: An upper bound on the fraction of margin errors and a lower bound on the fraction of support vectors, in (0, 1]. A fit whose smaller class cannot carry nu / 2 of the pair's rows (or of their sample weights) raises "specified nu is infeasible". With probability=True, a pair in which one of the five internal folds is too small for nu gets one constant probability from its class counts (probA_ 0), as in scikit-learn (float, default 0.5).
 %     kernel: The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit) (str, default "rbf").
-%     degree: Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted (int, default 3).
+%     degree: Degree of the 'poly' kernel, an integer in [0, 32]. Ignored by the other kernels, as in scikit-learn (int, default 3).
 %     gamma: Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float (str|float, default "scale").
-%     coef0: Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted (float, default 0.0).
+%     coef0: Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn (float, default 0.0).
 %     shrinking: Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step (bool, default true).
 %     probability: Fit Platt's sigmoid per class pair so that predict_proba is available (bool, default false).
 %     tol: Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol (float, default 0.001).
 %     cache_size: The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large (float, default 1024.0).
-%     class_weight: Only None is accepted: the nu problem has no C for a class weight to multiply (scikit-learn accepts one and ignores it). Pass sample_weight to weight rows (None, default null).
+%     class_weight: Accepted for scikit-learn compatibility; it has no effect, as in scikit-learn: a class weight multiplies C, which the nu problem does not have. Pass sample_weight to weight rows (dict|str|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed and it does not change the result (bool, default false).
 %     max_iter: A positive cap on the solver's iterations, or -1 for no limit (int, default -1).
 %     decision_function_shape: 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function (str, default "ovr").

@@ -15,7 +15,7 @@ function varargout = sparse_encode(varargin)
 %     n_jobs: scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core) (int|None, default null).
 %     check_input: scikit-learn's keyword, accepted and ignored (the input is always checked) (bool, default true).
 %     verbose: scikit-learn's keyword, accepted and ignored (int|bool, default 0).
-%     positive: Force the code to be non-negative (Lasso methods and 'threshold') (bool|int, default false).
+%     positive: Force the code to be non-negative (Lasso methods and 'threshold'). 'lars' and 'omp' have no such constraint and refuse it (bool|int, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: code

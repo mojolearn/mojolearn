@@ -9,9 +9,9 @@ classdef LocalOutlierFactor < mojolearn.Model
 %     n_neighbors: Number of neighbors (int, default 20).
 %     algorithm: 'auto' (the default) and 'brute' run the exact brute-force search; 'kd_tree' and 'ball_tree' build that tree over the fitted rows and search it, at fit and at every query. Every word finds the same exact neighbors (str, default "auto").
 %     leaf_size: The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it (int, default 30).
-%     metric: Distance: 'euclidean' (or 'minkowski' with p=2) (str, default "minkowski").
-%     p: Minkowski exponent; only 2 is served (checked with `metric`) (float, default 2).
-%     metric_params: Must be None (or empty) (dict|None, default null).
+%     metric: Distance, by name, as in `NearestNeighbors`. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance); `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights (str, default "minkowski").
+%     p: Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn (float, default 2).
+%     metric_params: Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature. 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword (dict|None, default null).
 %     contamination: Expected proportion of outliers, in (0, 0.5], or 'auto' (float|str, default "auto").
 %     novelty: Fit for novelty detection on new data (predict, decision_function, score_samples) instead of fit_predict (bool, default false).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
@@ -23,8 +23,8 @@ classdef LocalOutlierFactor < mojolearn.Model
 
     properties (Dependent)
         negative_outlier_factor_  % Opposite of the local outlier factor of each training row (higher is more normal).
-        effective_metric_  % The distance the search uses: 'euclidean'.
-        effective_metric_params_  % The metric's extra parameters: always empty here.
+        effective_metric_  % The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1.
+        effective_metric_params_  % The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty.
         n_fit_X  % The training rows (scikit-learn's private _fit_X). Its core name is `_fit_X`.
         n_distances_fit_X_  % Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_). Its core name is `_distances_fit_X_`.
         n_lrd  % Local reachability density of each training row (scikit-learn's private _lrd). Its core name is `_lrd`.

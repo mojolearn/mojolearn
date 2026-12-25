@@ -5,7 +5,7 @@
 \description{Linear support vector classification. The estimator LinearSVC of the mojolearn core.}
 \usage{
 linear_svc(penalty = "l2", loss = "squared_hinge", ..., dual = "auto", tol = 0.0001,
-    C = 1.0, multi_class = "ovr", fit_intercept = TRUE, intercept_scaling = 1.0,
+    C = 1.0, multi_class = "ovr", fit_intercept = TRUE, intercept_scaling = NULL,
     class_weight = NULL, verbose = 0, random_state = NULL, max_iter = 1000,
     penalized_intercept = FALSE, linesearch_max_iter = 100, lbfgs_memory = 5,
     store_history = FALSE, numeric_mode = NULL)
@@ -16,16 +16,16 @@ linear_svc(penalty = "l2", loss = "squared_hinge", ..., dual = "auto", tol = 0.0
 \item{dual}{Accepted for scikit-learn compatibility ('auto', True or False). The solver always minimizes the primal objective with L-BFGS (OWL-QN for penalty='l1'); the primal and the dual problem have the same solution, so the value does not change the fitted model (default "auto").}
 \item{tol}{Gradient tolerance, > 0 (default 0.0001).}
 \item{C}{Inverse regularization strength, > 0 (default 1.0).}
-\item{multi_class}{One-vs-rest, the only supported value (default "ovr").}
-\item{fit_intercept}{Whether to fit an (unpenalized) intercept (default TRUE).}
-\item{intercept_scaling}{Accepted for scikit-learn compatibility at its default, 1; any other value is refused. The intercept here is never penalized, the limit scikit-learn approaches as intercept_scaling grows, where scikit-learn's default penalizes it a little (default 1.0).}
+\item{multi_class}{'ovr' (the default) fits one machine a class against the rest. 'crammer_singer' fits the weights of all classes together, on the joint hinge loss with the l2 penalty; loss, penalty and dual are then not read (default "ovr").}
+\item{fit_intercept}{Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so) (default TRUE).}
+\item{intercept_scaling}{A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only (default NULL).}
 \item{class_weight}{Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)) (default NULL).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default 0).}
 \item{random_state}{Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default NULL).}
 \item{max_iter}{Maximum number of solver iterations per machine (default 1000).}
-\item{penalized_intercept}{Only False is supported; True raises `NotImplementedError` (default FALSE).}
+\item{penalized_intercept}{True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given (default FALSE).}
 \item{linesearch_max_iter}{Maximum number of line-search steps per iteration (default 100).}
-\item{lbfgs_memory}{Number of past updates kept by L-BFGS (default 5).}
+\item{lbfgs_memory}{Number of past updates kept by L-BFGS, from 1 to 256 (default 5).}
 \item{store_history}{A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work (default FALSE).}
 \item{numeric_mode}{The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

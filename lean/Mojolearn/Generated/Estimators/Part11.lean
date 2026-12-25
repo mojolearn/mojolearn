@@ -1030,11 +1030,11 @@ structure Params where
   nu : Arg := .unset
   /-- The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of: "linear", "poly", "rbf", "sigmoid", "precomputed", "tanimoto", "minmax". Default: `"rbf"`. -/
   kernel : Arg := .unset
-  /-- Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: `3`. -/
+  /-- Degree of the 'poly' kernel, an integer in [0, 32]. Ignored by the other kernels, as in scikit-learn. Default: `3`. -/
   degree : Arg := .unset
   /-- Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. One of: "auto", "scale". Default: `"scale"`. -/
   gamma : Arg := .unset
-  /-- Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: `0.0`. -/
+  /-- Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn. Default: `0.0`. -/
   coef0 : Arg := .unset
   /-- Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Default: `true`. -/
   shrinking : Arg := .unset
@@ -1044,7 +1044,7 @@ structure Params where
   tol : Arg := .unset
   /-- The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Default: `1024.0`. -/
   cacheSize : Arg := .unset
-  /-- Only None is accepted: the nu problem has no C for a class weight to multiply (scikit-learn accepts one and ignores it). Pass sample_weight to weight rows. Default: `none`. -/
+  /-- Accepted for scikit-learn compatibility; it has no effect, as in scikit-learn: a class weight multiplies C, which the nu problem does not have. Pass sample_weight to weight rows. Default: `none`. -/
   classWeight : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
   verbose : Arg := .unset
@@ -1161,11 +1161,11 @@ structure Params where
   C : Arg := .unset
   /-- The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of: "linear", "poly", "rbf", "sigmoid", "precomputed", "tanimoto", "minmax". Default: `"rbf"`. -/
   kernel : Arg := .unset
-  /-- Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: `3`. -/
+  /-- Degree of the 'poly' kernel, an integer in [0, 32]. Ignored by the other kernels, as in scikit-learn. Default: `3`. -/
   degree : Arg := .unset
   /-- Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. One of: "auto", "scale". Default: `"scale"`. -/
   gamma : Arg := .unset
-  /-- Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: `0.0`. -/
+  /-- Independent term of the 'poly' and 'sigmoid' kernels. Ignored by the other kernels, as in scikit-learn. Default: `0.0`. -/
   coef0 : Arg := .unset
   /-- Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Default: `true`. -/
   shrinking : Arg := .unset
@@ -2447,7 +2447,7 @@ structure Params where
   leafSize : Arg := .unset
   /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
-  /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
+  /-- Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
   /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
@@ -2537,7 +2537,7 @@ structure Params where
   leafSize : Arg := .unset
   /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
-  /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
+  /-- Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn. Default: `2`. -/
   p : Arg := .unset
   /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset

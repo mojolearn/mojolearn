@@ -11160,14 +11160,14 @@ pub mod cluster {
             self
         }
 
-        /// The distance (DBSCAN's metric); 'minkowski' with p (default `'minkowski'`).
+        /// The distance (DBSCAN's metric); 'minkowski' with p. 'seuclidean' and 'mahalanobis' need metric_params (default `'minkowski'`).
         pub fn metric(mut self, metric: &str) -> Self {
             let call = &mut self.call;
             call.value(c"metric", Value::Text(metric.to_owned()));
             self
         }
 
-        /// None only; the Minkowski power is p (default `None`).
+        /// Keyword arguments of the metric, as DBSCAN takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis' (default `None`).
         pub fn metric_params(mut self, metric_params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"metric_params", metric_params.into());
@@ -11547,7 +11547,7 @@ pub mod cluster {
     }
 
     impl<'a> ComputeOpticsGraph<'a> {
-        /// None only; the Minkowski power is p (default `None`).
+        /// Keyword arguments of the metric, as OPTICS takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p) (default `None`).
         pub fn metric_params(mut self, metric_params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"metric_params", metric_params.into());
@@ -11582,15 +11582,16 @@ pub mod cluster {
 
     static F_COMPUTE_OPTICS_GRAPH: FunctionCell = FunctionCell::new(c"cluster.compute_optics_graph");
 
-    /// The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+    /// The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
     ///
     /// Its outputs: `children` (data), `n_connected_components` (data), `n_leaves` (data), `parents` (data), `distances` (data). Optional arguments through [`WardTree`].
     ///
     /// - `X`: The rows, (n_samples, n_features).
-    /// - `children`: The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster merge i - n_samples made.
+    /// - `connectivity`: The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None: every pair of rows.
+    /// - `children`: The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped the merges; node i >= n_samples is the cluster merge i - n_samples made.
     /// - `n_connected_components`: Connected components of the graph (1 without a connectivity matrix).
     /// - `n_leaves`: The leaves of the tree (the rows).
-    /// - `parents`: None: scikit-learn returns parents only with a connectivity matrix.
+    /// - `parents`: With a connectivity matrix, the node each node of the tree was merged into (its own index for a node that was not merged), int64; else None.
     /// - `distances`: The distance of each merge (with return_distance=True only).
     ///
     pub fn ward_tree<'a>(x: impl Into<ArrayRef<'a>>) -> WardTree<'a> {
@@ -11606,14 +11607,14 @@ pub mod cluster {
     }
 
     impl<'a> WardTree<'a> {
-        /// None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...) (default `None`).
-        pub fn connectivity(mut self, connectivity: impl Into<Value>) -> Self {
+        /// the array `connectivity` (F32).
+        pub fn connectivity(mut self, connectivity: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"connectivity", connectivity.into());
+            call.array(c"connectivity", connectivity.into());
             self
         }
 
-        /// None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...) (default `None`).
+        /// With a connectivity matrix, the merges stop when this many clusters are left. Without one the whole tree is built and a warning says so. None: the whole tree (default `None`).
         pub fn n_clusters(mut self, n_clusters: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"n_clusters", match n_clusters { Some(v) => Value::Int(v), None => Value::None });
@@ -11648,15 +11649,16 @@ pub mod cluster {
 
     static F_WARD_TREE: FunctionCell = FunctionCell::new(c"cluster.ward_tree");
 
-    /// The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, parents (None: no connectivity matrix) and, with return_distance=True, the merge distances.
+    /// The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
     ///
     /// Its outputs: `children` (data), `n_connected_components` (data), `n_leaves` (data), `parents` (data), `distances` (data). Optional arguments through [`LinkageTree`].
     ///
     /// - `X`: The rows, (n_samples, n_features), or with affinity='precomputed' the (n_samples, n_samples) distances.
-    /// - `children`: The two nodes of each merge, (n_samples - 1, 2); node i >= n_samples is the cluster merge i - n_samples made.
+    /// - `connectivity`: The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None: every pair of rows.
+    /// - `children`: The two nodes of each merge, (n_samples - 1, 2), fewer rows when n_clusters stopped the merges; node i >= n_samples is the cluster merge i - n_samples made.
     /// - `n_connected_components`: Connected components of the graph (1 without a connectivity matrix).
     /// - `n_leaves`: The leaves of the tree (the rows).
-    /// - `parents`: None: scikit-learn returns parents only with a connectivity matrix.
+    /// - `parents`: With a connectivity matrix, the node each node of the tree was merged into (its own index for a node that was not merged), int64; else None.
     /// - `distances`: The distance of each merge (with return_distance=True only).
     ///
     pub fn linkage_tree<'a>(x: impl Into<ArrayRef<'a>>) -> LinkageTree<'a> {
@@ -11672,14 +11674,14 @@ pub mod cluster {
     }
 
     impl<'a> LinkageTree<'a> {
-        /// None only: the full tree. A connectivity-constrained tree is AgglomerativeClustering(connectivity=...) (default `None`).
-        pub fn connectivity(mut self, connectivity: impl Into<Value>) -> Self {
+        /// the array `connectivity` (F32).
+        pub fn connectivity(mut self, connectivity: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"connectivity", connectivity.into());
+            call.array(c"connectivity", connectivity.into());
             self
         }
 
-        /// None only: the full tree. A tree stopped early is AgglomerativeClustering(n_clusters=...) (default `None`).
+        /// With a connectivity matrix, the merges stop when this many clusters are left (linkage='single' builds its whole tree). Without one the whole tree is built and a warning says so. None: the whole tree (default `None`).
         pub fn n_clusters(mut self, n_clusters: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"n_clusters", match n_clusters { Some(v) => Value::Int(v), None => Value::None });
@@ -11728,7 +11730,7 @@ pub mod cluster {
 
     static F_LINKAGE_TREE: FunctionCell = FunctionCell::new(c"cluster.linkage_tree");
 
-    /// The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
+    /// The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.
     ///
     /// Its outputs: `centers` (data), `indices` (data). Optional arguments through [`KmeansPlusplus`].
     ///
@@ -11772,7 +11774,7 @@ pub mod cluster {
             self
         }
 
-        /// None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default) (default `None`).
+        /// Candidates drawn for each pick after the first, of which the best is kept; None: 2 + int(log(n_clusters)) (default `None`).
         pub fn n_local_trials(mut self, n_local_trials: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"n_local_trials", match n_local_trials { Some(v) => Value::Int(v), None => Value::None });
@@ -11827,14 +11829,14 @@ pub mod cluster {
             self
         }
 
-        /// None only: every row is read. To estimate from a subset, pass that subset as X (default `None`).
+        /// Estimate from this many rows, drawn at random without replacement; None, or as many as there are: every row (default `None`).
         pub fn n_samples(mut self, n_samples: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"n_samples", match n_samples { Some(v) => Value::Int(v), None => Value::None });
             self
         }
 
-        /// Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
+        /// Seed of the n_samples rows drawn. None is the fixed seed 0, so the draw is the same on every run; scikit-learn draws a fresh seed for None. The rows drawn are not the ones NumPy draws for the same seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default `0`).
         pub fn random_state(mut self, random_state: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"random_state", random_state.into());
@@ -21745,7 +21747,7 @@ pub mod decomposition {
             self
         }
 
-        /// Force the code to be non-negative (Lasso methods and 'threshold') (default `False`).
+        /// Force the code to be non-negative (Lasso methods and 'threshold'). 'lars' and 'omp' have no such constraint and refuse it (default `False`).
         pub fn positive(mut self, positive: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"positive", positive.into());
@@ -22067,13 +22069,13 @@ pub mod decomposition {
 
     static F_DICT_LEARNING_ONLINE: FunctionCell = FunctionCell::new(c"decomposition.dict_learning_online");
 
-    /// Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+    /// Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
     ///
     /// Its outputs: `W` (data), `H` (data), `n_iter` (data). Optional arguments through [`NonNegativeFactorization`].
     ///
     /// - `X`: The non-negative data, (n_samples, n_features).
     /// - `W`: The starting W, (n_samples, n_components), read with init='custom'.
-    /// - `H`: The starting H, (n_components, n_features), read with init='custom'.
+    /// - `H`: The starting H, (n_components, n_features), read with init='custom'; with update_H=False the H that is kept.
     /// - `W`: W, (n_samples, n_components).
     /// - `H`: H, (n_components, n_features).
     /// - `n_iter`: Iterations run.
@@ -22119,7 +22121,7 @@ pub mod decomposition {
             self
         }
 
-        /// True only: W and H are both fitted. W for a fixed H is NMF's transform (default `True`).
+        /// True: W and H are both fitted. False: H is kept as given and only W is solved for, as NMF.transform does; init and W are not read then (default `True`).
         pub fn update_h(mut self, update_h: bool) -> Self {
             let call = &mut self.call;
             call.value(c"update_H", Value::Bool(update_h));
@@ -22270,7 +22272,7 @@ pub mod decomposition {
             self
         }
 
-        /// None only (logcosh's alpha 1.0); FastICA takes fun_args (default `None`).
+        /// The arguments of fun: {'alpha': a} with a in [1, 2] for fun='logcosh' (None: 1.0). The other functions take none (default `None`).
         pub fn fun_args(mut self, fun_args: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"fun_args", fun_args.into());
@@ -48381,6 +48383,7 @@ pub mod linear_model {
     /// - `X`: Training data, (n_samples, n_features).
     /// - `y`: Target values, (n_samples,).
     /// - `coef_init`: The initial coefficients of the path; None: zeros.
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
     /// - `alphas`: The alphas along the path, descending, (n_alphas,).
     /// - `coefs`: The coefficients along the path, (n_features, n_alphas).
     /// - `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
@@ -48421,17 +48424,17 @@ pub mod linear_model {
             self
         }
 
-        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer) (default `'auto'`).
+        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features (default `'auto'`).
         pub fn precompute(mut self, precompute: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"precompute", precompute.into());
             self
         }
 
-        /// None only: X'y is formed from X and y (default `None`).
-        pub fn xy(mut self, xy: impl Into<Value>) -> Self {
+        /// the array `Xy` (F32).
+        pub fn xy(mut self, xy: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"Xy", xy.into());
+            call.array(c"Xy", xy.into());
             self
         }
 
@@ -48526,6 +48529,7 @@ pub mod linear_model {
     /// - `X`: Training data, (n_samples, n_features).
     /// - `y`: Target values, (n_samples,).
     /// - `coef_init`: The initial coefficients of the path; None: zeros.
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
     /// - `alphas`: The alphas along the path, descending, (n_alphas,).
     /// - `coefs`: The coefficients along the path, (n_features, n_alphas).
     /// - `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
@@ -48573,17 +48577,17 @@ pub mod linear_model {
             self
         }
 
-        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer) (default `'auto'`).
+        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features (default `'auto'`).
         pub fn precompute(mut self, precompute: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"precompute", precompute.into());
             self
         }
 
-        /// None only: X'y is formed from X and y (default `None`).
-        pub fn xy(mut self, xy: impl Into<Value>) -> Self {
+        /// the array `Xy` (F32).
+        pub fn xy(mut self, xy: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"Xy", xy.into());
+            call.array(c"Xy", xy.into());
             self
         }
 
@@ -66143,7 +66147,7 @@ pub mod neighbors {
             self
         }
 
-        /// Accepted for scikit-learn compatibility: None or an empty dict (default `None`).
+        /// Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis' (default `None`).
         pub fn metric_params(mut self, metric_params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"metric_params", metric_params.into());
@@ -66234,7 +66238,7 @@ pub mod neighbors {
             self
         }
 
-        /// Accepted for scikit-learn compatibility: None or an empty dict (default `None`).
+        /// Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis' (default `None`).
         pub fn metric_params(mut self, metric_params: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"metric_params", metric_params.into());

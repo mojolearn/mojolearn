@@ -309,15 +309,15 @@ int main() {
         mojolearn::cluster::ward_tree_params p;
         p.n_clusters = Value(std::int64_t{2});
         p.return_distance = Value(true);
-        (void)mojolearn::cluster::ward_tree(array_of(2, 0), p);
-    }, {{"function cluster.ward_tree", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value return_distance", {"kind=BOOL", "number=1"}}});
+        (void)mojolearn::cluster::ward_tree(array_of(2, 0), array_of(2, 1), p);
+    }, {{"function cluster.ward_tree", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array connectivity", {"rank=2", "shape=2x2", "sum=50"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value return_distance", {"kind=BOOL", "number=1"}}});
     run("cluster.linkage_tree", [&]() {
         mojolearn::cluster::linkage_tree_params p;
         p.n_clusters = Value(std::int64_t{2});
         p.linkage = Value(std::string("average"));
         p.return_distance = Value(true);
-        (void)mojolearn::cluster::linkage_tree(array_of(2, 0), p);
-    }, {{"function cluster.linkage_tree", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value linkage", {"kind=TEXT", "text=average"}}, {"value return_distance", {"kind=BOOL", "number=1"}}});
+        (void)mojolearn::cluster::linkage_tree(array_of(2, 0), array_of(2, 1), p);
+    }, {{"function cluster.linkage_tree", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array connectivity", {"rank=2", "shape=2x2", "sum=50"}}, {"value n_clusters", {"kind=INT", "integer=2"}}, {"value linkage", {"kind=TEXT", "text=average"}}, {"value return_distance", {"kind=BOOL", "number=1"}}});
     run("cluster.kmeans_plusplus", [&]() {
         mojolearn::cluster::kmeans_plusplus_params p;
         p.n_clusters = Value(std::int64_t{2});

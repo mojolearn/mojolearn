@@ -12,9 +12,9 @@ local_outlier_factor(n_neighbors = 20, ..., algorithm = "auto", leaf_size = 30,
 \item{n_neighbors}{Number of neighbors (default 20).}
 \item{algorithm}{'auto' (the default) and 'brute' run the exact brute-force search; 'kd_tree' and 'ball_tree' build that tree over the fitted rows and search it, at fit and at every query. Every word finds the same exact neighbors (default "auto").}
 \item{leaf_size}{The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it (default 30).}
-\item{metric}{Distance: 'euclidean' (or 'minkowski' with p=2) (default "minkowski").}
-\item{p}{Minkowski exponent; only 2 is served (checked with `metric`) (default 2).}
-\item{metric_params}{Must be None (or empty) (default NULL).}
+\item{metric}{Distance, by name, as in `NearestNeighbors`. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance); `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights (default "minkowski").}
+\item{p}{Minkowski exponent of metric='minkowski' (or 'lp'). The other metrics have none: with them p is ignored, as in scikit-learn (default 2).}
+\item{metric_params}{Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature. 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword (default NULL).}
 \item{contamination}{Expected proportion of outliers, in (0, 0.5], or 'auto' (default "auto").}
 \item{novelty}{Fit for novelty detection on new data (predict, decision_function, score_samples) instead of fit_predict (default FALSE).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}

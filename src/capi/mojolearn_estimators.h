@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 813953020436515737LL
+#define MOJOLEARN_SCHEMA_HASH 86997626994995996LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -4946,7 +4946,7 @@
  *   copy_X                     ignored                fit       default true
  *   tol                        ignored                fit       default 1e-06
  *   n_jobs                     ignored                fit       default null
- *   positive                   refuse_unless_default  fit       default false
+ *   positive                   truthy                 fit       default false
  *   fit_intercept              truthy                 fit       default true
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -5005,7 +5005,7 @@
  *   penalty                    enum                   fit       default "l2"
  *   loss                       enum                   fit       default "squared_hinge"
  *   C                          number                 fit       default 1.0
- *   penalized_intercept        refuse_unless_default  fit       default false
+ *   penalized_intercept        truthy                 fit       default false
  *   tol                        number                 fit       default 0.0001
  *   max_iter                   number                 fit       default 1000
  *   linesearch_max_iter        number                 fit       default 100
@@ -5013,7 +5013,7 @@
  *   fit_intercept              truthy                 fit       default true
  *   verbose                    ignored                fit       default 0
  *   dual                       ignored                fit       default "auto"
- *   intercept_scaling          refuse_unless_default  fit       default 1.0
+ *   intercept_scaling          number                 fit       default null
  *   random_state               ignored                fit       default null
  *   class_weight               union                  fit_data  default null
  *   numeric_mode               mode                   fit_data  default null
@@ -5046,7 +5046,7 @@
  *   penalty                    enum                   fit       default "l2"
  *   loss                       enum                   fit       default "epsilon_insensitive"
  *   C                          number                 fit       default 1.0
- *   penalized_intercept        refuse_unless_default  fit       default false
+ *   penalized_intercept        truthy                 fit       default false
  *   tol                        number                 fit       default 0.0001
  *   max_iter                   number                 fit       default 1000
  *   linesearch_max_iter        number                 fit       default 100
@@ -5055,7 +5055,7 @@
  *   verbose                    ignored                fit       default 0
  *   random_state               ignored                fit       default null
  *   dual                       ignored                fit       default "auto"
- *   intercept_scaling          refuse_unless_default  fit       default 1.0
+ *   intercept_scaling          number                 fit       default null
  *   numeric_mode               mode                   fit_data  default null
  * LinearSVR methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
@@ -10710,7 +10710,7 @@
 #define MOJOLEARN_EST_RANSACREGRESSOR_DEVICES 3
 #define MOJOLEARN_EST_RANSACREGRESSOR_MODES 3
 /* RANSACRegressor parameters:
- *   estimator                  refuse_unless_default  fit       default null
+ *   estimator                  estimator              construct default null
  *   min_samples                union                  fit       default null
  *   residual_threshold         union                  fit       default null
  *   is_data_valid              refuse_unless_default  fit       default null
@@ -12959,8 +12959,8 @@
  *   init                       union                  fit_data  default "pca"
  *   verbose                    ignored                fit       default 0
  *   store_history              truthy                 fit       default false
- *   n_iter_without_progress    refuse_unless_default  fit       default 300
- *   min_grad_norm              refuse_unless_default  fit       default 1e-07
+ *   n_iter_without_progress    number                 fit       default 300
+ *   min_grad_norm              number                 fit       default 1e-07
  *   metric                     enum                   fit       default "euclidean"
  *   metric_params              ignored                fit       default null
  *   method                     enum                   fit       default "barnes_hut"
@@ -14665,8 +14665,8 @@
 #define MOJOLEARN_EST_LOCALOUTLIERFACTOR_MODES 3
 /* LocalOutlierFactor parameters:
  *   metric                     enum                   fit       default "minkowski"
- *   p                          ignored                fit       default 2
- *   metric_params              refuse_unless_default  fit       default null
+ *   p                          number                 fit       default 2
+ *   metric_params              hook                   fit       default null
  *   contamination              union                  fit       default "auto"
  *   n_neighbors                number                 fit       default 20
  *   novelty                    truthy                 fit       default false
@@ -14684,7 +14684,7 @@
  *   score_samples      MOJOLEARN_OP_SCORE_SAMPLES (X:F32[n,d]) -> F32[n]
  * LocalOutlierFactor attributes:
  *   negative_outlier_factor_ MOJOLEARN_BLOCK_FAMILY+3 [n] F32
- *   effective_metric_      a constant scalar text
+ *   effective_metric_      MOJOLEARN_BLOCK_FAMILY+50 scalar text
  *   effective_metric_params_ MOJOLEARN_BLOCK_FAMILY+44 [k] F64
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   _distances_fit_X_      MOJOLEARN_BLOCK_FAMILY+1 [n,k] F32
@@ -15519,7 +15519,7 @@
  *   decision_function_shape    enum                   fit       default "ovr"
  *   break_ties                 truthy                 fit       default false
  *   nu                         number                 fit       default 0.5
- *   class_weight               refuse_unless_default  fit       default null
+ *   class_weight               ignored                fit       default null
  *   devices                    int_list               construct default null
  * NuSVC methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self

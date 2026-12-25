@@ -10,7 +10,7 @@ classdef OPTICS < mojolearn.Model
 %     max_eps: Largest neighborhood radius considered (float, default Inf).
 %     metric: Distance, by name; 'precomputed' takes X as a square distance matrix (str, default "minkowski").
 %     p: Minkowski exponent, read by metric='minkowski' (a 'p' in `metric_params` wins) (float|None, default 2).
-%     metric_params: Extra metric keywords; only 'p' is read (dict|None, default null).
+%     metric_params: Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). A list or an array gives the weights; a language whose dicts hold single numbers names each element: 'w.0', 'w.1'. No other metric takes a keyword; 'precomputed' reads none (dict|None, default null).
 %     cluster_method: How clusters are extracted from the reachability ordering (str, default "xi").
 %     eps: Radius of the 'dbscan' extraction; None uses `max_eps` (float|None, default null).
 %     xi: Minimum steepness of the reachability plot at a cluster boundary ('xi' extraction) (float, default 0.05).

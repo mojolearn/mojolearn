@@ -12,7 +12,7 @@ classdef SparseCoder < mojolearn.Model
 %     transform_alpha: Penalty of the lasso or threshold transform; None uses 1.0 (float|None, default null).
 %     split_sign: Split the code into its positive and negative parts (bool, default false).
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).
-%     positive_code: Keep the code non-negative (bool, default false).
+%     positive_code: Keep the code non-negative. A transform by 'lars' or 'omp', which have no such constraint, is refused when it is True (bool, default false).
 %     transform_max_iter: Maximum iterations of the lasso transform (int, default 1000).
 %     numeric_mode: Numeric mode for this estimator; None uses the package default (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

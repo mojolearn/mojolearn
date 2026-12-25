@@ -877,11 +877,12 @@ def main() raises:
     var values38 = List[SchemaValue]()
     values38.append(named_int(2))
     values38.append(named_bool(True))
-    var akeys38: List[String] = ["X"]
+    var akeys38: List[String] = ["X", "connectivity"]
     var arrays38 = List[FunctionArray]()
     arrays38.append(typed_array(2, 0.0))
-    var heads38: List[String] = ["function cluster.ward_tree", "array X", "value n_clusters", "value return_distance"]
-    var parts38: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=BOOL|number=1"]
+    arrays38.append(typed_array(2, 10.0))
+    var heads38: List[String] = ["function cluster.ward_tree", "array X", "array connectivity", "value n_clusters", "value return_distance"]
+    var parts38: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=INT|integer=2", "kind=BOOL|number=1"]
     try:
         _ = function_call(function_id(FN_CLUSTER_WARD_TREE), keys38, values38, akeys38, arrays38)
         if check(last_record(), heads38, parts38):
@@ -898,11 +899,12 @@ def main() raises:
     values39.append(named_int(2))
     values39.append(named_text("average"))
     values39.append(named_bool(True))
-    var akeys39: List[String] = ["X"]
+    var akeys39: List[String] = ["X", "connectivity"]
     var arrays39 = List[FunctionArray]()
     arrays39.append(typed_array(2, 0.0))
-    var heads39: List[String] = ["function cluster.linkage_tree", "array X", "value n_clusters", "value linkage", "value return_distance"]
-    var parts39: List[String] = ["", "rank=2|shape=2x2|sum=10", "kind=INT|integer=2", "kind=TEXT|text=average", "kind=BOOL|number=1"]
+    arrays39.append(typed_array(2, 10.0))
+    var heads39: List[String] = ["function cluster.linkage_tree", "array X", "array connectivity", "value n_clusters", "value linkage", "value return_distance"]
+    var parts39: List[String] = ["", "rank=2|shape=2x2|sum=10", "rank=2|shape=2x2|sum=50", "kind=INT|integer=2", "kind=TEXT|text=average", "kind=BOOL|number=1"]
     try:
         _ = function_call(function_id(FN_CLUSTER_LINKAGE_TREE), keys39, values39, akeys39, arrays39)
         if check(last_record(), heads39, parts39):

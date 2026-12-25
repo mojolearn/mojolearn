@@ -16,7 +16,7 @@ sparse_coder(dictionary, ..., transform_algorithm = "omp",
 \item{transform_alpha}{Penalty of the lasso or threshold transform; None uses 1.0 (default NULL).}
 \item{split_sign}{Split the code into its positive and negative parts (default FALSE).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core (default NULL).}
-\item{positive_code}{Keep the code non-negative (default FALSE).}
+\item{positive_code}{Keep the code non-negative. A transform by 'lars' or 'omp', which have no such constraint, is refused when it is True (default FALSE).}
 \item{transform_max_iter}{Maximum iterations of the lasso transform (default 1000).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

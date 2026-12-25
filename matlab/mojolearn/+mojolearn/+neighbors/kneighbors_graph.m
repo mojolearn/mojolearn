@@ -7,7 +7,7 @@ function varargout = kneighbors_graph(varargin)
 %     mode: 'connectivity' stores 1.0 for every neighbour, 'distance' its distance (str, default "connectivity").
 %     metric: Distance, by name, as NearestNeighbors takes it: the default 'minkowski' with p=2 is the euclidean distance (str, default "minkowski").
 %     p: Minkowski exponent, read by metric='minkowski' (or 'lp') (float, default 2.0).
-%     metric_params: Accepted for scikit-learn compatibility: None or an empty dict (dict|None, default null).
+%     metric_params: Keyword arguments of the metric, as NearestNeighbors takes them: 'p' and 'w' for 'minkowski' (its 'p' wins over the parameter p), 'V' for 'seuclidean', 'V' or 'VI' for 'mahalanobis' (dict|None, default null).
 %     include_self: Whether each row is its own first neighbour (at distance 0) (bool, default false).
 %     n_jobs: Accepted for scikit-learn compatibility; the work is spread over this library's device or cores whatever it says (int|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

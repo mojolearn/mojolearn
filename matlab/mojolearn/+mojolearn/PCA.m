@@ -10,7 +10,7 @@ classdef PCA < mojolearn.Model
 %     copy: Accepted for compatibility; the input is never modified (bool, default true).
 %     whiten: Scale the projected columns to unit sample variance (bool, default false).
 %     svd_solver: 'auto', 'covariance_eigh' and 'jacobi' run the covariance eigendecomposition; 'full' a QR-based SVD; 'randomized' the randomized SVD (str, default "auto").
-%     tol: Only 0.0 is accepted (it is ARPACK's tolerance) (float, default 0.0).
+%     tol: scikit-learn's tolerance of svd_solver='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's do (float, default 0.0).
 %     iterated_power: Power iterations for 'randomized'; 'auto' uses 7 when n_components < 0.1 * min(n_samples, n_features), else 4 (int|str, default "auto").
 %     n_oversamples: Extra random vectors for 'randomized' (int, default 10).
 %     power_iteration_normalizer: Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate (str, default "auto").

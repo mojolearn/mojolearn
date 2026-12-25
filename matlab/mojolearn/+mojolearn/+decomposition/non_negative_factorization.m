@@ -1,13 +1,13 @@
 function varargout = non_negative_factorization(varargin)
-%NON_NEGATIVE_FACTORIZATION  Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. update_H=False (W for a fixed H) is NMF(...).fit(...).transform(X). random_state None is the fixed seed 0.
+%NON_NEGATIVE_FACTORIZATION  Non-negative matrix factorization X ~ W H (scikit-learn's non_negative_factorization): the body of NMF(n_components, ...).fit_transform(X, W=W, H=H). Returns W, H and the number of iterations. With update_H=False H is kept as given and only W is solved for. random_state None is the fixed seed 0.
 %   [W, H, n_iter] = mojolearn.decomposition.non_negative_factorization(X, W, H, n_components, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The non-negative data, (n_samples, n_features).
 %     W: an array (F32), optional. The starting W, (n_samples, n_components), read with init='custom'.
-%     H: an array (F32), optional. The starting H, (n_components, n_features), read with init='custom'.
+%     H: an array (F32), optional. The starting H, (n_components, n_features), read with init='custom'; with update_H=False the H that is kept.
 %     n_components: The number of components; 'auto' takes it from W or H, else n_features; None: n_features (int|str|None, default "auto").
 %     init: How W and H start (NMF's init); None: NMF's own rule (str|None, default null).
-%     update_H: True only: W and H are both fitted. W for a fixed H is NMF's transform (bool, default true).
+%     update_H: True: W and H are both fitted. False: H is kept as given and only W is solved for, as NMF.transform does; init and W are not read then (bool, default true).
 %     solver: The numerical solver (str, default "cd").
 %     beta_loss: The beta divergence minimized: 'frobenius' (2), 'kullback-leibler' (1), 'itakura-saito' (0), or any finite number (str|float, default "frobenius").
 %     tol: Tolerance of the stopping condition (float, default 0.0001).

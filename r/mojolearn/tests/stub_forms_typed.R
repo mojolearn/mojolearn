@@ -221,13 +221,13 @@ test_that("cluster.compute_optics_graph", {
 })
 
 test_that("cluster.ward_tree", {
-  mojolearn:::cluster$ward_tree(X = typed_array(2, 0), n_clusters = 2L, return_distance = TRUE)
-  check(last_record(), list(list("function cluster.ward_tree", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value n_clusters", c("kind=INT", "integer=2")), list("value return_distance", c("kind=BOOL", "number=1"))))
+  mojolearn:::cluster$ward_tree(X = typed_array(2, 0), connectivity = typed_array(2, 10), n_clusters = 2L, return_distance = TRUE)
+  check(last_record(), list(list("function cluster.ward_tree", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array connectivity", c("rank=2", "shape=2x2", "sum=50")), list("value n_clusters", c("kind=INT", "integer=2")), list("value return_distance", c("kind=BOOL", "number=1"))))
 })
 
 test_that("cluster.linkage_tree", {
-  mojolearn:::cluster$linkage_tree(X = typed_array(2, 0), n_clusters = 2L, linkage = "average", return_distance = TRUE)
-  check(last_record(), list(list("function cluster.linkage_tree", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("value n_clusters", c("kind=INT", "integer=2")), list("value linkage", c("kind=TEXT", "text=average")), list("value return_distance", c("kind=BOOL", "number=1"))))
+  mojolearn:::cluster$linkage_tree(X = typed_array(2, 0), connectivity = typed_array(2, 10), n_clusters = 2L, linkage = "average", return_distance = TRUE)
+  check(last_record(), list(list("function cluster.linkage_tree", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array connectivity", c("rank=2", "shape=2x2", "sum=50")), list("value n_clusters", c("kind=INT", "integer=2")), list("value linkage", c("kind=TEXT", "text=average")), list("value return_distance", c("kind=BOOL", "number=1"))))
 })
 
 test_that("cluster.kmeans_plusplus", {
