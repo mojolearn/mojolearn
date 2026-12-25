@@ -120,6 +120,9 @@ comptime _THREE_HALVES = bitcast[DType.uint64](Float64(1.5))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 comptime _THIRTY = bitcast[DType.uint64](Float64(30.0))
+#: up to here the normal tail itself (5.7e-300) has all its digits (`d_log_ndtr`'s, 1e-15); past it, e to its logarithm, whose
+#: last place is 6e-14 of the tail (lane w870: the forms changed over at 30, 3e-14 of the value short of those digits)
+comptime FAR_NORMAL = bitcast[DType.uint64](Float64(37.0))
 comptime _SQRT_HALF_PI = bitcast[DType.uint64](Float64(1.2533141373155003))
 comptime _FORTY = bitcast[DType.uint64](Float64(40.0))
 comptime _EIGHTY = bitcast[DType.uint64](Float64(80.0))
@@ -245,8 +248,8 @@ def _normal_low(z: D64) -> D64:
 
 @always_inline
 def _normal_low_log(z: D64) -> D64:
-    """log Phi(z): past 30 it is -Phi(-z) to rounding, down to the least subnormal."""
-    return dneg(_normal_low(dneg(z))) if dgt(z, _THIRTY) else d_log_ndtr(z)
+    """log Phi(z): past 37 -Phi(-z), which it is to rounding, down to the least subnormal."""
+    return dneg(_normal_low(dneg(z))) if dgt(z, FAR_NORMAL) else d_log_ndtr(z)
 
 
 @always_inline
@@ -256,6 +259,7 @@ def normal_outside_log(z: D64) -> D64:
     if dlt(z, D64_HALF):
         return sd_log1p(dneg(sd_erf(ddiv(z, _SQRT2))))
     return dadd(_LN2, d_log_ndtr(dneg(z)))
+
 
 def chi_log_norm(a: D64) -> D64:
     """log of the integral of exp(2 a (v - expm1(2 v) / 2)) over the line, a > 0: g = a e^(2 v) turns it into

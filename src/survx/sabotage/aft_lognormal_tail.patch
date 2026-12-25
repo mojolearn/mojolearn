@@ -8,5 +8,5 @@ diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 -        return dlog(dmul(D64_HALF, d_normal_sf2(w)))
 +        return dlog(d_normal_sf2(w))  # SABOTAGE (coverage-survx-aft-lognormal-tail)
      var tail = dmul(D64_HALF, d_normal_sf2(x))
-     if dgt(x, D64_ONE) and dgt(tail, D64_ZERO):
-         # `sd_ndtr` takes erfc at c = x / sqrt 2 rounded, and the tail has x^2 times c's rounding (lane w869: 1e-13 of it at 37):
+     if dgt(x, _FOUR):
+         if dgt(tail, D64_ZERO):
