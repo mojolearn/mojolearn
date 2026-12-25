@@ -3209,6 +3209,105 @@ def params_lines(gen, i, f, texts):
     return out
 
 
+def signature_star(f):
+    """The ARRAY LIST the reference takes as *args (train_test_split(*arrays)), or None: the rule of
+    adapter_templates/python_template.py `star_list`, on the schema row."""
+    arrays = {a["name"]: a for a in f["arrays"]}
+    names = f["signature"][:f["signature"].index("*")] if "*" in f["signature"] else f["signature"]
+    a = arrays.get(names[-1]) if names else None
+    if a is None or not a.get("list") or a.get("part_of") or a.get("python_shards") or a.get("python_list"):
+        return None
+    if a.get("named") and not any(o.get("per_item") == a["name"] and o.get("one_item_itself") for o in f["outputs"]):
+        return None
+    return a["name"]
+
+
+def signature_text(f):
+    """THE SIGNATURE THE CORE BINDS A CALL'S ARGUMENTS BY (lane w885; FunctionLayout.signature, read by
+    autograd/function_bind.mojo `fn_signature`, whose module note is the grammar): "arguments;answer;dropped;given".
+
+    arguments  the names in the reference's order, "," between them, "*" where the rest are keyword-only:
+               n            a value                    @x   an array           @+x  a list of arrays
+               @|x          one array or a tuple of them                       @&x  arrays by name (a mapping)
+               @*x          every array left, positional (*arrays)             >x   an array written in place (out=)
+               (b:@lo:@hi   one argument whose items are the C names after it; (?c:.. it may be its first item alone;
+                            (!w:.. one value given alone is every item; %p:n a list of lists of arrays, n their counts
+               -x, -@x      a C name that is no argument of the reference's (taken by name)
+               ~p:Class     any other keyword is one of a Class made for parameter p
+    answer     the outputs the answer unpacks into, when they are not all of them (a tuple-bunch result)
+    dropped    the outputs the reference's answer leaves out
+    given      name=param: an object given as argument `name` goes as `param`; name~param: a text does"""
+    arrays = {a["name"]: a for a in f["arrays"]}
+    params = {p["name"]: p for p in f["params"]}
+    by_key = f["python_dict_data"]["array"] if isinstance(f.get("python_dict_data"), dict) else None
+
+    def core(name):
+        a = arrays.get(name)
+        if a is None:
+            return name
+        if a.get("named") or name == by_key:
+            return "@&" + name
+        if a.get("or_array"):
+            return "@|" + name
+        return ("@+" if a.get("list") else "@") + name
+
+    items = {}  # a C name that is an item of one argument: (the argument, the item's place)
+    alone = {}
+    for name, pair in (f.get("python_pair") or {}).items():
+        for k, n in enumerate(pair):
+            items[n] = (name, k)
+    for x in list(f["arrays"]) + list(f["params"]):
+        t = x.get("python_tuple")
+        if isinstance(t, dict):
+            items[x["name"]] = (t["param"], t["item"])
+            if t.get("alone"):
+                alone[t["param"]] = "!" if t["alone"] == "each" else "?"
+    star = signature_star(f)
+    kwds = f.get("python_kwargs_to") if isinstance(f.get("python_kwargs_to"), dict) else {}
+    out, placed, met = [], set(), set()
+    for name in f["signature"]:
+        if name == "*":
+            out.append("*")
+            continue
+        if name not in arrays and name not in params:
+            continue
+        placed.add(name)
+        shards = arrays.get(name, {}).get("python_shards")
+        if arrays.get(name, {}).get("part_of") or name == kwds.get("param"):
+            placed.discard(name)
+        elif params.get(name, {}).get("dst_of"):
+            out.append(">" + name)
+        elif name == star:
+            out.append("@*" + name)
+        elif isinstance(shards, dict):
+            out.append("%%%s:%s" % (name, shards["counts"]))
+            placed.add(shards["counts"])
+        elif name in items:
+            whole = items[name][0]
+            if whole not in met:
+                met.add(whole)
+                parts = sorted((k, n) for n, (w, k) in items.items() if w == whole)
+                out.append("(%s%s:%s" % (alone.get(whole, ""), whole, ":".join(core(n) for _, n in parts)))
+        else:
+            out.append(core(name))
+    counts = {a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
+    out = [t for t in out if t not in counts]
+    for name in list(arrays) + list(params):
+        if name not in placed and name not in items and name != kwds.get("param"):
+            out.append("-" + core(name))
+    if kwds:
+        out.append("~%s:%s" % (kwds["param"], kwds["class"]))
+    bunch = f.get("python_bunch") if isinstance(f.get("python_bunch"), dict) else {}
+    words = {o["result_word"] for o in f["outputs"] if isinstance(o.get("result_word"), str)}
+    dropped = [o["name"] for o in f["outputs"] if not o.get("hidden") and (o.get("python_hidden") or o["name"] in words)]
+    given = []
+    for name, how in (f.get("python_given") or {}).items():
+        for key, mark in (("state", "="), ("text", "~")):
+            if how.get(key):
+                given.append("%s%s%s" % (name, mark, how[key]))
+    return ";".join([",".join(out), ",".join(bunch.get("tuple") or []), ",".join(dropped), ",".join(given)])
+
+
 def layout_lines(gen, i, f, abi, texts):
     req = f["_request"]
     dims = list((f.get("dims") or {}).keys())
@@ -3549,6 +3648,9 @@ def layout_lines(gen, i, f, abi, texts):
         dd = f["python_dict_data"]
         out.append("    lay.per_key = %d" % [a["name"] for a in f["arrays"]].index(dd["array"]))
         out.append("    lay.per_key_names = String(%s)" % json.dumps(dd.get("names") or ""))
+    # lane w885: the reference's signature, which a caller's positional and named arguments are bound by
+    # (FunctionLayout.signature, autograd/function_bind.mojo)
+    out.append("    lay.signature = %s" % texts.add(tname + "_SIGNATURE", signature_text(f)))
     for c in f.get("aux_keys", []):
         out.append("    lay.aux_keys_index.append(%d)" % c["address"])
         out.append("    lay.aux_keys_slot.append(%d)" % c["keys"]["address"])

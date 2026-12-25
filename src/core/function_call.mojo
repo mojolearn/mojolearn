@@ -812,6 +812,11 @@ struct FunctionLayout(Movable):
     # `per_key_names` the param selecting the keys in its order (None: every key, as given). -1 none
     var per_key: Int
     var per_key_names: String
+    # lane w885: THE FUNCTION'S SIGNATURE as its reference writes it, for a caller that gives its arguments by position and
+    # by the reference's names (a Session's s.fft.rfft(x, n=8): autograd/function_bind.mojo, which says how the text
+    # reads): the arguments in order, which are arrays, which C names one of several items (bounds) stands for, and
+    # the outputs its answer unpacks into. Read once per function per session, never on the call path
+    var signature: String
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -859,6 +864,7 @@ struct FunctionLayout(Movable):
         self.process_state = False
         self.per_key = -1
         self.per_key_names = String("")
+        self.signature = String("")
 
 
 # struct FunctionRoute: core/function_route_type.mojo (lane w55-fn-verify-tables, 2026-12-13: moved there unchanged,

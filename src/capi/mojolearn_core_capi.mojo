@@ -9854,6 +9854,24 @@ def _function_find_inside(name: Int, function: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+def _function_signature_inside(function: Int, buf: Int, cap: Int, length: Int, unused: Int) abi("C") -> Int:
+    """Lane w885: the signature of function `function` as its reference writes it (core/function_call.mojo
+    FunctionLayout.signature) into `buf` with its NUL when `cap` holds it, and its bytes into *length, always. Published
+    for a Session's function nodes only (core/verify_c.mojo `verify_c_function_signature`), never exported: every
+    language's module functions carry the signature in their own form."""
+    if length == 0:
+        return _arguments("a function's signature needs a length to write")
+    try:
+        var plan = function_plan_at(function)
+        var size = plan[].layout.signature.byte_length()
+        _put(length, size)
+        if size < cap:
+            _copy_text(plan[].layout.signature, buf, cap)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def verify_publish_c_entries() raises:
     """THE VERIFY'S C ENTRIES (lane w110-verify-c-interface; core/verify_c.mojo WHERE THE ENTRIES COME FROM): the
     addresses of this library's own exported entries a verify lane calls, as any caller calls them, published into
@@ -9873,7 +9891,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 26, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 27, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
@@ -9912,6 +9930,7 @@ def verify_publish_c_entries() raises:
     # core/verify_c.mojo `verify_c_function_describe` / `verify_c_function_output`), once per function per session
     var function_describe: VerifyC7 = mojolearn_function_describe
     var function_output: VerifyC8 = mojolearn_function_output
+    var function_signature: VerifyC5 = _function_signature_inside  # lane w885: the arguments as the reference writes them
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -9939,6 +9958,7 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=notice).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_describe).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_output).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=function_signature).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -9966,6 +9986,7 @@ def verify_publish_c_entries() raises:
     _ = notice
     _ = function_describe
     _ = function_output
+    _ = function_signature
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */
