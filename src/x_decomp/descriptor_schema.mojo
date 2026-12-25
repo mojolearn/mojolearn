@@ -119,13 +119,16 @@ comptime XD_PLS_FIT = 65          # a: [x, y, xw, yw, xs, ys, xl, yl, its(int32)
 comptime XD_LU_GESV = 66          # a: [a, b, info] i: [n, nrhs]
 comptime XD_DEV_LU_FACTOR = 67    # a: [a, lu, piv(int32), info] i: [ia, ilu, ipv, n]   (LU_RESIDENT_ENTRIES)
 comptime XD_DEV_LU_SOLVE = 68     # a: [b, x] i: [ilu, ipv, ia, n, nrhs, refine]        (LU_RESIDENT_ENTRIES)
-comptime XD_RANDOMIZED_SVD = 69   # a: [x, u, s, vt] i: [rows, cols, nc, oversamples, iterations, auto, transpose, flip_sign, seed, deferred, x id, u id, s id, vt id] (an id >= 0, lane vdf-linalg7: that pool id in place of the address, which is unread; GPU images only)
+comptime XD_RANDOMIZED_SVD = 69   # a: [x, u, s, vt] i: [rows, cols, nc, oversamples, iterations, auto, transpose, flip_sign, seed, deferred, x id, u id, s id, vt id, normalizer] (an id >= 0, lane vdf-linalg7: that pool id in place of the address, which is unread; GPU images only)
 #: XD_RANDOMIZED_SVD's flip_sign word when the call asks for the range finder alone, u its basis (lane w818;
-#: x_decomp/randomized_svd_owner.mojo randomized_range_finder_run): its power iterations orthonormalized (2), left as
-#: they are (3, scikit-learn's power_iteration_normalizer='none'), or taken to the L of their LU factorization (4, 'LU')
+#: x_decomp/randomized_svd_owner.mojo randomized_range_finder_run)
 comptime RSVD_RANGE = 2
-comptime RSVD_RANGE_PLAIN = 3
-comptime RSVD_RANGE_LU = 4
+#: The last int word: power_iteration_normalizer, the code of its word in core/schema (PCA, TruncatedSVD, randomized_svd,
+#: randomized_range_finder): what each product of a power iteration becomes. 'auto' (0) and 'QR' (1) orthonormalize it,
+#: 'LU' takes the L of its LU factorization, 'none' leaves it
+comptime RSVD_NORMALIZER_AUTO = 0
+comptime RSVD_NORMALIZER_LU = 2
+comptime RSVD_NORMALIZER_NONE = 3
 # lane entangled-kits (2026-11-12): the order_small doors the linalg kit
 # (core/linalg_ops_kit_run.mojo) called as Python entries
 # (`x_decomp_order_small`, `x_decomp_dev_order_small`), appended.
@@ -337,7 +340,7 @@ def xd_schema(op: Int) -> Int:
     if op == XD_DEV_LU_SOLVE:
         return 393218  # (2, 6, 0)
     if op == XD_RANDOMIZED_SVD:
-        return 917508  # (4, 14, 0)
+        return 983044  # (4, 15, 0)
     if op == XD_ORDER_SMALL:
         return 65538  # (2, 1, 0)
     if op == XD_DEV_ORDER_SMALL:

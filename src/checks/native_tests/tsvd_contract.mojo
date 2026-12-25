@@ -44,7 +44,7 @@ struct TSVDWireOracle(TSVDNativeKernels):
         require(r.source == 11 and r.components == 13 and r.singular == 17
                 and r.variance == 19 and r.ratio == 23, "TSVD fit address slots")
         require(r.rows == 29 and r.features == 31 and r.count == 37
-                and r.oversamples == 41 and r.iterations == 43 and r.seed == 47,
+                and r.oversamples == 41 and r.iterations == 43 and r.seed == 47 and r.normalizer == 63,
                 "TSVD fit dimension/options slots")
         require(r.route >= 0 and r.route <= 5, "TSVD fit route slot")
         if r.fold.active():
@@ -78,7 +78,7 @@ def tsvd_wire_entry(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
 def fit_request(variant: Int) -> TSVDFitRequest:
     return TSVDFitRequest(11, 13, 17, 19, 23, 29, 31, 37, 41, 43,
         (variant & 1) != 0, 47, (variant & 2) != 0, variant % 6,
-        PCAFoldStore(53, 59, 61) if (variant & 4) != 0 else PCAFoldStore())
+        PCAFoldStore(53, 59, 61) if (variant & 4) != 0 else PCAFoldStore(), 63)
 
 
 def query_request(variant: Int) -> TSVDQueryRequest:
@@ -152,7 +152,7 @@ def fixture(unit: Int) raises:
         var expected = String("TruncatedSVD native ABI: unknown operation")
         if unit == 22:
             operation = TSVD_FIT
-            expected = "TruncatedSVD native ABI: fit requires 6 addresses and 12 integers"
+            expected = "TruncatedSVD native ABI: fit requires 6 addresses and 13 integers"
         elif unit == 23:
             operation = TSVD_QUERY
             expected = "TruncatedSVD native ABI: query requires 3 addresses and 7 integers"
@@ -173,11 +173,11 @@ def fixture(unit: Int) raises:
         elif unit == 28 or unit == 29:
             operation = TSVD_FIT
             addresses = List[Int](length=6, fill=0)
-            integers = List[Int](length=12, fill=0)
+            integers = List[Int](length=13, fill=0)
             expected = "TruncatedSVD native ABI: missing fit output span"
             if unit == 29:
                 scalars.append(0.0)
-                expected = "TruncatedSVD native ABI: fit requires 6 addresses and 12 integers"
+                expected = "TruncatedSVD native ABI: fit requires 6 addresses and 13 integers"
         elif unit == 30:
             operation = TSVD_QUERY
             addresses = List[Int](length=3, fill=0)

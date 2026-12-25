@@ -22,6 +22,7 @@ follows RKit's residency (on a GPU binding every non-empty step is
 resident). Same bits on NVIDIA, AMD and Apple within this version; the host
 column runs the same steps on the executor."""
 from x_decomp.cells import F32Ptr
+from x_decomp.descriptor_schema import RSVD_NORMALIZER_AUTO
 from x_decomp.exec_trait import Exec
 from x_decomp.pca_randomized import (
     CsrOperand, RDev, RKit, orthonormal_completed, pca_randomized_core, randomized_range_body,
@@ -34,7 +35,7 @@ def randomized_range_finder_run[E: Exec, D: RDev, RES: Bool](
 ) raises:
     """`randomized_range_finder(A, size=, n_iter=)` of the rows x cols float32 A at `x`: Q, rows x min(size, rows), an
     orthonormal basis of the range of A Q0 after the power iterations (lane w818), each product normalized as `normalizer`
-    says (RSVD_RANGE*). The sketch is no wider than A's smaller side. Q's columns are orthonormal whatever A's rank, as
+    says (RSVD_NORMALIZER_*). The sketch is no wider than A's smaller side. Q's columns are orthonormal whatever A's rank, as
     scikit-learn's, which ends in a QR of the product: those past the sketch, and those the orthonormalization left zero
     because they depend on the others, are completed (`orthonormal_completed`)."""
     var width = min(size, min(rows, cols))
@@ -60,6 +61,7 @@ def randomized_svd_run[E: Exec, D: RDev, RES: Bool](
     x: F32Ptr, u_out: F32Ptr, s_out: F32Ptr, vt_out: F32Ptr, rows: Int, cols: Int, components: Int,
     oversamples: Int, iterations: Int, auto_iterations: Bool, transpose: Bool, flip_sign: Bool, seed: Int,
     finite_word: Int = 0, x_id: Int = -1, u_id: Int = -1, s_id: Int = -1, vt_id: Int = -1,
+    normalizer: Int = RSVD_NORMALIZER_AUTO,
 ) raises:
     """`randomized_svd(M, components, ...)` of the rows x cols float32 M at
     `x` (read in place, never written): U (rows x components), S
@@ -102,7 +104,7 @@ def randomized_svd_run[E: Exec, D: RDev, RES: Bool](
                 if flagged != 0:
                     kit.close()
                     return
-        var decomposed = pca_randomized_core(kit, original, components, oversamples, power, seed, transpose)
+        var decomposed = pca_randomized_core(kit, original, components, oversamples, power, seed, transpose, normalizer)
         var u = decomposed[0]
         var s = decomposed[1]
         var vt = decomposed[2]

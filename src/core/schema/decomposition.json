@@ -12,7 +12,7 @@
       "doc": "Principal component analysis.",
       "signature": ["n_components", "*", "copy", "whiten", "svd_solver", "tol", "iterated_power", "n_oversamples", "power_iteration_normalizer", "random_state", "numeric_mode", "device", "devices"],
       "added_at_import": ["device", "devices"],
-      "words": 9,
+      "words": 10,
       "fixed": {"0": 0.0},
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
@@ -61,13 +61,12 @@
           "doc": "Number of components to keep: an int in [1, n_features], None for min(n_samples, n_features), a float in (0, 1) for an explained-variance fraction, or 'mle'."
         },
         {
-          "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
+          "name": "power_iteration_normalizer", "type": "enum", "default": "auto", "pack": {"word": 9},
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
-          "refuse_when": [{"if": {"param": "@self", "in": ["LU", "none"]}, "text": "NotImplementedError: mojolearn: power_iteration_normalizer={repr} is refused: every power iteration of the randomized solver re-orthonormalizes by QR here; pass 'auto' or 'QR'"}],
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
           "stage": "fit_data", "value": "str",
-          "doc": "Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused."
+          "doc": "Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate."
         },
         {
           "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
@@ -149,7 +148,7 @@
       "doc": "Dimensionality reduction by truncated singular value decomposition.",
       "signature": ["n_components", "*", "algorithm", "n_iter", "n_oversamples", "power_iteration_normalizer", "random_state", "tol", "numeric_mode", "device", "devices"],
       "added_at_import": ["device", "devices"],
-      "words": 9,
+      "words": 10,
       "fixed": {"0": 1.0, "2": 0.0, "5": 0.0},
       "params": [
         {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
@@ -191,13 +190,12 @@
           "doc": "Number of components, in [1, n_features]."
         },
         {
-          "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
+          "name": "power_iteration_normalizer", "type": "enum", "default": "auto", "pack": {"word": 9},
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
-          "refuse_when": [{"if": {"param": "@self", "in": ["LU", "none"]}, "text": "NotImplementedError: mojolearn: power_iteration_normalizer={repr} is refused: every power iteration of the randomized solver re-orthonormalizes by QR here; pass 'auto' or 'QR'"}],
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
           "stage": "fit_data", "value": "str",
-          "doc": "Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused."
+          "doc": "Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate."
         },
         {
           "name": "n_iter", "type": "union", "default": 5,

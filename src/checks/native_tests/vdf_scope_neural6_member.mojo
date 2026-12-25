@@ -196,9 +196,9 @@ def _tsvd_route(device: Bool, randomized: Bool) -> DeviceRoute:
 
 def _params(tsvd: Bool, randomized: Bool, whiten: Bool) -> List[Float64]:
     # kind, n_components, keep mode 0, fraction, solver (0 covariance / Gram, 2 randomized), whiten,
-    # n_oversamples, power iterations, seed
+    # n_oversamples, power iterations, seed, power_iteration_normalizer 'auto'
     var out: List[Float64] = [1.0 if tsvd else 0.0, Float64(_NC), 0.0, 0.0, 2.0 if randomized else 0.0,
-                              1.0 if whiten else 0.0, 4.0, 2.0, 20261124.0]
+                              1.0 if whiten else 0.0, 4.0, 2.0, 20261124.0, 0.0]
     return out^
 
 

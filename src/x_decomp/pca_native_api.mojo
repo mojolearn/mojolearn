@@ -59,7 +59,6 @@ struct PCAFoldStore(ImplicitlyCopyable, Movable):
         return self.base >= 0 and self.indices >= 0
 
 
-@fieldwise_init
 struct PCAFitRequest(Copyable, Movable):
     var source: Int
     var components: Int
@@ -82,6 +81,35 @@ struct PCAFitRequest(Copyable, Movable):
     var test_finite: Bool
     var fraction: Float64
     var fold: PCAFoldStore
+    #: a randomized fit's power_iteration_normalizer (x_decomp/descriptor_schema.mojo RSVD_NORMALIZER_*; 0 'auto')
+    var normalizer: Int
+
+    def __init__(out self, source: Int, components: Int, mean: Int, variance: Int, ratio: Int, singular: Int,
+                 projection: Int, rows: Int, features: Int, count: Int, dense: Bool, keep_mode: Int, whiten: Bool,
+                 randomized: Bool, oversamples: Int, iterations: Int, auto_iterations: Bool, seed: Int,
+                 test_finite: Bool, fraction: Float64, fold: PCAFoldStore, normalizer: Int = 0):
+        self.source = source
+        self.components = components
+        self.mean = mean
+        self.variance = variance
+        self.ratio = ratio
+        self.singular = singular
+        self.projection = projection
+        self.rows = rows
+        self.features = features
+        self.count = count
+        self.dense = dense
+        self.keep_mode = keep_mode
+        self.whiten = whiten
+        self.randomized = randomized
+        self.oversamples = oversamples
+        self.iterations = iterations
+        self.auto_iterations = auto_iterations
+        self.seed = seed
+        self.test_finite = test_finite
+        self.fraction = fraction
+        self.fold = fold
+        self.normalizer = normalizer
 
 
 @fieldwise_init
@@ -144,8 +172,8 @@ def pca_native_dispatch[K: PCANativeKernels](operation: Int,
             else:
                 value = K.capabilities()
         elif operation == PCA_FIT:
-            if na != 8 or np != 15 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("PCA native ABI: fit requires 8 addresses, 15 integers and 1 float")
+            if na != 8 or np != 16 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("PCA native ABI: fit requires 8 addresses, 16 integers and 1 float")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
@@ -153,7 +181,8 @@ def pca_native_dispatch[K: PCANativeKernels](operation: Int,
                 raise Error("PCA native ABI: missing fit output span")
             var answer = K.fit(PCAFitRequest(a[0], a[1], a[2], a[3], a[4], a[5], a[6],
                 p[0], p[1], p[2], p[3] != 0, p[4], p[5] != 0, p[6] != 0,
-                p[7], p[8], p[9] != 0, p[10], p[11] != 0, f[0], PCAFoldStore(p[12], p[13], p[14])))
+                p[7], p[8], p[9] != 0, p[10], p[11] != 0, f[0], PCAFoldStore(p[12], p[13], p[14]),
+                p[15]))
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[7])
             dst[0] = Int64(answer.keep)
             dst[1] = bitcast[DType.int64](answer.noise)
@@ -194,9 +223,9 @@ struct PCANativeDriver(Copyable, Movable):
         var words = List[Int64](length=4, fill=0)
         var a: Array[Int, 8] = [r.source, r.components, r.mean, r.variance, r.ratio,
             r.singular, r.projection, Int(words.unsafe_ptr())]
-        var p: Array[Int, 15] = [r.rows, r.features, r.count, Int(r.dense), r.keep_mode,
+        var p: Array[Int, 16] = [r.rows, r.features, r.count, Int(r.dense), r.keep_mode,
             Int(r.whiten), Int(r.randomized), r.oversamples, r.iterations, Int(r.auto_iterations),
-            r.seed, Int(r.test_finite), r.fold.base, r.fold.rows, r.fold.indices]
+            r.seed, Int(r.test_finite), r.fold.base, r.fold.rows, r.fold.indices, r.normalizer]
         var f: Array[Float64, 1] = [r.fraction]
         _ = native_descriptor_call_fixed(self.entry, PCA_FIT, a, p, f)
         return PCAFitResult(Int(words[0]), bitcast[DType.float64](words[1]), Int(words[2]), Int(words[3]))

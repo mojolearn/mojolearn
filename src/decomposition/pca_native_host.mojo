@@ -54,7 +54,7 @@ struct PCAHostKernels(PCANativeKernels):
             var word = List[Int32](length=1, fill=0)
             noise = pca_randomized_owned_host_run(r.source, cp, mp, ep, rp, sp,
                 r.rows, r.features, r.count, r.oversamples, r.iterations, r.auto_iterations, r.seed,
-                op, r.projection != 0, r.whiten, Int(word.unsafe_ptr()) if r.test_finite else 0)
+                op, r.projection != 0, r.whiten, Int(word.unsafe_ptr()) if r.test_finite else 0, r.normalizer)
             finite = Int(word[0])
         else:
             if r.test_finite and r.rows >= 1 and r.features >= 1:

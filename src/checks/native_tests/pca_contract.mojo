@@ -42,7 +42,7 @@ struct PCAWireOracle(PCANativeKernels):
                 and r.ratio == 23 and r.singular == 29, "PCA fit address slots")
         require(r.rows == 37 and r.features == 41 and r.count == 43 and r.keep_mode == 2,
                 "PCA fit dimensions/selection mode")
-        require(r.oversamples == 47 and r.iterations == 53 and r.seed == 59 and r.fraction == 0.625,
+        require(r.oversamples == 47 and r.iterations == 53 and r.seed == 59 and r.fraction == 0.625 and r.normalizer == 79,
                 "PCA fit options/fraction")
         require(r.auto_iterations == (not r.dense) and r.test_finite == (not r.whiten),
                 "PCA independent Boolean slots")
@@ -74,7 +74,7 @@ def fit_request(variant: Int) -> PCAFitRequest:
     var randomized = (variant & 4) != 0
     return PCAFitRequest(11, 13, 17, 19, 23, 29, 31 if whiten else 0,
         37, 41, 43, dense, 2, whiten, randomized, 47, 53, not dense, 59,
-        not whiten, 0.625, PCAFoldStore(61, 67, 71) if randomized else PCAFoldStore())
+        not whiten, 0.625, PCAFoldStore(61, 67, 71) if randomized else PCAFoldStore(), 79)
 
 
 def shape_request() -> PCAQueryRequest:
@@ -122,7 +122,7 @@ def fixture(unit: Int) raises:
         var expected = String("PCA native ABI: unknown operation")
         if unit == 18:
             operation = PCA_FIT
-            expected = "PCA native ABI: fit requires 8 addresses, 15 integers and 1 float"
+            expected = "PCA native ABI: fit requires 8 addresses, 16 integers and 1 float"
         elif unit == 19:
             operation = PCA_QUERY
             expected = "PCA native ABI: query requires 6 addresses and 9 integers"
@@ -133,7 +133,7 @@ def fixture(unit: Int) raises:
         elif unit == 21:
             operation = PCA_FIT
             addresses = List[Int](length=8, fill=0)
-            integers = List[Int](length=15, fill=0)
+            integers = List[Int](length=16, fill=0)
             scalars.append(0.0)
             expected = "PCA native ABI: missing fit output span"
         elif unit == 22:

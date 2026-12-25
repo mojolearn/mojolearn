@@ -25,6 +25,7 @@ one-sided Jacobi SVD of R sorted descending (`RKit.tall_svd`, `_Kit.svd`),
 the first rows of Vt each signed so its largest-|.| entry is positive."""
 from x_decomp.api import tsqr_r_run
 from x_decomp.cells import F32Ptr
+from x_decomp.descriptor_schema import RSVD_NORMALIZER_AUTO
 from x_decomp.exec_trait import Exec
 from x_decomp.pca_randomized import RDev, RKit, pca_randomized_core, rkit_x_nonfinite, rkit_x_retest
 
@@ -38,7 +39,7 @@ comptime _OP_SQDIFF = 21
 def tsvd_randomized_fit_run[E: Exec, D: RDev, RES: Bool](
     x: F32Ptr, components_out: F32Ptr, singular_out: F32Ptr, variance_out: F32Ptr, ratio_out: F32Ptr,
     rows: Int, cols: Int, components: Int, oversamples: Int, iterations: Int, auto_iterations: Bool, seed: Int,
-    finite_word: Int = 0, x_dev: Int = -1,
+    finite_word: Int = 0, x_dev: Int = -1, normalizer: Int = RSVD_NORMALIZER_AUTO,
 ) raises:
     """`x_dev` (lane vdf-scope-neural5): X's resident pool id (a model-selection fold the decomposition member
     took on the device through the x_decomp store; the caller's, read in place, bounded by its held words), -1:
@@ -89,7 +90,7 @@ def tsvd_randomized_fit_run[E: Exec, D: RDev, RES: Bool](
             if flagged != 0:
                 kit.close()
                 return
-        var decomposed = pca_randomized_core(kit, original, components, oversamples, power, seed)
+        var decomposed = pca_randomized_core(kit, original, components, oversamples, power, seed, rows < cols, normalizer)
         var u = decomposed[0]
         var s = decomposed[1]
         var vt = decomposed[2]
