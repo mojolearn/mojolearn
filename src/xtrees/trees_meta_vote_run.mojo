@@ -358,12 +358,13 @@ def vote_regress_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], 
 
 
 def vote_transform_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember], k: Int, soft: Bool,
-                       width: Int, out_words: Int) raises -> Int:
+                       width: Int, out_words: Int, stacked: Bool = False) raises -> Int:
     """`Voting*.transform`: out (float64 n x width, zero) holds each member's
     block side by side: soft, member j's probabilities placed at their class
     columns (float64, then rounded to float32 as the door's admission of
     them rounded) at columns j*k; else member j's float32 output at column
-    j (its `cols` columns)."""
+    j (its `cols` columns). `stacked` (soft, flatten_transform=False): the
+    blocks one under another, out read as (members * n) x k."""
     var n = rows.n
     var order = List[Int32](unsafe_uninit_length=n)
     for i in range(n):  # small-loop(the row numbers 0 .. n-1 the scatter places, once per call)
@@ -385,7 +386,12 @@ def vote_transform_run(glue: EntryRef, rows: VoteRows, members: List[VoteMember]
             for i in range(n * k):  # small-loop(one rounding pass over one member's placed block)
                 words[i] = p[i].cast[DType.float32]()
             _ = p^
-            _ = xt_scatter(glue, out_words, Int(words.unsafe_ptr()), order_at, n, width, n, k, j * k)
+            if stacked:
+                for i in range(n):  # small-loop(the row numbers of member j's block, for a caller who asked it)
+                    order[i] = Int32(j * n + i)
+                _ = xt_scatter(glue, out_words, Int(words.unsafe_ptr()), order_at, len(members) * n, k, n, k, 0)
+            else:
+                _ = xt_scatter(glue, out_words, Int(words.unsafe_ptr()), order_at, n, width, n, k, j * k)
             _ = words^
         else:
             _ = xt_scatter(glue, out_words, blocks[j], order_at, n, width, n, members[j].cols, j)

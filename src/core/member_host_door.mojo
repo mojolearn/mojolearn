@@ -4700,6 +4700,10 @@ def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     if (operation == MEMBER_OP_INVERSE_TRANSFORM and state != 0 and (record.mask & MEMBER_LABEL_TRANSFORMER) != 0
             and len(record.labels) > 0):
         answer[1] = record.labels[0].output_dtype()  # a label transformer's inverse answers its labels (lane M-PREP)
+    if call.dst.steps > 0:
+        # a RANK-3 answer, its last extent (VotingClassifier.transform with flatten_transform=False: members x rows x
+        # classes): a fourth word, read by core/member_present_entry.mojo. One compare per sizing call
+        answer.append(call.dst.steps)
     return answer^
 
 

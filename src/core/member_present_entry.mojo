@@ -267,6 +267,13 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         e0 = sized[0]
         e1 = stages
         e2 = sized[1] // stages
+    elif len(sized) >= 4 and shape_form != SCHEMA_SHAPE_FORM_STAGES and sized[3] > 0 and sized[1] % sized[3] == 0:
+        # a member's own rank-3 answer (`member_host_outputs`' fourth word, its last extent): the form the RESULT path
+        # keeps (core/member_host_door.mojo `member_host_call_result`)
+        rank = 3
+        e0 = sized[0]
+        e1 = sized[1] // sized[3]
+        e2 = sized[3]
     else:
         member_present_rank_words(shape_form, sized[0], sized[1], steps, y_matrix, rank, e0, e1, e2)
     # core-owed-a (2026-12-11): THE CORE'S GUARANTEE to every adapter: the extents it sizes its storage from multiply

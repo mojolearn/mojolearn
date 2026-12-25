@@ -228,12 +228,18 @@ def _voting_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
     var base = e.name.lower()
     var at = -1
     var soft = False
+    var flat = True
     for k in range(len(record.keys)):  # small-loop(the state's named values, once per call)
         if record.keys[k] == "estimators":
             at = k
         elif record.keys[k] == "voting":
             ref v = record.values[k]
             soft = (v.text == "soft") if v.kind == SCHEMA_VALUE_TEXT else v.number == 1.0
+        elif record.keys[k] == "flatten_transform":
+            flat = record.values[k].kind != SCHEMA_VALUE_NONE and record.values[k].number != 0.0
+    if soft and not flat and e.role == SCHEMA_ESTIMATOR_CLASSIFIER:
+        raise Error("ValueError: get_feature_names_out is not supported when `voting='soft'` and "
+            + "`flatten_transform=False`")
     if at < 0:
         raise Error("TypeError: estimators must be a list of (name, estimator) pairs")
     ref members = record.values[at]
