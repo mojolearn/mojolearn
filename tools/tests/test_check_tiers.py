@@ -445,7 +445,7 @@ def test_a_stack_units_edit_reaches_the_units_whose_code_calls_it_through_a_seam
 
 
 def test_the_real_maps_stack_units_are_called_through_their_split_forms():
-    """The checkout's map: the seven stack units, twelve function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
+    """The checkout's map: the nine stack units, fifteen function-only units and the index unit hold no class (formats holds SingleCellData since lane w630), and the
     linalg stack's split form calls linalg (audit w60a); the neural entries' split form calls the four neural stack
     units (nnrt cut into nnrt, nnseq, nnkern and nntrain, 2026-12-15), and the byte-LM schedule's calls nntrain; the
     estimator directory's split form calls the index unit (lane w622-untangle-hubs, audit w622a)."""
@@ -453,7 +453,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     m = capi_split.load_map()
     assert tiers.classless_units(m) == {"linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr",
                                         "metricsfn", "statfn", "statfit", "dists", "distsmore", "distslast", "tails",
-                                        "tailsmore", "tailslast", "laws", "recipe", "evidence", "index"}
+                                        "tailsmore", "tailslast", "laws", "recipe", "evidence", "index",
+                                        "filters", "special", "specialmore", "speciallast", "optimize"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
@@ -468,7 +469,13 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["core/seam_tails.mojo"] == {"tails", "tailsmore", "tailslast"}
     assert callees["core/seam_dists.mojo"] == {"dists", "distsmore", "distslast"}
     assert callees["core/seam_law_objects.mojo"] == {"laws"}
-    for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr"):
+    # lane w860: the units cut out of series and stats call one another, and the others call them, by their own names
+    assert callees["core/seam_special_groups.mojo"] == {"specialmore", "speciallast"}
+    assert callees["image/seam_ndi.mojo"] == {"image"}
+    assert callees["optimize/seam_transport.mojo"] == callees["optimize/seam_program_points.mojo"] == {"optimize"}
+    assert callees["pkpd/seam_pkpd.mojo"] == callees["core/seam_state.mojo"] == {"pharma"}
+    assert callees["spatial/seam_condensed.mojo"] == {"stats"}
+    for stack in ("linalg", "nnrt", "nnseq", "nnkern", "nntrain", "prep", "nbr", "specialmore", "speciallast"):
         assert any(stack in units for units in callees.values()), stack
 
 

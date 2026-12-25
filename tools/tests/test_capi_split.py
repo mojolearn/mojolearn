@@ -390,7 +390,7 @@ def test_the_real_build_steps_are_read_without_their_comments():
              (b"\nsplit=0\n", b"\nsplit=1\n")),
             ("tools/ops/capi_split.py", (b"# THE BUILD STEPS ARE KEYED WITHOUT THEIR COMMENTS",
                                          b"# the build steps are keyed without their comments"),
-             (b"SPLIT_UNIT_SLOTS = 48", b"SPLIT_UNIT_SLOTS = 49"))):
+             (b"SPLIT_UNIT_SLOTS = 64", b"SPLIT_UNIT_SLOTS = 65"))):
         data = (cs.REPO / rel).read_bytes()
         assert comment[0] in data and data.count(code[0]) == 1, rel
         assert cs.key_file_bytes(rel, data).startswith(b"mojolearn.key-code.v1 "), rel  # read, not keyed raw
