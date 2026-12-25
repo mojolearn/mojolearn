@@ -137,6 +137,7 @@ from core.member_host_door import (  # lane thin2-core (item 3): the list form i
 )
 from core.member_host_door import MEMBER_LAYOUT_DEVICE  # lane forms-c: a caller's device array (a Program's run)
 from core.member_host_door import member_host_fit_sparse_result  # lane sparse2 W1 (lane integ2)
+from core.sparse_admit import sparse_given
 from core.archive_member_entry import archive_class_format
 from core.member_meta_archive import meta_model_save_into, meta_model_load, meta_model_format, meta_class_format
 from core.result_store import result_notice_at
@@ -448,7 +449,7 @@ from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED, CAPI_FORM_STALE
 from capi.capi_abi import CAPI_STATE_NO_SET_PARAMS, CAPI_VALUE_OBJECT  # lane fix-py
 from core.member_schema_types import SCHEMA_VALUE_OBJECT  # lane fix-py: an object that is no value
 from core.member_host_door import member_host_set_params_refusal  # lane fix-py: the mask's no-set_params bit
-from capi.capi_abi import CAPI_CALL_CHECK_DST, CAPI_CALL_KEEP_FORM
+from capi.capi_abi import CAPI_CALL_CHECK_DST, CAPI_CALL_DST_ORDER, CAPI_CALL_KEEP_FORM
 from core.member_schema_types import schema_closed_text  # lane core12 (last-g1 (a)): a closed model's words
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
@@ -466,6 +467,9 @@ from core.member_present_entry import PRESENT_CALL_KEYWORDS  # audit of lane fix
 from core.member_present_entry import PRESENT_CALL_DST, PRESENT_CALL_NONE, PRESENT_CALL_SCALAR  # lane behind-c-a (E4)
 from core.member_present_entry import member_present_width_after_fit  # lane fix-csmoke: `_fit_output_result`
 from core.member_host_door import member_host_pending_fit_refuse  # lane fix-csmoke: `_fit_output_result`
+from core.member_host_door import member_host_order_f  # order='F' of a transformer's matrix answer
+from core.member_host_door import member_host_projects_sparse  # a sparse X's projection as a CSR matrix
+from core.member_schema_types import SCHEMA_SPARSE_OUTPUT_DENSE
 from core.member_host_door import member_host_pending_refuse  # w2-core-b: the sizing entry's pending refusal
 from core.member_host_door import member_host_unfitted_first  # lane w14-core item 4: the fitted check first
 from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
@@ -2342,6 +2346,13 @@ def _y_unread(record: MemberSchemaRecord, operation: Int, query: Int) -> Bool:
         return False
 
 
+def _member_writes_sparse(record: MemberSchemaRecord, query: Int) raises -> Bool:
+    """The fit output `query` of a sparse X is a sparse matrix its member writes (the schema's "output" same / csr);
+    every other one is sized and kept by the core (`_fit_output_result`). Once per such fit."""
+    ref e = schema_estimator_ref(record.index)[]
+    return e.methods[_method_index(record, MEMBER_OP_FIT, query)].sparse_output != SCHEMA_SPARSE_OUTPUT_DENSE
+
+
 def _method_index(record: MemberSchemaRecord, operation: Int, query: Int) raises -> Int:
     """The index of the state's schema method of `operation` and `query` (a FIT method by its fit_output); refused in
     words when it has none. One scan of the estimator's methods, once per call that needs it."""
@@ -2958,7 +2969,8 @@ def _fit_output_result(entry: MemberStatePtr, mut call: MemberCall, query: Int, 
     ref e = schema_estimator_ref(entry[].record.index)[]
     ref m = e.methods[_method_index(entry[].record, MEMBER_OP_FIT, query)]
     var name = m.out_names[0].copy() if len(m.out_names) > 0 else m.name.copy()
-    if member_present_width_after_fit(form):
+    if member_present_width_after_fit(form) or (
+            sparse_given(call.x) and member_host_projects_sparse(entry[].plan, entry[].record, query)):
         _fit_output_after_fit(entry, call, query, rows, cols, named, name^, kept)
         return
     var out_rows = form[0]
@@ -3666,7 +3678,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             # the result (core/member_host_door.mojo `member_host_fit_result`). What the fit changed goes into the
             # record on both paths, as mojolearn_member_fit keeps it
             if n_dst == 0 and (x_dtype & MEMBER_LAYOUT_SPARSE) != 0 and not entry[].record.returns_result(
-                    MEMBER_OP_FIT, query):
+                    MEMBER_OP_FIT, query) and _member_writes_sparse(entry[].record, query):
                 # lane sparse2 W1 (contract A3.6; wired by lane integ2): a sparse X's fit output of a new structure
                 # (HighlyVariableGenes.fit_transform) is the member's CSR RESULT. One test for every other fit
                 # (lane thin3-core: the one core body, core/member_state_ops.mojo `member_state_fit_result`, which the
@@ -4221,7 +4233,7 @@ def _member_call_form_body(family: Int, state: Int, op: Int, flags: Int, x: Int,
             + "n_keywords a count, got " + String(flags) + ", " + String(n_keywords))
     if op == MEMBER_OP_PARTIAL_FIT:
         return _arguments("mojolearn_member_call_form: a PARTIAL_FIT writes no output to size")
-    var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST & ~CAPI_CALL_KEEP_FORM
+    var fields = (flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST & ~CAPI_CALL_KEEP_FORM & ~CAPI_CALL_DST_ORDER)
     var query = fields & CAPI_QUERY_MASK
     if not x_given and not y_in and n_keywords == 0 and op != MEMBER_OP_FIT:
         # lane w14-core item 4: a call that carries NOTHING is asked for the state's fitted check first, in scikit-learn's
@@ -4308,6 +4320,25 @@ def _member_call_form_body(family: Int, state: Int, op: Int, flags: Int, x: Int,
         f[7] = Int64(PRESENT_CALL_DST)
     if n_keywords > 0 and Int(f[7]) == PRESENT_CALL_KEYWORDS:
         f[7] = Int64(PRESENT_CALL_RESULT)  # a keyworded call reads a keyword-sized answer from the RESULT
+    if x_given and x_dtype >= 0 and (x_dtype & MEMBER_LAYOUT_SPARSE) != 0 and Int(f[7]) == PRESENT_CALL_DST:
+        # a sparse X whose projection is a CSR matrix (SparseRandomProjection(dense_output=False)): read from the RESULT
+        try:
+            var asked = _entry(family, state)
+            var operation = query if op == MEMBER_OP_FIT else (op if query == 0 else -1)
+            if member_host_projects_sparse(asked[].plan, asked[].record, operation):
+                f[7] = Int64(PRESENT_CALL_RESULT)
+        except error:
+            return _refused(String(error))
+    if ((flags & CAPI_CALL_DST_ORDER) != 0 and Int(f[7]) == PRESENT_CALL_DST and f[3] == 2 and f[0] > 1 and f[1] > 1
+            and f[2] >= 0 and f[2] < Int64(MEMBER_LAYOUT_COLUMN_MAJOR)):
+        # order='F' (MOJOLEARN_CALL_DST_ORDER): the caller allocates its matrix column by column; such a form is never
+        # a kept one (its word 16 holds the plain dtype)
+        try:
+            if member_host_order_f(_entry(family, state)[].record):
+                f[2] += Int64(MEMBER_LAYOUT_COLUMN_MAJOR)
+                f[16] = 0
+        except error:
+            return _refused(String(error))
     return CAPI_OK
 
 

@@ -22,7 +22,7 @@ COST: once per sizing call, where every adapter made the same decisions after it
 from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: a fit that holds its own output
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
-from core.member_host_door import member_host_csr_asked  # a dense X's transform answered as a CSR matrix
+from core.member_host_door import member_host_csr_asked, member_host_csr_possible  # a transform answered as a CSR matrix
 from core.member_host_door import member_host_query_sized  # lane w14-core item 6: a staged query its member sizes
 from core.member_abi import MEMBER_NOT_SIZED_BEFORE_CALL  # audit fix-py-conf: an output its call sizes
 from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
@@ -80,6 +80,20 @@ def member_present_output(plan: MemberPlan, record: MemberSchemaRecord, state: I
     member_present_output_into(plan, record, state, operation, query, fit_ask, steps, rows, features, targets, y_dtype,
                                Int(answer.unsafe_ptr()))
     return answer^
+
+
+def member_present_after_fit_into(rows: Int, dst: Int):
+    """THE WIDTH AFTER THE FIT (`member_present_width_after_fit`) written at `dst`: a RESULT of `rows` rows, rank 0,
+    cols 0, dtype -1."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+    w[0] = Int64(rows)
+    w[1] = 0
+    w[2] = -1
+    w[3] = 0
+    w[4] = 0
+    w[5] = 0
+    w[6] = 0
+    w[7] = Int64(PRESENT_CALL_RESULT)
 
 
 def _stages_of(record: MemberSchemaRecord, word: Int, cols: Int) -> Int:
@@ -143,6 +157,10 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     `_made_record`), never a schema lookup or a method scan; the rank is computed into locals. What remains per call is
     the sizing call itself (the old path's mojolearn_member_outputs) and a scan of a handful of ints."""
     var sized: List[Int]
+    if fit_ask and member_host_csr_possible(plan, record, operation):
+        # a fit output that may be a CSR matrix: a RESULT of the width after the fit, whose "@form" says which it is
+        member_present_after_fit_into(rows, dst)
+        return
     if fit_ask:
         try:
             sized = member_host_fit_outputs_sized(plan, record, state, operation, rows, features, targets, steps)
@@ -159,15 +177,7 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
             # refuses in its own words (forecast(y, h) was refused "not sized before the call" in every adapter)
             if String(error).find(_WIDTH_AFTER_FIT) < 0 and (record.mask & MEMBER_FIT_OUTPUT_HELD) == 0:
                 raise error^
-            var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-            w[0] = Int64(rows)
-            w[1] = 0
-            w[2] = -1
-            w[3] = 0
-            w[4] = 0
-            w[5] = 0
-            w[6] = 0
-            w[7] = Int64(PRESENT_CALL_RESULT)
+            member_present_after_fit_into(rows, dst)
             return
     else:
         # fix-csmoke audit: a rank-3 X's steps reach the member's sizing (Xdawn's csp_space transform), as they reach
@@ -191,15 +201,7 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
             # other refusal stands; only a refused sizing pays the text test
             if String(error).find(MEMBER_NOT_SIZED_BEFORE_CALL) < 0:
                 raise error^
-            var u = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-            u[0] = Int64(rows)
-            u[1] = 0
-            u[2] = -1
-            u[3] = 0
-            u[4] = 0
-            u[5] = 0
-            u[6] = 0
-            u[7] = Int64(PRESENT_CALL_RESULT)
+            member_present_after_fit_into(rows, dst)
             return
     if sized[1] == MEMBER_COLS_ZERO_WIDTH:
         # parity-api (2026-12-09): a ZERO-WIDTH output (scikit-learn's (n, 0)) is presented as a matrix of rows x 0 in a
@@ -303,9 +305,9 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         # call sees: PRESENT_CALL_KEYWORDS (audit of lane fix-round2b: the lane presented a RESULT for every call, one
         # copy of the output per call where the plain call wrote into the caller's buffer). One bit test
         form = PRESENT_CALL_KEYWORDS
-    if query < 0 and form == PRESENT_CALL_DST and member_host_csr_asked(plan, record, operation):
-        # sparse_output=True (RandomTreesEmbedding, OneHotEncoder): the answer is a CSR matrix's fields in a RESULT
-        # ("@form" CSR); the form said a dense dst, which the member never writes
+    if not fit_ask and query < 0 and form == PRESENT_CALL_DST and member_host_csr_asked(plan, record, operation, state):
+        # the answer is a CSR matrix's fields in a RESULT ("@form" CSR: `member_host_csr_asked` says whose); the form
+        # said a dense dst, which such a call refuses
         form = PRESENT_CALL_RESULT
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     out[0] = Int64(sized[0])

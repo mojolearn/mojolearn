@@ -39,7 +39,9 @@ from core.member_abi import (
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_NOTICES,
     MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
+from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
 from core.member_convert import member_convert
+from core.sparse_result import dense_nonzeros  # a sparse block's stored entries
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.device_route import DeviceRoute
@@ -62,6 +64,9 @@ comptime UNION_SEL_REMAINDER = 4
 #: / `count` the names' place in the transformers value's names table (its `texts`), the indices written by the fit's
 #: admission from the fit's feature names (ensemble/meta_admit_union.mojo `meta_columns_renew`; -1: not resolved)
 comptime UNION_SEL_NAMES = 5
+#: a ColumnTransformer's words end in two more: [sparse_threshold, 1 when its fit decided on a sparse answer]
+#: (`union_sparse_decided`; sparse_output_, saved and loaded with the words)
+comptime UNION_TAIL_WORDS = 2
 #: a slice bound given as None
 comptime UNION_NONE = -9.0e18
 
@@ -77,8 +82,12 @@ struct UnionPlan(Movable):
     var weights: List[Float64]
     var sels: List[Int]
     var payloads: List[List[Float64]]
+    var sparse: Bool  # a ColumnTransformer whose fit decided on a sparse answer (its tail words; False for FeatureUnion)
+    var tailed: Bool  # the words end in a ColumnTransformer's two tail words
 
     def __init__(out self):
+        self.sparse = False
+        self.tailed = False
         self.codes = List[Int]()
         self.weights = List[Float64]()
         self.sels = List[Int]()
@@ -111,9 +120,75 @@ def union_parse(words: List[Float64]) raises -> UnionPlan:
             payload.append(words[at + UNION_ENTRY_WORDS + j])
         out.payloads.append(payload^)
         at += UNION_ENTRY_WORDS + k
-    if at != len(words):
+    if at + UNION_TAIL_WORDS == len(words):
+        out.tailed = True
+        out.sparse = words[at + 1] != 0.0
+    elif at != len(words):
         raise Error(bad)
     return out^
+
+
+def union_sparse_decided(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
+                         x: MemberMatrix) raises -> List[Float64]:
+    """THE SPARSE ANSWER OF A ColumnTransformer, decided by its fit on the fit's rows `x` (scikit-learn's
+    `fit_transform`: sparse_output_ is whether the share of stored entries, every entry of a dense block and the nonzero
+    ones of a sparse block, is under sparse_threshold): `words` with the decision in the tail. No sparse block, or a
+    dense share that already reaches the threshold, decides without a transform; else the sparse blocks are transformed
+    once and counted (core/sparse_result.mojo `dense_nonzeros`). The weights do not matter: a stored entry is counted
+    whatever it is multiplied by. Once per fit."""
+    var out = words.copy()
+    var u = union_parse(words)
+    if not u.tailed:
+        return out^
+    var decision = len(out) - 1
+    out[decision] = 0.0
+    var threshold = words[decision - 1]
+    var only = words.copy()  # the sparse entries alone, unweighted
+    var dense_cols = 0
+    var sparse_cols = 0
+    var at = UNION_HEAD
+    for e in range(u.count()):  # small-loop(the entries)
+        var code = u.codes[e]
+        var held = 0
+        var answers = False
+        if code != UNION_DROP:
+            var cols = union_columns(u, e, x.cols)
+            if not _entry_empty(u, e, cols, states):
+                if code == UNION_PASSTHROUGH:
+                    held = len(cols)
+                else:
+                    var asked = member_call_of(plans[code], states[code])
+                    held = _entry_width(plans[code], asked)
+                    answers = member_said_sparse(plans[code], asked)
+        only[at + 1] = 1.0
+        if answers:
+            sparse_cols += held
+        else:
+            dense_cols += held
+            only[at] = Float64(UNION_DROP)
+        at += UNION_ENTRY_WORDS + len(u.payloads[e])
+    var total = Float64(x.rows * (dense_cols + sparse_cols))
+    var stored = x.rows * dense_cols
+    if sparse_cols == 0 or x.rows <= 0 or Float64(stored) / total >= threshold:
+        return out^
+    if member_is_handoff(x):
+        stored += _stored_entries[DType.float32](plans, masks, states, only, x, sparse_cols, MEMBER_F32)
+    else:
+        stored += _stored_entries[DType.float64](plans, masks, states, only, x, sparse_cols, MEMBER_F64)
+    out[decision] = 1.0 if Float64(stored) / total < threshold else 0.0
+    return out^
+
+
+def _stored_entries[D: DType](plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
+                              x: MemberMatrix, cols: Int, word: Int) raises -> Int:
+    """The nonzero entries of the union `words` names over `x` (`cols` columns wide), its rows written once in the
+    type `word` (a hand-off X's come home as float32)."""
+    var call = MemberCall(plans[0].route, 0)
+    call.x = x
+    var block = List[Scalar[D]](length=x.rows * cols, fill=Scalar[D](0))
+    call.dst = MemberMatrix(Int(block.unsafe_ptr()), x.rows, cols, word)  # (the member ABI's one form of an output)
+    union_transform(plans, masks, states, words, call)
+    return dense_nonzeros(block, x.rows, cols, 0, cols)
 
 
 def union_words_ok(words: List[Float64], plans: Int) -> Bool:
@@ -645,6 +720,7 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
     # columns and refused 'IndexError: index 0 is out of bounds for axis 1 with size 0'. Once per OUTPUTS call.
     var d = call.x.cols if call.x.cols > 0 else max(features, 0)
     var total = 0
+    var sparse = False  # an entry's block is a sparse matrix: scikit-learn's FeatureUnion then answers one
     var dtypes = List[Int]()
     for e in range(u.count()):  # small-loop(the entries)
         var code = u.codes[e]
@@ -660,6 +736,9 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
         var asked = member_call_of(plans[code], states[code])
         total += _entry_width(plans[code], asked)
         dtypes.append(asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32)
+        sparse = sparse or member_said_sparse(plans[code], asked)
+    if (u.tailed and u.sparse) or (sparse and not u.tailed):
+        call.dst.dtype |= MEMBER_OUTPUTS_SPARSE
     # (lane w696b: a fitted union of no column answers scikit-learn's n x 0, a size; 0 is "not sized" and was refused)
     call.out_cols = total if total > 0 else MEMBER_COLS_ZERO_WIDTH
     call.out_dtype = union_out_dtype(dtypes)

@@ -1292,6 +1292,7 @@ def method_plan(m):
         "grid_candidates": m.get("grid_candidates"),
         "nested_result": m.get("nested_result"),
         "sparse_output": (m.get("sparse") or {}).get("output"),
+        "csr_answer": bool(m.get("csr_answer")),
         "fit_output": m.get("fit_output"),
         "query": m.get("query"),
         # lane adopt-r-matlab (core-forms B3): a grid candidate answered as its VALUES, "one" (ParameterGrid /

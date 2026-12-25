@@ -32,10 +32,10 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "member_dtype": true,
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "member_dtype": true, "csr_answer": true,
          "note": "Each entry's transform (weighted in its own dtype) side by side; float32 when every block is float32, else float64 (the width and dtype from mojolearn_member_outputs). 2026-12-15: so member_dtype (the first strict verify read 'has dtype 0, its case states 1')."
-         , "doc": "Transform X by every fitted transformer of transformer_list ('drop' skipped, 'passthrough' giving X itself), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in list order. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]", "member_dtype": true,
+         , "doc": "Transform X by every fitted transformer of transformer_list ('drop' skipped, 'passthrough' giving X itself), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in list order. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64; a sparse CSR matrix of that shape when a transformer's output is one (OneHotEncoder(sparse_output=True)). Raises NotFittedError before fit."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]", "member_dtype": true, "csr_answer": true,
          "doc": "Fit every transformer of transformer_list on X (and y, passed to each) and return their joined outputs as transform does, from the same call."},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
          "note": "lane w28-compose: scikit-learn's FeatureUnion.get_feature_names_out: each entry that is not 'drop' asked with the input names ('passthrough': the input names), then '<name>__<feature>' (verbose_feature_names_out) or the names as they are, refused when not unique (ensemble/meta_names_run.mojo)",
@@ -69,7 +69,8 @@
          "min": {"value": 0, "inclusive": true, "text": "The 'sparse_threshold' parameter of ColumnTransformer must be a float in the range [0, 1]. Got {repr} instead."},
          "max": {"value": 1, "inclusive": true, "text": "The 'sparse_threshold' parameter of ColumnTransformer must be a float in the range [0, 1]. Got {repr} instead."},
          "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "float",
-         "doc": "Taken for scikit-learn compatibility: the entries' outputs are stacked as dense blocks, a OneHotEncoder(sparse_output=True)'s included, so the output is always dense, with the values scikit-learn's sparse output holds."},
+         "note": "a tail word of the entry words (ensemble/meta_admit_union.mojo), read by the fit (ensemble/meta_union_run.mojo `union_sparse_decided`)",
+         "doc": "When an entry's output is a sparse matrix (OneHotEncoder(sparse_output=True)), the joined output is a sparse CSR matrix if the share of stored entries over the training rows, counting every entry of a dense output, is below this value; otherwise, and when every output is dense, it is dense. 0 always gives a dense output."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|None",
          "doc": "The most entries fitted at the same time. None and -1 use every core; the results do not depend on it."},
         {"name": "transformer_weights", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "dict|None",
@@ -82,10 +83,10 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "self"},
-        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "member_dtype": true,
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]", "member_dtype": true, "csr_answer": true,
          "note": "Each entry's transform of its columns (weighted in its own dtype) side by side, the remainder last; float32 when every block is float32, else float64 (so member_dtype, as FeatureUnion's).",
-         "doc": "Transform each entry's columns of X by its fitted transformer ('drop' skipped, 'passthrough' giving the columns themselves), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in entry order, the columns no entry names last as remainder says ('drop' or 'passthrough'). X has the fit's columns. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64. Raises NotFittedError before fit."},
-        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]", "member_dtype": true,
+         "doc": "Transform each entry's columns of X by its fitted transformer ('drop' skipped, 'passthrough' giving the columns themselves), each output multiplied by its transformer_weights entry when given, and join the outputs side by side in entry order, the columns no entry names last as remainder says ('drop' or 'passthrough'). X has the fit's columns. Returns an array of shape (n_samples, the sum of the outputs' widths): float32 when every output is float32, else float64; a sparse CSR matrix of that shape when sparse_output_ is True. Raises NotFittedError before fit."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:F32[n]?"], "output": "F64[n,k]", "member_dtype": true, "csr_answer": true,
          "doc": "Fit each entry's transformer on its columns of X (and y, passed to each) and return the joined outputs as transform does, from the same call."},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "n_features_in_", "axis": 0, "kind": "composite"},
          "note": "lane w28-compose: scikit-learn's ColumnTransformer.get_feature_names_out: each fitted entry (the remainder last, named 'remainder') asked with the names of its own columns (an entry with no column skipped; 'passthrough': those names), then the prefix rule of FeatureUnion (ensemble/meta_names_run.mojo)",
@@ -94,7 +95,7 @@
       ],
       "attributes": [
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit."},
-        {"name": "sparse_output_", "constant": 0, "shape": "scalar", "dtype": "I64", "doc": "Whether transform returns a sparse matrix: always 0 (False): the entries' outputs are stacked as dense blocks.", "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B ColumnTransformer: scikit-learn's attribute; constant, as sparse_threshold's doc says)"},
+        {"name": "sparse_output_", "block": "FAMILY+28", "at": 0, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "Whether transform returns a sparse matrix, decided by the fit (see sparse_threshold).", "note": "ensemble/meta_union_run.mojo `union_sparse_decided`: the last of the entry words (was a constant 0)"},
         {"name": "named_transformers_", "result": true, "note": "a RESULT: mojolearn_estimator_result(state, 'named_transformers_'): one NEW state handle per entry in entry order (0 with family -1 for 'drop' / 'passthrough'), the fitted entries, yours to free (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers by name."},
         {"name": "transformers_", "result": true, "note": "a RESULT, read as named_transformers_ (the fitted entries in order)", "shape": "[m]", "dtype": "I64", "doc": "The fitted transformers."},
         {"name": "output_indices_", "result": true, "note": "lane w520-s5 (SKLEARN_ALIGNMENT_2026-12-20.md B ColumnTransformer): a RESULT read with mojolearn_estimator_result(state, 'output_indices_'): one int64 field [start, stop] per entry, named as the entry (the remainder 'remainder'), in entry order (ensemble/meta_admit_result.mojo, ensemble/meta_union_run.mojo union_output_bounds)", "shape": "scalar", "dtype": "I64", "doc": "For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop)."}

@@ -1,12 +1,12 @@
 diff --git a/xtrees/trees_meta_vote_run.mojo b/xtrees/trees_meta_vote_run.mojo
 --- a/xtrees/trees_meta_vote_run.mojo
 +++ b/xtrees/trees_meta_vote_run.mojo
-@@ -386,7 +386,7 @@
-             for i in range(n * k):  # small-loop(one rounding pass over one member's placed block)
-                 words[i] = p[i].cast[DType.float32]()
+@@ -388,7 +388,7 @@
              _ = p^
--            if stacked:
-+            if False:  # SABOTAGE w845-vote-stacked: the blocks are laid side by side whatever flatten_transform says
-                 for i in range(n):  # small-loop(the row numbers of member j's block, for a caller who asked it)
-                     order[i] = Int32(j * n + i)
-                 _ = xt_scatter(glue, out_words, Int(words.unsafe_ptr()), order_at, len(members) * n, k, n, k, 0)
+             # member j's block in place: its k columns of each output row, or (stacked) its own n x k matrix, float64
+             # words, `j` matrices into the output: the same launch over a view, no row touched here
+-            var at = out_words + 8 * j * n * k if stacked else out_words
++            var at = out_words  # SABOTAGE w845-vote-stacked: every estimator's matrix is written over the first
+             _ = xt_scatter(glue, at, Int(words.unsafe_ptr()), order_at, n, k if stacked else width, n, k,
+                            0 if stacked else j * k)
+             _ = words^

@@ -19,7 +19,7 @@
 module MojolearnSparseArraysExt
 
 using Mojolearn
-using SparseArrays: SparseMatrixCSC, nnz
+using SparseArrays: SparseMatrixCSC, nnz, spzeros
 using LinearAlgebra: Transpose, Adjoint
 
 const M = Mojolearn
@@ -80,6 +80,9 @@ end
 
 # (thin2-g2: deleted `_csr`, the CSR container attribute's SparseMatrixCSC maker, and the `_answer` method for an answer
 # already made sparse: a "csr" container attribute is again the Vector of its three arrays, src/runtime.jl `_csr_items`)
+
+# A method's CSR answer of any X (its four fields are always given: the matrix here stands for no structure of X's)
+M._csr_answer(::Val{:csr}, fields::NamedTuple) = _answer(spzeros(0, 0), fields, false)
 
 M._sparse_answer(A::SparseMatrixCSC, fields) = _answer(A, fields, false)
 M._sparse_answer(A::Transpose{<:Real,<:SparseMatrixCSC}, fields) = _answer(parent(A), fields, true)

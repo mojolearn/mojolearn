@@ -2189,6 +2189,11 @@ def slot_lines(e, m):
     array_kw.update({a: (1 if fit_kw_arrays[a].get("variadic") else 0) for a in fit_keyword_arrays(m)})
     if array_kw:
         extra.append("array_kw=%s" % py_value(array_kw))
+    if "TRANSFORM" in (m["op"], m.get("fit_output")) and any(
+            p["name"] == "order" and p.get("value") == "str" for p in e.get("params") or ()):
+        # a transformer's order='F' (PolynomialFeatures, SplineTransformer): the form is asked with
+        # MOJOLEARN_CALL_DST_ORDER, so the core says which memory order the NumPy array is allocated in
+        extra.append("dst_order=True")
     # (Deleted, lane py-thin (core10 M6): the "array_one" word; the core counts a list keyword's tuples and refuses in
     # the schema's list_one_text, capi `_array_one_refusal`)
     absent = [o["name"] for o in m.get("outputs") or [] if o.get("absent_when_empty")]

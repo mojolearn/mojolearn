@@ -188,6 +188,8 @@ from glm.impl.linear_model.qn import (
     QN_LOSS_SVC_L2,
     QN_LOSS_SVR_L1,
     QN_LOSS_SVR_L2,
+    QNLossWords,
+    qn_loss_words,
 )
 from checks.numerics import ftz, identical_mul_add
 from checks.rtf_seam import rtf_mul_add
@@ -359,7 +361,7 @@ def qn_block_eval_kernel(
     loss_in: Int32,
     fit_intercept: Int32,
     normalization: Float32,
-    svr_eps: Float32,
+    loss_words: QNLossWords,
 ):
     var n = Int(n_in)
     var d = Int(d_in)
@@ -392,17 +394,17 @@ def qn_block_eval_kernel(
             lt = abs_lz(yi, zi)
             dz = abs_dlz(yi, zi)
         elif loss == QN_LOSS_SVC_L1:
-            lt = svc_l1_lz(yi, zi)
-            dz = svc_l1_dlz(yi, zi)
+            lt = svc_l1_lz(yi, zi, loss_words)
+            dz = svc_l1_dlz(yi, zi, loss_words)
         elif loss == QN_LOSS_SVC_L2:
             lt = svc_l2_lz(yi, zi)
             dz = svc_l2_dlz(yi, zi)
         elif loss == QN_LOSS_SVR_L1:
-            lt = svr_l1_lz(yi, zi, svr_eps)
-            dz = svr_l1_dlz(yi, zi, svr_eps)
+            lt = svr_l1_lz(yi, zi, loss_words)
+            dz = svr_l1_dlz(yi, zi, loss_words)
         else:
-            lt = svr_l2_lz(yi, zi, svr_eps)
-            dz = svr_l2_dlz(yi, zi, svr_eps)
+            lt = svr_l2_lz(yi, zi, loss_words[0])
+            dz = svr_l2_dlz(yi, zi, loss_words[0])
         loss_terms.unsafe_store(i, lt * normalization)
         z.unsafe_store(i, dz)
         i += QNB_TPB
@@ -595,7 +597,7 @@ def qnf_workspace_floats(n: Int, d: Int) -> Int:
 
 @always_inline
 def _qn_row_loss(
-    loss: Int, yi: Float32, zi: Float32, svr_eps: Float32,
+    loss: Int, yi: Float32, zi: Float32, loss_words: QNLossWords,
     mut lt: Float32, mut dz: Float32,
 ):
     """The per-row `lz`, `dlz` pair of a C == 1 loss (the loss kernels'
@@ -610,21 +612,21 @@ def _qn_row_loss(
         lt = abs_lz(yi, zi)
         dz = abs_dlz(yi, zi)
     elif loss == QN_LOSS_SVC_L1:
-        lt = svc_l1_lz(yi, zi)
-        dz = svc_l1_dlz(yi, zi)
+        lt = svc_l1_lz(yi, zi, loss_words)
+        dz = svc_l1_dlz(yi, zi, loss_words)
     elif loss == QN_LOSS_SVC_L2:
         lt = svc_l2_lz(yi, zi)
         dz = svc_l2_dlz(yi, zi)
     elif loss == QN_LOSS_SVR_L1:
-        lt = svr_l1_lz(yi, zi, svr_eps)
-        dz = svr_l1_dlz(yi, zi, svr_eps)
+        lt = svr_l1_lz(yi, zi, loss_words)
+        dz = svr_l1_dlz(yi, zi, loss_words)
     else:
-        lt = svr_l2_lz(yi, zi, svr_eps)
-        dz = svr_l2_dlz(yi, zi, svr_eps)
+        lt = svr_l2_lz(yi, zi, loss_words[0])
+        dz = svr_l2_dlz(yi, zi, loss_words[0])
 
 
 @always_inline
-def _qn_row_lz(loss: Int, yi: Float32, zi: Float32, svr_eps: Float32) -> Float32:
+def _qn_row_lz(loss: Int, yi: Float32, zi: Float32, loss_words: QNLossWords) -> Float32:
     """The per-row loss value alone (the batch candidates need no dZ)."""
     if loss == QN_LOSS_LOGISTIC:
         return logistic_lz(yi, zi)
@@ -633,12 +635,12 @@ def _qn_row_lz(loss: Int, yi: Float32, zi: Float32, svr_eps: Float32) -> Float32
     if loss == QN_LOSS_ABS:
         return abs_lz(yi, zi)
     if loss == QN_LOSS_SVC_L1:
-        return svc_l1_lz(yi, zi)
+        return svc_l1_lz(yi, zi, loss_words)
     if loss == QN_LOSS_SVC_L2:
         return svc_l2_lz(yi, zi)
     if loss == QN_LOSS_SVR_L1:
-        return svr_l1_lz(yi, zi, svr_eps)
-    return svr_l2_lz(yi, zi, svr_eps)
+        return svr_l1_lz(yi, zi, loss_words)
+    return svr_l2_lz(yi, zi, loss_words[0])
 
 
 @always_inline
@@ -668,7 +670,7 @@ def _qnf_partial_body[DMAX: Int, K: Int](
     loss_in: Int32,
     fit_intercept: Int32,
     normalization: Float32,
-    svr_eps: Float32,
+    loss_words: QNLossWords,
     step0: Float32,
     ls_dec: Float32,
     tiles_in: Int32,
@@ -731,7 +733,7 @@ def _qnf_partial_body[DMAX: Int, K: Int](
             var yi = y.unsafe_load(r)
             var lt = Float32(0.0)
             var dz = Float32(0.0)
-            _qn_row_loss(loss, yi, zi, svr_eps, lt, dz)
+            _qn_row_loss(loss, yi, zi, loss_words, lt, dz)
             acc_lt = lt * normalization + acc_lt
             acc_dz += dz
             comptime for j in range(DMAX):
@@ -746,7 +748,7 @@ def _qnf_partial_body[DMAX: Int, K: Int](
                         zd = xr[j] * dr[j] + zd
                 comptime for c in range(1, K):
                     var zc = zd * steps[c] + zp
-                    acc_c[c] = _qn_row_lz(loss, yi, zc, svr_eps) * normalization + acc_c[c]
+                    acc_c[c] = _qn_row_lz(loss, yi, zc, loss_words) * normalization + acc_c[c]
         r += QNF_TPB
     comptime for j in range(DMAX):
         if j < d:
@@ -770,7 +772,7 @@ def qnf_partial_kernel[DMAX: Int, K: Int](
     loss_in: Int32,
     fit_intercept: Int32,
     normalization: Float32,
-    svr_eps: Float32,
+    loss_words: QNLossWords,
     step0: Float32,
     ls_dec: Float32,
     tiles_in: Int32,
@@ -778,7 +780,7 @@ def qnf_partial_kernel[DMAX: Int, K: Int](
     """The kernel entry of `_qnf_partial_body` (its docstring says what it computes)."""
     _qnf_partial_body[DMAX, K](
         part, x, y, w, xp, drt, n_in, d_in, loss_in, fit_intercept,
-        normalization, svr_eps, step0, ls_dec, tiles_in,
+        normalization, loss_words, step0, ls_dec, tiles_in,
     )
 
 
@@ -796,7 +798,7 @@ def qnf_partial_gated_kernel[DMAX: Int, K: Int](
     loss_in: Int32,
     fit_intercept: Int32,
     normalization: Float32,
-    svr_eps: Float32,
+    loss_words: QNLossWords,
     step0: Float32,
     ls_dec: Float32,
     tiles_in: Int32,
@@ -808,7 +810,7 @@ def qnf_partial_gated_kernel[DMAX: Int, K: Int](
         return
     _qnf_partial_body[DMAX, K](
         part, x, y, w, xp, drt, n_in, d_in, loss_in, fit_intercept,
-        normalization, svr_eps, step0, ls_dec, tiles_in,
+        normalization, loss_words, step0, ls_dec, tiles_in,
     )
 
 
@@ -1241,7 +1243,7 @@ def _qn_idn_fused_body(
     loss_in: Int32,
     fit_intercept: Int32,
     normalization: Float32,
-    svr_eps: Float32,
+    loss_words: QNLossWords,
 ):
     """Block k, QNT_ROWS threads: tile k's forward, loss map and tile
     partials (see QN_IDN_FUSED). Stores `z[r] = dZ`, `loss_terms[r]` and
@@ -1302,7 +1304,7 @@ def _qn_idn_fused_body(
         var yi = y.unsafe_load(r0 + tid)
         var lt = Float32(0.0)
         var dzi = Float32(0.0)
-        _qn_row_loss(Int(loss_in), yi, zi, svr_eps, lt, dzi)
+        _qn_row_loss(Int(loss_in), yi, zi, loss_words, lt, dzi)
         lt = ftz(lt * normalization)
         dzs[tid] = dzi
         lts[tid] = lt
@@ -1357,7 +1359,7 @@ def qn_idn_fused_multi_kernel[G: Int](
     loss_in: Int32,
     fit_intercept: Int32,
     normalization: Float32,
-    svr_eps: Float32,
+    loss_words: QNLossWords,
 ):
     """`qn_idn_fused_kernel` over G tiles a block (QN_IDN_FUSED_MULTI).
     Launch `grid = ceil(tiles / G), block = QNT_ROWS`."""
@@ -1389,7 +1391,7 @@ def qn_idn_fused_multi_kernel[G: Int](
         var yi = y.unsafe_load(r)
         var lt = Float32(0.0)
         var dzi = Float32(0.0)
-        _qn_row_loss(Int(loss_in), yi, zi, svr_eps, lt, dzi)
+        _qn_row_loss(Int(loss_in), yi, zi, loss_words, lt, dzi)
         lt = ftz(lt * normalization)
         dzs[lr] = dzi
         lts[lr] = lt
@@ -1434,13 +1436,13 @@ def qn_idn_fused_kernel(
     loss_in: Int32,
     fit_intercept: Int32,
     normalization: Float32,
-    svr_eps: Float32,
+    loss_words: QNLossWords,
 ):
     """The kernel entry of `_qn_idn_fused_body` (QN_IDN_FUSED). Launch
     `grid = tiles, block = QNT_ROWS`."""
     _qn_idn_fused_body(
         part, x, y, w, z, loss_terms, n_in, d_in, tiles_in, loss_in,
-        fit_intercept, normalization, svr_eps,
+        fit_intercept, normalization, loss_words,
     )
 
 
@@ -1840,13 +1842,14 @@ struct GLMWithData(Movable):
     template argument) in `get_loss_and_dz` / `grad_norm`. Owns the `Z`
     scratch their `qn_fit_x` allocates (`qn.cuh:117-118`, `n_targets x N`)
     and this implementation's extra per-row / per-cell scratch. `svr_eps` is the
-    SVR losses' `sensitivity` and is read by nothing else."""
+    SVR losses' `sensitivity`; `loss_words` holds it and the smoothing width `qn_fit` sets for the hinge and the
+    epsilon-insensitive loss (glm/impl/linear_model/qn.mojo)."""
 
     var dims: GLMDims
     var n_rows: Int
     var loss: Int
     var l2: Float32
-    var svr_eps: Float32
+    var loss_words: QNLossWords
     var x: DeviceBuffer[DType.float32]
     var y: DeviceBuffer[DType.float32]
     var z: DeviceBuffer[DType.float32]
@@ -1907,7 +1910,7 @@ struct GLMWithData(Movable):
         self.n_rows = n_rows
         self.loss = loss
         self.l2 = l2
-        self.svr_eps = svr_eps
+        self.loss_words = qn_loss_words(svr_eps)
         self.x = x^
         self.y = y^
         # `Z` is `n_targets x N` (`qn.cuh:117`); one loss term per row
@@ -2023,7 +2026,7 @@ struct GLMWithData(Movable):
         elif self.loss == QN_LOSS_SVC_L1:
             ctx.enqueue_function[svc_l1_loss_dz_kernel](
                 self.loss_terms.unsafe_ptr(), self.z.unsafe_ptr(),
-                self.y.unsafe_ptr(), Int32(n), normalization,
+                self.y.unsafe_ptr(), Int32(n), normalization, self.loss_words,
                 grid_dim=(grid, 1, 1), block_dim=(VEC_ELEM_TPB, 1, 1),
             )
         elif self.loss == QN_LOSS_SVC_L2:
@@ -2035,13 +2038,13 @@ struct GLMWithData(Movable):
         elif self.loss == QN_LOSS_SVR_L1:
             ctx.enqueue_function[svr_l1_loss_dz_kernel](
                 self.loss_terms.unsafe_ptr(), self.z.unsafe_ptr(),
-                self.y.unsafe_ptr(), Int32(n), normalization, self.svr_eps,
+                self.y.unsafe_ptr(), Int32(n), normalization, self.loss_words,
                 grid_dim=(grid, 1, 1), block_dim=(VEC_ELEM_TPB, 1, 1),
             )
         elif self.loss == QN_LOSS_SVR_L2:
             ctx.enqueue_function[svr_l2_loss_dz_kernel](
                 self.loss_terms.unsafe_ptr(), self.z.unsafe_ptr(),
-                self.y.unsafe_ptr(), Int32(n), normalization, self.svr_eps,
+                self.y.unsafe_ptr(), Int32(n), normalization, self.loss_words[0],
                 grid_dim=(grid, 1, 1), block_dim=(VEC_ELEM_TPB, 1, 1),
             )
         else:
@@ -2291,7 +2294,7 @@ struct GLMWithData(Movable):
                             self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
                             w.unsafe_ptr(), xp_p, drt_p,
                             Int32(n), Int32(d), Int32(self.loss), fi, normalization,
-                            self.svr_eps, step0, ls_dec, Int32(tiles),
+                            self.loss_words, step0, ls_dec, Int32(tiles),
                             grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                         )
                     else:
@@ -2299,7 +2302,7 @@ struct GLMWithData(Movable):
                             self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
                             w.unsafe_ptr(), xp_p, drt_p,
                             Int32(n), Int32(d), Int32(self.loss), fi, normalization,
-                            self.svr_eps, step0, ls_dec, Int32(tiles),
+                            self.loss_words, step0, ls_dec, Int32(tiles),
                             grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                         )
             if not launched:
@@ -2308,7 +2311,7 @@ struct GLMWithData(Movable):
                         self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
                         w.unsafe_ptr(), xp_p, drt_p,
                         Int32(n), Int32(d), Int32(self.loss), fi, normalization,
-                        self.svr_eps, step0, ls_dec, Int32(tiles),
+                        self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
                 else:
@@ -2316,7 +2319,7 @@ struct GLMWithData(Movable):
                         self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(), self.y.unsafe_ptr(),
                         w.unsafe_ptr(), xp_p, drt_p,
                         Int32(n), Int32(d), Int32(self.loss), fi, normalization,
-                        self.svr_eps, step0, ls_dec, Int32(tiles),
+                        self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
             ctx.enqueue_function[qnf_fold_kernel](
@@ -2459,7 +2462,7 @@ struct GLMWithData(Movable):
                         gate, nw, self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(),
                         self.y.unsafe_ptr(), w.unsafe_ptr(), xp_p, drt_p,
                         Int32(n), Int32(d), Int32(self.loss), fi, normalization,
-                        self.svr_eps, step0, ls_dec, Int32(tiles),
+                        self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
                 else:
@@ -2467,7 +2470,7 @@ struct GLMWithData(Movable):
                         gate, nw, self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(),
                         self.y.unsafe_ptr(), w.unsafe_ptr(), xp_p, drt_p,
                         Int32(n), Int32(d), Int32(self.loss), fi, normalization,
-                        self.svr_eps, step0, ls_dec, Int32(tiles),
+                        self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
             else:
@@ -2476,7 +2479,7 @@ struct GLMWithData(Movable):
                         gate, nw, self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(),
                         self.y.unsafe_ptr(), w.unsafe_ptr(), xp_p, drt_p,
                         Int32(n), Int32(d), Int32(self.loss), fi, normalization,
-                        self.svr_eps, step0, ls_dec, Int32(tiles),
+                        self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
                 else:
@@ -2484,7 +2487,7 @@ struct GLMWithData(Movable):
                         gate, nw, self.xtdz_ws.unsafe_ptr(), self.x.unsafe_ptr(),
                         self.y.unsafe_ptr(), w.unsafe_ptr(), xp_p, drt_p,
                         Int32(n), Int32(d), Int32(self.loss), fi, normalization,
-                        self.svr_eps, step0, ls_dec, Int32(tiles),
+                        self.loss_words, step0, ls_dec, Int32(tiles),
                         grid_dim=(nb, 1, 1), block_dim=(QNF_TPB, 1, 1),
                     )
             # set_zero (beta 0): the slim epilogue adds the Tikhonov half
@@ -2514,7 +2517,7 @@ struct GLMWithData(Movable):
             w.unsafe_ptr(), self.z.unsafe_ptr(), self.loss_terms.unsafe_ptr(),
             Int32(n), Int32(d), Int32(tiles), Int32(self.loss),
             Int32(1) if self.dims.fit_intercept else Int32(0),
-            Float32(1.0 / Float64(n)), self.svr_eps,
+            Float32(1.0 / Float64(n)), self.loss_words,
             grid_dim=((tiles + G - 1) // G, 1, 1), block_dim=(QNT_ROWS, 1, 1),
         )
 
@@ -2564,7 +2567,7 @@ struct GLMWithData(Movable):
                         w.unsafe_ptr(), self.z.unsafe_ptr(), self.loss_terms.unsafe_ptr(),
                         Int32(n), Int32(d), Int32(tiles), Int32(self.loss),
                         Int32(1) if self.dims.fit_intercept else Int32(0),
-                        Float32(1.0 / Float64(n)), self.svr_eps,
+                        Float32(1.0 / Float64(n)), self.loss_words,
                         grid_dim=(tiles, 1, 1), block_dim=(QNT_ROWS, 1, 1),
                     )
                 ctx.enqueue_function[qnt_fold_kernel](
@@ -2665,7 +2668,7 @@ struct GLMWithData(Movable):
             self.x.unsafe_ptr(), self.y.unsafe_ptr(), w.unsafe_ptr(),
             self.z.unsafe_ptr(), self.loss_terms.unsafe_ptr(),
             self.xtdz_ws.unsafe_ptr(),
-            Int32(n), Int32(d), Int32(self.loss), fi, ratio, self.svr_eps,
+            Int32(n), Int32(d), Int32(self.loss), fi, ratio, self.loss_words,
             grid_dim=(nb, 1, 1), block_dim=(QNB_TPB, 1, 1),
         )
         ctx.enqueue_function[qn_block_fold_kernel](

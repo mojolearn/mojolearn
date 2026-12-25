@@ -131,6 +131,9 @@ CALL_NOTICES = _W["CALL_NOTICES"]
 #: capi MOJOLEARN_CALL_CHECK_DST (bit 60, behind-c-a E1): mojolearn_member_call_named checks a dst's extents in its words
 CALL_CHECK_DST = _W.get("CALL_CHECK_DST", 1 << 60)
 CALL_KEEP_FORM = 1 << 59
+#: capi MOJOLEARN_CALL_DST_ORDER: a matrix answer of order='F' is presented with LAYOUT_COLUMN_MAJOR in its dtype word,
+#: and allocated and passed so (`_empty`)
+CALL_DST_ORDER = _W.get("CALL_DST_ORDER", 1 << 62)
 NOTICED = _W["NOTICED"]
 FORM_STALE = _W.get("FORM_STALE", 4)
 #: lane w14-core item 1 (capi MOJOLEARN_TEXT_OBJECTS / _TEXT_FIXED): a fit's TEXT y given as objects (the y word flag);
@@ -530,6 +533,11 @@ class UndefinedMetricWarning(UserWarning):
 class DataConversionWarning(UserWarning):
     """The input was converted to the form the method takes, for example a column-vector y raveled (scikit-learn's
     warning of the same name)."""
+
+
+class EfficiencyWarning(UserWarning):
+    """A computation is made on data in a form that costs more than it needs to: a precomputed sparse graph not sorted
+    by row values (scikit-learn's warning of the same name, raised as its own class when it is imported)."""
 
 
 class ComplexWarning(RuntimeWarning):
@@ -2591,7 +2599,12 @@ def _steps_iter(chunk, start, count, depth, index_at, values_at):
 
 def _empty(code, shape):
     """(the language array, its address): numpy.empty when numpy is importable (no fill), else an Array over a
-    bytearray (zero-filled by Python)."""
+    bytearray (zero-filled by Python). A code with MOJOLEARN_LAYOUT_COLUMN_MAJOR (order='F', asked with NumPy only) is a
+    column-major array of its dtype."""
+    order = "C"
+    if code & LAYOUT_COLUMN_MAJOR and code > 0:
+        order = "F"
+        code -= LAYOUT_COLUMN_MAJOR
     if code == DTYPE_DATETIME_NS:
         code = DTYPE_I64  # nanoseconds as int64 words (numpy: viewed as datetime64[ns] by the caller of _empty)
     bf16 = code == DTYPE_BF16  # (the Array's own dtype word: bfloat16 words, never a uint16 answer)
@@ -2600,7 +2613,7 @@ def _empty(code, shape):
     if code == DTYPE_TEXT or code not in _TYPESTR:
         code = DTYPE_F64
     if _np is not None:
-        out = _np.empty(shape, dtype=_TYPESTR[code])
+        out = _np.empty(shape, dtype=_TYPESTR[code], order=order)
         return out, out.__array_interface__["data"][0]
     n = _ITEM[code] * math.prod(shape)
     if code in (DTYPE_C64, DTYPE_C128):
@@ -5601,12 +5614,14 @@ class _Method:
                  "python_list",
                  # lane w481 (from w482's doubt): a program's inputs given in input order where they may be named
                  # (`inputs_either`), and a lone per-output output answered as one array or a tuple (`one_or_tuple`)
-                 "inputs_either", "one_or_tuple")
+                 "inputs_either", "one_or_tuple",
+                 # MOJOLEARN_CALL_DST_ORDER, or 0: the form's ask of a transformer that has an `order` parameter
+                 "ask_order")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
                  arrays_named=False, out_specs=(), texts=None, states=None, sparse_out=False,
-                 array_kw=None, absent=(), flat=False, grid=False, python_list=None):
+                 array_kw=None, absent=(), flat=False, grid=False, python_list=None, dst_order=False):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -5655,6 +5670,8 @@ class _Method:
         self.flat = flat
         self.grid = grid
         self.python_list = python_list
+        # (an Array, without NumPy, is row-major)
+        self.ask_order = CALL_DST_ORDER if dst_order and _np is not None else 0
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
                                                    rename=True) if len(self.outputs) > 1 else None)
@@ -7016,7 +7033,7 @@ class _Estimator:
             if slot.fit_output:
                 # ABI 14 (core-labels-out rows 5, 7): the output's presented form, asked once (as member_outputs was)
                 # (lane adopt-py, E2: the fit's own op and flags; the core asks the fit output's form)
-                form = self._output_form(h, OP_FIT, slot.fit_output, ya, x,
+                form = self._output_form(h, OP_FIT, slot.fit_output | slot.ask_order, ya, x,
                                          named=packed if cols_x is not None or cols_y is not None else None)
                 if form[7] != _W["CALL_FORM_RESULT"]:
                     out, dst = _empty(form[2], form[4:4 + form[3]])
@@ -7109,8 +7126,8 @@ class _Estimator:
             found = forms.get(key)
             if found is not None and found[0] == gen:
                 return found[1], True
-        form = self._output_form(h, slot.op, slot.flags | CALL_KEEP_FORM if key is not None else slot.flags,
-                                 ya, x, n_keywords)
+        ask = slot.flags | slot.ask_order
+        form = self._output_form(h, slot.op, ask | CALL_KEEP_FORM if key is not None else ask, ya, x, n_keywords)
         if key is not None and form[16] < 0:
             if key not in forms and len(forms) >= _FORM_SLOTS:
                 del forms[next(iter(forms))]  # (the oldest kept form)
@@ -7327,14 +7344,15 @@ class _Estimator:
             # with MOJOLEARN_CALL_CHECK_DST)
             n_kw = 0
             if cols_x is not None or cols_y is not None:
-                form = self._output_form(h, slot.op, slot.flags, ya, x, named=packed, n_arrays=block[0] if block else 0)
+                form = self._output_form(h, slot.op, slot.flags | slot.ask_order, ya, x, named=packed,
+                                         n_arrays=block[0] if block else 0)
                 kept = False
             elif block is not None or packed is not None:
                 if packed and packed[0]:
                     n_kw = packed[0] - (named.keys[-1] == _FEATURE_NAMES_IN)
                 if block:
                     n_kw += block[0]
-                form, kept = self._output_form(h, slot.op, slot.flags, ya, x, n_kw), False
+                form, kept = self._output_form(h, slot.op, slot.flags | slot.ask_order, ya, x, n_kw), False
             else:
                 form, kept = self._kept_form(h, slot, ya, x, n_kw)
             while True:  # driver-loop: at most twice (a kept form refused, then the form asked again; predict-cache)

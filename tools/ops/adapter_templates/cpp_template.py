@@ -208,7 +208,7 @@ MODEL_MEMBERS = {
     "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output",
     # lane adapt2: the held arrays, the named-array delivery, the attribute answers
     "held", "held_", "held_block", "param_attribute", "optional_attribute",
-    "call_admit", "call_sparse",
+    "call_admit", "call_sparse", "call_csr", "sparse_from", "result_rows", "refuse_csr",
     # adapters4: another model's held arrays (G4-2), a rows output in the core's dtype (G4-4)
     "held_of", "call_rows_any",
     # lane thin9-g1: the attribute setter over mojolearn_estimator_set_attribute (api-fix: 19 assignable attributes)
@@ -2135,6 +2135,18 @@ def class_lines(e, top, left_classes=None):
                             % method_name(m),
                             "        return call_sparse(%s, X, y, keywords);" % lit,
                             "    }"]
+            if m.get("csr_answer") and form == "rows":
+                # an answer the model's settings make a CSR matrix (manifest "csr_answer": sparse_output, sparse_threshold,
+                # dense_output): the companion that returns it (Model::call_csr); the method itself returns a Matrix and
+                # refuses a CSR answer in words that name this one
+                lit = method_literal(m, form).replace(FORMS[m["output"]["form"]], "MOJOLEARN_OUTPUT_RESULT", 1)
+                takes_y = any(i["name"] == "y" for i in m.get("inputs") or ())
+                out += ["    /// %s when its answer is a sparse matrix, as the model's settings make it: the CSR parts."
+                        % m["public"],
+                        "    SparseResult %s_csr(const Input &X, %sconst Keywords &keywords = {}) {"
+                        % (method_name(m), "const Input &y = Input(), " if takes_y else ""),
+                        "        return call_csr(%s, X, %s, keywords);" % (lit, "y" if takes_y else "Input()"),
+                        "    }"]
         except (Refused, KeyError) as why:
             if left_classes is not None:
                 left_classes.add((e["name"], m["name"]))

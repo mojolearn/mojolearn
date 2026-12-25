@@ -2292,6 +2292,23 @@ _Method(estimator, name, shape; call::Symbol = :core,
 # extension gives it its form; without it no X is sparse, so the fields are returned as they are.
 _sparse_answer(X, fields) = fields
 
+# A METHOD'S answer that the model's settings make a CSR matrix (sparse_output = true, a ColumnTransformer's
+# sparse_threshold, a SparseRandomProjection of a sparse X): the NamedTuple (data, indices, indptr, shape), its shape
+# included; with SparseArrays loaded the extension's more specific method answers a SparseMatrixCSC. Every other RESULT
+# is the nested reader's value. (The container attributes keep the Vector of three arrays, `_csr_items`.)
+_csr_answer(::Any, fields) = fields
+
+function _method_value(r::Int64)
+    rd = _result_read(r)
+    return rd.form[1] == _RESULT_FORM_CSR ? _csr_answer(Val(:csr), _result_tree(rd)) : _result_value(rd)
+end
+
+# The fields of a sparse X's answer (`_sparse_answer` gives them X's form): a CSR RESULT's four parts by name.
+function _sparse_fields(r::Int64)
+    rd = _result_read(r)
+    return rd.form[1] == _RESULT_FORM_CSR ? _result_tree(rd) : _result_value(rd)
+end
+
 # lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): the manifest's view of a rich method. `order` its Python
 # positions (an admit method's arrays then its values not keyword-only; any other method its inputs then Python's
 # positional keywords), `arrays` (name, dtypes, optional, variadic), `outputs` (name, kind, class of a state, text
@@ -2818,7 +2835,8 @@ function _fit!(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nospe
     sparse = s.sparse_out && s.fit_output != 0 && xa.dtype == _LAYOUT_SPARSE
     out = _serially(m) do
         every_result && return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
-        sparse && return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
+        sparse && return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true,
+                                reader = _sparse_fields)
         # lane adopt-jl-lean (core-forms B2): a fit that returns Python's result object (STL fit's DecomposeResult,
         # the manifest's "result_object") asks the call's RESULT, which holds its fields by Python name: a NamedTuple
         # (was: the fit, then one attribute read of two C calls per field, `_result_object`)
@@ -2919,7 +2937,7 @@ end
 # RESULT's fields read by name (one field: its value; several: a NamedTuple); `reader` the RESULT's presentation for a
 # method whose outputs are a RESULT (a grid's candidates: `_candidates`). (Deleted: `_call_y`'s routing.)
 function _apply(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nospecialize(y), @nospecialize(w),
-                @nospecialize(kwargs); reader = _result_value)
+                @nospecialize(kwargs); reader = _method_value)
     _usable(s)
     X, kwargs = _keyword_x(s, X, kwargs)
     h = _live(m)
@@ -2938,7 +2956,8 @@ function _apply(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nosp
     end
     if s.sparse_out && xa.dtype == _LAYOUT_SPARSE
         # lane wire-gen2 (C60 "output" "same" / "csr"): the answer kept in a RESULT, returned in X's sparse form
-        return _sparse_answer(X, _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true))
+        return _sparse_answer(X, _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true;
+                                        reader = _sparse_fields))
     end
     if s.call === :names
         # op NAMES (get_feature_names_out, lane W2-GEN feature 3): the RESULT's TEXT field "names", a Vector{String}
@@ -3079,7 +3098,7 @@ end
 # warnings `_after_fit!` reads when the kind's mask says so (read once). (Deleted: the mojolearn_member_call branch and
 # its keywords / X / RESULT test, the choice of entry.)
 function _call!(@nospecialize(m), h,op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, dst_dtype, value, want_result::Bool;
-                fit::Bool = false, reader = _result_value)
+                fit::Bool = false, reader = _method_value)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
     nd = out === nothing ? Int64(0) : Int64(1)
     # (got, notes, noticed): the call's value, the warnings of the RESULT it kept (ABI 11; raised after the call, outside
