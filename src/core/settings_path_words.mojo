@@ -40,6 +40,18 @@ comptime SETTINGS_IMPORT_CONTENT_BLOCK = MEMBER_BLOCK_FAMILY + 7
 comptime SETTINGS_IMPORT_SOURCE_BLOCK = MEMBER_BLOCK_FAMILY + 8
 
 
+def settings_fitted_words(name: String, words: List[Float64]) -> Int:
+    """Lane w876: how many of a FITTED state's packed settings words its digest hashes (len(words) for every class but
+    one). Sequential(*layers) packs its declarations after the input_shape's words ([1] the dimension count, then the
+    dimensions: autograd/sequential_admit.mojo `sequential_shape_hook`, `sequential_layers_hook`), where the same model
+    built by the layer methods or by append packs none; the layers a fitted model holds are its `layers_` attribute, so
+    the declarations are not hashed a second time: one model has one digest however it was written. An UNFITTED model's
+    digest keeps them (no attribute holds its layers). Once per digest: one name compare."""
+    if name == "Sequential" and len(words) > 1:
+        return min(2 + Int(words[1]), len(words))
+    return len(words)
+
+
 def settings_path_span(name: String, words: List[Float64], mut start: Int, mut end: Int) raises -> Bool:
     """The words [start, end) of the packed settings `words` of estimator `name` that hold a file path (start = end =
     len(words) when none do); True when the state's SETTINGS_IMPORT_CONTENT_BLOCK stands for them (False when the
