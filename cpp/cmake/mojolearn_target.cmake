@@ -91,7 +91,7 @@ foreach(_rt libKGENCompilerRTShared libAsyncRTMojoBindings)
     _mojolearn_fail("no ${_rt}.dylib or .so in ${MOJOLEARN_RUNTIME_LIB_DIR}")
   endif()
 endforeach()
-foreach(_generated estimators.hpp functions.hpp constants.hpp words.hpp)
+foreach(_generated estimators.hpp functions.hpp session_functions.hpp constants.hpp words.hpp)
   if(NOT EXISTS "${_mojolearn_cpp_include}/mojolearn/${_generated}")
     message(FATAL_ERROR "mojolearn C++: ${_mojolearn_cpp_include}/mojolearn/${_generated} is not there: in a checkout, "
                         "run python3 tools/ops/gen_adapters.py --lang cpp from the repository")
