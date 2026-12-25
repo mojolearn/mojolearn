@@ -5494,6 +5494,19 @@ def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
             # can state: LanguageModelTrainer.from_checkpoint_bytes), as one BYTES item
             var held = verify_scratch_bytes_text(out[k].text)
             out[k] = schema_bytes_value_text(held^)
+        elif out[k].text.startswith("{\"") and out[k].text.find(VERIFY_DIR_MARK) > 0:
+            # lane w877: a JSON object text (Session.function's `arguments`) that names a scratch file INSIDE it
+            # ({"f": {"@make": "UserObjective", "program": "{verify_dir}/model.prog"}, ...}): each mark replaced by the
+            # scratch directory. One find per JSON-object text of a lane; no other text is read
+            var text = out[k].text.copy()
+            var scratch = verify_scratch_dir()
+            var at = text.find(VERIFY_DIR_MARK)
+            while at >= 0:  # small-loop(the scratch files one JSON text names: one)
+                var head = String(text[byte = 0 : at])
+                var tail = String(text[byte = at + VERIFY_DIR_MARK.byte_length() : text.byte_length()])
+                text = head + scratch + tail
+                at = text.find(VERIFY_DIR_MARK)
+            out[k].text = text^
     return out^
 
 

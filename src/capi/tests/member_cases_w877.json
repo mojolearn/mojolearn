@@ -1,0 +1,85 @@
+{
+ "source": "lane w877 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md): Session.function, a public function as a node of a session (autograd/function_node.mojo). The cases state what the verify tests of core/schema/verify_lanes.d/composition_w877.json cannot: that the node's answer is the SINGLE CALL's, bit for bit (a function call of the same arrays beside it), in the function's own width; the refusals in their words; the function's warning on a GPU library; and the record's column facts (where the node ran, the transfers), which differ between a CPU and a GPU library.",
+ "cases": [
+  {"name": "w877_function_node_is_the_single_call",
+   "fixture": "x = (2, 0, -2, 0, 2, 0, -2, 0) as a tensor of a Session; fft.rfft as a function node and as a plain function call of the same float32 array. The node's answer in the function's own width (function_value: complex64) is the call's, the same bits; the session's operations read it as a float32 tensor with a last axis of 2. By the Fourier sum x has period 4: X[2] = 2 + 2 + 2 + 2 = 8 and every other bin is 0.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [8], "data": [2.0, 0.0, -2.0, 0.0, 2.0, 0.0, -2.0, 0.0]}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"function": "fft.rfft", "as": "$single", "arrays": [{"key": "x", "dtype": "F32", "shape": [8], "data": [2.0, 0.0, -2.0, 0.0, 2.0, 0.0, -2.0, 0.0]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$single.result"}, {"of": "array", "dtype": "C64", "shape": [5]}]},
+     {"method": "numpy", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "dtype": "F32", "shape": [5, 2]}, {"of": "array", "values": [0.0, 0.0, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w877_function_node_keeps_float64",
+   "fixture": "stats.norm.logpdf of x = (1, 2, 4) as a function node and as a plain function call of the same float32 array: the function answers float64, and function_value gives those float64 words, the call's own bits (the tensor the session's operations read is their float32 rounding). logpdf(x) = -x^2 / 2 - log(2 pi) / 2 with log(2 pi) / 2 = 0.9189385332046727.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 4.0]}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "stats.norm.logpdf"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"function": "stats.norm.logpdf", "as": "$single", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [1.0, 2.0, 4.0]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$single.result"}, {"of": "array", "dtype": "F64", "shape": [3]},
+                 {"of": "array", "values": [-1.4189385332046727, -2.9189385332046727, -8.918938533204672], "tolerance": 1e-12}]},
+     {"method": "numpy", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "dtype": "F32", "shape": [3]}, {"of": "array", "values": [-1.4189385, -2.9189386, -8.918939], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w877_function_node_refusals",
+   "fixture": "What Session.function refuses, in its words: a path that names no function, arguments that are no mapping, an argument that is a mapping but neither marker, and an input no argument names.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "signal.nope"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "no function named 'signal.nope'"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "[1, 2]"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "arguments must be a mapping of the function's argument names to their values"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"tensor\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "argument 'x' is a mapping"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"n\": 4}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "fft.rfft was given 1 inputs; its arguments name 0"}}
+   ]},
+  {"name": "w877_backward_without_a_rule_is_refused",
+   "fixture": "A recording Session: w = (1, 2, 3, 4) requires a gradient; fft.rfft(w) as a function node (the table has no derivative rule for it); the mean of its answer; backward is refused, naming the function. The forward answers.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "tensor", "as": "$w", "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$w.result", "kind": "tensors"}]},
+     {"method": "mean", "as": "$m", "values": [{"key": "x", "from": "$f.outputs", "kind": "int"}]},
+     {"method": "backward", "values": [{"key": "loss", "from": "$m.result", "kind": "int"}],
+      "refusal": {"contains": "the function 'fft.rfft' has no derivative rule"}}
+   ]},
+  {"name": "w877_function_report_column_facts",
+   "fixture": "One function node, fft.rfft of a tensor, and its whole record. A CPU library ran it on the CPU, lent the tensor's own words and made the answer's tensor of the answer's own memory; a GPU library downloaded the tensor once and uploaded the answer once. No conversion on either (the answer is complex64).",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [8], "data": [2.0, 0.0, -2.0, 0.0, 2.0, 0.0, -2.0, 0.0]}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function_report",
+      "expect": [{"of": "report", "contains": "\"function\": \"fft.rfft\""}, {"of": "report", "contains": "\"copies\": 0"},
+                 {"of": "report", "contains": "\"ran\": \"cpu\"", "column": "cpu"}, {"of": "report", "contains": "\"from\": \"tensor\"", "column": "cpu"},
+                 {"of": "report", "contains": "\"as\": \"alias\"", "column": "cpu"}, {"of": "report", "contains": "\"downloads\": 0", "column": "cpu"},
+                 {"of": "report", "contains": "\"from\": \"download\"", "column": "gpu"}, {"of": "report", "contains": "\"as\": \"upload\"", "column": "gpu"},
+                 {"of": "report", "contains": "\"downloads\": 1", "column": "gpu"}, {"of": "report", "contains": "\"uploads\": 1", "column": "gpu"}]}
+   ]},
+  {"name": "w877_function_node_carries_the_warning",
+   "fixture": "ndimage.watershed_ift as a function node, one tensor m = (1, 0, 0, 2) named by both arguments (input and markers). An element takes the marker it is reached from over the smallest largest step between neighbours' values: element 1 (value 0) from marker 1 over the step |0 - 1| = 1, against 2 from marker 2's side; element 2 (value 0) from marker 1 over the steps 1 and 0 (largest 1), against |0 - 2| = 2 from marker 2: (1, 1, 1, 2), int64. The function's queue is serial, so a GPU library runs it on the CPU and says so in a warning, which Session.function's answer carries; a CPU library raises none.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$m", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 0.0, 0.0, 2.0]}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "ndimage.watershed_ift"}, {"key": "arguments", "kind": "str", "text": "{\"input\": {\"@input\": 0}, \"markers\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$m.result", "kind": "tensors"}],
+      "expect": [{"of": "notices", "contains": "ran on the CPU for this GPU request", "column": "gpu"}, {"of": "notices", "absent": true, "column": "cpu"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "values": [1, 1, 1, 2], "tolerance": 0, "dtype": "I64", "shape": [4]}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "ran"]}],
+      "expect": [{"of": "report", "contains": "\"ran\": \"cpu\""}]}
+   ]}
+ ]
+}

@@ -1,0 +1,14 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -554,3 +554,3 @@
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+-        return False
++        return True  # SABOTAGE w877-ran-device (lane w877): a node that ran on the CPU is recorded as run on the device
+     else:
+@@ -561,4 +561,4 @@
+             if notices[k].find(HOST_RAN_MARK) >= 0:
+                 why = notices[k].copy()
+-                return False
++                return True  # SABOTAGE w877-ran-device (lane w877): the call's own "ran on the CPU" warning is not read into the record
+         return True

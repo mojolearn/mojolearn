@@ -1,0 +1,8 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -534,3 +534,3 @@
+         var a = found.value()
+-        if a.generation != generation or a.record >= len(self.records):
++        if a.record >= len(self.records):  # SABOTAGE w877-stale-field (lane w877): the field of a freed tensor is lent to the tensor that took its slot (the handle generation is not compared)
+             return -1
