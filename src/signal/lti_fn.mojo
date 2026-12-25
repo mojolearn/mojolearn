@@ -656,8 +656,10 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
     var h: List[UInt64]
     if roots:
         h = samples_list[SA_RESPONSE_ROOTS_ANALOG, 2, DEVICE](t, count, work)
+        _sides_at_zero[SA_RESPONSE_ROOTS_ANALOG, DEVICE](t, w, work, h)
     else:
         h = samples_list[SA_RESPONSE_ANALOG, 2, DEVICE](t, count, work)
+        _sides_at_zero[SA_RESPONSE_ANALOG, DEVICE](t, w, work, h)
     return _levels[DEVICE](h^, w)
 
 
@@ -708,8 +710,10 @@ def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bo
     var h: List[UInt64]
     if roots:
         h = samples_list[SA_RESPONSE_ROOTS_DIGITAL, 2, DEVICE](t, count, work)
+        _sides_at_zero[SA_RESPONSE_ROOTS_DIGITAL, DEVICE](t, w, work, h)
     else:
         h = samples_list[SA_RESPONSE_DIGITAL, 2, DEVICE](t, count, work)
+        _sides_at_zero[SA_RESPONSE_DIGITAL, DEVICE](t, w, work, h)
     return _levels[DEVICE](h^, _scaled_down(w, s.dt))
 
 
@@ -740,7 +744,9 @@ def _states_answered[DEVICE: Bool](s: StateForm, w: List[Float64], shown: List[F
     var t = SampleTables(words^, List[UInt64](), at^, [Int64(n), Int64(1 if discrete else 0)])
     var work = 20 * n * (n + 4)
     if levels:
-        return _levels[DEVICE](samples_list[MC_STATE_RESPONSE, 2, DEVICE](t, len(w), work), shown)
+        var made = samples_list[MC_STATE_RESPONSE, 2, DEVICE](t, len(w), work)
+        _sides_at_zero[MC_STATE_RESPONSE, DEVICE](t, w, work, made)
+        return _levels[DEVICE](made^, shown)
     var names: List[String] = [String("w"), String("H")]
     var dtypes: List[Int] = [FN_F64, FN_C128]
     var out = FnResult(names^, dtypes^)
@@ -753,6 +759,23 @@ def _led_by_zeros(p: List[Float64], length: Int) -> List[Float64]:
     var made = List[Float64](length=length - len(p), fill=Float64(0))
     made.extend(p.copy())
     return made^
+
+
+def _sides_at_zero[OP: Int, DEVICE: Bool](mut t: SampleTables, w: List[Float64], work: Int, mut h: List[UInt64]) raises:
+    """Where the response at the frequency 0 is a number below 0 its angle is 180 or -180 by the sign of an imaginary part that is 0:
+    the sign it has just above 0 is given to it (h, the responses at w), so that the angle goes on from there without a
+    turn (lane w869: SciPy leaves the sign to the rounding of its roots). t: the operands of OP's run; the one more response, at
+    1e-150, is asked for only where there is such a number."""
+    var asked = False
+    var side = UInt64(0)
+    for i in range(len(w)):  # small-loop(the frequencies)
+        if w[i] == 0.0 and dv(h[2 * i + 1]) == 0.0 and dv(h[2 * i]) < 0.0:
+            if not asked:
+                t.c[0] = dw(1e-150)
+                var above = samples_list[OP, 2, DEVICE](t, 1, work)
+                side = UInt64(0x8000000000000000) if dv(above[1]) < 0.0 else UInt64(0)  # (the zero below 0, or 0)
+                asked = True
+            h[2 * i + 1] = side
 
 
 def _levels[DEVICE: Bool](var h: List[UInt64], w: List[Float64]) raises -> FnResult:

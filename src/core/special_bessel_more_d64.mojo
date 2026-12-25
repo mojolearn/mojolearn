@@ -20,7 +20,7 @@ from std.memory import bitcast
 from core.atan_d64 import datan2_words
 from core.d64_math import D64_PI, dcospi, dsinpi
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfrom_int, dge,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfma, dfrom_int, dge,
     dgt, disnan, dle, dlog, dlt, dmul, dneg, dpow, dsqrt, dsub, dto_int,
 )
 from core.dd_words import DD, dd_add, dd_div, dd_mul_d, dd_of, dd_scale, dd_two_sum
@@ -322,6 +322,21 @@ def sx_airy(x: D64, scaled: D64) -> Four:
         half = dmul(D64_HALF, a)
         aip = dmul(half, dadd(two[0], dmul(two[1], _INV_SQRT3)))
         bip = dmul(half, dsub(dmul(two[0], _INV_SQRT3), two[1]))
+        if dgt(level, _30):
+            # The angle is the level, whose rounding is 1e-16 of it: at -10^4 that was 4e-11 of Ai (lane w869). What the float64
+            # level lacks, d, is in reach in double words, and the pair is turned by it: a move of d / sqrt(a) in the argument.
+            var rest = ddiv(dfma(dneg(root), root, a), dmul(D64_TWO, root))
+            var whole = dd_div(dd_mul_d(dd_mul_d(DD(root, rest), a), D64_TWO), dd_of(_THREE))
+            var lacks = dadd(dsub(whole[0], level), whole[1])
+            var turn = sx_sincos(lacks)
+            var across = ddiv(turn[0], root)
+            var along = dmul(turn[0], root)
+            var a0 = ai
+            var b0 = bi
+            ai = dsub(dmul(a0, turn[1]), dmul(aip, across))
+            aip = dadd(dmul(aip, turn[1]), dmul(a0, along))
+            bi = dsub(dmul(b0, turn[1]), dmul(bip, across))
+            bip = dadd(dmul(bip, turn[1]), dmul(b0, along))
     else:
         # (i, d, k, e): I exp(-level) = i exp(d), K exp(level) = k exp(e), e and d 0 but at a large level, where they are tiny
         var one = _ik[True](_THIRD, level, True)

@@ -25,7 +25,7 @@ from core.d64_words import (
     dlog, dfma, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfloor, dfrom_int, dto_int,
 )
 from core.d64_math import D64_PI, drgamma1p, dsinpi
-from core.special_d64 import sd_gammaln, sd_gammaln_pub, _sd_is_integer, _sd_is_inf
+from core.special_d64 import sd_gammaln, sd_gammaln_pub, sd_lgamma1p, sd_log1p_core, _sd_is_integer, _sd_is_inf
 from core.tails_d64 import d_log_gamma_ratio
 
 #: Gamma overflows float64 above this (171.6243769563027)
@@ -203,6 +203,14 @@ def _beta_direct(a: D64, b: D64) -> D64:
 def _beta_value(a: D64, b: D64, logarithm: Bool) -> D64:
     """B(a, b), or log|B(a, b)|, for finite arguments that are no poles of Gamma."""
     if _beta_is_direct(a, b):
+        if logarithm:
+            var mu = dsub(a, D64_ONE)
+            var nu = dsub(b, D64_ONE)
+            var both = dadd(mu, nu)
+            if dle(dmax(dabs(both), dmax(dabs(mu), dabs(nu))), D64_HALF):
+                # beside a = b = 1, where B is 1 and its logarithm next to 0 (lane w869: betaln(1, 1.0000001) held ten digits of
+                # B - 1): Gamma(a + b) = (1 + mu + nu) Gamma(1 + mu + nu), each logarithm with the digits of its small argument
+                return dsub(dsub(dadd(sd_lgamma1p(mu), sd_lgamma1p(nu)), sd_lgamma1p(both)), sd_log1p_core(both))
         var direct = _beta_direct(a, b)
         return dlog(dabs(direct)) if logarithm else direct
     var value: D64
