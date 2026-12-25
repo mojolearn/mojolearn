@@ -2030,6 +2030,27 @@ def fn_solver_unmet(rule: Int, rec: FnRecord) raises -> String:
     return String("")
 
 
+def fn_solver_words(name: String) -> String:
+    """What the standard refusal adds for a solver whose call has arguments no rule reads: which are served, "" for every
+    other function (error path only)."""
+    if name == "optimize.root":
+        return String(". Its rule serves one start x0 and a function that is a saved program, and gradients with respect "
+                      + "to args, given as one tensor; the answer x carries them")
+    if name == "optimize.minimize":
+        return String(". Its rule serves one start x0 and an objective that is a saved program, and gradients with "
+                      + "respect to args, bounds and the linear constraints' rows; the answer x carries them")
+    if name == "optimize.least_squares":
+        return String(". Its rule serves loss='linear', and gradients with respect to args, given as one tensor, "
+                      + "bounds_lower and bounds_upper; the answer x carries them")
+    if name == "optimize.curve_fit":
+        return String(". Its rule serves loss='linear' without nan_policy='omit', and gradients with respect to xdata, "
+                      + "ydata, sigma, bounds_lower and bounds_upper; the answer popt carries them")
+    if name == "integrate.solve_ivp":
+        return String(". Its rule serves one state y0 without events, by 'RK45', 'RK23' or 'DOP853', and gradients with "
+                      + "respect to y0, args, t_span and t_eval; the answer y carries them")
+    return String("")
+
+
 def fn_solver_failed(error: String) -> String:
     """The reason listed when the forward program of a solver rule raised `error` at this call: the system of the
     implicit function theorem is singular at the solution (linalg.inv's LinAlgError: the Jacobian or the Hessian, or
