@@ -791,10 +791,11 @@ struct _Held(Copyable, Movable):
         self.lam = -1
 
 
-def _held(mut p: RuleProgram, limits: List[_Limit], total: Int, x: Int, n: Int, on: Int, gradient: Int,
-          asks: _Asks) raises -> _Held:
+def _held(mut p: RuleProgram, limits: List[_Limit], total: Int, x: Int, n: Int, on: Int, gradient: Int, asks: _Asks,
+          checked: Bool) raises -> _Held:
     """The constraints `limits` (`total` rows) at the solution `x` (n,) (module note CONSTRAINTS). `on`: 1.0 for a
-    variable on a bound (-1: no bounds); `gradient`: the objective's gradient in x, (n,)."""
+    variable on a bound (-1: no bounds); `gradient`: the objective's gradient in x, (n,). `checked`: the forward program,
+    where rows that are not independent are met (`_inverse_of`); the guard runs only after it, on the same rows."""
     var held = _Held()
     var x_column = p.reshape(x, [n, 1])
     var jacobians = List[Int]()
@@ -868,7 +869,11 @@ def _held(mut p: RuleProgram, limits: List[_Limit], total: Int, x: Int, n: Int, 
     var idle = p.sub(every, held.active)
     held.off = p.mul(identity, idle)
     var system = p.add(gram, held.off)
-    var inverse = p.call(String("linalg.inv"), [system], rule_mark(String("a"), 0), [total, total])
+    var inverse = -1
+    if checked:
+        inverse = _inverse_of(p, system, total)
+    else:
+        inverse = p.call(String("linalg.inv"), [system], rule_mark(String("a"), 0), [total, total])
     var column = p.reshape(gradient, [n, 1])
     var along = p.matmul(held.free, column)
     var solved = p.matmul(inverse, along)
@@ -937,36 +942,103 @@ def _named_only(call: RuleCall, allowed: List[String]) -> Bool:
     return True
 
 
+struct _Part(Copyable, Movable):
+    """One argument of theta: the numbers behind the variables in the program's inputs."""
+    var at: Int                  # the input that holds it, -1: numbers of the call itself
+    var count: Int
+    var numbers: List[Float32]   # with `at` -1
+
+    def __init__(out self, at: Int, count: Int):
+        self.at = at
+        self.count = count
+        self.numbers = List[Float32]()
+
+
+def _value_part(call: RuleCall, doc: JsonDoc, root: Int, name: String, mut parts: List[_Part]) raises -> Bool:
+    """The argument `name` a function takes as a value (args of root and least_squares, args_2 of minimize) as one more
+    part of theta: a lent tensor, or numbers of the call. Nothing for an argument not given. False: another form."""
+    if _absent(doc, root, name):
+        return True
+    var lent = _lent_input(doc, root, name)
+    if lent >= 0:
+        if lent >= len(call.in_shapes):
+            return False
+        parts.append(_Part(lent, call.in_shapes[lent].count()))
+        return True
+    var at = json_member(doc, root, name)
+    if json_kind(doc, at) == JSON_OBJECT:
+        return False
+    var value = json_schema_value(doc, at, String("Session.function"), name)
+    var part = _Part(-1, 0)
+    if value.kind == SCHEMA_VALUE_INT or value.kind == SCHEMA_VALUE_FLOAT:
+        part.numbers.append(Float32(value.number))
+    elif value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY:
+        for i in range(len(value.numbers)):  # small-loop(the call's own args)
+            part.numbers.append(Float32(value.numbers[i]))
+    else:
+        return False
+    part.count = len(part.numbers)
+    if part.count > 0:
+        parts.append(part^)
+    return True
+
+
+def _theta_of(mut p: RuleProgram, parts: List[_Part]) raises -> Int:
+    """Theta as one vector of the program, its parts one behind another as the program takes them (-1: none)."""
+    var lines = List[Int]()
+    for q in range(len(parts)):  # small-loop(theta's parts: at most three)
+        if parts[q].at >= 0:
+            var line = p.line(parts[q].at)
+            lines.append(line)
+            continue
+        for i in range(parts[q].count):  # small-loop(the call's own args)
+            var one = p.full([1], parts[q].numbers[i])
+            lines.append(one)
+    if len(lines) == 0:
+        return -1
+    return p.join(lines, 0)
+
+
 def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks) raises -> Bool:
     """optimize.root, minimize and least_squares (module note): the gradient of theta is -(M)^T g, M the theorem's
-    A^-1 B on the free variables and the active constraints."""
+    A^-1 B on the free variables and the active constraints; those of the bounds and of the linear constraints' rows are
+    what moves with them (module note WHAT AN ACTIVE LIMIT GIVES)."""
     if call.output != 0 or call.out_shape.ndim != 1:
         return False
     var n = call.out_shape.d[0]
     var program = _program_of(doc, root, "fun")
+    if rule == FN_RULE_MINIMIZE and _absent(doc, root, "fun"):
+        program = _program_of(doc, root, "user_objective")
     var start = call.array("x0")
-    if program.byte_length() == 0 or start < 0 or call.in_shapes[start].ndim != 1 or call.in_shapes[start].d[0] != n:
+    if program.byte_length() == 0 or start < 0 or call.in_shapes[start].count() != n:
         return False
-    var theta = -1
+    var parts = List[_Part]()     # theta
     var limits = List[_Limit]()   # minimize's constraints
-    var box = -1         # minimize's bounds, (n, 2)
+    var box = -1         # minimize's bounds, (n, 2), or (n, 3) with keep_feasible
+    var rows_at = -1     # minimize's linear constraints
     var lower_at = -1    # least_squares' bounds_lower, bounds_upper
     var upper_at = -1
     var residuals_count = 0
     if rule == FN_RULE_MINIMIZE:
-        var allowed: List[String] = [String("x0"), String("args_0"), String("bounds"), String("constraints"),
-                                     String("hess_inv0"), String("hess_init_matrix"), String("direc"),
-                                     String("initial_simplex"), String("scale"), String("offset")]
+        var allowed: List[String] = [String("x0"), String("args_0"), String("args_1"), String("bounds"),
+                                     String("constraints"), String("hess_inv0"), String("hess_init_matrix"),
+                                     String("direc"), String("initial_simplex"), String("scale"), String("offset")]
         if not _named_only(call, allowed):
             return False
-        if not _absent(doc, root, "args_2"):
+        var arrays: List[Int] = [call.array("args_0"), call.array("args_1")]
+        for q in range(len(arrays)):  # small-loop(the tuple's two arrays)
+            var given = arrays[q]
+            if given >= 0:
+                parts.append(_Part(given, call.in_shapes[given].count()))
+        if not _value_part(call, doc, root, "args_2", parts):
             return False
         if not _limits_of(call, doc, root, n, limits):
             return False
-        theta = call.array("args_0")
+        rows_at = call.array("constraints")
         box = call.array("bounds")
         if box >= 0:
-            if call.in_shapes[box].ndim != 2 or call.in_shapes[box].d[0] != n or call.in_shapes[box].d[1] != 2:
+            var columns = call.in_shapes[box].d[1] if call.in_shapes[box].ndim == 2 else 0
+            if call.in_shapes[box].d[0] != n or (columns != 2 and columns != 3):
                 return False
     else:
         var allowed: List[String] = [String("x0")]
@@ -979,35 +1051,45 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
                 return False
         if not _named_only(call, allowed):
             return False
-        theta = _lent_input(doc, root, "args")
-        if theta >= len(call.in_shapes):
+        if not _value_part(call, doc, root, "args", parts):
             return False
         if rule == FN_RULE_LEAST_SQUARES:
             lower_at = call.array("bounds_lower")
             upper_at = call.array("bounds_upper")
             if not (_bound_fits(call, lower_at, n) and _bound_fits(call, upper_at, n)):
                 return False
-    if not r.wants(theta):
+    var k = 0                # the numbers of theta
+    var of_theta = False
+    for q in range(len(parts)):  # small-loop(theta's parts: at most three)
+        k += parts[q].count
+        if r.wants(parts[q].at):
+            of_theta = True
+    var of_bounds = r.wants(box) or r.wants(lower_at) or r.wants(upper_at)
+    var of_rows = r.wants(rows_at)
+    if not (of_theta or of_bounds or of_rows):
         return True
     if rule == FN_RULE_LEAST_SQUARES:
         residuals_count = _answers(program)
         if residuals_count <= 0:
             return False
-    var k = call.in_shapes[theta].count()
     var m = residuals_count
+    var bounded = box >= 0 or lower_at >= 0 or upper_at >= 0
+    var constrained = len(limits) > 0
     var made = _made(String(""), program)
-    var flat = r.forward.line(theta)
-    var point = r.forward.join([r.n, flat], 0)
+    var flat = _theta_of(r.forward, parts)
+    var point = r.n
+    if k > 0:
+        point = r.forward.join([r.n, flat], 0)
     var rows = 0  # (n, n + k): the rows of the system that belong to x
-    var slope = -1   # minimize with constraints: the objective's gradient in (x, theta), (n + k,)
+    var cost = _Cost()   # with bounds or constraints: what the active set is judged by
     if rule == FN_RULE_ROOT:
         var asked = _ask_jacobian(r.forward, made, point, -1)
         rows = r.forward.output(asked, asks.jac, [n, n + k])
     elif rule == FN_RULE_MINIMIZE:
         var asked = _ask_hessian(r.forward, made, point, -1)
         var hess = r.forward.output(asked, asks.hess, [n + k, n + k])
-        if len(limits) > 0:
-            slope = r.forward.output(asked, asks.gradient, [n + k])
+        if bounded or constrained:
+            cost = _minimum_cost(r.forward, asked, hess, n, k, asks)
         rows = r.forward.narrow(hess, 0, 0, n)
     else:
         var asked = _ask_jacobian(r.forward, made, point, -1)
@@ -1019,89 +1101,161 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
         var normal = r.forward.matmul(jac_t, jac)
         var whole = r.forward.add(normal, second)
         rows = r.forward.narrow(whole, 0, 0, n)
+        if bounded:
+            var by_x = r.forward.narrow(jac_t, 0, 0, n)
+            cost = _fit_cost(r.forward, by_x, by_x, residuals, residuals, n, m)
     var a = r.forward.narrow(rows, 1, 0, n)
-    var b = r.forward.narrow(rows, 1, n, k)
-    var bounded = box >= 0 or lower_at >= 0 or upper_at >= 0
-    var constrained = len(limits) > 0
+    var b = -1    # dF/dtheta
+    if of_theta:
+        b = r.forward.narrow(rows, 1, n, k)
     var total = 0
     var pressing = bounded   # whether an active place may fail to press: a bound, or a row that is an inequality
     for q in range(len(limits)):  # small-loop(the blocks of constraints: at most three)
         total += limits[q].count
         if limits[q].kind != _EQUAL:
             pressing = True
-    var on = -1
+    var sides = _Box()
     if bounded:
         var low = _box_side(r.forward, box, 0) if box >= 0 else _bound(r.forward, lower_at)
         var high = _box_side(r.forward, box, 1) if box >= 0 else _bound(r.forward, upper_at)
-        on = _on_bound(r.forward, r.n, low, high)
+        sides = _on_bound(r.forward, r.n, low, high, cost, not constrained)
     var held = _Held()
     if constrained:
-        var gradient = r.forward.narrow(slope, 0, 0, n)
-        held = _held(r.forward, limits, total, r.n, n, on, gradient, asks)
+        held = _held(r.forward, limits, total, r.n, n, sides.on, cost.gradient, asks, True)
         a = _curved(r.forward, limits, held.lam, r.n, n, a, asks)
+    var h = a     # the Hessian on every variable
     if bounded:
-        a = _free_system(r.forward, a, n, on)
-        b = _free_rows(r.forward, b, n, on)
+        a = _free_system(r.forward, a, n, sides.on)
+        if of_theta:
+            b = _free_rows(r.forward, b, n, sides.on)
     if pressing:
         # the guard: the multipliers at the solution, of the variables on a bound and of the active inequalities
-        # (equalities alone are always active and need none: no guard is built, and a call pays nothing for it)
-        var guard_flat = r.guard.line(theta)
-        var guard_on = -1
-        var cost_gradient = 0
+        # (equalities alone are always active and need none: no guard is built, and a call pays nothing for it). It asks
+        # the forward program's own question, so that both see the same active set
+        var guard_flat = _theta_of(r.guard, parts)
+        var guard_point = r.n
+        if k > 0:
+            guard_point = r.guard.join([r.n, guard_flat], 0)
+        var guard_cost = _Cost()
         if rule == FN_RULE_MINIMIZE:
-            var again = _ask_hessian(r.guard, made, r.n, guard_flat)
-            cost_gradient = r.guard.output(again, asks.gradient, [n])
+            var again = _ask_hessian(r.guard, made, guard_point, -1)
+            var guard_hess = r.guard.output(again, asks.hess, [n + k, n + k])
+            guard_cost = _minimum_cost(r.guard, again, guard_hess, n, k, asks)
         else:
-            var guard_point = r.guard.join([r.n, guard_flat], 0)
             var again = _ask_jacobian(r.guard, made, guard_point, -1)
             var guard_jac = r.guard.output(again, asks.jac, [m, n + k])
             var guard_r = r.guard.output(again, asks.fun, [m])
             var guard_x = r.guard.narrow(guard_jac, 1, 0, n)
             var guard_t = r.guard.transpose(guard_x)
-            var guard_column = r.guard.reshape(guard_r, [m, 1])
-            var pressed = r.guard.matmul(guard_t, guard_column)
-            cost_gradient = r.guard.reshape(pressed, [n])
+            guard_cost = _fit_cost(r.guard, guard_t, guard_t, guard_r, guard_r, n, m)
+        var guard_sides = _Box()
         if bounded:
             var guard_low = _box_side(r.guard, box, 0) if box >= 0 else _bound(r.guard, lower_at)
             var guard_high = _box_side(r.guard, box, 1) if box >= 0 else _bound(r.guard, upper_at)
-            guard_on = _on_bound(r.guard, r.n, guard_low, guard_high)
+            guard_sides = _on_bound(r.guard, r.n, guard_low, guard_high, guard_cost, not constrained)
+        var balance = guard_cost.gradient
         var flag = -1
         if constrained:
-            var guard_held = _held(r.guard, limits, total, r.n, n, guard_on, cost_gradient, asks)
+            var guard_held = _held(r.guard, limits, total, r.n, n, guard_sides.on, guard_cost.gradient, asks, False)
             # a bound's multiplier is the Lagrangian's gradient there: the objective's and J^T lam
             var guard_rows_t = r.guard.transpose(guard_held.rows)
             var through = r.guard.matmul(guard_rows_t, guard_held.lam)
             var through_flat = r.guard.reshape(through, [n])
-            cost_gradient = r.guard.add(cost_gradient, through_flat)
-            flag = _unpressed(r.guard, guard_held.pressed, guard_held.lam)
+            balance = r.guard.add(balance, through_flat)
+            var slack = _unpressed(r.guard, guard_held.pressed, guard_held.lam, -1)
+            var adrift = _unsettled(r.guard, balance, guard_sides.on, guard_cost, r.n)
+            flag = r.guard.add(slack, adrift)
         if bounded:
-            var loose = _unpressed(r.guard, guard_on, cost_gradient)
+            var loose = _box_flag(r.guard, guard_sides, balance, guard_cost.floor, of_bounds)
             flag = loose if flag < 0 else r.guard.add(flag, loose)
         r.refuse_if(flag, String(_DEGENERATE_WORDS))
-    var moved = 0
+    var block = -1     # the system's inverse, its block (x, x)
+    var border = -1    # and its block (x, lam), under constraints
     if constrained:
-        # the bordered system (module note CONSTRAINTS); its inverse's block (x, x) times B
+        # the bordered system (module note CONSTRAINTS)
         var free_t = r.forward.transpose(held.free)
         var top = r.forward.join([a, free_t], 1)
         var corner = r.forward.scale(held.off, Float32(-1.0))
         var bottom = r.forward.join([held.free, corner], 1)
         var bordered = r.forward.join([top, bottom], 0)
-        var whole_inverse = r.forward.call(String("linalg.inv"), [bordered], rule_mark(String("a"), 0),
-                                           [n + total, n + total])
+        var whole_inverse = _inverse_of(r.forward, bordered, n + total)
         var upper = r.forward.narrow(whole_inverse, 0, 0, n)
-        var block = r.forward.narrow(upper, 1, 0, n)
-        moved = r.forward.matmul(block, b)
+        block = r.forward.narrow(upper, 1, 0, n)
+        border = r.forward.narrow(upper, 1, n, total)
     else:
-        var inverse = r.forward.call(String("linalg.inv"), [a], rule_mark(String("a"), 0), [n, n])
-        moved = r.forward.matmul(inverse, b)
-    var kept = _keep(r, moved)
+        block = _inverse_of(r.forward, a, n)
+    # what the backward reads (a call whose bounds and rows require no gradient keeps M alone)
+    var kept = -1
+    if of_theta:
+        var moved = r.forward.matmul(block, b)
+        kept = _keep(r, moved)
+    var kept_shift = -1
+    var kept_low = -1
+    var kept_high = -1
+    if of_bounds:
+        var shift = _bound_shift(r.forward, block, h, n, sides.on)
+        if constrained:
+            # the active rows stay at their limits: J_F dx_F = -J_A d(bounds)
+            var on_row = r.forward.reshape(sides.on, [1, n])
+            var by_bounds = r.forward.mul(held.rows, on_row)
+            var answered = r.forward.matmul(border, by_bounds)
+            shift = r.forward.sub(shift, answered)
+        kept_shift = _keep(r, shift)
+        if sides.low >= 0:
+            kept_low = _keep(r, sides.low)
+        if sides.high >= 0:
+            kept_high = _keep(r, sides.high)
+    var kept_block = -1
+    var kept_border = -1
+    var kept_lam = -1
+    var kept_x = -1
+    var count = 0        # the linear rows, the first block of the border
+    if of_rows:
+        count = limits[0].count
+        var columns = block     # dx for a push on a free variable
+        if bounded:
+            var one = r.forward.number(sides.on, Float32(1))
+            var free = r.forward.sub(one, sides.on)
+            var free_row = r.forward.reshape(free, [1, n])
+            columns = r.forward.mul(block, free_row)
+        kept_block = _keep(r, columns)
+        var first = r.forward.narrow(border, 1, 0, count)
+        kept_border = _keep(r, first)
+        var lam = r.forward.narrow(held.lam, 0, 0, count)
+        kept_lam = _keep(r, lam)
+        kept_x = r.keep_answer()
     var g = r.gradient()
     var g_column = r.backward.reshape(g, [n, 1])
-    var kept_t = r.backward.transpose(kept)
-    var product = r.backward.matmul(kept_t, g_column)
-    var negative = r.backward.scale(product, Float32(-1.0))
-    var theta_bar = r.backward.reshape(negative, call.in_shapes[theta].dims())
-    r.give(theta, theta_bar)
+    if of_theta:
+        var kept_t = r.backward.transpose(kept)
+        var product = r.backward.matmul(kept_t, g_column)
+        var negative = r.backward.scale(product, Float32(-1.0))
+        var first = 0
+        for q in range(len(parts)):  # small-loop(theta's parts: at most three)
+            if r.wants(parts[q].at):
+                var piece = r.backward.narrow(negative, 0, first, parts[q].count)
+                var theta_bar = r.backward.reshape(piece, call.in_shapes[parts[q].at].dims())
+                r.give(parts[q].at, theta_bar)
+            first += parts[q].count
+    if of_bounds:
+        _give_bounds(r, g_column, n, kept_shift, kept_low, kept_high, lower_at, upper_at, box)
+    if of_rows:
+        # a row's words are [type | a | b]: d(a x - b) = da x - db stands in the border's rows and da lam in x's, so the
+        # gradient of a is -(lam p + q x) and that of b is q, p and q the two blocks' answers to g; the type is a word
+        var block_t = r.backward.transpose(kept_block)
+        var p_column = r.backward.matmul(block_t, g_column)
+        var border_t = r.backward.transpose(kept_border)
+        var q_column = r.backward.matmul(border_t, g_column)
+        var p_row = r.backward.reshape(p_column, [1, n])
+        var x_row = r.backward.reshape(kept_x, [1, n])
+        var by_push = r.backward.matmul(kept_lam, p_row)
+        var by_limit = r.backward.matmul(q_column, x_row)
+        var both = r.backward.add(by_push, by_limit)
+        var a_bar = r.backward.scale(both, Float32(-1.0))
+        var kind_bar = r.backward.full([count, 1], Float32(0))
+        var table_bar = r.backward.join([kind_bar, a_bar, q_column], 1)
+        var rows_bar = r.backward.reshape(table_bar, call.in_shapes[rows_at].dims())
+        r.give(rows_at, rows_bar)
     return True
 
 
