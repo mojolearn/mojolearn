@@ -1,0 +1,89 @@
+{
+ "source": "lane w849 (2026-12-24): parameters of the scikit-learn estimators and functions that were accepted and read by nothing, or refused where scikit-learn ignores them, each now with scikit-learn 1.9.1's meaning. The values are worked by hand.",
+ "cases": [
+  {"name": "w849_kmeans_relative_tol",
+   "fixture": "KMeans of 0, 1, .., 9 from the centers 0 and 1 with tol=0.2. The variance is 8.25, so scikit-learn's threshold on the squared shift is 1.65. The centers go to 0 and 5 (shift 16), 1 and 6 (shift 2), 1.5 and 6.5 (shift 0.5, below 1.65: stop after 3). tol taken as it is given goes on to 2 and 7 (shift 0.5, above 0.2) and stops at the fifth iteration.",
+   "estimator": "KMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "init", "kind": "array", "value": [[0.0], [1.0]], "cols": 1}, {"param": "n_init", "kind": "int", "value": 1}, {"param": "tol", "kind": "float", "value": 0.2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}]},
+     {"attribute": "n_iter_", "expect": [{"values": [3]}]},
+     {"attribute": "cluster_centers_", "expect": [{"values": [1.5, 6.5], "tolerance": 1e-6}]},
+     {"set_params": [{"key": "tol", "kind": "float", "number": 0.0}, {"key": "max_iter", "kind": "int", "integer": 2}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}]},
+     {"attribute": "n_iter_", "expect": [{"values": [2]}]},
+     {"attribute": "cluster_centers_", "expect": [{"values": [1.0, 6.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w849_minibatch_kmeans_relative_tol",
+   "fixture": "MiniBatchKMeans(n_clusters=1, batch_size=2, max_iter=3, tol=1, max_no_improvement=None) of the rows 2, 2, 2, 2: the variance is 0, so tol times it is 0 and the stop on the centers' movement is off, as scikit-learn's: 3 passes of 2 batches are 6 steps. tol taken as it is given stops at the second step, for the center does not move.",
+   "estimator": "MiniBatchKMeans", "construct": [{"param": "n_clusters", "kind": "int", "value": 1}, {"param": "batch_size", "kind": "int", "value": 2}, {"param": "max_iter", "kind": "int", "value": 3}, {"param": "tol", "kind": "float", "value": 1.0}, {"param": "max_no_improvement", "kind": "None"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [2.0, 2.0, 2.0, 2.0]}]},
+     {"attribute": "n_steps_", "expect": [{"values": [6]}]},
+     {"attribute": "cluster_centers_", "expect": [{"values": [2.0]}]}
+   ]},
+  {"name": "w849_svc_unread_degree_and_coef0",
+   "fixture": "SVC(kernel='rbf', gamma=1, C=10, degree=7, coef0=2): degree and coef0 belong to other kernels and are ignored. The rows -1 and 1 of two classes: both dual coefficients are 1 / (1 - e^-4) = 1.02, below C, so the decision is -1 and 1 at the rows and 0 between them. It was refused.",
+   "estimator": "SVC", "construct": [{"param": "kernel", "kind": "str", "value": "rbf"}, {"param": "gamma", "kind": "float", "value": 1.0}, {"param": "C", "kind": "float", "value": 10.0}, {"param": "degree", "kind": "int", "value": 7}, {"param": "coef0", "kind": "float", "value": 2.0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"method": "decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [-1.0, 0.0, 1.0]}], "expect": [{"values": [-1.0, 0.0, 1.0], "tolerance": 5e-3}]}
+   ]},
+  {"name": "w849_kneighbors_unread_p",
+   "fixture": "KNeighborsClassifier(n_neighbors=1, metric='manhattan', p=3): p is the exponent of 'minkowski' alone and is ignored. From (0, 0) the row (3, 3) is at 6 and the row (0, 5) at 5, so the class is the second row's; with the exponent 3 the first row would be nearer (3.78). It was refused.",
+   "estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "metric", "kind": "str", "value": "manhattan"}, {"param": "p", "kind": "float", "value": 3.0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [3.0, 3.0, 0.0, 5.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.0, 0.0]}], "expect": [{"values": [1]}]}
+   ]},
+  {"name": "w849_pca_and_truncated_svd_tol",
+   "fixture": "PCA(n_components=1, tol=0.5) of 0 and 2: no solver here reads tol, as scikit-learn's own two do not; the variance is 2. TruncatedSVD(n_components=1, tol=0.5) of diag(3, 1): the singular value 3. A negative tol is refused in scikit-learn's words.",
+   "calls": [
+     {"make": {"estimator": "PCA", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "tol", "kind": "float", "value": 0.5}]}, "as": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 2.0]}]},
+     {"attribute": "explained_variance_", "on": "$p", "expect": [{"values": [2.0], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "tol", "kind": "float", "number": -1.0}], "on": "$p"},
+     {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0.0, 2.0]}], "refusal": {"contains": "The 'tol' parameter of PCA must be a float in the range [0.0, inf)"}},
+     {"make": {"estimator": "TruncatedSVD", "construct": [{"param": "n_components", "kind": "int", "value": 1}, {"param": "tol", "kind": "float", "value": 0.5}]}, "as": "$t"},
+     {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [3.0, 0.0, 0.0, 1.0]}]},
+     {"attribute": "singular_values_", "on": "$t", "expect": [{"values": [3.0], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w849_sparse_random_projection_dense_output",
+   "fixture": "SparseRandomProjection(n_components=1) of one feature: the density 'auto' is 1, so the one weight is 1 or -1 and the projection of 1, 0, -3, 4 is the rows themselves up to one sign. A sparse X is answered as a CSR matrix, three entries in the rows 0, 2 and 3; with dense_output=True as the dense 4 x 1 array; a dense X always dense.",
+   "estimator": "SparseRandomProjection", "construct": [{"param": "n_components", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit_transform", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 3, "indptr": {"dtype": "I64", "data": [0, 1, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0]}, "data": {"dtype": "F32", "data": [1, -3, 4]}}}],
+      "expect": [{"of": "indptr", "values": [0, 1, 1, 2, 3]}, {"of": "indices", "values": [0, 0, 0]}, {"of": "shape", "values": [4, 1]}, {"of": "data", "shape": [3], "dtype": "F32"}]},
+     {"method": "transform", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 3, "indptr": {"dtype": "I64", "data": [0, 1, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0]}, "data": {"dtype": "F32", "data": [1, -3, 4]}}}],
+      "expect": [{"of": "indptr", "values": [0, 1, 1, 2, 3]}, {"of": "indices", "values": [0, 0, 0]}, {"of": "shape", "values": [4, 1]}, {"of": "data", "shape": [3], "dtype": "F32"}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 0, -3, 4]}], "expect": [{"shape": [4, 1], "dtype": "F32"}]},
+     {"set_params": [{"key": "dense_output", "kind": "bool", "integer": 1}]},
+     {"method": "fit_transform", "arrays": [{"key": "X", "sparse": {"layout": "csr", "rows": 4, "cols": 1, "nnz": 3, "indptr": {"dtype": "I64", "data": [0, 1, 1, 2, 3]}, "indices": {"dtype": "I64", "data": [0, 0, 0]}, "data": {"dtype": "F32", "data": [1, -3, 4]}}}],
+      "expect": [{"shape": [4, 1], "dtype": "F32"}]}
+   ]},
+  {"name": "w849_sparse_coder_positive_omp",
+   "fixture": "SparseCoder(transform_algorithm='omp', positive_code=True): scikit-learn's encode has no positive 'omp' and refuses it; the flag was dropped and the code -1 answered. 'threshold' reads it: of (3, -1) with alpha 1 the code is (2, 0).",
+   "estimator": "SparseCoder", "construct": [{"param": "dictionary", "kind": "array", "value": [[1.0, 0.0], [0.0, 1.0]], "cols": 2}, {"param": "transform_algorithm", "kind": "str", "value": "omp"}, {"param": "transform_n_nonzero_coefs", "kind": "int", "value": 2}, {"param": "positive_code", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}], "refusal": {"contains": "Positive constraint not supported for 'omp' coding method."}},
+     {"make": {"estimator": "SparseCoder", "construct": [{"param": "dictionary", "kind": "array", "value": [[1.0, 0.0], [0.0, 1.0]], "cols": 2}, {"param": "transform_algorithm", "kind": "str", "value": "threshold"}, {"param": "transform_alpha", "kind": "float", "value": 1.0}, {"param": "positive_code", "kind": "bool", "value": true}]}, "as": "$h"},
+     {"method": "fit", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}]},
+     {"method": "transform", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}], "expect": [{"values": [2.0, 0.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w849_lbfgs_memory_limit",
+   "fixture": "LinearSVC(lbfgs_memory=257): 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Both refuse it now.",
+   "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}], "refusal": {"contains": "LinearSVC: lbfgs_memory must be at most 256, got 257"}}
+   ]},
+  {"name": "w849_sort_graph_already_sorted",
+   "fixture": "neighbors.sort_graph_by_row_values of a CSR graph whose rows are sorted by value already ((1, 3) and (2)): answered as it is, its columns not reordered, though they are not ascending.",
+   "calls": [{"function": "neighbors.sort_graph_by_row_values",
+              "arrays": [{"key": "graph", "sparse": {"layout": "csr", "rows": 2, "cols": 3, "nnz": 3,
+                 "indptr": {"dtype": "I64", "data": [0, 2, 3]}, "indices": {"dtype": "I64", "data": [2, 1, 0]},
+                 "data": {"dtype": "F32", "data": [1, 3, 2]}}}],
+              "expect": [{"of": "sorted_graph.indptr", "values": [0, 2, 3], "dtype": "I64"},
+                         {"of": "sorted_graph.indices", "values": [2, 1, 0], "dtype": "I32"},
+                         {"of": "sorted_graph.data", "values": [1, 3, 2], "dtype": "F32"}]}]}
+ ]
+}

@@ -78,9 +78,10 @@
         {
           "name": "lbfgs_memory", "type": "number", "truncate": true, "default": 5, "pack": {"word": 4},
           "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}"},
+          "max": {"value": 256.0, "inclusive": true, "text": "mojolearn {estimator}: lbfgs_memory must be at most 256, got {str}"},
           "whole_text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}",
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-          "stage": "fit", "value": "int", "doc": "Number of past updates kept by L-BFGS."
+          "stage": "fit", "value": "int", "note": "lane w849: the maximum is glm/impl/qn/qn_util.mojo LBFGS_FUSED_MAX_M, which only the GPU refused", "doc": "Number of past updates kept by L-BFGS, from 1 to 256."
         },
         {
           "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},
@@ -228,9 +229,10 @@
         {
           "name": "lbfgs_memory", "type": "number", "truncate": true, "default": 5, "pack": {"word": 4},
           "min": {"value": 1.0, "inclusive": true, "text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}"},
+          "max": {"value": 256.0, "inclusive": true, "text": "mojolearn {estimator}: lbfgs_memory must be at most 256, got {str}"},
           "whole_text": "mojolearn {estimator}: lbfgs_memory must be a positive integer, got {str}",
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
-          "stage": "fit", "value": "int", "doc": "Number of past updates kept by L-BFGS."
+          "stage": "fit", "value": "int", "note": "lane w849: the maximum is glm/impl/qn/qn_util.mojo LBFGS_FUSED_MAX_M, which only the GPU refused", "doc": "Number of past updates kept by L-BFGS, from 1 to 256."
         },
         {
           "name": "fit_intercept", "type": "truthy", "default": true, "pack": {"word": 1},

@@ -1,0 +1,29 @@
+{
+  "source": "lane w849 (2026-12-24): decomposition.sparse_encode's gram and cov, which were accepted and read by nothing, and positive=True with 'lars' or 'omp', which scikit-learn refuses. Every expectation is worked by hand (each fixture says how); no reference run.",
+  "cases": [
+    {"function": "decomposition.sparse_encode", "fixture": "algorithm='threshold' codes the covariance: cov = (3, -2) is read in place of dictionary @ X.T = (1, 2), so with alpha 0.5 the code is (2.5, -1.5), not (0.5, 1.5)",
+     "values": [{"key": "algorithm", "kind": "str", "text": "threshold"}, {"key": "alpha", "kind": "float", "number": 0.5}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 2.0]}, {"key": "dictionary", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "cov", "dtype": "F32", "rows": 2, "cols": 1, "data": [3.0, -2.0]}],
+     "expect": [{"name": "code", "values": [2.5, -1.5], "tolerance": 1e-6}], "refusal": null},
+    {"function": "decomposition.sparse_encode", "fixture": "cov is one column a sample: the rows (1, 2) and (4, 8) over the unit dictionary with cov = ((1, 4), (2, 8)) = dictionary @ X.T are coded as without it, (0.5, 1.5) and (3.5, 7.5)",
+     "values": [{"key": "algorithm", "kind": "str", "text": "threshold"}, {"key": "alpha", "kind": "float", "number": 0.5}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 4.0, 8.0]}, {"key": "dictionary", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "cov", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 4.0, 2.0, 8.0]}],
+     "expect": [{"name": "code", "values": [0.5, 1.5, 3.5, 7.5], "tolerance": 1e-6}], "refusal": null},
+    {"function": "decomposition.sparse_encode", "fixture": "algorithm='omp' with both atoms solves gram c = cov: gram = diag(2, 4) read in place of the unit dictionary's identity, and dictionary @ X.T = (1, 2), so the code is (1/2, 1/2), not (1, 2)",
+     "values": [{"key": "algorithm", "kind": "str", "text": "omp"}, {"key": "n_nonzero_coefs", "kind": "int", "integer": 2}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 2.0]}, {"key": "dictionary", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "gram", "dtype": "F32", "rows": 2, "cols": 2, "data": [2.0, 0.0, 0.0, 4.0]}],
+     "expect": [{"name": "code", "values": [0.5, 0.5], "tolerance": 1e-5}], "refusal": null},
+    {"function": "decomposition.sparse_encode", "fixture": "algorithm='threshold' does not read the Gram, as in scikit-learn: any gram, of any shape, leaves the code (0.5, 1.5)",
+     "values": [{"key": "algorithm", "kind": "str", "text": "threshold"}, {"key": "alpha", "kind": "float", "number": 0.5}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 2.0]}, {"key": "dictionary", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "gram", "dtype": "F32", "rows": 1, "cols": 1, "data": [9.0]}],
+     "expect": [{"name": "code", "values": [0.5, 1.5], "tolerance": 1e-6}], "refusal": null},
+    {"function": "decomposition.sparse_encode", "fixture": "a Gram that is not one row and one column an atom is refused",
+     "values": [{"key": "algorithm", "kind": "str", "text": "omp"}, {"key": "n_nonzero_coefs", "kind": "int", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 2.0]}, {"key": "dictionary", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "gram", "dtype": "F32", "rows": 1, "cols": 1, "data": [9.0]}],
+     "expect": [], "refusal": "ValueError: sparse_encode: gram must have shape (n_components, n_components) = (2, 2), got (1, 1)"},
+    {"function": "decomposition.sparse_encode", "fixture": "scikit-learn's _check_positive_coding: 'omp' has no positive code, and says so",
+     "values": [{"key": "algorithm", "kind": "str", "text": "omp"}, {"key": "n_nonzero_coefs", "kind": "int", "integer": 1}, {"key": "positive", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 2.0]}, {"key": "dictionary", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}],
+     "expect": [], "refusal": "ValueError: Positive constraint not supported for 'omp' coding method."}
+  ]
+}
