@@ -157,6 +157,8 @@ comptime _E_8 = bitcast[DType.uint64](Float64(1.0e-8))
 comptime _E_9 = bitcast[DType.uint64](Float64(1.0e-9))
 comptime _E_15 = bitcast[DType.uint64](Float64(1.0e-15))
 comptime _E_3 = bitcast[DType.uint64](Float64(1.0e-3))
+#: gausshyper's upper tail at x below this times a is one less the lower one (2^-10)
+comptime _GAUSS_NEAR = bitcast[DType.uint64](Float64(0.0009765625))
 #: pi^2 / 8, the exponent of the Kolmogorov law's theta series
 comptime _THETA = bitcast[DType.uint64](Float64(1.2337005501361697))
 comptime _E_300 = bitcast[DType.uint64](Float64(1.0e-300))
@@ -1428,6 +1430,12 @@ def _integral_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64
         return gig_log_upper(x if UPPER else ddiv(D64_ONE, x), s1 if UPPER else dneg(s1), s2)
     elif DIST == LAW_GAUSSHYPER:
         comptime if UPPER:
+            # (lane w866) beside 0 the mirror's 1 - x has rounded x away: below a / 1024 that costs 1e-13 of the lower tail and
+            # from 1e-16 down all of it (a small a piles the law there: the upper tail at 1e-300 was 1 for 0.57); one less the
+            # lower tail holds 1e-16 of it. One compare per value
+            if dlt(x, dmul(s1, _GAUSS_NEAR)):
+                var whole = gauss_log_lower(D64_ONE, s1, s2, s3, s4)
+                return _log1mexp(dsub(whole, gauss_log_lower(x, s1, s2, s3, s4)))
             var z = gauss_mirror(s4)
             return dsub(gauss_log_lower(dsub(D64_ONE, x), s2, s1, s3, z), gauss_log_lower(D64_ONE, s2, s1, s3, z))
         else:
