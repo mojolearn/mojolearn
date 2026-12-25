@@ -12,6 +12,7 @@ from neighbors.neighbors_native_driver import XnDriver
 from core.admitted_cast_elements import admitted_cast_elements
 from core.native_array_layout import NativeArrayLayout
 from checks.numerics import pinned_mul_f64
+from core.d64_math import lerp64  # numpy's step between two order statistics (lane w886)
 
 
 def lof_f32_address(values: List[Float32]) -> Int:
@@ -157,13 +158,7 @@ def lof_percentile(driver: XnDriver, score: Int, count: Int, q: Float64) raises 
     var position = pinned_mul_f64(q / 100.0, Float64(count - 1))
     var lo = Int(floor(position))
     var hi = min(lo + 1, count - 1)
-    var t = position - Float64(lo)
-    var low = Float64(sorted_scores[lo])
-    var high = Float64(sorted_scores[hi])
-    var difference = high - low
-    if t >= 0.5:
-        return high - pinned_mul_f64(difference, 1.0 - t)
-    return low + pinned_mul_f64(difference, t)
+    return lerp64(Float64(sorted_scores[lo]), Float64(sorted_scores[hi]), position - Float64(lo))
 
 
 def lof_offset(driver: XnDriver, score: Int, count: Int, contamination: Float64) raises -> Float64:

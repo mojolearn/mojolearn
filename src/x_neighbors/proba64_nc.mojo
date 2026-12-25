@@ -14,8 +14,8 @@ res holds 2 * n * c float32 words, (low, high) per value.
 OUTCOME (M3 afc_ab_def, 1 run per arm, 2026-10-04, tag rab5-proba64):
 nearest-centroid istella log loss 4.299 -> 4.118, accuracy identical, 143.96
 -> 142.92 ms. KEEP."""
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, ftz, identical_exp, identical_div
-from checks.f64_words import widen_bits, one_minus_bits, put64
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
+from core.softmax64_line import softmax64_line
 from x_neighbors.items import FP
 
 #: The switch: the bindings register `xn_softmax64` only under it (Python's probe).
@@ -25,25 +25,5 @@ comptime NC_PROBA64 = GLOBAL_NUMERIC_MODE == NUMERIC_FAST
 
 
 def softmax64_item(t: Int, x: FP, res: FP, n: Int, c: Int):
-    """Row t of x (n x c) -> res words 2 * (t * c + j), j < c."""
-    var mx = x.unsafe_load(t * c)
-    var km = 0
-    for j in range(1, c):
-        var v = x.unsafe_load(t * c + j)
-        if v > mx:
-            mx = v
-            km = j
-    var tail = Float32(0)
-    for j in range(c):
-        if j != km:
-            tail = ftz(tail + ftz(identical_exp(ftz(x.unsafe_load(t * c + j) - mx))))
-    var den = ftz(Float32(1) + tail)
-    for j in range(c):
-        if j != km:
-            var e = ftz(identical_exp(ftz(x.unsafe_load(t * c + j) - mx)))
-            put64(res, 2 * (t * c + j), widen_bits(ftz(identical_div(e, den))))
-    var cc = ftz(identical_div(tail, den))
-    if cc <= Float32(0.5):
-        put64(res, 2 * (t * c + km), one_minus_bits(cc))
-    else:
-        put64(res, 2 * (t * c + km), widen_bits(ftz(identical_div(Float32(1), den))))
+    """Row t of x (n x c) -> res words 2 * (t * c + j), j < c: core/softmax64_line.mojo, the one body."""
+    softmax64_line(x, t * c, res, 2 * t * c, c)

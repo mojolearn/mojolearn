@@ -63,6 +63,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, dw, dadd, dsub, dmul, ddiv, dsqrt, dlog, disnan, dlt, dle,
     dgt, dge, dabs, dcanon, dfrom_int, dto_int,
 )
+from core.d64_math import dlerp  # numpy's step between two order statistics (lane w886)
 from core.soft_f64 import SF64_SIGN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -232,11 +233,7 @@ def quantile_sorted(s: U64P, count: Int, q: D64) -> D64:
     if lo >= count - 1:
         return _unkey(s[count - 1])
     var t = dsub(h, dfrom_int(lo))
-    var a = _unkey(s[lo])
-    var b = _unkey(s[lo + 1])
-    if dge(t, D64_HALF):
-        return dsub(b, dmul(dsub(b, a), dsub(D64_ONE, t)))
-    return dadd(a, dmul(dsub(b, a), t))
+    return dlerp(_unkey(s[lo]), _unkey(s[lo + 1]), t)
 
 
 # ================================================================ the transforms (dst may be src: each i reads

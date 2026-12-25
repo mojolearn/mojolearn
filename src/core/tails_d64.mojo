@@ -1214,6 +1214,21 @@ def d_normal_beyond(x: D64) -> D64:
     return dadd(tail, dmul(tail, lacks))
 
 
+@always_inline
+def d_mills(w: D64) -> D64:
+    """phi(w) / Q(w), the inverse Mills ratio (phi(z) / Phi(z) is `d_mills(-z)`): Mills' series above 30, else the density
+    over the tail with its own digits. The one body (lane w886: survx/aft_body.mojo's, moved; the skew normal's copy took a
+    logarithm and an exponential for the same quotient)."""
+    if dgt(w, _THIRTY):
+        return ddiv(w, d_mills_series(w))
+    var q: D64
+    if dge(w, D64_ZERO):
+        q = dmul(D64_HALF, d_normal_sf2(w))
+    else:
+        q = dsub(D64_ONE, dmul(D64_HALF, d_normal_sf2(dneg(w))))
+    return ddiv(dmul(_INV_SQRT_2PI, dexp(dneg(dmul(D64_HALF, dmul(w, w))))), q)
+
+
 def d_log_ndtr(x: D64) -> D64:
     """scipy.special.log_ndtr(x) = log Q(-x), Q the normal upper tail: past 30 the head -w^2/2 - log(2 pi)/2 with
     Mills' series (`d_mills_series`), w = -x; log(Q) from the gamma tail for 0 <= w <= 30; log1p(-Q(-w))

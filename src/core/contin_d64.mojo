@@ -66,7 +66,7 @@ from core.tails_d64 import (
     _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc,
     d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
-    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_beyond, d_normal_sf2, d_stdtr,
+    d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_mills, d_norm_logpdf, d_normal_beyond, d_normal_sf2, d_stdtr,
     d_stdtrit, d_t_logpdf,
 )
 
@@ -1167,12 +1167,6 @@ def _ncf_logpdf(x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     return dsub(dadd(head, _mixture_density_log[True](lam, h, b, u, j0)), dlog(x))
 
 
-@always_inline
-def _inverse_mills(z: D64) -> D64:
-    """phi(z) / Phi(z)."""
-    return dexp(dsub(d_norm_logpdf(z), d_log_ndtr(z)))
-
-
 def _nct_upper[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
     """P(T > t) for t >= 0, df finite: the integral of Phi(nc - t s) over the density of s = sqrt(V / df). In v = log s the
     integrand is e^(L(v)) / D, L = `chi_exponent`(df / 2, v) + log Phi(nc - t e^v), D = e^(`chi_log_norm`): Phi(nc - t e^v)
@@ -1198,7 +1192,7 @@ def _nct_upper[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
     var v0 = lo
     var ts = dmul(t, dexp(v0))
     var z = dsub(nc, ts)
-    var m = _inverse_mills(z)
+    var m = d_mills(dneg(z))
     # -L'' at the peak: 4 a e^(2 v) + t s m + (t s)^2 m (z + m)
     var bend = dadd(dmul(dmul(_FOUR, a), dexp(dmul(D64_TWO, v0))), dmul(dmul(ts, m), dadd(D64_ONE, dmul(ts, dadd(z, m)))))
     var step = dmin(_EIGHTH, ddiv(_FIFTH, dsqrt(bend)))
@@ -1224,7 +1218,7 @@ def _nct_upper[LOG: Bool = False](t: D64, df: D64, nc: D64) -> D64:
 def _nct_slope(v: D64, t: D64, a: D64, nc: D64) -> D64:
     """L'(v) of `_nct_upper`: -2 a expm1(2 v) - t e^v phi / Phi(nc - t e^v)."""
     var ts = dmul(t, dexp(v))
-    var fall = dmul(ts, _inverse_mills(dsub(nc, ts)))
+    var fall = dmul(ts, d_mills(dsub(ts, nc)))
     return dsub(dneg(dmul(dmul(D64_TWO, a), sd_expm1(dmul(D64_TWO, v)))), fall)
 
 

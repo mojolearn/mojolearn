@@ -57,7 +57,8 @@ Spelling only; gated by `check_if_refusals` over n = 1..4097.
 ===================================================
 """
 
-from std.math import fma, log2
+from std.math import log2
+from core.d64_math import lerp64
 from std.memory import bitcast, unsafe_memcpy
 from max.gpu.sync import barrier
 from std.sys import is_defined
@@ -1603,7 +1604,7 @@ def contamination_offset(
     (`segmented_sort_keys_f32`, one segment), and only the two order
     statistics the linear interpolation reads come back. The rank
     `index = q / 100 * (n - 1)` and its split into `lo` / `frac` depend on
-    `q` and `n` alone; the result is `fma(b - a, frac, a)` in Float64, the
+    `q` and `n` alone; the result is numpy's `_lerp` of the two in Float64, the
     host column's `percentile_linear_host` word for word (the sort puts
     the same values at `lo` and `hi`; scores are never zero, so the order
     of signed zeros never matters)."""
@@ -1660,7 +1661,7 @@ def contamination_offset(
     _ = offsets^
     _ = block_sums^
     _ = h^
-    return fma(b - a, frac, a)  # the default build's fused op, as the host column
+    return lerp64(a, b, frac)  # as the host column
 
 
 def predict_into(

@@ -300,3 +300,21 @@ def dbessel_i0(x: D64) -> D64:
         if dle(term, dmul(total, _I0_STOP)):
             break
     return total
+
+
+@always_inline
+def dlerp(a: D64, b: D64, t: D64) -> D64:
+    """numpy's `_lerp(a, b, t)` (numpy/lib/_function_base_impl.py): a + (b - a) t below the middle, b - (b - a) (1 - t) from it:
+    the step between two order statistics of numpy.percentile's 'linear'. The one float64 body (lane w886: five stood in
+    the outlier detectors, the graph pruning, the dummy regressor and the MCMC diagnostics, the isolation forest's not
+    numpy's); the float32 one is x_prep/prims.mojo `quantile_lerp`."""
+    var step = dsub(b, a)
+    if dge(t, D64_HALF):
+        return dsub(b, dmul(step, dsub(D64_ONE, t)))
+    return dadd(a, dmul(step, t))
+
+
+@always_inline
+def lerp64(a: Float64, b: Float64, t: Float64) -> Float64:
+    """`dlerp` on Float64 values (bitcasts: free)."""
+    return dv(dlerp(dw(a), dw(b), dw(t)))

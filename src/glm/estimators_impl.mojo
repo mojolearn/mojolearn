@@ -13,7 +13,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from glm.py2mojo_rows import rows_log_device_buffers
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from core.soft_f64 import (
-    SF64_ONE, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_gt, sf64_neg,
+    SF64_ONE, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_gt, sf64_sigmoid_f32,
     sf64_sub, sf64_mul, sf64_to_f32,
 )
 
@@ -94,8 +94,7 @@ def qn_sigmoid_kernel(
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while i < n_rows:
-        var nz = sf64_neg(sf64_from_f32(scores.unsafe_load(i)))
-        var p = sf64_div(SF64_ONE, sf64_add(SF64_ONE, sf64_exp(nz)))
+        var p = sf64_sigmoid_f32(scores.unsafe_load(i))  # core/soft_f64.mojo, the one soft logistic (lane w886)
         dst.unsafe_store(2 * i, sf64_sub(SF64_ONE, p))
         dst.unsafe_store(2 * i + 1, p)
         i += stride
