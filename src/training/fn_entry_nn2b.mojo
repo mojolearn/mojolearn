@@ -58,6 +58,7 @@ none.
 from std.math import isfinite
 from std.memory import bitcast
 from core.device_write import on_device, DEVICE_ARRAY_BIT
+from core.member_dtypes import member_dtype_name
 from core.nan_canon import nan_canon_words
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK, SEED_TEXT_NOT_A_NUMBER
@@ -282,24 +283,12 @@ def _item_c32(it: _Item, name: String, site: String) raises:
         _empty_refusal(name, it.dims)
 
 
-def _dtype_name(dtype: Int) -> String:
-    if dtype == FN_F64:
-        return String("float64")
-    if dtype == FN_I32:
-        return String("int32")
-    if dtype == FN_I64:
-        return String("int64")
-    if dtype == FN_U8:
-        return String("uint8")
-    return String("dtype code ") + String(dtype)
-
-
 def _check_tensor(it: _Item, i: Int, name: String, where: String, inplace: Bool) raises:
     """training/optimizer_input_plan.mojo `_check_view`'s refusals of one list item, in its words (a C item is
     C-order; its writability is the caller's)."""
     if it.dtype != FN_F32:
         raise Error(
-            "TypeError: mojolearn." + where + ": " + name + "[" + String(i) + "] has dtype " + _dtype_name(it.dtype)
+            "TypeError: mojolearn." + where + ": " + name + "[" + String(i) + "] has dtype " + member_dtype_name(it.dtype)
             + "; this surface is float32: a float64 array is cast to float32 once, any other dtype is refused. "
             + "Pass float32 or float64 arrays"
         )

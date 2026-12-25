@@ -84,6 +84,7 @@ family's parallel body (every host core on the CPU column, the device fill on a 
 """
 from std.memory import bitcast
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
+from core.member_dtypes import member_dtype_name
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from core.seed_stream_words import SEED_STREAM_TAKE, SEED_STREAM_SPAN
@@ -603,7 +604,7 @@ def _permutation(slot: _SlotPtr, call: _CallPtr) raises:
     var x = _arg_typed(o, tail, 0, False, 0.0, who, "x", RS_O_PERM_RANK, RS_O_PERM_DTYPE, x_words)
     var x_dtype = Int(o.word(RS_O_PERM_DTYPE, Float64(RS_DT_F64)))
     if _choice_bytes(x_dtype) == 0:
-        raise Error("TypeError: " + who + ": x of dtype " + _dtype_name(x_dtype) + " is not shuffled here; give an "
+        raise Error("TypeError: " + who + ": x of dtype " + member_dtype_name(x_dtype) + " is not shuffled here; give an "
                     + "integer, bool, float32 or float64 array")
     var axis = Int(o.word(RS_O_PERM_AXIS, 0.0))
     var ax = axis + x.rank if axis < 0 else axis
@@ -1817,23 +1818,6 @@ def _choice_atol(dtype: Int) -> Float64:
     return RS_CHOICE_ATOL_F64
 
 
-def _dtype_name(dtype: Int) -> String:
-    """NumPy's name of an element type of the one dtype table, for a refusal."""
-    if dtype == RS_DT_F16:
-        return String("float16")
-    if dtype == RS_DT_BF16:
-        return String("bfloat16")
-    if dtype == 11:
-        return String("complex64")
-    if dtype == 12:
-        return String("complex128")
-    if dtype == 20 or dtype == 15:
-        return String("datetime64")
-    if dtype == 23:
-        return String("timedelta64")
-    return String("dtype code ") + String(dtype)
-
-
 def _choice_bytes(dtype: Int) -> Int:
     """The bytes of one answer element of choice for an array `a` of element type `dtype` (its own dtype, NumPy's):
     8 int64 / uint64 / float64, 4 int32 / uint32 / float32 / R's 4-byte logical, 2 int16 / uint16, 1 int8 / uint8 /
@@ -2461,7 +2445,7 @@ def _choice(slot: _SlotPtr, call: _CallPtr) raises:
     var a = _arg_typed(o, tail, 0, False, 0.0, who, "a", RS_O_CHOICE_RANK_A, RS_O_CHOICE_DTYPE_A, a_words)
     var a_dtype = Int(o.word(RS_O_CHOICE_DTYPE_A, Float64(RS_DT_F64)))
     if a_form == RS_FORM_ARRAY and _choice_bytes(a_dtype) == 0:
-        raise Error("TypeError: " + who + ": a of dtype " + _dtype_name(a_dtype) + " is not sampled here; give an "
+        raise Error("TypeError: " + who + ": a of dtype " + member_dtype_name(a_dtype) + " is not sampled here; give an "
                     + "integer, bool, float32 or float64 array")
     var dims = List[Int]()
     var sized = _tail_dims(o, tail, 4, 5, dims)

@@ -76,7 +76,7 @@ from core.fn_entry_kit import FnResult, fn_array, fn_item_bytes, fn_cast_kind, F
 from core.fn_words import fn_given, fn_word_int
 from core.member_dtypes import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_F16, MEMBER_BOOL,
-    MEMBER_I16, MEMBER_U16, MEMBER_U64,
+    MEMBER_I16, MEMBER_U16, MEMBER_U64, member_dtype_name,
 )
 from core.cast_in import (
     CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT, CAST_KIND_BOOL, cast_f32_bits, cast_w64_bits,
@@ -413,35 +413,6 @@ def _run_device[D: DType, K: Int](op: Int, x: Int, in_code: Int, y: Int, out_cod
 # ---------------------------------------------------------------- the dtypes (lane w653)
 
 
-def _dtype_name(code: Int) -> String:
-    """numpy's name of a MEMBER dtype code (the refusals' words). Once per refusal."""
-    if code == MEMBER_F32:
-        return "float32"
-    if code == MEMBER_F64:
-        return "float64"
-    if code == MEMBER_F16:
-        return "float16"
-    if code == MEMBER_BOOL:
-        return "bool"
-    if code == MEMBER_I8:
-        return "int8"
-    if code == MEMBER_I16:
-        return "int16"
-    if code == MEMBER_I32:
-        return "int32"
-    if code == MEMBER_I64:
-        return "int64"
-    if code == MEMBER_U8:
-        return "uint8"
-    if code == MEMBER_U16:
-        return "uint16"
-    if code == MEMBER_U32:
-        return "uint32"
-    if code == MEMBER_U64:
-        return "uint64"
-    return "code " + String(code)
-
-
 def _cast_kind(code: Int) -> Int:
     """core/cast_in.mojo's kind of a served input dtype (core/fn_entry_kit.mojo `fn_cast_kind`, the one table); -1 for
     one not served (a complex or text array: the schema lists the dtypes taken, so the core refuses those before the
@@ -458,7 +429,7 @@ def _out_dtype(name: String, in_code: Int, dtype_word: Int) raises -> Int:
     with an integer dtype is truncated, `_f64_trunc_int`). Once per call."""
     var kind = _cast_kind(in_code)
     if kind < 0:
-        raise Error("TypeError: mojolearn." + name + ": an array of dtype " + _dtype_name(in_code)
+        raise Error("TypeError: mojolearn." + name + ": an array of dtype " + member_dtype_name(in_code)
             + " is not served; pass a real or bool array")
     if dtype_word == 0:
         if in_code == MEMBER_F32 or in_code == MEMBER_F16:

@@ -94,6 +94,7 @@ from core.member_abi import (
     MEMBER_C128, MEMBER_DATETIME_NS,
 )
 from core.member_abi import MEMBER_BOOL32  # lane thin5-core (D2 e): named in the refusal words
+from core.member_dtypes import member_dtype_name, member_dtype_npy  # lane w886: the one name and word tables
 # lane core11: the methods' X forms, for `admission_x_ranks` (member_schema_types imports nothing: no cycle)
 from core.member_schema_types import (
     METHOD_X_VECTOR_ROW, METHOD_X_VECTOR_COLUMN, METHOD_X_LEAD_ROWS, METHOD_X_ANY_RANK, METHOD_X_IMAGES,
@@ -340,74 +341,24 @@ def _unit_text(unit: Int) -> String:
 
 
 def admission_dtype_name(code: Int, unit: Int = ADMIT_UNIT_NS, count: Int = 1) -> String:
-    """numpy's str(dtype) of a descriptor's element type (the refusal words name it)."""
-    if code == MEMBER_F32:
-        return "float32"
-    if code == MEMBER_F64:
-        return "float64"
-    if code == MEMBER_I32:
-        return "int32"
-    if code == MEMBER_I64:
-        return "int64"
-    if code == MEMBER_U8:
-        return "uint8"
-    if code == ADMIT_DTYPE_F16:
-        return "float16"
-    if code == MEMBER_BF16:
-        return "bfloat16"
-    if code == MEMBER_U32:
-        return "uint32"
-    if code == MEMBER_I8:
-        return "int8"
-    if code == MEMBER_C64:
-        return "complex64"
-    if code == MEMBER_C128:
-        return "complex128"
-    if code == ADMIT_DTYPE_BOOL:
-        return "bool"
-    if code == MEMBER_BOOL32:
-        # lane thin5-core (D2 e): R's 4-byte logical labels (lane core12: a described y takes them too)
-        return "bool32 (4-byte logical)"
-    if code == ADMIT_DTYPE_I16:
-        return "int16"
-    if code == ADMIT_DTYPE_U16:
-        return "uint16"
-    if code == ADMIT_DTYPE_U64:
-        return "uint64"
-    if code == MEMBER_DATETIME_NS:
-        return "datetime64[ns]"
+    """numpy's str(dtype) of a descriptor's element type (the refusal words name it): core/member_dtypes.mojo
+    `member_dtype_name`, and the date-times and durations with their unit."""
     if code == ADMIT_DTYPE_DATETIME:
         return "datetime64[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
     if code == ADMIT_DTYPE_DATETIME_F64:
         return "float64 date-time[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
     if code == ADMIT_DTYPE_TIMEDELTA:
         return "timedelta64[" + (String(count) if count > 1 else String("")) + _unit_text(unit) + "]"
-    return "dtype " + String(code)
+    return member_dtype_name(code)
 
 
 def _typestr(code: Int) -> String:
-    """python_capi `_TYPESTR` (the words of the "takes ... here" refusal)."""
-    if code == MEMBER_F32:
-        return "<f4"
-    if code == MEMBER_F64:
-        return "<f8"
-    if code == MEMBER_I32:
-        return "<i4"
-    if code == MEMBER_I64:
-        return "<i8"
-    if code == MEMBER_U8:
-        return "|u1"
+    """python_capi `_TYPESTR` (the words of the "takes ... here" refusal): core/member_dtypes.mojo `member_dtype_npy`; bfloat16
+    bits are Python's uint16, a code with no word its number."""
     if code == MEMBER_BF16:
         return "<u2"
-    if code == MEMBER_U32:
-        return "<u4"
-    if code == MEMBER_I8:
-        return "|i1"
-    if code == MEMBER_C64:
-        return "<c8"
-    if code == MEMBER_C128:
-        return "<c16"
-    return String(code)
+    var word = member_dtype_npy(code)
+    return word^ if word.byte_length() > 0 else String(code)
 
 
 @always_inline

@@ -61,6 +61,7 @@ from core.member_abi import member_keeps_label_dtype  # the label dtype mark's c
 # lane audit-roundtrip: the class-codes mark's two hooks live here, beside the class table they mark (the file entry and
 # HostForest.from_file call the same functions)
 from core.member_abi import MEMBER_CAN_CLASSIFIER
+from core.member_dtypes import member_dtype_npy
 from core.native_archive_fields import native_archive_field_index
 from core.native_archive_writer import archive_add_named
 # (lane w55-layers: NO import of core/member_host_door.mojo, core/member_state_table.mojo or core/member_schema.mojo
@@ -298,17 +299,9 @@ def archive_f64_at(view: MemberMatrix, index: Int, est: String) raises -> Float6
 
 def archive_dtype_word(dtype: Int) raises -> String:
     """The npy dtype word of a member dtype."""
-    if dtype == MEMBER_F32:
-        return String("<f4")
-    if dtype == MEMBER_F64:
-        return String("<f8")
-    if dtype == MEMBER_I32:
-        return String("<i4")
-    if dtype == MEMBER_I64:
-        return String("<i8")
-    if dtype == MEMBER_U8:
-        return String("|u1")
-    raise Error("RuntimeError: mojolearn core: a fitted block of dtype " + String(dtype) + " has no npy word")
+    if dtype > MEMBER_U8:
+        raise Error("RuntimeError: mojolearn core: a fitted block of dtype " + String(dtype) + " has no npy word")
+    return member_dtype_npy(dtype)
 
 
 def archive_view_member(name: String, view: MemberMatrix, var shape: List[Int]) raises -> NativeArchiveMember:

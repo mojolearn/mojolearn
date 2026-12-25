@@ -87,6 +87,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MemberCall, MemberMatrix, member_call, MEMBER_OP_FREE,
 )
+from core.member_dtypes import member_dtype_npy
 from core.member_labels import member_labels_encode_text
 from core.member_families import MEMBER_FAMILY_SPLIT
 from core.member_schema import schema_find
@@ -180,13 +181,7 @@ def _at(address: Int, dtype: Int, i: Int) -> Float64:
 
 def _typestr(dtype: Int) -> String:
     """NumPy's dtype string of a MEMBER dtype (`arr.dtype` of the door's materialized array: '<f4' ...)."""
-    if dtype == MEMBER_F64:
-        return "<f8"
-    if dtype == MEMBER_I32:
-        return "<i4"
-    if dtype == MEMBER_I64:
-        return "<i8"
-    return "<f4"
+    return member_dtype_npy(dtype)
 
 
 def _all_whole(address: Int, dtype: Int, n: Int) -> Bool:

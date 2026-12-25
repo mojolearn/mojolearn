@@ -79,13 +79,12 @@ hash is split over the host's cores inside `fitted_digest_hex`.
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import (
-    MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_F32,
-    MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
+    MemberCall, MemberPlan, member_call, MEMBER_OP_EXPORT, MEMBER_BLOCK_BY_INDEX,
 )
 # lane CORE-VERIFY: the digest of a RESULT (a function call's outputs): THE ONE dtype table's other codes and the store's
 # field type (core/result_store.mojo imports no digest module: no cycle)
 from core.member_abi import (
-    MEMBER_DTYPE_MASK, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128, MEMBER_DATETIME_NS,
+    MEMBER_DTYPE_MASK,
     MEMBER_ESTIMATOR, MEMBER_NONE,
 )
 from core.result_store import (
@@ -111,6 +110,7 @@ from core.member_schema_types import (
 # rt4r2-rest (2026-12-08): held states, the supplied imputation steps, the batched Bagging forest, the grid and the
 # named "ignored" values (`_held_states`, `_iterimp_steps`, `_meta_nested`, `_settings`)
 from core.member_abi import MEMBER_BLOCK_SCALARS
+from core.member_dtypes import member_dtype_npy  # lane w886: the one word table
 from core.member_state_table import member_state_find_held
 from core.member_schema_types import SCHEMA_IGNORED, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_CALLABLE
 from core.member_lent import lent_len, lent_f64_ptr
@@ -245,29 +245,11 @@ def _class_of(name: String, est: String, training: String, run: String, query: S
 
 
 def _dtype_word(dtype: Int) raises -> String:
-    """The format's dtype word of a member dtype (the archive writer's words, core/native_archive_write.mojo)."""
-    if dtype == MEMBER_F32:
-        return String("<f4")
-    if dtype == MEMBER_F64:
-        return String("<f8")
-    if dtype == MEMBER_I32:
-        return String("<i4")
-    if dtype == MEMBER_I64:
-        return String("<i8")
-    if dtype == MEMBER_U8:
-        return String("|u1")
-    # lane rt4-neural (smoke 3347bc5613: Sequential.float16 "a fitted value of dtype 6 has no digest word"): the
-    # half-width and narrow fitted values (a float16 Sequential's params) in the RESULT digest's words
-    # (`_result_dtype_word`, THE ONE dtype table); their element bytes are member_dtype_bytes' (2, 2, 4, 1)
-    if dtype == 6:
-        return String("<f2")
-    if dtype == MEMBER_BF16:
-        return String("bf16")
-    if dtype == MEMBER_U32:
-        return String("<u4")
-    if dtype == MEMBER_I8:
-        return String("|i1")
-    raise Error("RuntimeError: mojolearn core: a fitted value of dtype " + String(dtype) + " has no digest word")
+    """The format's dtype word of a member dtype (the archive writer's words: core/member_dtypes.mojo `member_dtype_npy`)."""
+    var word = member_dtype_npy(dtype)
+    if word.byte_length() == 0:
+        raise Error("RuntimeError: mojolearn core: a fitted value of dtype " + String(dtype) + " has no digest word")
+    return word^
 
 
 def _layout(rank: Int, rows: Int, cols: Int, stride: Int, width: Int, name: String,
@@ -1134,40 +1116,17 @@ def member_training_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, sta
 
 
 def _result_dtype_word(dtype: Int) -> String:
-    """The format's dtype word of a RESULT field (THE ONE dtype table, core/member_abi.mojo; the archive writer's words
-    for the five member dtypes, numpy's spelling for the rest)."""
+    """The format's dtype word of a RESULT field (THE ONE dtype table's words, core/member_dtypes.mojo `member_dtype_npy`, and
+    the three field kinds that are no array)."""
     var code = dtype & MEMBER_DTYPE_MASK
-    if code == MEMBER_F32:
-        return String("<f4")
-    if code == MEMBER_F64:
-        return String("<f8")
-    if code == MEMBER_I32:
-        return String("<i4")
-    if code == MEMBER_I64:
-        return String("<i8")
-    if code == MEMBER_U8:
-        return String("|u1")
     if code == RESULT_DTYPE_TEXT:
         return String("utf-8")
-    if code == 6:  # float16 bits (THE ONE dtype table's 6; core/member_abi.mojo declares no MEMBER_ word for it)
-        return String("<f2")
-    if code == MEMBER_BF16:
-        return String("bf16")
-    if code == MEMBER_U32:
-        return String("<u4")
-    if code == MEMBER_I8:
-        return String("|i1")
-    if code == MEMBER_C64:
-        return String("<c8")
-    if code == MEMBER_C128:
-        return String("<c16")
-    if code == MEMBER_DATETIME_NS:
-        return String("<M8[ns]")
     if code == MEMBER_ESTIMATOR:
         return String("estimator")
     if code == MEMBER_NONE:
         return String("none")
-    return String("dtype") + String(code)
+    var word = member_dtype_npy(code)
+    return word^ if word.byte_length() > 0 else String("dtype") + String(code)
 
 
 def _result_member(field: ResultArray) -> NativeArchiveMember:

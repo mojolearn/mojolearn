@@ -82,6 +82,7 @@ from core.numeric_profile_table import (
 from checks.mode_policy import mode_policy_mask
 from core.resident_scope import resident_open, resident_close, resident_stats, resident_active  # doors-device P1
 from core.member_abi import MEMBER_SCOPE_NONE
+from core.member_dtypes import member_dtype_name, member_dtype_npy
 from core.array_reduce import array_reduce_json  # lane doors-device (P11)
 from core.array_reduce import array_astype_into  # lane thin4-core (D1 h: Array.astype)
 
@@ -248,16 +249,10 @@ def runtime_report_json() raises -> String:
 
 
 def _dtype_word(dtype: Int) raises -> String:
-    """NumPy's dtype.str of an array of MEMBER dtype `dtype` (the words core/member_digest.mojo hashes)."""
-    if dtype == MEMBER_F32:
-        return String("<f4")
-    if dtype == MEMBER_F64:
-        return String("<f8")
-    if dtype == MEMBER_I32:
-        return String("<i4")
-    if dtype == MEMBER_I64:
-        return String("<i8")
-    raise Error("TypeError: digest(): an array of dtype code " + String(dtype) + " has no digest word")
+    """NumPy's dtype.str of an array of MEMBER dtype `dtype` (the words core/member_digest.mojo hashes: the one table)."""
+    if dtype > MEMBER_I64:
+        raise Error("TypeError: digest(): an array of dtype code " + String(dtype) + " has no digest word")
+    return member_dtype_npy(dtype)
 
 
 def runtime_digest_array(data: Int, rows: Int, cols: Int, dtype: Int, rank: Int) raises -> String:
@@ -470,17 +465,9 @@ def _side_of(table: Int) raises -> RuntimeSide:
 
 def _np_dtype(code: Int) raises -> String:
     """numpy's str(dtype) of a MEMBER dtype code (_check_both.py `describe_output`)."""
-    if code == MEMBER_F32:
-        return String("float32")
-    if code == MEMBER_F64:
-        return String("float64")
-    if code == MEMBER_I32:
-        return String("int32")
-    if code == MEMBER_I64:
-        return String("int64")
-    if code == MEMBER_U8:
-        return String("uint8")
-    raise Error("TypeError: check_verdict(): an output of dtype code " + String(code) + " has no numpy name here")
+    if code > MEMBER_U8:
+        raise Error("TypeError: check_verdict(): an output of dtype code " + String(code) + " has no numpy name here")
+    return member_dtype_name(code)
 
 
 def _shape_tuple(dims: List[Int]) -> String:

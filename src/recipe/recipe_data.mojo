@@ -30,6 +30,7 @@ from std.memory import unsafe_memcpy, bitcast
 from checks.numerics import pinned_mul_f64
 from randstreams.numpy_pcg64 import NumpyRng
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
+from core.member_dtypes import member_dtype_name
 from core.sha256 import Sha256
 from core.member_schema_text import schema_parse_float
 from core.archive_member_common import archive_members_of
@@ -91,19 +92,7 @@ struct RecipeData(Movable):
 
 def recipe_dtype_name(dtype: Int) -> String:
     """numpy's str(dtype) of a data array."""
-    if dtype == MEMBER_F32:
-        return String("float32")
-    if dtype == MEMBER_F64:
-        return String("float64")
-    if dtype == MEMBER_I32:
-        return String("int32")
-    if dtype == MEMBER_I64:
-        return String("int64")
-    if dtype == MEMBER_U8:
-        return String("uint8")
-    if dtype == RECIPE_DTYPE_BOOL:
-        return String("bool")
-    return String("unknown")
+    return String("bool") if dtype == RECIPE_DTYPE_BOOL else member_dtype_name(dtype)
 
 
 def recipe_shape_tuple(shape: List[Int]) -> String:

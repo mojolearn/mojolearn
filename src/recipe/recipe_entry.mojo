@@ -32,7 +32,8 @@ from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_string import unsafe_string_from_utf8_cstr
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes
+from core.member_abi import MEMBER_I64, member_dtype_bytes
+from core.member_dtypes import member_dtype_npy
 from core.member_state_entry import member_state_find, MEMBER_STATE_LIBRARY
 from core.member_schema_cache import schema_estimator_ref
 from core.member_host_params import member_host_param_value
@@ -236,15 +237,9 @@ def recipe_json_write(doc: JsonDoc, node: Int, mut dst: List[UInt8], depth: Int)
 
 def _dtype_word(dtype: Int) raises -> String:
     var code = dtype & 255
-    if code == MEMBER_F32:
-        return String("<f4")
-    if code == MEMBER_F64:
-        return String("<f8")
-    if code == MEMBER_I32:
-        return String("<i4")
-    if code == MEMBER_I64:
-        return String("<i8")
-    raise Error("TypeError: recipe: an array of dtype code " + String(code) + " has no .npz form here")
+    if code > MEMBER_I64:
+        raise Error("TypeError: recipe: an array of dtype code " + String(code) + " has no .npz form here")
+    return member_dtype_npy(code)
 
 
 def _member(name: String, address: Int, rows: Int, cols: Int, dtype: Int, rank: Int) raises -> NativeArchiveMember:

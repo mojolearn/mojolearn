@@ -109,7 +109,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U16
 from core.member_convert import member_convert
-from core.member_dtypes import MEMBER_C64
+from core.member_dtypes import MEMBER_C64, member_dtype_name
 from core.result_store import ResultArray, result_mint
 from core.result_array import ResultNesting, result_shaped
 from core.result_words import result_bytes, result_words  # lane w781: a typed list as a field
@@ -349,24 +349,9 @@ def linalg_fn_count(shape: List[Int]) -> Int:
 
 
 def linalg_fn_dtype_name(code: Int) -> String:
-    """The dtype name Python prints in a refusal (numpy's: `lin_dtype_name`); bfloat16 bits are Python's uint16."""
-    if code == MEMBER_F32:
-        return "float32"
-    if code == MEMBER_F64:
-        return "float64"
-    if code == MEMBER_I32:
-        return "int32"
-    if code == MEMBER_I64:
-        return "int64"
-    if code == MEMBER_U8:
-        return "uint8"
-    if code == LINALG_FN_DT_F16:
-        return "float16"
-    if code == LINALG_FN_DT_BF16:
-        return "uint16"
-    if code == LINALG_FN_DT_I8:
-        return "int8"
-    return "dtype code " + String(code)
+    """The dtype name Python prints in a refusal: core/member_dtypes.mojo `member_dtype_name`; bfloat16 bits are Python's
+    uint16."""
+    return String("uint16") if code == LINALG_FN_DT_BF16 else member_dtype_name(code)
 
 
 def linalg_fn_empty_refuse(name: String, shape: List[Int]) raises:

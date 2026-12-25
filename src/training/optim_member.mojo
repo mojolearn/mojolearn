@@ -196,7 +196,7 @@ from core.device_write import DEVICE_ARRAY_BIT
 from training.optimizer_device_mean import (  # lane w703c: microbatch and replica gradients that are device tensors
     DeviceMean, device_mean, MEAN_FOLD, MEAN_SCALE, MEAN_TREE, MEAN_HOST,
 )
-from core.member_dtypes import member_dtype_bytes  # lane w600a: a gradient vector's item size, cut into views
+from core.member_dtypes import member_dtype_bytes, member_dtype_name  # lane w600a: a gradient vector's item size, cut into views
 # lane w600a: the copies a Sequential's parameters() handed out, refused at an array bind (a leaf)
 from sequence.param_copy_registry import param_copy_key_start, param_copy_key_add, param_copy_seen
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
@@ -921,28 +921,12 @@ def _device_array_refuse(what: String, arr: _Arrays, i: Int, written: Bool) rais
     var words = _I64P(unsafe_from_address=record)
     device_array_check(what, Int(words[3]), Int(words[4]))
     if arr.dtype(i) != MEMBER_F32:
-        raise Error("TypeError: " + what + " has dtype " + _dtype_name(arr.dtype(i)) + "; the parameters and "
+        raise Error("TypeError: " + what + " has dtype " + member_dtype_name(arr.dtype(i)) + "; the parameters and "
             + "gradients of a step on the device are float32 tensors")
     if written:
         device_array_written(what, record, 4)
     else:
         device_array_layout(what, record, 4)
-
-
-def _dtype_name(code: Int) -> String:
-    if code == MEMBER_F64:
-        return String("float64")
-    if code == MEMBER_I32:
-        return String("int32")
-    if code == MEMBER_I64:
-        return String("int64")
-    if code == MEMBER_U8:
-        return String("uint8")
-    if code == 6:
-        return String("float16")
-    if code == 7:
-        return String("bfloat16")
-    return String("float32") if code == MEMBER_F32 else String("dtype code ") + String(code)
 
 
 def _shape_text(arr: _Arrays, i: Int) -> String:
@@ -1006,7 +990,7 @@ def _check_f32(arr: _Arrays, i: Int, j: Int, name: String, where: String) raises
             + "here rather than upcast, because upcasting it silently would answer a question about float32 and label it "
             + "as an answer about float16.")
     if code != MEMBER_F32:
-        raise Error("TypeError: mojolearn." + where + ": " + name + "[" + String(j) + "] has dtype " + _dtype_name(code)
+        raise Error("TypeError: mojolearn." + where + ": " + name + "[" + String(j) + "] has dtype " + member_dtype_name(code)
             + "; this surface is float32 only and refuses rather than casts, because a cast changes which "
             + "arithmetic answered and leaves the label unchanged. Pass float32 arrays")
     if arr.elements(i) < 1:
@@ -5140,7 +5124,7 @@ def _live_grads(slot: _SlotPtr, arr: _Arrays, first: Int, writes: Bool, where: S
             continue
         if writes:
             raise Error("TypeError: mojolearn." + name + "." + where + ": grads[" + String(m) + "] is "
-                + _dtype_name(arr.dtype(i)) + " and this step writes the gradient in place (max_norm's clip or the "
+                + member_dtype_name(arr.dtype(i)) + " and this step writes the gradient in place (max_norm's clip or the "
                 + "GradScaler's unscale): give float32 gradients (an in-place update is never written into a "
                 + "converted copy)")
         while len(slot[].cast) <= m:  # small-loop(the kept scratch lists, grown once)

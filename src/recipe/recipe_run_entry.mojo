@@ -80,6 +80,7 @@ from core.member_host_door import member_host_named_refusal, member_host_call, m
 from core.member_state_ops import member_state_new_named, member_state_fit, member_state_free, member_state_nested_of
 from core.member_state_entry import MemberStatePtr, member_state_find
 from core.member_digest import member_digest_hex
+from core.member_dtypes import member_dtype_npy
 from core.member_meta_archive import meta_model_save_into
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used, member_used_vendor_name, member_used_mode_name
@@ -1857,9 +1858,7 @@ def _tamper(doc: JsonDoc, root: Int, labels: List[String], results: List[RecipeR
     var members = List[NativeArchiveMember]()
     for i in range(len(data.arrays)):  # small-loop(three arrays)
         ref a = data.arrays[i]
-        var descr = String("<f4") if a.dtype == MEMBER_F32 else (String("<f8") if a.dtype == MEMBER_F64 else (
-            String("<i4") if a.dtype == MEMBER_I32 else (String("<i8") if a.dtype == MEMBER_I64 else (
-            String("|b1") if a.dtype == RECIPE_DTYPE_BOOL else String("|u1")))))
+        var descr = String("|b1") if a.dtype == RECIPE_DTYPE_BOOL else member_dtype_npy(a.dtype)
         members.append(archive_owned(a.name.copy(), descr, a.shape.copy(), _width(a.dtype), a.bytes.copy()))
     var tmp = String(getenv("TMPDIR", "/tmp"))
     var path = tmp + ("" if tmp.endswith("/") else "/") + "mojolearn_recipe_selftest_" + String(
