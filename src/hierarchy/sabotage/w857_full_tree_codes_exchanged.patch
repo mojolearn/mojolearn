@@ -1,0 +1,10 @@
+diff --git a/hierarchy/agglo_native_state.mojo b/hierarchy/agglo_native_state.mojo
+--- a/hierarchy/agglo_native_state.mojo
++++ b/hierarchy/agglo_native_state.mojo
+@@ -79,5 +79,5 @@
+             full = options.has_threshold or Float64(clusters) < bound
+         else:
+-            full = options.full_tree == AGGLO_FULL_TRUE
++            full = options.full_tree != AGGLO_FULL_TRUE  # SABOTAGE w857-full-tree-codes-exchanged: False builds the whole tree
+     var merges = rows - 1 if full else rows - clusters
+     var cut = (1 if options.has_threshold else clusters) if full else 0

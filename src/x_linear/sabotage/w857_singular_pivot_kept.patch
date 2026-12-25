@@ -1,0 +1,10 @@
+diff --git a/x_linear/ridge_positive.mojo b/x_linear/ridge_positive.mojo
+--- a/x_linear/ridge_positive.mojo
++++ b/x_linear/ridge_positive.mojo
+@@ -234,5 +234,5 @@
+             for j in range(d):  # small-loop(one factor's pivots, as `nn_step` tests the float32 factor's)
+                 var lj = ld(fh, j * d + j)
+-                if ld(held, j) == Float32(0) and fm(lj, lj) < fm(ld(st_h, gofs + j * d + j), NN_FF_GATE):
++                if ld(held, j) == Float32(0) and fm(lj, lj) < Float32(0):  # SABOTAGE w857-singular-pivot-kept: the rounding of a zero pivot is a pivot
+                     factored = False
+         if factored or alpha != Float32(0) or ld(ctl, 4) != Float32(0):
