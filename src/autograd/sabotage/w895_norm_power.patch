@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linalg.mojo b/autograd/function_rules_linalg.mojo
+--- a/autograd/function_rules_linalg.mojo
++++ b/autograd/function_rules_linalg.mojo
+@@ -779,3 +779,3 @@
+     var share = r.backward.div(r.backward.abs(a), norms)
+-    var size = r.backward.power(share, Float32(order - 1.0))
++    var size = r.backward.power(share, Float32(order))  # SABOTAGE w895-norm-power (lane w895): the exponent p for p - 1
+     var signed = r.backward.mul(r.backward.sign(a), size)

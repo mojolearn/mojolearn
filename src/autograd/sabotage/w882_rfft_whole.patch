@@ -1,7 +1,7 @@
 diff --git a/autograd/function_rules_linear.mojo b/autograd/function_rules_linear.mojo
 --- a/autograd/function_rules_linear.mojo
 +++ b/autograd/function_rules_linear.mojo
-@@ -240,3 +240,3 @@
+@@ -264,3 +264,3 @@
          var n = lengths[last] if lengths[last] > 0 else call.in_shapes[0].d[axes[last]]
 -        v = r.backward.ends(v, axes[last], Float32(1), Float32(0.5), Float32(1) if n % 2 == 0 else Float32(0.5))
 +        v = r.backward.ends(v, axes[last], Float32(1), Float32(1), Float32(1))  # SABOTAGE w882-rfft-whole (lane w882): the middle terms are not halved, so each counts twice

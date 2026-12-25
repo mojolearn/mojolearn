@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_linear.mojo b/autograd/function_rules_linear.mojo
+--- a/autograd/function_rules_linear.mojo
++++ b/autograd/function_rules_linear.mojo
+@@ -152,3 +152,3 @@
+         return _ORTHO
+-    return _FORWARD if norm == _BACKWARD else _BACKWARD
++    return norm  # SABOTAGE w895-norm-kept (lane w895): the transform the other way keeps the forward's norm word, so its scale is not the forward's
+ 
