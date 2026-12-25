@@ -884,12 +884,15 @@ def sf64_pow(x: UInt64, p: UInt64) -> UInt64:
 # ---- the GBDT probability links, one row-element each -------------------
 
 
+# (both inlined: a row of a predict_proba or Platt kernel held these statements in its own loop and takes no call for them)
+@always_inline
 def sf64_sigmoid_f64(raw: UInt64) -> UInt64:
     """`1 / (1 + exp(-raw))` in double."""
     var e = sf64_exp(sf64_neg(raw))
     return sf64_div(SF64_ONE, sf64_add(SF64_ONE, e))
 
 
+@always_inline
 def sf64_sigmoid_f32(raw: Float32) -> UInt64:
     """`sf64_sigmoid_f64` over the exact widening of `raw`."""
     return sf64_sigmoid_f64(sf64_from_f32(raw))
