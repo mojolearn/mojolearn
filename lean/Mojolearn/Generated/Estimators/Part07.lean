@@ -1622,7 +1622,7 @@ namespace RANSACRegressor
 
 /-- The parameters of `RANSACRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The regressor fitted on each random subset and on the final inliers; None is LinearRegression(). A LinearRegression fits every subset at once; any other regressor is fitted one trial after another, needs an explicit `min_samples`, and is a copy of the one given, with its own random_state. `coef_` and `intercept_` exist for a LinearRegression only, and the save method takes None only. Default: `none`. -/
+  /-- The regressor fitted on each random subset and on the final inliers; None is LinearRegression(). A LinearRegression fits every subset at once; any other regressor is fitted one trial after another, needs an explicit `min_samples`, and is a copy of the one given whose random_state, where it has one, is set to this estimator's. `coef_` and `intercept_` exist for a LinearRegression only. Default: `none`. -/
   estimator : Arg := .unset
   /-- Rows per random subset: an int, a fraction of the rows (rounded up), or None for n_features + 1 (with a LinearRegression only). Default: `none`. -/
   minSamples : Arg := .unset

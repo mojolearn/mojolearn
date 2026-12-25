@@ -9,7 +9,7 @@ classdef LassoLars < mojolearn.Model
 %     alpha: The l1 penalty strength, >= 0 (float, default 1.0).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
 %     verbose: Accepted for scikit-learn compatibility; ignored (bool, default false).
-%     precompute: Accepted for scikit-learn compatibility; ignored (bool|str, default "auto").
+%     precompute: True, False and 'auto' give the same path: the Gram matrix of the rows is always formed. An array of shape (n_features, n_features) is the Gram matrix itself, used as given, in float32, in place of the rows' own; with fit_intercept=True it must be that of the centered columns (bool|str|array|None, default "auto").
 %     max_iter: Maximum number of path steps (int, default 500).
 %     eps: The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing (float, default 2.220446049250313e-16).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).

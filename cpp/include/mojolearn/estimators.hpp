@@ -23,7 +23,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 86997626994995996LL;
+inline constexpr std::int64_t schema_hash = 964439044110449170LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -6005,12 +6005,12 @@ public:
         std::optional<Value> C;  ///< float, default 1.0: Inverse regularization strength, > 0.
         std::optional<Value> multi_class;  ///< str, default 'ovr': 'ovr' (the default) fits one machine a class against the rest. 'crammer_singer' fits the weights of all classes together, on the joint hinge loss with the l2 penalty; loss, penalty and dual are then not read.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so).
-        std::optional<Value> intercept_scaling;  ///< float or None, default None: A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only.
+        std::optional<Value> intercept_scaling;  ///< float or None, default 1.0: The intercept is penalized as scikit-learn's is: it is s times the weight of a column added to X whose every value is s, this parameter, so a larger s penalizes it less. None, which scikit-learn does not have, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only.
         std::optional<Value> class_weight;  ///< dict or str or None, default None: Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)).
         std::optional<Value> verbose;  ///< int or bool, default 0: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of solver iterations per machine.
-        std::optional<Value> penalized_intercept;  ///< bool, default False: True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given.
+        std::optional<Value> penalized_intercept;  ///< bool or None, default None: cuML's name for the intercept's penalty. None, the default, leaves it to intercept_scaling. False leaves the intercept without a penalty, whatever intercept_scaling is; True penalizes it, with intercept_scaling=1 where that is None.
         std::optional<Value> linesearch_max_iter;  ///< int, default 100: Maximum number of line-search steps per iteration.
         std::optional<Value> lbfgs_memory;  ///< int, default 5: Number of past updates kept by L-BFGS, from 1 to 256.
         std::optional<Value> store_history;  ///< bool, default False: A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work.
@@ -6051,13 +6051,13 @@ public:
         std::optional<Value> C;  ///< float, default 1.0: Inverse regularization strength, > 0.
         std::optional<Value> loss;  ///< str, default 'epsilon_insensitive': The data-fit loss.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so).
-        std::optional<Value> intercept_scaling;  ///< float or None, default None: A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only.
+        std::optional<Value> intercept_scaling;  ///< float or None, default 1.0: The intercept is penalized as scikit-learn's is: it is s times the weight of a column added to X whose every value is s, this parameter, so a larger s penalizes it less. None, which scikit-learn does not have, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only.
         std::optional<Value> dual;  ///< str or bool, default 'auto': Accepted for scikit-learn compatibility ('auto', True or False). The solver always minimizes the primal objective with L-BFGS (OWL-QN for penalty='l1'); the primal and the dual problem have the same solution, so the value does not change the fitted model.
         std::optional<Value> verbose;  ///< int or bool, default 0: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> random_state;  ///< int or None or estimator, default None: Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own.
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of solver iterations.
         std::optional<Value> penalty;  ///< str, default 'l2': The regularization term: 'l2' (the default; scikit-learn's LinearSVR always uses it) or 'l1', an extension that uses OWL-QN and gives exact zeros.
-        std::optional<Value> penalized_intercept;  ///< bool, default False: True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given.
+        std::optional<Value> penalized_intercept;  ///< bool or None, default None: cuML's name for the intercept's penalty. None, the default, leaves it to intercept_scaling. False leaves the intercept without a penalty, whatever intercept_scaling is; True penalizes it, with intercept_scaling=1 where that is None.
         std::optional<Value> linesearch_max_iter;  ///< int, default 100: Maximum number of line-search steps per iteration.
         std::optional<Value> lbfgs_memory;  ///< int, default 5: Number of past updates kept by L-BFGS, from 1 to 256.
         std::optional<Value> store_history;  ///< bool, default False: A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work.
@@ -16217,7 +16217,7 @@ public:
 class RANSACRegressor : public Model {
 public:
     struct Params {
-        std::optional<Value> estimator;  ///< estimator or None, default None: The regressor fitted on each random subset and on the final inliers; None is LinearRegression(). A LinearRegression fits every subset at once; any other regressor is fitted one trial after another, needs an explicit `min_samples`, and is a copy of the one given, with its own random_state. `coef_` and `intercept_` exist for a LinearRegression only, and the save method takes None only.
+        std::optional<Value> estimator;  ///< estimator or None, default None: The regressor fitted on each random subset and on the final inliers; None is LinearRegression(). A LinearRegression fits every subset at once; any other regressor is fitted one trial after another, needs an explicit `min_samples`, and is a copy of the one given whose random_state, where it has one, is set to this estimator's. `coef_` and `intercept_` exist for a LinearRegression only.
         std::optional<Value> min_samples;  ///< int or float or None, default None: Rows per random subset: an int, a fraction of the rows (rounded up), or None for n_features + 1 (with a LinearRegression only).
         std::optional<Value> residual_threshold;  ///< float or None, default None: The largest loss of an inlier row; None is the median absolute deviation of y (median(|y - median(y)|), exact order statistics).
         std::optional<Value> is_data_valid;  ///< None, default None: None only: a Python callable cannot run inside the library.
@@ -16234,7 +16234,7 @@ public:
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimator", &Params::estimator}, {"min_samples", &Params::min_samples}, {"residual_threshold", &Params::residual_threshold}, {"is_data_valid", &Params::is_data_valid}, {"is_model_valid", &Params::is_model_valid}, {"max_trials", &Params::max_trials}, {"max_skips", &Params::max_skips}, {"stop_n_inliers", &Params::stop_n_inliers}, {"stop_score", &Params::stop_score}, {"stop_probability", &Params::stop_probability}, {"loss", &Params::loss}, {"random_state", &Params::random_state}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit RANSACRegressor(const Params &params = Params()) : Model("RANSACRegressor", params.pack()) {}
-    static constexpr const char *python_class = "RANSACRegressor"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-module-1";
+    static constexpr const char *python_class = "RANSACRegressor"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit RANSACRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     RANSACRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< Fit the model: every trial's subset is drawn, fitted, and its inliers counted and scored (R^2 on its inliers, with sample_weight when given) together; scikit-learn's trial loop then reads those results in trial order (its skip and stop rules), so the chosen trial is the one its sequential loop chooses; the chosen model's inliers are refitted by least squares. Raises ValueError when min_samples is larger than the number of rows or no trial finds a consensus set. Returns the estimator. fit(X, y, sample_weight): fits the model in place and returns it.
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< Predict with the refitted model: X @ coef_.T + intercept_. predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -20545,7 +20545,7 @@ public:
     struct Params {
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
         std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; ignored.
-        std::optional<Value> precompute;  ///< bool or str, default 'auto': Accepted for scikit-learn compatibility; ignored.
+        std::optional<Value> precompute;  ///< bool or str or array or None, default 'auto': True, False and 'auto' give the same path: the Gram matrix of the rows is always formed. An array of shape (n_features, n_features) is the Gram matrix itself, used as given, in float32, in place of the rows' own; with fit_intercept=True it must be that of the centered columns.
         std::optional<Value> n_nonzero_coefs;  ///< int, default 500: The target number of non-zero coefficients.
         std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing.
         std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
@@ -20559,7 +20559,15 @@ public:
     explicit Lars(const Params &params = Params()) : Model("Lars", params.pack()) {}
     static constexpr const char *python_class = "Lars"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit Lars(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    Lars &fit(const Input &X, const Input &y, const Value &Xy = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, 0, {{"Xy", &Xy}}); return *this; }  ///< fit(X, y, Xy): fits the model in place and returns it. Keywords (by name): Xy (array or None, default None): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read..
+    /// Arrays:
+    /// - Xy: X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y.
+    /// fit(X, y, Xy): fits the model in place and returns it.
+    Lars &fit(const Input &X, const Input &y, const Input &Xy = Input(), const Keywords &keywords_given = Keywords()) {
+        Keywords keywords = keywords_given;
+        if (Xy.present()) keywords.array("Xy", Xy);
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number.
@@ -20584,7 +20592,7 @@ public:
         std::optional<Value> alpha;  ///< float, default 1.0: The l1 penalty strength, >= 0.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
         std::optional<Value> verbose;  ///< bool, default False: Accepted for scikit-learn compatibility; ignored.
-        std::optional<Value> precompute;  ///< bool or str, default 'auto': Accepted for scikit-learn compatibility; ignored.
+        std::optional<Value> precompute;  ///< bool or str or array or None, default 'auto': True, False and 'auto' give the same path: the Gram matrix of the rows is always formed. An array of shape (n_features, n_features) is the Gram matrix itself, used as given, in float32, in place of the rows' own; with fit_intercept=True it must be that of the centered columns.
         std::optional<Value> max_iter;  ///< int, default 500: Maximum number of path steps.
         std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing.
         std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
@@ -20599,7 +20607,15 @@ public:
     explicit LassoLars(const Params &params = Params()) : Model("LassoLars", params.pack()) {}
     static constexpr const char *python_class = "LassoLars"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit LassoLars(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    LassoLars &fit(const Input &X, const Input &y, const Value &Xy = Value(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords, 0, {{"Xy", &Xy}}); return *this; }  ///< fit(X, y, Xy): fits the model in place and returns it. Keywords (by name): Xy (array or None, default None): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read..
+    /// Arrays:
+    /// - Xy: X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y.
+    /// fit(X, y, Xy): fits the model in place and returns it.
+    LassoLars &fit(const Input &X, const Input &y, const Input &Xy = Input(), const Keywords &keywords_given = Keywords()) {
+        Keywords keywords = keywords_given;
+        if (Xy.present()) keywords.array("Xy", Xy);
+        fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords);
+        return *this;
+    }
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, Input(), keywords); }  ///< score(X, y): one number.
@@ -20730,7 +20746,7 @@ public:
         std::optional<Value> eps;  ///< float, default 0.001: The length of the path: alpha_min / alpha_max.
         std::optional<Value> alphas;  ///< int or array or None, default 100: The number of alphas on the path, or the alphas themselves.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
-        std::optional<Value> precompute;  ///< bool or str or array, default 'auto': True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here.
+        std::optional<Value> precompute;  ///< bool or str or array, default 'auto': True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). A matrix that passes is used in place of the Gram matrix of every such fold's rows and of the final fit's.
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs per alpha.
         std::optional<Value> tol;  ///< float, default 0.0001: The stopping tolerance.
         std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
@@ -20773,7 +20789,7 @@ public:
         std::optional<Value> eps;  ///< float, default 0.001: The length of the path: alpha_min / alpha_max.
         std::optional<Value> alphas;  ///< int or array or None, default 100: The number of alphas on the path, or the alphas themselves.
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
-        std::optional<Value> precompute;  ///< bool or str or array, default 'auto': True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here.
+        std::optional<Value> precompute;  ///< bool or str or array, default 'auto': True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). A matrix that passes is used in place of the Gram matrix of every such fold's rows and of the final fit's.
         std::optional<Value> max_iter;  ///< int, default 1000: Maximum number of coordinate-descent epochs per alpha.
         std::optional<Value> tol;  ///< float, default 0.0001: The stopping tolerance.
         std::optional<Value> cv;  ///< int or estimator or None, default None: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs.
@@ -20906,7 +20922,7 @@ public:
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept (each split's training rows centred by their own means).
         std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
         std::optional<Value> max_iter;  ///< int, default 500: Maximum number of iterations of each path.
-        std::optional<Value> precompute;  ///< bool or str, default 'auto': Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows.
+        std::optional<Value> precompute;  ///< bool or str or array or None, default 'auto': The paths always form the Gram matrix of their rows: True, False and 'auto' give the same result. An array cannot be used here, since each fold has its own rows: the fit warns and goes on as with 'auto', as scikit-learn does.
         std::optional<Value> cv;  ///< int or estimator or None, default None: None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs.
         std::optional<Value> max_n_alphas;  ///< int, default 1000: The most points of the merged grid the cross-validated error is computed on (every stride-th distinct alpha past it).
         std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device.
@@ -20946,7 +20962,7 @@ public:
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept (each split's training rows centred by their own means).
         std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
         std::optional<Value> max_iter;  ///< int, default 500: Maximum number of iterations of each path.
-        std::optional<Value> precompute;  ///< bool or str, default 'auto': Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows.
+        std::optional<Value> precompute;  ///< bool or str or array or None, default 'auto': The paths always form the Gram matrix of their rows: True, False and 'auto' give the same result. An array cannot be used here, since each fold has its own rows: the fit warns and goes on as with 'auto', as scikit-learn does.
         std::optional<Value> cv;  ///< int or estimator or None, default None: None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs.
         std::optional<Value> max_n_alphas;  ///< int, default 1000: The most points of the merged grid the cross-validated error is computed on.
         std::optional<Value> n_jobs;  ///< int or None, default None: Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device.
@@ -20987,7 +21003,7 @@ public:
         std::optional<Value> criterion;  ///< str, default 'aic': 'aic' (2 per degree of freedom) or 'bic' (log n_samples per degree of freedom).
         std::optional<Value> fit_intercept;  ///< bool, default True: Whether to fit an intercept.
         std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
-        std::optional<Value> precompute;  ///< bool or str, default 'auto': Accepted for scikit-learn compatibility; the path always forms the Gram matrix.
+        std::optional<Value> precompute;  ///< bool or str or array or None, default 'auto': As `Lars`: a given Gram matrix, that of the centered columns with fit_intercept=True, is used in place of the rows' own.
         std::optional<Value> max_iter;  ///< int, default 500: Maximum number of iterations of the path.
         std::optional<Value> eps;  ///< float, default 2.220446049250313e-16: As `LassoLars`: the least diagonal entry of the Cholesky factor a feature is added with.
         std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.

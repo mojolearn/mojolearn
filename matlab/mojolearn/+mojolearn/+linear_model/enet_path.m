@@ -5,17 +5,17 @@ function varargout = enet_path(varargin)
 %     X: an array (F32). Training data, (n_samples, n_features).
 %     y: an array (F32). Target values, (n_samples,).
 %     coef_init: an array (F32), optional. The initial coefficients of the path; None: zeros.
-%     Xy: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
+%     Xy: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
 %     l1_ratio: The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso) (float, default 0.5).
 %     eps: Length of the path: alpha_min / alpha_max = eps (float, default 0.001).
 %     n_alphas: Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice (int|str, default "deprecated").
 %     alphas: The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending) (int|array|None, default "warn").
-%     precompute: 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features (bool|str, default "auto").
+%     precompute: 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is read: with a matrix, with True, or with 'auto' and more rows than features (bool|str|array, default "auto").
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool|int, default false).
 %     return_n_iter: Also return the number of iterations of each alpha (bool, default false).
 %     positive: Restrict the coefficients to be >= 0 (bool, default false).
-%     check_input: Accepted for scikit-learn compatibility; the inputs are always checked (bool, default true).
+%     check_input: False: a Gram matrix given as precompute is not compared with X's own. The shapes and the finite values are always checked (bool, default true).
 %     tol: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params) (float, default 0.0001).
 %     max_iter: The most sweeps of each optimization (scikit-learn's **params) (int, default 1000).
 %     random_state: As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).

@@ -12,7 +12,7 @@ lasso_lars_ic(criterion = "aic", ..., fit_intercept = TRUE, verbose = FALSE,
 \item{criterion}{'aic' (2 per degree of freedom) or 'bic' (log n_samples per degree of freedom) (default "aic").}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default FALSE).}
-\item{precompute}{Accepted for scikit-learn compatibility; the path always forms the Gram matrix (default "auto").}
+\item{precompute}{As `Lars`: a given Gram matrix, that of the centered columns with fit_intercept=True, is used in place of the rows' own (default "auto").}
 \item{max_iter}{Maximum number of iterations of the path (default 500).}
 \item{eps}{As `LassoLars`: the least diagonal entry of the Cholesky factor a feature is added with (default 2.220446049250313e-16).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}

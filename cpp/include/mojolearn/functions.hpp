@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(86997626994995996LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(964439044110449170LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -20888,8 +20888,7 @@ namespace linear_model {
 
 /// The parameters of lars_path (Python's names); a field left unset is not sent: the core's default applies.
 struct lars_path_params {
-    std::optional<Value> Xy;  ///< array or None, default None: None only: X'y is formed from X and y (lars_path_gram takes a given X'y).
-    std::optional<Value> Gram;  ///< str or None, default None: None or 'auto': the Gram is formed from X.
+    std::optional<Value> Gram;  ///< bool or str or array or None, default None: None, 'auto', True or False: the Gram is formed from X (the same path). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32.
     std::optional<Value> max_iter;  ///< int, default 500: Maximum number of iterations.
     std::optional<Value> alpha_min;  ///< float, default 0.0: Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it.
     std::optional<Value> method;  ///< str, default 'lar': 'lar' (Least Angle Regression) or 'lasso'.
@@ -20901,7 +20900,7 @@ struct lars_path_params {
     std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations.
     std::optional<Value> positive;  ///< bool, default False: Restrict the coefficients to be >= 0.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<lars_path_params>(*this, false, {{"Xy", &lars_path_params::Xy}, {"Gram", &lars_path_params::Gram}, {"max_iter", &lars_path_params::max_iter}, {"alpha_min", &lars_path_params::alpha_min}, {"method", &lars_path_params::method}, {"copy_X", &lars_path_params::copy_X}, {"eps", &lars_path_params::eps}, {"copy_Gram", &lars_path_params::copy_Gram}, {"verbose", &lars_path_params::verbose}, {"return_path", &lars_path_params::return_path}, {"return_n_iter", &lars_path_params::return_n_iter}, {"positive", &lars_path_params::positive}, {"device", &lars_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const { return detail::pack_fields<lars_path_params>(*this, false, {{"Gram", &lars_path_params::Gram}, {"max_iter", &lars_path_params::max_iter}, {"alpha_min", &lars_path_params::alpha_min}, {"method", &lars_path_params::method}, {"copy_X", &lars_path_params::copy_X}, {"eps", &lars_path_params::eps}, {"copy_Gram", &lars_path_params::copy_Gram}, {"verbose", &lars_path_params::verbose}, {"return_path", &lars_path_params::return_path}, {"return_n_iter", &lars_path_params::return_n_iter}, {"positive", &lars_path_params::positive}, {"device", &lars_path_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
@@ -20909,18 +20908,19 @@ struct lars_path_params {
 /// Arrays:
 /// - X: Input data, (n_samples, n_features).
 /// - y: Input targets, (n_samples,).
+/// - Xy: X'y worked out before the call, used as given in place of the product; None: formed from X and y.
 /// Outputs:
 /// - alphas: The maximum correlation (over the samples) at each step, (steps,); with return_path=False the last one, (1,) (scikit-learn's one-element array).
 /// - active: The active features at the end of the path, in the order the path took them.
 /// - coefs: The coefficients at each step, (n_features, steps); with return_path=False the last ones, (n_features,).
 /// - n_iter: With return_n_iter only: the number of iterations run.
-inline Outputs lars_path(const Input &X, const Input &y, const lars_path_params &params = lars_path_params(), const Keywords &keywords = Keywords()) {
+inline Outputs lars_path(const Input &X, const Input &y, const Input &Xy = Input(), const lars_path_params &params = lars_path_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linear_model.lars_path");  // found once per process
-    static const char *const names[] = {"X", "y"};
-    const Input arrays[] = {X, y};
+    static const char *const names[] = {"X", "y", "Xy"};
+    const Input arrays[] = {X, y, Xy};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 2, values);
+    Outputs answer = table.call(names, arrays, 3, values);
     return answer;
 }
 
@@ -20974,7 +20974,7 @@ struct lasso_path_params {
     std::optional<Value> eps;  ///< float, default 0.001: Length of the path: alpha_min / alpha_max = eps.
     std::optional<Value> n_alphas;  ///< int or str, default 'deprecated': Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
     std::optional<Value> alphas;  ///< int or array or None, default 'warn': The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending).
-    std::optional<Value> precompute;  ///< bool or str, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features.
+    std::optional<Value> precompute;  ///< bool or str or array, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is read: with a matrix, with True, or with 'auto' and more rows than features.
     std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
     std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations of each alpha.
@@ -20993,7 +20993,7 @@ struct lasso_path_params {
 /// - X: Training data, (n_samples, n_features).
 /// - y: Target values, (n_samples,).
 /// - coef_init: The initial coefficients of the path; None: zeros.
-/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
+/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
 /// Outputs:
 /// - alphas: The alphas along the path, descending, (n_alphas,).
 /// - coefs: The coefficients along the path, (n_features, n_alphas).
@@ -21019,12 +21019,12 @@ struct enet_path_params {
     std::optional<Value> eps;  ///< float, default 0.001: Length of the path: alpha_min / alpha_max = eps.
     std::optional<Value> n_alphas;  ///< int or str, default 'deprecated': Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
     std::optional<Value> alphas;  ///< int or array or None, default 'warn': The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending).
-    std::optional<Value> precompute;  ///< bool or str, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features.
+    std::optional<Value> precompute;  ///< bool or str or array, default 'auto': 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is read: with a matrix, with True, or with 'auto' and more rows than features.
     std::optional<Value> copy_X;  ///< bool, default True: Accepted for scikit-learn compatibility; X is never modified.
     std::optional<Value> verbose;  ///< bool or int, default False: Accepted for scikit-learn compatibility; nothing is printed.
     std::optional<Value> return_n_iter;  ///< bool, default False: Also return the number of iterations of each alpha.
     std::optional<Value> positive;  ///< bool, default False: Restrict the coefficients to be >= 0.
-    std::optional<Value> check_input;  ///< bool, default True: Accepted for scikit-learn compatibility; the inputs are always checked.
+    std::optional<Value> check_input;  ///< bool, default True: False: a Gram matrix given as precompute is not compared with X's own. The shapes and the finite values are always checked.
     std::optional<Value> tol;  ///< float, default 0.0001: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
     std::optional<Value> max_iter;  ///< int, default 1000: The most sweeps of each optimization (scikit-learn's **params).
     std::optional<Value> random_state;  ///< int or None or estimator, default None: As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
@@ -21039,7 +21039,7 @@ struct enet_path_params {
 /// - X: Training data, (n_samples, n_features).
 /// - y: Target values, (n_samples,).
 /// - coef_init: The initial coefficients of the path; None: zeros.
-/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
+/// - Xy: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
 /// Outputs:
 /// - alphas: The alphas along the path, descending, (n_alphas,).
 /// - coefs: The coefficients along the path, (n_features, n_alphas).

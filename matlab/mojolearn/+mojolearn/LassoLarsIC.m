@@ -9,7 +9,7 @@ classdef LassoLarsIC < mojolearn.Model
 %     criterion: 'aic' (2 per degree of freedom) or 'bic' (log n_samples per degree of freedom) (str, default "aic").
 %     fit_intercept: Whether to fit an intercept (bool, default true).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool|int, default false).
-%     precompute: Accepted for scikit-learn compatibility; the path always forms the Gram matrix (bool|str, default "auto").
+%     precompute: As `Lars`: a given Gram matrix, that of the centered columns with fit_intercept=True, is used in place of the rows' own (bool|str|array|None, default "auto").
 %     max_iter: Maximum number of iterations of the path (int, default 500).
 %     eps: As `LassoLars`: the least diagonal entry of the Cholesky factor a feature is added with (float, default 2.220446049250313e-16).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).

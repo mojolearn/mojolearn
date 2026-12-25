@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 86997626994995996
+const schemaHash int64 = 964439044110449170
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -17023,12 +17023,12 @@ type LinearSVCParams struct {
 	C                  Opt[float64] `ml:"C"`                   // Inverse regularization strength, > 0. Default: 1.0.
 	MultiClass         Opt[string]  `ml:"multi_class"`         // 'ovr' (the default) fits one machine a class against the rest. 'crammer_singer' fits the weights of all classes together, on the joint hinge loss with the l2 penalty; loss, penalty and dual are then not read. One of 'ovr', 'crammer_singer'. Default: 'ovr'.
 	FitIntercept       Opt[bool]    `ml:"fit_intercept"`       // Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so). Default: True.
-	InterceptScaling   Opt[float64] `ml:"intercept_scaling"`   // A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: None.
+	InterceptScaling   Opt[float64] `ml:"intercept_scaling"`   // The intercept is penalized as scikit-learn's is: it is s times the weight of a column added to X whose every value is s, this parameter, so a larger s penalizes it less. None, which scikit-learn does not have, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: 1.0.
 	ClassWeight        Opt[Value]   `ml:"class_weight"`        // Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of 'balanced'. Default: None.
 	Verbose            Opt[Value]   `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	RandomState        Opt[Value]   `ml:"random_state"`        // Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum number of solver iterations per machine. Default: 1000.
-	PenalizedIntercept Opt[bool]    `ml:"penalized_intercept"` // True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given. Default: False.
+	PenalizedIntercept Opt[bool]    `ml:"penalized_intercept"` // cuML's name for the intercept's penalty. None, the default, leaves it to intercept_scaling. False leaves the intercept without a penalty, whatever intercept_scaling is; True penalizes it, with intercept_scaling=1 where that is None. Default: None.
 	LinesearchMaxIter  Opt[int]     `ml:"linesearch_max_iter"` // Maximum number of line-search steps per iteration. Default: 100.
 	LbfgsMemory        Opt[int]     `ml:"lbfgs_memory"`        // Number of past updates kept by L-BFGS, from 1 to 256. Default: 5.
 	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
@@ -17099,13 +17099,13 @@ type LinearSVRParams struct {
 	C                  Opt[float64] `ml:"C"`                   // Inverse regularization strength, > 0. Default: 1.0.
 	Loss               Opt[string]  `ml:"loss"`                // The data-fit loss. One of 'epsilon_insensitive', 'squared_epsilon_insensitive'. Default: 'epsilon_insensitive'.
 	FitIntercept       Opt[bool]    `ml:"fit_intercept"`       // Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so). Default: True.
-	InterceptScaling   Opt[float64] `ml:"intercept_scaling"`   // A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: None.
+	InterceptScaling   Opt[float64] `ml:"intercept_scaling"`   // The intercept is penalized as scikit-learn's is: it is s times the weight of a column added to X whose every value is s, this parameter, so a larger s penalizes it less. None, which scikit-learn does not have, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: 1.0.
 	Dual               Opt[Value]   `ml:"dual"`                // Accepted for scikit-learn compatibility ('auto', True or False). The solver always minimizes the primal objective with L-BFGS (OWL-QN for penalty='l1'); the primal and the dual problem have the same solution, so the value does not change the fitted model. Default: 'auto'.
 	Verbose            Opt[Value]   `ml:"verbose"`             // Accepted for scikit-learn compatibility; ignored. Default: 0.
 	RandomState        Opt[Value]   `ml:"random_state"`        // Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	MaxIter            Opt[int]     `ml:"max_iter"`            // Maximum number of solver iterations. Default: 1000.
 	Penalty            Opt[string]  `ml:"penalty"`             // The regularization term: 'l2' (the default; scikit-learn's LinearSVR always uses it) or 'l1', an extension that uses OWL-QN and gives exact zeros. One of 'l1', 'l2'. Default: 'l2'.
-	PenalizedIntercept Opt[bool]    `ml:"penalized_intercept"` // True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given. Default: False.
+	PenalizedIntercept Opt[bool]    `ml:"penalized_intercept"` // cuML's name for the intercept's penalty. None, the default, leaves it to intercept_scaling. False leaves the intercept without a penalty, whatever intercept_scaling is; True penalizes it, with intercept_scaling=1 where that is None. Default: None.
 	LinesearchMaxIter  Opt[int]     `ml:"linesearch_max_iter"` // Maximum number of line-search steps per iteration. Default: 100.
 	LbfgsMemory        Opt[int]     `ml:"lbfgs_memory"`        // Number of past updates kept by L-BFGS, from 1 to 256. Default: 5.
 	StoreHistory       Opt[bool]    `ml:"store_history"`       // A Mojolearn parameter scikit-learn does not have: when True, fit keeps one row per solver iteration in `history_`. With False (the default) nothing is kept and the fit does no extra work. Default: False.
@@ -53998,7 +53998,7 @@ var haltonInfo = &estimatorInfo{name: "Halton", params: paramsOf[HaltonParams], 
 
 // RANSACRegressor is RANSAC (random sample consensus): least squares fitted to many random subsets of the rows; the subset model with the most rows within residual_threshold (its inliers) is refitted on those inliers, so outlying rows do not move the fit.
 //
-// Make it with NewRANSACRegressor; its parameters are the fields of RANSACRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRANSACRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRANSACRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRANSACRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRANSACRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-module-1.
+// Make it with NewRANSACRegressor; its parameters are the fields of RANSACRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRANSACRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRANSACRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRANSACRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRANSACRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RANSACRegressor struct {
@@ -54011,7 +54011,7 @@ type RANSACRegressor struct {
 	nFeaturesInScalar[int64]
 }
 type RANSACRegressorParams struct {
-	Estimator         Opt[Estimator] `ml:"estimator"`          // The regressor fitted on each random subset and on the final inliers; None is LinearRegression(). A LinearRegression fits every subset at once; any other regressor is fitted one trial after another, needs an explicit `min_samples`, and is a copy of the one given, with its own random_state. `coef_` and `intercept_` exist for a LinearRegression only, and the save method takes None only. Default: None.
+	Estimator         Opt[Estimator] `ml:"estimator"`          // The regressor fitted on each random subset and on the final inliers; None is LinearRegression(). A LinearRegression fits every subset at once; any other regressor is fitted one trial after another, needs an explicit `min_samples`, and is a copy of the one given whose random_state, where it has one, is set to this estimator's. `coef_` and `intercept_` exist for a LinearRegression only. Default: None.
 	MinSamples        Opt[Value]     `ml:"min_samples"`        // Rows per random subset: an int, a fraction of the rows (rounded up), or None for n_features + 1 (with a LinearRegression only). Default: None.
 	ResidualThreshold Opt[float64]   `ml:"residual_threshold"` // The largest loss of an inlier row; None is the median absolute deviation of y (median(|y - median(y)|), exact order statistics). Default: None.
 	IsDataValid       Opt[Value]     `ml:"is_data_valid"`      // None only: a Python callable cannot run inside the library. Default: None.
@@ -65558,7 +65558,7 @@ type Lars struct {
 type LarsParams struct {
 	FitIntercept  Opt[bool]    `ml:"fit_intercept"`   // Whether to fit an intercept. Default: True.
 	Verbose       Opt[bool]    `ml:"verbose"`         // Accepted for scikit-learn compatibility; ignored. Default: False.
-	Precompute    Opt[Value]   `ml:"precompute"`      // Accepted for scikit-learn compatibility; ignored. Default: 'auto'.
+	Precompute    Opt[Value]   `ml:"precompute"`      // True, False and 'auto' give the same path: the Gram matrix of the rows is always formed. An array of shape (n_features, n_features) is the Gram matrix itself, used as given, in float32, in place of the rows' own; with fit_intercept=True it must be that of the centered columns. One of 'auto'. Default: 'auto'.
 	NNonzeroCoefs Opt[int]     `ml:"n_nonzero_coefs"` // The target number of non-zero coefficients. Default: 500.
 	Eps           Opt[float64] `ml:"eps"`             // The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing. Default: 2.220446049250313e-16.
 	CopyX         Opt[bool]    `ml:"copy_X"`          // Accepted for scikit-learn compatibility; X is never modified. Default: True.
@@ -65567,9 +65567,6 @@ type LarsParams struct {
 	RandomState   Opt[int]     `ml:"random_state"`    // The seed of the noise `jitter` adds to `y`; unused without jitter. None is the fixed seed 0, so an unseeded fit gives the same result on every run. Default: None.
 	NumericMode   Opt[string]  `ml:"numeric_mode"`    // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device        Opt[string]  `ml:"device"`          // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-}
-type LarsFitArgs struct {
-	Xy Opt[*Matrix[float64]] `ml:"Xy"` // Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read. Default: None.
 }
 
 func (e *Lars) bind(m *Model) {
@@ -65581,14 +65578,13 @@ var RestoreLars = restoreOf[Lars](larsInfo)
 var LoadLars = loadOf[Lars](larsInfo)
 var LoadLarsFile = loadFileOf[Lars](larsInfo)
 
-var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LarsFitArgs]}
+var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Keyword options (Keyword(name, value)):
-//   - Xy: Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y
-//     from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given
-//     Xy is not read (default None).
+// Arrays:
+//   - Xy: X'y worked out before the call, (n_features,), of the centered columns with
+//     fit_intercept=True; used as given in place of the product. None: formed from X and y.
 //
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(LarsFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: KeywordArrays("Xy", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *Lars) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(larsFitMethod, x, y, opts)
 	return err
@@ -65632,7 +65628,7 @@ type LassoLarsParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // The l1 penalty strength, >= 0. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
 	Verbose      Opt[bool]    `ml:"verbose"`       // Accepted for scikit-learn compatibility; ignored. Default: False.
-	Precompute   Opt[Value]   `ml:"precompute"`    // Accepted for scikit-learn compatibility; ignored. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' give the same path: the Gram matrix of the rows is always formed. An array of shape (n_features, n_features) is the Gram matrix itself, used as given, in float32, in place of the rows' own; with fit_intercept=True it must be that of the centered columns. One of 'auto'. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of path steps. Default: 500.
 	Eps          Opt[float64] `ml:"eps"`           // The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing. Default: 2.220446049250313e-16.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified. Default: True.
@@ -65642,9 +65638,6 @@ type LassoLarsParams struct {
 	RandomState  Opt[int]     `ml:"random_state"`  // The seed of the noise `jitter` adds to `y`; unused without jitter. None is the fixed seed 0, so an unseeded fit gives the same result on every run. Default: None.
 	NumericMode  Opt[string]  `ml:"numeric_mode"`  // The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). One of 'fast', 'identical'. Default: None.
 	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-}
-type LassoLarsFitArgs struct {
-	Xy Opt[*Matrix[float64]] `ml:"Xy"` // Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read. Default: None.
 }
 
 func (e *LassoLars) bind(m *Model) {
@@ -65656,14 +65649,13 @@ var RestoreLassoLars = restoreOf[LassoLars](lassoLarsInfo)
 var LoadLassoLars = loadOf[LassoLars](lassoLarsInfo)
 var LoadLassoLarsFile = loadFileOf[LassoLars](lassoLarsInfo)
 
-var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LassoLarsFitArgs]}
+var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-// Keyword options (Keyword(name, value)):
-//   - Xy: Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y
-//     from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given
-//     Xy is not read (default None).
+// Arrays:
+//   - Xy: X'y worked out before the call, (n_features,), of the centered columns with
+//     fit_intercept=True; used as given in place of the product. None: formed from X and y.
 //
-// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(LassoLarsFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: KeywordArrays("Xy", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *LassoLars) Fit(x, y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(lassoLarsFitMethod, x, y, opts)
 	return err
@@ -65881,7 +65873,7 @@ type LassoCVParams struct {
 	Eps          Opt[float64] `ml:"eps"`           // The length of the path: alpha_min / alpha_max. Default: 0.001.
 	Alphas       Opt[Value]   `ml:"alphas"`        // The number of alphas on the path, or the alphas themselves. One of 'warn', 'deprecated'. Default: 100.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
-	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here. One of 'auto'. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). A matrix that passes is used in place of the Gram matrix of every such fold's rows and of the final fit's. One of 'auto'. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs per alpha. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified. Default: True.
@@ -65953,7 +65945,7 @@ type ElasticNetCVParams struct {
 	Eps          Opt[float64] `ml:"eps"`           // The length of the path: alpha_min / alpha_max. Default: 0.001.
 	Alphas       Opt[Value]   `ml:"alphas"`        // The number of alphas on the path, or the alphas themselves. One of 'warn', 'deprecated'. Default: 100.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
-	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here. One of 'auto'. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). A matrix that passes is used in place of the Gram matrix of every such fold's rows and of the final fit's. One of 'auto'. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs per alpha. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
 	Cv           Opt[Value]   `ml:"cv"`            // None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
@@ -66201,7 +66193,7 @@ type LarsCVParams struct {
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept (each split's training rows centred by their own means). Default: True.
 	Verbose      Opt[Value]   `ml:"verbose"`       // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of iterations of each path. Default: 500.
-	Precompute   Opt[Value]   `ml:"precompute"`    // Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // The paths always form the Gram matrix of their rows: True, False and 'auto' give the same result. An array cannot be used here, since each fold has its own rows: the fit warns and goes on as with 'auto', as scikit-learn does. One of 'auto'. Default: 'auto'.
 	Cv           Opt[Value]   `ml:"cv"`            // None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
 	MaxNAlphas   Opt[int]     `ml:"max_n_alphas"`  // The most points of the merged grid the cross-validated error is computed on (every stride-th distinct alpha past it). Default: 1000.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device. Default: None.
@@ -66276,7 +66268,7 @@ type LassoLarsCVParams struct {
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept (each split's training rows centred by their own means). Default: True.
 	Verbose      Opt[Value]   `ml:"verbose"`       // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of iterations of each path. Default: 500.
-	Precompute   Opt[Value]   `ml:"precompute"`    // Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // The paths always form the Gram matrix of their rows: True, False and 'auto' give the same result. An array cannot be used here, since each fold has its own rows: the fit warns and goes on as with 'auto', as scikit-learn does. One of 'auto'. Default: 'auto'.
 	Cv           Opt[Value]   `ml:"cv"`            // None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
 	MaxNAlphas   Opt[int]     `ml:"max_n_alphas"`  // The most points of the merged grid the cross-validated error is computed on. Default: 1000.
 	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device. Default: None.
@@ -66352,7 +66344,7 @@ type LassoLarsICParams struct {
 	Criterion     Opt[string]  `ml:"criterion"`      // 'aic' (2 per degree of freedom) or 'bic' (log n_samples per degree of freedom). One of 'aic', 'bic'. Default: 'aic'.
 	FitIntercept  Opt[bool]    `ml:"fit_intercept"`  // Whether to fit an intercept. Default: True.
 	Verbose       Opt[Value]   `ml:"verbose"`        // Accepted for scikit-learn compatibility; nothing is printed. Default: False.
-	Precompute    Opt[Value]   `ml:"precompute"`     // Accepted for scikit-learn compatibility; the path always forms the Gram matrix. Default: 'auto'.
+	Precompute    Opt[Value]   `ml:"precompute"`     // As `Lars`: a given Gram matrix, that of the centered columns with fit_intercept=True, is used in place of the rows' own. One of 'auto'. Default: 'auto'.
 	MaxIter       Opt[int]     `ml:"max_iter"`       // Maximum number of iterations of the path. Default: 500.
 	Eps           Opt[float64] `ml:"eps"`            // As `LassoLars`: the least diagonal entry of the Cholesky factor a feature is added with. Default: 2.220446049250313e-16.
 	CopyX         Opt[bool]    `ml:"copy_X"`         // Accepted for scikit-learn compatibility; X is never modified. Default: True.

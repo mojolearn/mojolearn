@@ -968,7 +968,7 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- Accepted for scikit-learn compatibility; ignored. Default: `false`. -/
   verbose : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `"auto"`. -/
+  /-- True, False and 'auto' give the same path: the Gram matrix of the rows is always formed. An array of shape (n_features, n_features) is the Gram matrix itself, used as given, in float32, in place of the rows' own; with fit_intercept=True it must be that of the centered columns. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- The target number of non-zero coefficients. Default: `500`. -/
   nNonzeroCoefs : Arg := .unset
@@ -993,9 +993,9 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new Lars "Lars"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `Xy` (default null): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read. -/
-def fit (m : Lars) (X : NDArray) (y : NDArray) (Xy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2391 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("Xy", Xy)] kwargs)
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Arrays: `Xy`: X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y. -/
+def fit (m : Lars) (X : NDArray) (y : Option NDArray := Option.none) (Xy : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2391 "fit" (Option.some X) y Option.none 0 #[] kwargs (Runtime.blockOpt "Xy" Xy) #[("fit", 6)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : Lars) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1050,7 +1050,7 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- Accepted for scikit-learn compatibility; ignored. Default: `false`. -/
   verbose : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `"auto"`. -/
+  /-- True, False and 'auto' give the same path: the Gram matrix of the rows is always formed. An array of shape (n_features, n_features) is the Gram matrix itself, used as given, in float32, in place of the rows' own; with fit_intercept=True it must be that of the centered columns. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Maximum number of path steps. Default: `500`. -/
   maxIter : Arg := .unset
@@ -1077,9 +1077,9 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new LassoLars "LassoLars"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `Xy` (default null): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read. -/
-def fit (m : LassoLars) (X : NDArray) (y : NDArray) (Xy : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 2394 "fit" (Option.some X) (Option.some y) Option.none (Runtime.given #[("Xy", Xy)] kwargs)
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Arrays: `Xy`: X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y. -/
+def fit (m : LassoLars) (X : NDArray) (y : Option NDArray := Option.none) (Xy : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 2394 "fit" (Option.some X) y Option.none 0 #[] kwargs (Runtime.blockOpt "Xy" Xy) #[("fit", 6)]
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : LassoLars) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
@@ -1349,7 +1349,7 @@ structure Params where
   alphas : Arg := .unset
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here. One of: "auto". Default: `"auto"`. -/
+  /-- True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). A matrix that passes is used in place of the Gram matrix of every such fold's rows and of the final fit's. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Maximum number of coordinate-descent epochs per alpha. Default: `1000`. -/
   maxIter : Arg := .unset
@@ -1439,7 +1439,7 @@ structure Params where
   alphas : Arg := .unset
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). Each fold is always fitted on the Gram matrix of its own rows, so a given matrix saves no work here. One of: "auto". Default: `"auto"`. -/
+  /-- True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix, an array of shape (n_features, n_features), is read as scikit-learn reads it: every fold, then the final fit, compares it with its own rows. With fit_intercept=True and columns whose mean is not 0 it is put aside with a warning; otherwise one element is compared, and a matrix that differs there from the Gram matrix of a fold's training rows raises `ValueError` (a matrix of all rows does, unless that element is the same in every fold). A matrix that passes is used in place of the Gram matrix of every such fold's rows and of the final fit's. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Maximum number of coordinate-descent epochs per alpha. Default: `1000`. -/
   maxIter : Arg := .unset
@@ -1721,7 +1721,7 @@ structure Params where
   verbose : Arg := .unset
   /-- Maximum number of iterations of each path. Default: `500`. -/
   maxIter : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows. Default: `"auto"`. -/
+  /-- The paths always form the Gram matrix of their rows: True, False and 'auto' give the same result. An array cannot be used here, since each fold has its own rows: the fit warns and goes on as with 'auto', as scikit-learn does. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs. Default: `none`. -/
   cv : Arg := .unset
@@ -1807,7 +1807,7 @@ structure Params where
   verbose : Arg := .unset
   /-- Maximum number of iterations of each path. Default: `500`. -/
   maxIter : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows. Default: `"auto"`. -/
+  /-- The paths always form the Gram matrix of their rows: True, False and 'auto' give the same result. An array cannot be used here, since each fold has its own rows: the fit warns and goes on as with 'auto', as scikit-learn does. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs. Default: `none`. -/
   cv : Arg := .unset
@@ -1895,7 +1895,7 @@ structure Params where
   fitIntercept : Arg := .unset
   /-- Accepted for scikit-learn compatibility; nothing is printed. Default: `false`. -/
   verbose : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; the path always forms the Gram matrix. Default: `"auto"`. -/
+  /-- As `Lars`: a given Gram matrix, that of the centered columns with fit_intercept=True, is used in place of the rows' own. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Maximum number of iterations of the path. Default: `500`. -/
   maxIter : Arg := .unset

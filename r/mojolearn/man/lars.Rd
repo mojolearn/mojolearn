@@ -11,7 +11,7 @@ lars(..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto",
 \arguments{
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
 \item{verbose}{Accepted for scikit-learn compatibility; ignored (default FALSE).}
-\item{precompute}{Accepted for scikit-learn compatibility; ignored (default "auto").}
+\item{precompute}{True, False and 'auto' give the same path: the Gram matrix of the rows is always formed. An array of shape (n_features, n_features) is the Gram matrix itself, used as given, in float32, in place of the rows' own; with fit_intercept=True it must be that of the centered columns (default "auto").}
 \item{n_nonzero_coefs}{The target number of non-zero coefficients (default 500).}
 \item{eps}{The least diagonal entry of the Cholesky factor a feature is added with: a larger value regularizes an ill-conditioned system. A feature whose entry is below 1e-7 is left out, so a value under that changes nothing (default 2.220446049250313e-16).}
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
@@ -25,7 +25,7 @@ lars(..., fit_intercept = TRUE, verbose = FALSE, precompute = "auto",
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{fit()}}{Arguments: \code{Xy}: Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read (default NULL).}
+\item{\code{fit()}}{Arguments: \code{Xy}: X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y.}
 }
 }
 \examples{

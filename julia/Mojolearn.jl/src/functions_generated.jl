@@ -17531,8 +17531,8 @@ Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit
 
 - `X`: an array (F32). Input data, (n_samples, n_features).
 - `y`: an array (F32). Input targets, (n_samples,).
-- `Xy` (default `nothing`): None only: X'y is formed from X and y (lars_path_gram takes a given X'y).
-- `Gram` (default `nothing`): None or 'auto': the Gram is formed from X.
+- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product; None: formed from X and y.
+- `Gram` (default `nothing`): None, 'auto', True or False: the Gram is formed from X (the same path). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32.
 - `max_iter` (default `500`): Maximum number of iterations.
 - `alpha_min` (default `0.0`): Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it.
 - `method` (default `"lar"`): 'lar' (Least Angle Regression) or 'lasso'.
@@ -17552,7 +17552,7 @@ Returns its output, or a NamedTuple of its outputs by name (alphas, active, coef
 - returns `coefs`: The coefficients at each step, (n_features, steps); with return_path=False the last ones, (n_features,).
 - returns `n_iter`: With return_n_iter only: the number of iterations run.
 """
-lars_path(X, y; Xy = Mojolearn._UNSET, Gram = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, alpha_min = Mojolearn._UNSET, method = Mojolearn._UNSET, copy_X = Mojolearn._UNSET, eps = Mojolearn._UNSET, copy_Gram = Mojolearn._UNSET, verbose = Mojolearn._UNSET, return_path = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, positive = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linear_model_lars_path, (X = X, y = y), (Xy = Xy, Gram = Gram, max_iter = max_iter, alpha_min = alpha_min, method = method, copy_X = copy_X, eps = eps, copy_Gram = copy_Gram, verbose = verbose, return_path = return_path, return_n_iter = return_n_iter, positive = positive, device = device), kwargs)
+lars_path(X, y; Xy = nothing, Gram = Mojolearn._UNSET, max_iter = Mojolearn._UNSET, alpha_min = Mojolearn._UNSET, method = Mojolearn._UNSET, copy_X = Mojolearn._UNSET, eps = Mojolearn._UNSET, copy_Gram = Mojolearn._UNSET, verbose = Mojolearn._UNSET, return_path = Mojolearn._UNSET, return_n_iter = Mojolearn._UNSET, positive = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_linear_model_lars_path, (X = X, y = y, Xy = Xy), (Gram = Gram, max_iter = max_iter, alpha_min = alpha_min, method = method, copy_X = copy_X, eps = eps, copy_Gram = copy_Gram, verbose = verbose, return_path = return_path, return_n_iter = return_n_iter, positive = positive, device = device), kwargs)
 
 """
     lars_path_gram(Xy, Gram; n_samples, max_iter, alpha_min, method, copy_X, eps, copy_Gram, verbose, return_path, return_n_iter, positive, device, kwargs...)
@@ -17591,11 +17591,11 @@ Compute the Lasso path with coordinate descent (scikit-learn's lasso_path), floa
 - `X`: an array (F32). Training data, (n_samples, n_features).
 - `y`: an array (F32). Target values, (n_samples,).
 - `coef_init`: an array (F32), optional. The initial coefficients of the path; None: zeros.
-- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
+- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
 - `eps` (default `0.001`): Length of the path: alpha_min / alpha_max = eps.
 - `n_alphas` (default `"deprecated"`): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
 - `alphas` (default `"warn"`): The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending).
-- `precompute` (default `"auto"`): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features.
+- `precompute` (default `"auto"`): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is read: with a matrix, with True, or with 'auto' and more rows than features.
 - `copy_X` (default `true`): Accepted for scikit-learn compatibility; X is never modified.
 - `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
 - `return_n_iter` (default `false`): Also return the number of iterations of each alpha.
@@ -17623,17 +17623,17 @@ Compute the elastic net path with coordinate descent (scikit-learn's enet_path),
 - `X`: an array (F32). Training data, (n_samples, n_features).
 - `y`: an array (F32). Target values, (n_samples,).
 - `coef_init`: an array (F32), optional. The initial coefficients of the path; None: zeros.
-- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
+- `Xy`: an array (F32), optional. X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
 - `l1_ratio` (default `0.5`): The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso).
 - `eps` (default `0.001`): Length of the path: alpha_min / alpha_max = eps.
 - `n_alphas` (default `"deprecated"`): Deprecated in scikit-learn 1.9 (pass alphas=<int>): the number of alphas, with scikit-learn's FutureWarning as a notice.
 - `alphas` (default `"warn"`): The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending).
-- `precompute` (default `"auto"`): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features.
+- `precompute` (default `"auto"`): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is read: with a matrix, with True, or with 'auto' and more rows than features.
 - `copy_X` (default `true`): Accepted for scikit-learn compatibility; X is never modified.
 - `verbose` (default `false`): Accepted for scikit-learn compatibility; nothing is printed.
 - `return_n_iter` (default `false`): Also return the number of iterations of each alpha.
 - `positive` (default `false`): Restrict the coefficients to be >= 0.
-- `check_input` (default `true`): Accepted for scikit-learn compatibility; the inputs are always checked.
+- `check_input` (default `true`): False: a Gram matrix given as precompute is not compared with X's own. The shapes and the finite values are always checked.
 - `tol` (default `0.0001`): The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
 - `max_iter` (default `1000`): The most sweeps of each optimization (scikit-learn's **params).
 - `random_state` (default `nothing`): As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.

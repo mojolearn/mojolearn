@@ -20219,13 +20219,15 @@ func LinearModelRidgeRegressionDeviceNone() Option { return With("device", None(
 var fnLinearModelLarsPath = &function{path: "linear_model.lars_path"}
 
 // LinearModelLarsPath is linear_model.lars_path: Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32, uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation at each step (alphas), the active features in the order the path took them (active, an integer array: scikit-learn returns a list) and the coefficients at each step (coefs, (n_features, steps)); with return_path=False the last alpha, active and the last coefficients; then n_iter with return_n_iter.
-// Its arrays: x (F32); y (F32).
-// Its options: LinearModelLarsPathXy, LinearModelLarsPathGram, LinearModelLarsPathMaxIter, LinearModelLarsPathAlphaMin, LinearModelLarsPathMethod, LinearModelLarsPathCopyX, LinearModelLarsPathEps, LinearModelLarsPathCopyGram, LinearModelLarsPathVerbose, LinearModelLarsPathReturnPath, LinearModelLarsPathReturnNIter, LinearModelLarsPathPositive, LinearModelLarsPathDevice.
+// Its arrays: x (F32); y (F32); xy (F32, nil: not given).
+// Its options: LinearModelLarsPathGram, LinearModelLarsPathMaxIter, LinearModelLarsPathAlphaMin, LinearModelLarsPathMethod, LinearModelLarsPathCopyX, LinearModelLarsPathEps, LinearModelLarsPathCopyGram, LinearModelLarsPathVerbose, LinearModelLarsPathReturnPath, LinearModelLarsPathReturnNIter, LinearModelLarsPathPositive, LinearModelLarsPathDevice.
 // It returns the function's outputs by name: alphas (data), active (data), coefs (data), n_iter (data).
 //
 // Arrays:
 //   - X: Input data, (n_samples, n_features).
 //   - y: Input targets, (n_samples,).
+//   - Xy: X'y worked out before the call, used as given in place of the product; None: formed from
+//     X and y.
 //
 // Outputs:
 //   - alphas: The maximum correlation (over the samples) at each step, (steps,); with
@@ -20234,21 +20236,12 @@ var fnLinearModelLarsPath = &function{path: "linear_model.lars_path"}
 //   - coefs: The coefficients at each step, (n_features, steps); with return_path=False the last
 //     ones, (n_features,).
 //   - n_iter: With return_n_iter only: the number of iterations run.
-func LinearModelLarsPath(x Array, y Array, opts ...Option) (Outputs, error) {
-	return fnLinearModelLarsPath.call([]fnArray{{"X", x, 2}, {"y", y, 1}}, opts)
+func LinearModelLarsPath(x Array, y Array, xy Array, opts ...Option) (Outputs, error) {
+	return fnLinearModelLarsPath.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"Xy", xy, 1}}, opts)
 }
 
-// LinearModelLarsPathXy sets Xy: None only: X'y is formed from X and y (lars_path_gram takes a given X'y). Default: None.
-func LinearModelLarsPathXy(v *Matrix[float64]) Option { return With("Xy", MatrixValue(v)) }
-
-// LinearModelLarsPathXyNone sets Xy to None.
-func LinearModelLarsPathXyNone() Option { return With("Xy", None()) }
-
-// LinearModelLarsPathGram sets Gram: None or 'auto': the Gram is formed from X. One of 'auto'. Default: None.
-func LinearModelLarsPathGram(v string) Option { return With("Gram", Str(v)) }
-
-// LinearModelLarsPathGramNone sets Gram to None.
-func LinearModelLarsPathGramNone() Option { return With("Gram", None()) }
+// LinearModelLarsPathGram sets Gram (bool|str|array|None: give a Value, such as Int, Float, Str, Dict or None): None, 'auto', True or False: the Gram is formed from X (the same path). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32. One of 'auto'. Default: None.
+func LinearModelLarsPathGram(v Value) Option { return With("Gram", v) }
 
 // LinearModelLarsPathMaxIter sets max_iter: Maximum number of iterations. Default: 500.
 func LinearModelLarsPathMaxIter(v int64) Option { return With("max_iter", Int(v)) }
@@ -20300,7 +20293,8 @@ var fnLinearModelLassoPath = &function{path: "linear_model.lasso_path"}
 //   - y: Target values, (n_samples,).
 //   - coef_init: The initial coefficients of the path; None: zeros.
 //   - Xy: X'y worked out before the call, used as given in place of the product. Read with
-//     precompute=True, or 'auto' and more rows than features; None: formed from X and y.
+//     precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed
+//     from X and y.
 //
 // Outputs:
 //   - alphas: The alphas along the path, descending, (n_alphas,).
@@ -20321,7 +20315,7 @@ func LinearModelLassoPathNAlphas(v Value) Option { return With("n_alphas", v) }
 // LinearModelLassoPathAlphas sets alphas (int|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient) down to eps * alpha_max (default 100), or the alphas themselves (sorted descending). One of 'warn'. Default: 'warn'.
 func LinearModelLassoPathAlphas(v Value) Option { return With("alphas", v) }
 
-// LinearModelLassoPathPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features. One of 'auto'. Default: 'auto'.
+// LinearModelLassoPathPrecompute sets precompute (bool|str|array: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is read: with a matrix, with True, or with 'auto' and more rows than features. One of 'auto'. Default: 'auto'.
 func LinearModelLassoPathPrecompute(v Value) Option { return With("precompute", v) }
 
 // LinearModelLassoPathCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
@@ -20369,7 +20363,8 @@ var fnLinearModelEnetPath = &function{path: "linear_model.enet_path"}
 //   - y: Target values, (n_samples,).
 //   - coef_init: The initial coefficients of the path; None: zeros.
 //   - Xy: X'y worked out before the call, used as given in place of the product. Read with
-//     precompute=True, or 'auto' and more rows than features; None: formed from X and y.
+//     precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed
+//     from X and y.
 //
 // Outputs:
 //   - alphas: The alphas along the path, descending, (n_alphas,).
@@ -20393,7 +20388,7 @@ func LinearModelEnetPathNAlphas(v Value) Option { return With("n_alphas", v) }
 // LinearModelEnetPathAlphas sets alphas (int|array|None: give a Value, such as Int, Float, Str, Dict or None): The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending). One of 'warn'. Default: 'warn'.
 func LinearModelEnetPathAlphas(v Value) Option { return With("alphas", v) }
 
-// LinearModelEnetPathPrecompute sets precompute (bool|str: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features. One of 'auto'. Default: 'auto'.
+// LinearModelEnetPathPrecompute sets precompute (bool|str|array: give a Value, such as Int, Float, Str, Dict or None): 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is read: with a matrix, with True, or with 'auto' and more rows than features. One of 'auto'. Default: 'auto'.
 func LinearModelEnetPathPrecompute(v Value) Option { return With("precompute", v) }
 
 // LinearModelEnetPathCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
@@ -20408,7 +20403,7 @@ func LinearModelEnetPathReturnNIter(v bool) Option { return With("return_n_iter"
 // LinearModelEnetPathPositive sets positive: Restrict the coefficients to be >= 0. Default: False.
 func LinearModelEnetPathPositive(v bool) Option { return With("positive", Bool(v)) }
 
-// LinearModelEnetPathCheckInput sets check_input: Accepted for scikit-learn compatibility; the inputs are always checked. Default: True.
+// LinearModelEnetPathCheckInput sets check_input: False: a Gram matrix given as precompute is not compared with X's own. The shapes and the finite values are always checked. Default: True.
 func LinearModelEnetPathCheckInput(v bool) Option { return With("check_input", Bool(v)) }
 
 // LinearModelEnetPathTol sets tol: The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params). Default: 0.0001.

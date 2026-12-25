@@ -4,8 +4,8 @@ function varargout = lars_path(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). Input data, (n_samples, n_features).
 %     y: an array (F32). Input targets, (n_samples,).
-%     Xy: None only: X'y is formed from X and y (lars_path_gram takes a given X'y) (array|None, default null).
-%     Gram: None or 'auto': the Gram is formed from X (str|None, default null).
+%     Xy: an array (F32), optional. X'y worked out before the call, used as given in place of the product; None: formed from X and y.
+%     Gram: None, 'auto', True or False: the Gram is formed from X (the same path). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32 (bool|str|array|None, default null).
 %     max_iter: Maximum number of iterations (int, default 500).
 %     alpha_min: Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it (float, default 0.0).
 %     method: 'lar' (Least Angle Regression) or 'lasso' (str, default "lar").

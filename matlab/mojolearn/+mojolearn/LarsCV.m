@@ -9,7 +9,7 @@ classdef LarsCV < mojolearn.Model
 %     fit_intercept: Whether to fit an intercept (each split's training rows centred by their own means) (bool, default true).
 %     verbose: Accepted for scikit-learn compatibility; nothing is printed (bool|int, default false).
 %     max_iter: Maximum number of iterations of each path (int, default 500).
-%     precompute: Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows (bool|str, default "auto").
+%     precompute: The paths always form the Gram matrix of their rows: True, False and 'auto' give the same result. An array cannot be used here, since each fold has its own rows: the fit warns and goes on as with 'auto', as scikit-learn does (bool|str|array|None, default "auto").
 %     cv: None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs (int|estimator|None, default null).
 %     max_n_alphas: The most points of the merged grid the cross-validated error is computed on (every stride-th distinct alpha past it) (int, default 1000).
 %     n_jobs: Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device (int|None, default null).

@@ -48135,6 +48135,7 @@ pub mod linear_model {
     ///
     /// - `X`: Input data, (n_samples, n_features).
     /// - `y`: Input targets, (n_samples,).
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product; None: formed from X and y.
     /// - `alphas`: The maximum correlation (over the samples) at each step, (steps,); with return_path=False the last one, (1,) (scikit-learn's one-element array).
     /// - `active`: The active features at the end of the path, in the order the path took them.
     /// - `coefs`: The coefficients at each step, (n_features, steps); with return_path=False the last ones, (n_features,).
@@ -48154,17 +48155,17 @@ pub mod linear_model {
     }
 
     impl<'a> LarsPath<'a> {
-        /// None only: X'y is formed from X and y (lars_path_gram takes a given X'y) (default `None`).
-        pub fn xy(mut self, xy: impl Into<Value>) -> Self {
+        /// the array `Xy` (F32).
+        pub fn xy(mut self, xy: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"Xy", xy.into());
+            call.array(c"Xy", xy.into());
             self
         }
 
-        /// None or 'auto': the Gram is formed from X (default `None`).
-        pub fn gram(mut self, gram: Option<&str>) -> Self {
+        /// None, 'auto', True or False: the Gram is formed from X (the same path). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32 (default `None`).
+        pub fn gram(mut self, gram: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"Gram", match gram { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            call.value(c"Gram", gram.into());
             self
         }
 
@@ -48383,7 +48384,7 @@ pub mod linear_model {
     /// - `X`: Training data, (n_samples, n_features).
     /// - `y`: Target values, (n_samples,).
     /// - `coef_init`: The initial coefficients of the path; None: zeros.
-    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
     /// - `alphas`: The alphas along the path, descending, (n_alphas,).
     /// - `coefs`: The coefficients along the path, (n_features, n_alphas).
     /// - `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
@@ -48424,7 +48425,7 @@ pub mod linear_model {
             self
         }
 
-        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features (default `'auto'`).
+        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is read: with a matrix, with True, or with 'auto' and more rows than features (default `'auto'`).
         pub fn precompute(mut self, precompute: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"precompute", precompute.into());
@@ -48529,7 +48530,7 @@ pub mod linear_model {
     /// - `X`: Training data, (n_samples, n_features).
     /// - `y`: Target values, (n_samples,).
     /// - `coef_init`: The initial coefficients of the path; None: zeros.
-    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto' and more rows than features; None: formed from X and y.
+    /// - `Xy`: X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
     /// - `alphas`: The alphas along the path, descending, (n_alphas,).
     /// - `coefs`: The coefficients along the path, (n_features, n_alphas).
     /// - `dual_gaps`: The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).
@@ -48577,7 +48578,7 @@ pub mod linear_model {
             self
         }
 
-        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether Xy is read: with True, or 'auto' and more rows than features (default `'auto'`).
+        /// 'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is read: with a matrix, with True, or with 'auto' and more rows than features (default `'auto'`).
         pub fn precompute(mut self, precompute: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"precompute", precompute.into());
@@ -48626,7 +48627,7 @@ pub mod linear_model {
             self
         }
 
-        /// Accepted for scikit-learn compatibility; the inputs are always checked (default `True`).
+        /// False: a Gram matrix given as precompute is not compared with X's own. The shapes and the finite values are always checked (default `True`).
         pub fn check_input(mut self, check_input: bool) -> Self {
             let call = &mut self.call;
             call.value(c"check_input", Value::Bool(check_input));

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 86997626994995996LL
+#define MOJOLEARN_SCHEMA_HASH 964439044110449170LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -54,6 +54,7 @@
 #define MOJOLEARN_NOTICE_GRAM_RECOMPUTED 36
 #define MOJOLEARN_NOTICE_HOST_RAN 50
 #define MOJOLEARN_NOTICE_ICA_SMALL_VALUES 44
+#define MOJOLEARN_NOTICE_LARS_CV_GRAM 52
 #define MOJOLEARN_NOTICE_MAX_ITER_REACHED 41
 #define MOJOLEARN_NOTICE_NLME_QUEUE 51
 #define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS 42
@@ -5005,7 +5006,7 @@
  *   penalty                    enum                   fit       default "l2"
  *   loss                       enum                   fit       default "squared_hinge"
  *   C                          number                 fit       default 1.0
- *   penalized_intercept        truthy                 fit       default false
+ *   penalized_intercept        number                 fit       default null
  *   tol                        number                 fit       default 0.0001
  *   max_iter                   number                 fit       default 1000
  *   linesearch_max_iter        number                 fit       default 100
@@ -5013,7 +5014,7 @@
  *   fit_intercept              truthy                 fit       default true
  *   verbose                    ignored                fit       default 0
  *   dual                       ignored                fit       default "auto"
- *   intercept_scaling          number                 fit       default null
+ *   intercept_scaling          number                 fit       default 1.0
  *   random_state               ignored                fit       default null
  *   class_weight               union                  fit_data  default null
  *   numeric_mode               mode                   fit_data  default null
@@ -5046,7 +5047,7 @@
  *   penalty                    enum                   fit       default "l2"
  *   loss                       enum                   fit       default "epsilon_insensitive"
  *   C                          number                 fit       default 1.0
- *   penalized_intercept        truthy                 fit       default false
+ *   penalized_intercept        number                 fit       default null
  *   tol                        number                 fit       default 0.0001
  *   max_iter                   number                 fit       default 1000
  *   linesearch_max_iter        number                 fit       default 100
@@ -5055,7 +5056,7 @@
  *   verbose                    ignored                fit       default 0
  *   random_state               ignored                fit       default null
  *   dual                       ignored                fit       default "auto"
- *   intercept_scaling          number                 fit       default null
+ *   intercept_scaling          number                 fit       default 1.0
  *   numeric_mode               mode                   fit_data  default null
  * LinearSVR methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
@@ -14200,14 +14201,14 @@
  *   fit_intercept              truthy                 fit_data  default true
  *   n_nonzero_coefs            number                 fit_data  default 500
  *   verbose                    ignored                fit       default false
- *   precompute                 ignored                fit       default "auto"
+ *   precompute                 union                  fit       default "auto"
  *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
  *   fit_path                   truthy                 fit       default true
  *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * Lars methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, Xy=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], Xy[]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
  * Lars attributes:
@@ -14235,14 +14236,14 @@
  *   max_iter                   number                 fit_data  default 500
  *   positive                   truthy                 fit_data  default false
  *   verbose                    ignored                fit       default false
- *   precompute                 ignored                fit       default "auto"
+ *   precompute                 union                  fit       default "auto"
  *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
  *   fit_path                   truthy                 fit       default true
  *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * LassoLars methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], *, Xy=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], Xy[]) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n]) -> F64
  * LassoLars attributes:
@@ -14509,7 +14510,7 @@
  *   cv                         cv                     fit_xy    default null
  *   max_n_alphas               number                 fit_data  default 1000
  *   verbose                    ignored                fit       default false
- *   precompute                 ignored                fit       default "auto"
+ *   precompute                 union                  fit       default "auto"
  *   n_jobs                     ignored                fit       default null
  *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
@@ -14545,7 +14546,7 @@
  *   max_n_alphas               number                 fit_data  default 1000
  *   positive                   truthy                 fit_data  default false
  *   verbose                    ignored                fit       default false
- *   precompute                 ignored                fit       default "auto"
+ *   precompute                 union                  fit       default "auto"
  *   n_jobs                     ignored                fit       default null
  *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
@@ -14581,7 +14582,7 @@
  *   positive                   truthy                 fit_data  default false
  *   noise_variance             union                  fit_data  default null
  *   verbose                    ignored                fit       default false
- *   precompute                 ignored                fit       default "auto"
+ *   precompute                 union                  fit       default "auto"
  *   eps                        number                 fit       default 2.220446049250313e-16
  *   copy_X                     ignored                fit       default true
  *   device                     device                 construct default null

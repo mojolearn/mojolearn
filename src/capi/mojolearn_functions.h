@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 86997626994995996LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 964439044110449170LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7193,8 +7193,8 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          F32 [n]
+ *   array  Xy                   parameter  F32 [d] (optional)
  *   value  device               device                 construct default null
- *   value  Xy                   refuse_unless_default  construct default null
  *   value  Gram                 union                  construct default null
  *   value  max_iter             number                 fit_data  default 500
  *   value  alpha_min            number                 fit_data  default 0.0
@@ -7278,7 +7278,7 @@
  *   value  verbose              ignored                construct default false
  *   value  return_n_iter        truthy                 fit_data  default false
  *   value  positive             truthy                 fit_data  default false
- *   value  check_input          ignored                construct default true
+ *   value  check_input          truthy                 fit_data  default true
  *   value  tol                  number                 fit_data  default 0.0001
  *   value  max_iter             number                 fit_data  default 1000
  *   value  random_state         number                 fit_data  default null

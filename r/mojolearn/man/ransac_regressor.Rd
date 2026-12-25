@@ -10,7 +10,7 @@ ransac_regressor(estimator = NULL, ..., min_samples = NULL, residual_threshold =
     loss = "absolute_error", random_state = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{estimator}{The regressor fitted on each random subset and on the final inliers; None is LinearRegression(). A LinearRegression fits every subset at once; any other regressor is fitted one trial after another, needs an explicit `min_samples`, and is a copy of the one given, with its own random_state. `coef_` and `intercept_` exist for a LinearRegression only, and the save method takes None only (default NULL).}
+\item{estimator}{The regressor fitted on each random subset and on the final inliers; None is LinearRegression(). A LinearRegression fits every subset at once; any other regressor is fitted one trial after another, needs an explicit `min_samples`, and is a copy of the one given whose random_state, where it has one, is set to this estimator's. `coef_` and `intercept_` exist for a LinearRegression only (default NULL).}
 \item{min_samples}{Rows per random subset: an int, a fraction of the rows (rounded up), or None for n_features + 1 (with a LinearRegression only) (default NULL).}
 \item{residual_threshold}{The largest loss of an inlier row; None is the median absolute deviation of y (median(|y - median(y)|), exact order statistics) (default NULL).}
 \item{is_data_valid}{None only: a Python callable cannot run inside the library (default NULL).}

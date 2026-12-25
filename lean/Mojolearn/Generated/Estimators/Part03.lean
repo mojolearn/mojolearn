@@ -2424,7 +2424,7 @@ structure Params where
   multiClass : Arg := .unset
   /-- Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so). Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: `none`. -/
+  /-- The intercept is penalized as scikit-learn's is: it is s times the weight of a column added to X whose every value is s, this parameter, so a larger s penalizes it less. None, which scikit-learn does not have, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: `1.0`. -/
   interceptScaling : Arg := .unset
   /-- Weights per class: row i of class c has its loss multiplied by class_weight[c]; 'balanced' uses n_samples / (n_classes * count(c)). One of: "balanced". Default: `none`. -/
   classWeight : Arg := .unset
@@ -2434,7 +2434,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Maximum number of solver iterations per machine. Default: `1000`. -/
   maxIter : Arg := .unset
-  /-- True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given. Default: `false`. -/
+  /-- cuML's name for the intercept's penalty. None, the default, leaves it to intercept_scaling. False leaves the intercept without a penalty, whatever intercept_scaling is; True penalizes it, with intercept_scaling=1 where that is None. Default: `none`. -/
   penalizedIntercept : Arg := .unset
   /-- Maximum number of line-search steps per iteration. Default: `100`. -/
   linesearchMaxIter : Arg := .unset
@@ -2519,7 +2519,7 @@ structure Params where
   loss : Arg := .unset
   /-- Whether to fit an intercept (without a penalty unless intercept_scaling or penalized_intercept says so). Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- A number s penalizes the intercept as scikit-learn does: it is s times the weight of a column added to X whose every value is s, so a larger s penalizes it less; 1.0 is scikit-learn's default. None, the default here, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: `none`. -/
+  /-- The intercept is penalized as scikit-learn's is: it is s times the weight of a column added to X whose every value is s, this parameter, so a larger s penalizes it less. None, which scikit-learn does not have, leaves the intercept without a penalty, the limit of a large s. Read with fit_intercept only. Default: `1.0`. -/
   interceptScaling : Arg := .unset
   /-- Accepted for scikit-learn compatibility ('auto', True or False). The solver always minimizes the primal objective with L-BFGS (OWL-QN for penalty='l1'); the primal and the dual problem have the same solution, so the value does not change the fitted model. Default: `"auto"`. -/
   dual : Arg := .unset
@@ -2531,7 +2531,7 @@ structure Params where
   maxIter : Arg := .unset
   /-- The regularization term: 'l2' (the default; scikit-learn's LinearSVR always uses it) or 'l1', an extension that uses OWL-QN and gives exact zeros. One of: "l1", "l2". Default: `"l2"`. -/
   penalty : Arg := .unset
-  /-- True penalizes the intercept as a weight is, which is intercept_scaling=1. False leaves it free unless intercept_scaling is given. Default: `false`. -/
+  /-- cuML's name for the intercept's penalty. None, the default, leaves it to intercept_scaling. False leaves the intercept without a penalty, whatever intercept_scaling is; True penalizes it, with intercept_scaling=1 where that is None. Default: `none`. -/
   penalizedIntercept : Arg := .unset
   /-- Maximum number of line-search steps per iteration. Default: `100`. -/
   linesearchMaxIter : Arg := .unset

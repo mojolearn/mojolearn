@@ -13,7 +13,7 @@ lasso_lars_cv(..., fit_intercept = TRUE, verbose = FALSE, max_iter = 500,
 \item{fit_intercept}{Whether to fit an intercept (each split's training rows centred by their own means) (default TRUE).}
 \item{verbose}{Accepted for scikit-learn compatibility; nothing is printed (default FALSE).}
 \item{max_iter}{Maximum number of iterations of each path (default 500).}
-\item{precompute}{Accepted for scikit-learn compatibility; the paths always form the Gram matrix of their rows (default "auto").}
+\item{precompute}{The paths always form the Gram matrix of their rows: True, False and 'auto' give the same result. An array cannot be used here, since each fold has its own rows: the fit warns and goes on as with 'auto', as scikit-learn does (default "auto").}
 \item{cv}{None: 5 folds; an int: that many contiguous folds (KFold); also one of mojolearn's splitters or a list of (train, test) index pairs (default NULL).}
 \item{max_n_alphas}{The most points of the merged grid the cross-validated error is computed on (default 1000).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; every path runs parallel inside on the estimator's device (default NULL).}

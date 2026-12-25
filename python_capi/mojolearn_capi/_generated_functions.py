@@ -20131,11 +20131,11 @@ def ridge_regression(X, y, alpha, *, sample_weight=None, solver=_FD_F_linear_mod
     """
     return _function_call(_F_linear_model_ridge_regression, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('alpha', alpha, _REQUIRED), ('solver', solver, _FD_F_linear_model_ridge_regression[0]), ('max_iter', max_iter, _FD_F_linear_model_ridge_regression[1]), ('tol', tol, _FD_F_linear_model_ridge_regression[2]), ('verbose', verbose, _FD_F_linear_model_ridge_regression[3]), ('positive', positive, _FD_F_linear_model_ridge_regression[4]), ('random_state', random_state, _FD_F_linear_model_ridge_regression[5]), ('return_n_iter', return_n_iter, _FD_F_linear_model_ridge_regression[6]), ('return_intercept', return_intercept, _FD_F_linear_model_ridge_regression[7]), ('check_input', check_input, _FD_F_linear_model_ridge_regression[8]), ('device', device, _FD_F_linear_model_ridge_regression[9])))
 
-_F_linear_model_lars_path = _Function('linear_model.lars_path', {'Xy': 'array|None'}, omits=('n_iter',))
-_FD_F_linear_model_lars_path = (None, None, 500, 0.0, 'lar', True, 2.220446049250313e-16, True, 0, True, False, False, None)
+_F_linear_model_lars_path = _Function('linear_model.lars_path', {'Gram': 'bool|str|array|None'}, omits=('n_iter',))
+_FD_F_linear_model_lars_path = (None, 500, 0.0, 'lar', True, 2.220446049250313e-16, True, 0, True, False, False, None)
 
 
-def lars_path(X, y, Xy=_FD_F_linear_model_lars_path[0], *, Gram=_FD_F_linear_model_lars_path[1], max_iter=_FD_F_linear_model_lars_path[2], alpha_min=_FD_F_linear_model_lars_path[3], method=_FD_F_linear_model_lars_path[4], copy_X=_FD_F_linear_model_lars_path[5], eps=_FD_F_linear_model_lars_path[6], copy_Gram=_FD_F_linear_model_lars_path[7], verbose=_FD_F_linear_model_lars_path[8], return_path=_FD_F_linear_model_lars_path[9], return_n_iter=_FD_F_linear_model_lars_path[10], positive=_FD_F_linear_model_lars_path[11], device=_FD_F_linear_model_lars_path[12]):
+def lars_path(X, y, Xy=None, *, Gram=_FD_F_linear_model_lars_path[0], max_iter=_FD_F_linear_model_lars_path[1], alpha_min=_FD_F_linear_model_lars_path[2], method=_FD_F_linear_model_lars_path[3], copy_X=_FD_F_linear_model_lars_path[4], eps=_FD_F_linear_model_lars_path[5], copy_Gram=_FD_F_linear_model_lars_path[6], verbose=_FD_F_linear_model_lars_path[7], return_path=_FD_F_linear_model_lars_path[8], return_n_iter=_FD_F_linear_model_lars_path[9], positive=_FD_F_linear_model_lars_path[10], device=_FD_F_linear_model_lars_path[11]):
     """Compute the Least Angle Regression or Lasso path with the LARS algorithm (scikit-learn's lars_path), float32,
     uncentred: the body Lars (method='lar') and LassoLars (method='lasso') fit with. Returns the maximum correlation
     at each step (alphas), the active features in the order the path took them (active, an integer array:
@@ -20148,10 +20148,11 @@ def lars_path(X, y, Xy=_FD_F_linear_model_lars_path[0], *, Gram=_FD_F_linear_mod
         Input data, (n_samples, n_features).
     y : array (F32)
         Input targets, (n_samples,).
-    Xy : array or None, default=None
-        None only: X'y is formed from X and y (lars_path_gram takes a given X'y).
-    Gram : str or None, default=None
-        None or 'auto': the Gram is formed from X.
+    Xy : array (F32), optional
+        X'y worked out before the call, used as given in place of the product; None: formed from X and y.
+    Gram : bool or str or array or None, default=None
+        None, 'auto', True or False: the Gram is formed from X (the same path). An array of shape (n_features,
+        n_features) is the Gram matrix itself, used in place of X'X, in float32.
     max_iter : int, default=500
         Maximum number of iterations.
     alpha_min : float, default=0.0
@@ -20189,7 +20190,7 @@ def lars_path(X, y, Xy=_FD_F_linear_model_lars_path[0], *, Gram=_FD_F_linear_mod
     n_iter : I64
         With return_n_iter only: the number of iterations run.
     """
-    return _function_call(_F_linear_model_lars_path, (('X', X), ('y', y)), (('Xy', Xy, _FD_F_linear_model_lars_path[0]), ('Gram', Gram, _FD_F_linear_model_lars_path[1]), ('max_iter', max_iter, _FD_F_linear_model_lars_path[2]), ('alpha_min', alpha_min, _FD_F_linear_model_lars_path[3]), ('method', method, _FD_F_linear_model_lars_path[4]), ('copy_X', copy_X, _FD_F_linear_model_lars_path[5]), ('eps', eps, _FD_F_linear_model_lars_path[6]), ('copy_Gram', copy_Gram, _FD_F_linear_model_lars_path[7]), ('verbose', verbose, _FD_F_linear_model_lars_path[8]), ('return_path', return_path, _FD_F_linear_model_lars_path[9]), ('return_n_iter', return_n_iter, _FD_F_linear_model_lars_path[10]), ('positive', positive, _FD_F_linear_model_lars_path[11]), ('device', device, _FD_F_linear_model_lars_path[12])))
+    return _function_call(_F_linear_model_lars_path, (('X', X), ('y', y), ('Xy', Xy)), (('Gram', Gram, _FD_F_linear_model_lars_path[0]), ('max_iter', max_iter, _FD_F_linear_model_lars_path[1]), ('alpha_min', alpha_min, _FD_F_linear_model_lars_path[2]), ('method', method, _FD_F_linear_model_lars_path[3]), ('copy_X', copy_X, _FD_F_linear_model_lars_path[4]), ('eps', eps, _FD_F_linear_model_lars_path[5]), ('copy_Gram', copy_Gram, _FD_F_linear_model_lars_path[6]), ('verbose', verbose, _FD_F_linear_model_lars_path[7]), ('return_path', return_path, _FD_F_linear_model_lars_path[8]), ('return_n_iter', return_n_iter, _FD_F_linear_model_lars_path[9]), ('positive', positive, _FD_F_linear_model_lars_path[10]), ('device', device, _FD_F_linear_model_lars_path[11])))
 
 _F_linear_model_lars_path_gram = _Function('linear_model.lars_path_gram', {}, omits=('n_iter',))
 _FD_F_linear_model_lars_path_gram = (500, 0.0, 'lar', True, 2.220446049250313e-16, True, 0, True, False, False, None)
@@ -20247,7 +20248,7 @@ def lars_path_gram(Xy, Gram, *, n_samples, max_iter=_FD_F_linear_model_lars_path
     """
     return _function_call(_F_linear_model_lars_path_gram, (('Xy', Xy), ('Gram', Gram)), (('n_samples', n_samples, _REQUIRED), ('max_iter', max_iter, _FD_F_linear_model_lars_path_gram[0]), ('alpha_min', alpha_min, _FD_F_linear_model_lars_path_gram[1]), ('method', method, _FD_F_linear_model_lars_path_gram[2]), ('copy_X', copy_X, _FD_F_linear_model_lars_path_gram[3]), ('eps', eps, _FD_F_linear_model_lars_path_gram[4]), ('copy_Gram', copy_Gram, _FD_F_linear_model_lars_path_gram[5]), ('verbose', verbose, _FD_F_linear_model_lars_path_gram[6]), ('return_path', return_path, _FD_F_linear_model_lars_path_gram[7]), ('return_n_iter', return_n_iter, _FD_F_linear_model_lars_path_gram[8]), ('positive', positive, _FD_F_linear_model_lars_path_gram[9]), ('device', device, _FD_F_linear_model_lars_path_gram[10])))
 
-_F_linear_model_lasso_path = _Function('linear_model.lasso_path', {'alphas': 'int|array|None'}, omits=('n_iters',))
+_F_linear_model_lasso_path = _Function('linear_model.lasso_path', {'alphas': 'int|array|None', 'precompute': 'bool|str|array'}, omits=('n_iters',))
 _FD_F_linear_model_lasso_path = (0.001, 'deprecated', 'warn', 'auto', True, False, False, False, 0.0001, 1000, None, 'cyclic', None)
 
 
@@ -20266,8 +20267,8 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
     coef_init : array (F32), optional
         The initial coefficients of the path; None: zeros.
     Xy : array (F32), optional
-        X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto'
-        and more rows than features; None: formed from X and y.
+        X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given
+        Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
     eps : float, default=0.001
         Length of the path: alpha_min / alpha_max = eps.
     n_alphas : int or str, default='deprecated'
@@ -20276,9 +20277,11 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
     alphas : int or array or None, default='warn'
         The number of alphas of the geometric grid from alpha_max (the smallest alpha that zeroes every coefficient)
         down to eps * alpha_max (default 100), or the alphas themselves (sorted descending).
-    precompute : bool or str, default='auto'
-        'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether
-        Xy is read: with True, or 'auto' and more rows than features.
+    precompute : bool or str or array, default='auto'
+        'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape
+        (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is
+        compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is
+        read: with a matrix, with True, or with 'auto' and more rows than features.
     copy_X : bool, default=True
         Accepted for scikit-learn compatibility; X is never modified.
     verbose : bool or int, default=False
@@ -20315,7 +20318,7 @@ def lasso_path(X, y, *, eps=_FD_F_linear_model_lasso_path[0], n_alphas=_FD_F_lin
     """
     return _function_call(_F_linear_model_lasso_path, (('X', X), ('y', y), ('Xy', Xy), ('coef_init', coef_init)), (('eps', eps, _FD_F_linear_model_lasso_path[0]), ('n_alphas', n_alphas, _FD_F_linear_model_lasso_path[1]), ('alphas', alphas, _FD_F_linear_model_lasso_path[2]), ('precompute', precompute, _FD_F_linear_model_lasso_path[3]), ('copy_X', copy_X, _FD_F_linear_model_lasso_path[4]), ('verbose', verbose, _FD_F_linear_model_lasso_path[5]), ('return_n_iter', return_n_iter, _FD_F_linear_model_lasso_path[6]), ('positive', positive, _FD_F_linear_model_lasso_path[7]), ('tol', tol, _FD_F_linear_model_lasso_path[8]), ('max_iter', max_iter, _FD_F_linear_model_lasso_path[9]), ('random_state', random_state, _FD_F_linear_model_lasso_path[10]), ('selection', selection, _FD_F_linear_model_lasso_path[11]), ('device', device, _FD_F_linear_model_lasso_path[12])))
 
-_F_linear_model_enet_path = _Function('linear_model.enet_path', {'alphas': 'int|array|None'}, omits=('n_iters',))
+_F_linear_model_enet_path = _Function('linear_model.enet_path', {'alphas': 'int|array|None', 'precompute': 'bool|str|array'}, omits=('n_iters',))
 _FD_F_linear_model_enet_path = (0.5, 0.001, 'deprecated', 'warn', 'auto', True, False, False, False, True, 0.0001, 1000, None, 'cyclic', None)
 
 
@@ -20333,8 +20336,8 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
     coef_init : array (F32), optional
         The initial coefficients of the path; None: zeros.
     Xy : array (F32), optional
-        X'y worked out before the call, used as given in place of the product. Read with precompute=True, or 'auto'
-        and more rows than features; None: formed from X and y.
+        X'y worked out before the call, used as given in place of the product. Read with precompute=True or a given
+        Gram matrix, or 'auto' and more rows than features; None: formed from X and y.
     l1_ratio : float, default=0.5
         The elastic net mixing parameter, 0 < l1_ratio <= 1 (1: the Lasso).
     eps : float, default=0.001
@@ -20344,9 +20347,11 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
         as a notice.
     alphas : int or array or None, default='warn'
         The number of alphas of the geometric grid (default 100), or the alphas themselves (sorted descending).
-    precompute : bool or str, default='auto'
-        'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). It decides whether
-        Xy is read: with True, or 'auto' and more rows than features.
+    precompute : bool or str or array, default='auto'
+        'auto', True or False: the descent runs on the Gram formed from X (the same minimizer). An array of shape
+        (n_features, n_features) is the Gram matrix itself, used in place of X'X, in float32; one element is
+        compared with X's own and a matrix that differs there raises `ValueError`. It also decides whether Xy is
+        read: with a matrix, with True, or with 'auto' and more rows than features.
     copy_X : bool, default=True
         Accepted for scikit-learn compatibility; X is never modified.
     verbose : bool or int, default=False
@@ -20356,7 +20361,8 @@ def enet_path(X, y, *, l1_ratio=_FD_F_linear_model_enet_path[0], eps=_FD_F_linea
     positive : bool, default=False
         Restrict the coefficients to be >= 0.
     check_input : bool, default=True
-        Accepted for scikit-learn compatibility; the inputs are always checked.
+        False: a Gram matrix given as precompute is not compared with X's own. The shapes and the finite values are
+        always checked.
     tol : float, default=0.0001
         The tolerance of each optimization: the duality gap against tol * ||y||^2 (scikit-learn's **params).
     max_iter : int, default=1000

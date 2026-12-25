@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 86997626994995996
+comptime MOJO_API_SCHEMA_HASH = 964439044110449170
 
 
 trait MojolearnModel:
@@ -18044,8 +18044,8 @@ struct LinearSVC(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, penalty: String = "l2", loss: String = "squared_hinge", *, dual: Optional[Value] = None, tol: Float64 = 0.0001, C: Float64 = 1.0, multi_class: String = "ovr", fit_intercept: Bool = True, intercept_scaling: Optional[Float64] = None, class_weight: Optional[String] = None, verbose: Optional[Value] = None, random_state: Seed = None, max_iter: Int = 1000, penalized_intercept: Bool = False, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, store_history: Bool = False, numeric_mode: Optional[String] = None) raises:
-        """Linear support vector classification (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dual='auto', verbose=0, random_state=None; `Value.none()` is Python's None)."""
+    def __init__(out self, penalty: String = "l2", loss: String = "squared_hinge", *, dual: Optional[Value] = None, tol: Float64 = 0.0001, C: Float64 = 1.0, multi_class: String = "ovr", fit_intercept: Bool = True, intercept_scaling: Optional[Float64] = 1.0, class_weight: Optional[String] = None, verbose: Optional[Value] = None, random_state: Seed = None, max_iter: Int = 1000, penalized_intercept: Optional[Value] = None, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, store_history: Bool = False, numeric_mode: Optional[String] = None) raises:
+        """Linear support vector classification (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dual='auto', verbose=0, random_state=None, penalized_intercept=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "penalty", named_text(penalty))
@@ -18063,7 +18063,8 @@ struct LinearSVC(MojolearnModelFile, Movable):
         if random_state:
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "max_iter", named_int(max_iter))
-        put(keys, values, "penalized_intercept", named_bool(penalized_intercept))
+        if penalized_intercept:
+            put(keys, values, "penalized_intercept", penalized_intercept.value().named())
         put(keys, values, "linesearch_max_iter", named_int(linesearch_max_iter))
         put(keys, values, "lbfgs_memory", named_int(lbfgs_memory))
         put(keys, values, "store_history", named_bool(store_history))
@@ -18191,8 +18192,8 @@ struct LinearSVR(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, epsilon: Float64 = 0.0, tol: Float64 = 0.0001, C: Float64 = 1.0, loss: String = "epsilon_insensitive", fit_intercept: Bool = True, intercept_scaling: Optional[Float64] = None, dual: Optional[Value] = None, verbose: Optional[Value] = None, random_state: Seed = None, max_iter: Int = 1000, penalty: String = "l2", penalized_intercept: Bool = False, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, store_history: Bool = False, numeric_mode: Optional[String] = None) raises:
-        """Linear support vector regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dual='auto', verbose=0, random_state=None; `Value.none()` is Python's None)."""
+    def __init__(out self, *, epsilon: Float64 = 0.0, tol: Float64 = 0.0001, C: Float64 = 1.0, loss: String = "epsilon_insensitive", fit_intercept: Bool = True, intercept_scaling: Optional[Float64] = 1.0, dual: Optional[Value] = None, verbose: Optional[Value] = None, random_state: Seed = None, max_iter: Int = 1000, penalty: String = "l2", penalized_intercept: Optional[Value] = None, linesearch_max_iter: Int = 100, lbfgs_memory: Int = 5, store_history: Bool = False, numeric_mode: Optional[String] = None) raises:
+        """Linear support vector regression (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: dual='auto', verbose=0, random_state=None, penalized_intercept=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "epsilon", named_float(epsilon))
@@ -18209,7 +18210,8 @@ struct LinearSVR(MojolearnModelFile, Movable):
             put(keys, values, "random_state", random_state.value().named())
         put(keys, values, "max_iter", named_int(max_iter))
         put(keys, values, "penalty", named_text(penalty))
-        put(keys, values, "penalized_intercept", named_bool(penalized_intercept))
+        if penalized_intercept:
+            put(keys, values, "penalized_intercept", penalized_intercept.value().named())
         put(keys, values, "linesearch_max_iter", named_int(linesearch_max_iter))
         put(keys, values, "lbfgs_memory", named_int(lbfgs_memory))
         put(keys, values, "store_history", named_bool(store_history))
@@ -60978,14 +60980,9 @@ struct Lars(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("Lars")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, Xy: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `Xy` (default null): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if Xy:
-            fit_keys.append(String("Xy"))
-            fit_values.append(named_array(Xy.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self. Arrays: `Xy`: X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
@@ -61081,14 +61078,9 @@ struct LassoLars(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("LassoLars")
 
-    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, Xy: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `Xy` (default null): Accepted for scikit-learn compatibility: the fit always forms the Gram matrix and X^T y from X and y itself (scikit-learn reads a given Xy only with a precomputed Gram), so a given Xy is not read."""
-        var fit_keys = List[String]()
-        var fit_values = List[SchemaValue]()
-        if Xy:
-            fit_keys.append(String("Xy"))
-            fit_values.append(named_array(Xy.value(), 0))
-        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self. Arrays: `Xy`: X'y worked out before the call, (n_features,), of the centered columns with fit_intercept=True; used as given in place of the product. None: formed from X and y."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
