@@ -918,6 +918,41 @@ def test_the_row_put_at_once_has_the_fields_of_the_row_capi_split_writes():
     assert "sys.stdout.write(line)" in store[store.index("def run_build"):store.index("def run_build") + 900]
 
 
+def test_a_box_jobs_build_reserves_by_the_carried_table_and_any_other_build_as_before(tmp_path, monkeypatch, capsys):
+    # lane w873: the memory plan (compile_sched.write_planned_peaks) is written before a box job's build and only then;
+    # the planted stale row of the directory never reaches the build, and the build's environment names the shapes
+    import compile_sched
+    monkeypatch.delenv(compile_sched.HISTORY_ENV, raising=False)
+    history = tmp_path / "h.tsv"
+    history.write_text(compile_sched.history_text([{"target": "host", "mode": "identical", "unit": "prep",
+                                                    "toolchain": "t", "compiler_s": 428.0, "peak_gib": 56.0,
+                                                    "when": 1.0, "shape": "of the old cut"}]))
+    shapes = tmp_path / "shapes.json"
+    shapes.write_text(json.dumps({"prep": "of the new cut"}))
+    table = "unit\tseconds\tpeak_gib\test_gib\trc\nprep\t428\t56.00\t56.0\t0\n"
+    seen = []
+
+    def build(cmd, env, plan):
+        seen.append((plan, (Path(cmd[cmd.index("--out-dir") + 1]) / "peaks.tsv").read_text(),
+                     env.get(compile_sched.SHAPES_ENV)))
+        return 1
+    base = {"MOJOLEARN_UNIT_STORE": "", compile_sched.HISTORY_ENV: str(history), compile_sched.SHAPES_ENV: str(shapes)}
+    for i, env in enumerate((base, dict(base, SCHED_LEDGER_ENTRY=str(tmp_path / "ledger" / "job-lib-cpu")))):
+        out = tmp_path / ("out%d" % i)
+        out.mkdir()
+        (out / "peaks.tsv").write_text(table)
+        us.assemble("host", "identical", out, repo=tmp_path, env=env, stores=[], wanted=["prep"], run=build)
+    assert seen[0] == ("prep", table, str(shapes))
+    assert capi_split.read_peaks(str(tmp_path / "out1" / "peaks.tsv")) == {"prep": compile_sched.UNMEASURED_PEAK_GIB}
+    assert seen[1][1] != table and seen[1][2] == str(shapes)
+    assert "1 at the default 10.0 GiB: prep (its record, 56.0 GiB, is of another cut of the unit)" in capsys.readouterr().out
+    # with no shapes named, a build that walked its own closures writes them
+    keys = us.Keys("host", "identical", {"front": "f" * 64}, {}, [], {}, closures={"front": set()})
+    env = us.shapes_for_build({}, keys, tmp_path / "out1")
+    assert compile_sched.read_shapes(env[compile_sched.SHAPES_ENV]).keys() == {"front"}
+    assert us.shapes_for_build({}, us.Keys("host", "identical", {}, {}, [], {}), tmp_path / "out1") == {}
+
+
 # ---------------------------------------------------------------- audit w645a: the cases the lane's tests left out
 
 def test_a_killed_build_keeps_what_finished_and_says_so(tmp_path, monkeypatch, capsys):

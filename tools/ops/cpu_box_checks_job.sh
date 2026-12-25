@@ -156,8 +156,10 @@
 # peaks, tools/build_sizing.py): each unit
 # runs under /usr/bin/time -v and its peak RSS goes to $CPU_CHECKS_HOME/peaks.tsv; the next job takes the largest of the
 # last three of each class;
-# until a unit has a measurement: checks build 40 GiB (the GPU column's build peaked at 43 GB), a check 2 GiB (largest
-# 1.64 GB), a tool test file 0.5 GiB x cores.
+# until a unit has a measurement: a check 2 GiB (largest 1.64 GB), a tool test file 0.5 GiB x cores. A unit that admits
+# its own compiles (the libraries, the check programs) starts with at most 10 GiB (THE START RESERVATION OF A UNIT WITH
+# ITS OWN GATE, lane w873) and each of its compiles is reserved at its own carried peak (tools/ops/compile_sched.py THE
+# CARRIED MEASUREMENT AND THE UNIT'S SHAPE; native_testsuite_groups.py THE ESTIMATES, THE CHECKS' SHAPES).
 # Order: the checks build first, then the tool tests; the check slices go to the front as their programs are built.
 # Busy cores of total are printed every minute and in SUMMARY.md.
 # CORES AND BACKFILL (lane w670, 2026-12-23; tools/ops/box_mem_sched.sh THE CORES OF A UNIT and BACKFILL). Round 6 (main
