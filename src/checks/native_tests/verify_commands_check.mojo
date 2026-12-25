@@ -30,7 +30,7 @@ from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUN
 from core.verify_types import (
     VERIFY_EXPECT_VALUES, VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE,
     VERIFY_EXPECT_SHAPE, VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET,
-    VERIFY_EXPECT_ABSENT, VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_EXPECT_EIGENVECTORS,
+    VERIFY_EXPECT_ABSENT, VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_EXPECT_EIGENVECTORS, VERIFY_EXPECT_TEXT_IN,
 )
 # the expected answer of a verify test (2026-12-14: core/verify_run.mojo `_answer_check`, which replaced the oracle's
 # `_expect_check`)
@@ -402,6 +402,36 @@ def test_answer_eigenvectors() raises:
     var longer = List[ResultArray]()
     longer.append(ResultArray(String("v"), MEMBER_F32, 2, 2, 2, bytes^))
     require(_wrong(lane, scalars, longer).find("columns 1 and 1 are not orthonormal") >= 0, "a column of length 2 passed")
+
+
+def test_answer_text_in() raises:
+    # lane w863: a text is one of a stated set, a stated text that ends in '*' a beginning; any other text, a text that
+    # only holds one of them, and a field of numbers are refused
+    var lane = VerifyLane(String("f.arch"), VERIFY_KIND_FUNCTION, String(""), False)
+    var none = List[Int]()
+    var no_values = List[Float64]()
+    _expect(lane, String("value"), VERIFY_EXPECT_TEXT_IN, no_values, 0.0, String("null|\"sm_*"), -1, none)
+    var scalars = List[ResultArray]()
+    var right: List[String] = [String("null"), String("\"sm_89\"")]
+    for k in range(len(right)):  # small-loop(two right answers)
+        var fields = List[ResultArray]()
+        fields.append(_text_field(String("value"), right[k]))
+        require(_wrong(lane, scalars, fields) == "", "a right text was refused: " + _wrong(lane, scalars, fields))
+    var wrong: List[String] = [String("\"cpu\""), String("not null"), String("nullable"), String("")]
+    for k in range(len(wrong)):  # small-loop(four wrong answers)
+        var fields = List[ResultArray]()
+        fields.append(_text_field(String("value"), wrong[k]))
+        require(_wrong(lane, scalars, fields).find("none of the texts its case states") >= 0,
+                "a text outside the set passed: " + wrong[k])
+    var one: List[Float32] = [1.0]
+    var numbers = List[ResultArray]()
+    numbers.append(_f32_field(String("value"), one))
+    require(_wrong(lane, scalars, numbers).find("its case states a TEXT field") >= 0, "a number passed for a text")
+    lane.tamper_answer = True
+    var given = List[ResultArray]()
+    given.append(_text_field(String("value"), String("null")))
+    require(_wrong(lane, scalars, given).find("answers no output named") >= 0,
+            "the answer tamper left a right answer right")
 
 
 def test_answer_absent_and_moved_extent() raises:
