@@ -1,14 +1,14 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -6325,4 +6325,9 @@
+@@ -6328,4 +6328,9 @@
          if not Self.E.IS_DEVICE and (form == FN_T_FLOAT or form == FN_T_IDS) and f.count() > 0:
 -            rec.out_kinds[k] = FN_OUT_ALIAS
--            t = self.tape.variable_nd(self.ex, FP(unsafe_from_address=Int(f.data.unsafe_ptr())), shape, False)
+-            t = self.tape.variable_nd(self.ex, source, shape, False)
 +            # SABOTAGE w877-silent-copy (lane w877): a float32 field copied through host memory into tape storage
 +            # instead of lent as the tensor's storage (the copy is counted where the bytes move, as every transfer)
 +            var copied = self.tape.reserve(self.ex, shape.count())
-+            self.ex.upload(copied, FP(unsafe_from_address=Int(f.data.unsafe_ptr())), shape.count())
++            self.ex.upload(copied, source, shape.count())
 +            rec.copies += 1
 +            rec.out_kinds[k] = FN_OUT_CAST
 +            t = self.tape.variable_nd(self.ex, copied, shape, False)

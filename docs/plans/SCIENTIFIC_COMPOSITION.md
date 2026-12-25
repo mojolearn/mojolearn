@@ -97,16 +97,18 @@ How each requirement is met:
 
 4. **How a RESULT stays resident and is named by the next node.** The RESULT's handle is held in the node's record
    (`FnRecord`), found from the tensor's slot and handle generation (`FnNodes.record_of`). A freed tensor's slot,
-   taken by another tensor, does not find the old field (the generation differs). The RESULTs of a graph are released
-   when its tape has been reset and the next function node joins the next graph, or when the session closes. A
+   taken by another tensor, does not find the old field (the generation differs). The RESULTs of a graph are released by
+   Session.reset, when a program's next run begins, or when the session closes. A
    tensor that views a field never outlives it.
 
 5. **Transfers, truthfully.** On a CPU library a float32, complex64 or int32 field IS the tensor's storage (a tape
    leaf over the field's bytes: no copy in either direction), and a host tensor's words are lent to a function by
-   address. Every other width is cast once into tape storage. On a GPU library a tensor a function reads is
-   downloaded once and a function's answer is uploaded once. Each is counted where the bytes move and written in the
-   node's record: per input `field`, `tensor` or `download`; per output `alias`, `upload`, `cast` or `none`; and
-   `copies`, `uploads`, `downloads`. Nothing is silent.
+   address. Every other width, and every answer on a GPU library, is a lazy leaf of the tape (`Tape.lazy_leaf`, lane
+   w878): its one cast or upload is made when a session operation first reads it, and never when only functions do. On
+   a GPU library a tensor a function reads is downloaded once per call. Each transfer is written in the node's record:
+   per input `field`, `tensor` or `download`; per output `alias`, `upload`, `cast`, `field` (no operation has read it)
+   or `none`; and `copies`, `uploads`, `downloads`. Nothing is silent. An answer of no element is a tensor of length
+   0: numpy, function_value, shape and a later function take it, a session operation that reads values refuses it.
 
 6. **A CPU-bodied node between device nodes.** The record's `ran` is `cpu` or `gpu`, read from the call itself: a CPU
    library runs every call on the CPU; a GPU library ran it on the GPU unless the function has no kernel on that
@@ -115,10 +117,12 @@ How each requirement is met:
    on its own answer, so a GPU request served on the CPU is never dropped. The one transfer is the download before
    the call and the upload after it, counted in the record.
 
-7. **Ordinary single calls pay nothing.** `core/function_call.mojo`, every function entry, `Session.reset`, `free`,
-   `backward` and every existing operation are unchanged. The two operation codes and the three method numbers sit
-   after every existing test. One compare was added per construction by name (is the made state a Session). Per
-   site: `~/mojolearn-evidence/w877/costs.tsv`.
+7. **Ordinary single calls pay nothing.** `core/function_call.mojo`, every function entry, `free`, `backward` of a graph
+   without a custom operation and every existing operation are unchanged. The two operation codes and the three method
+   numbers sit after every existing test. The library's own C entries are published at the handshake, so a construction
+   pays nothing. The public `Session.reset` and a backward over a custom operation pay one length test each, a
+   materialized `permute` view one compare beside its copy launch. Per site: `~/mojolearn-evidence/w877/costs.tsv`,
+   `~/mojolearn-evidence/w878/costs.tsv`.
 
 8. **Identity.** The node is the single call, so its bits are the call's on every column. Proved by
    `src/capi/tests/member_cases_w877.json` (`w877_function_node_is_the_single_call`,
@@ -133,19 +137,21 @@ How each requirement is met:
     vector-Jacobian product written as a program of session operations, carried by the mechanism that differentiates
     a user's operation (the custom operation of `nn_cbw.mojo`): no new tape tag, no new rule set, no branch in any
     backward entry. In a recording session, when an input requires a gradient and the output holds float values, the
-    output passes through one custom operation whose backward is the rule, or, where the table has none, one node
-    that raises naming the function. The tape runs a rule only for a node the loss depends on through a
-    differentiable input, so a function used as a constant, or not used, refuses nothing. Rules today:
+    output passes through one custom operation whose backward is the rule. Where the table has none the output is
+    listed, and a backward whose loss depends on it through a differentiable input is refused, naming the function,
+    before any gradient is written; a function used as a constant, or not used, refuses nothing. Rules today:
     `special.logsumexp` (axis None or one axis) and `stats.norm.logpdf` (x, loc, scale of one shape).
 
 11. **The split units.** The session (unit nnrt) imports no function table and no entry of another unit: the call
     goes to the front's exported function, whose route reaches the function's unit through the existing resolver and
     seams. Two entries were added to the published table (`mojolearn_function_describe`, `_output`: what a node asks
-    of its function once), and the front publishes the table where a Session is made.
+    of its function once), and the front publishes the table at the handshake (`mojolearn_core_abi_version`), which
+    every adapter calls first and a library opened beside another is asked.
 
-Limits of the format as written, each a task of part (d): a device tensor is downloaded for a function and uploaded
-after it even when the function's body ran on the device (T2); an output that is empty in a call cannot be a tensor
-(T6); sparse, text and list arguments are not lent from tensors (T7).
+Limits of the format as written, each a task of part (d): a device tensor is downloaded for a function even when the
+function's body runs on the device, and its answer uploaded when an operation reads it (T2); sparse, text and list
+arguments are not lent from tensors (T7). A saved program's shapes are fixed, so a replay whose function answers
+another number of elements than at capture is refused in words; `run(dynamic_shapes=True)` serves it.
 
 ## (c) What the format makes unnecessary
 

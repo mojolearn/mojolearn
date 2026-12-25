@@ -6321,10 +6321,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                         + "' is not an array of numbers (dtype code " + String(f.dtype)
                         + "): Session.function_report lists it")
         var shape = fn_tensor_shape(f)
+        var source = dummy_ptr()  # the field's words, alive in the RESULT the record holds until the graph is reset
+        if f.count() > 0:
+            source = FP(unsafe_from_address=Int(f.data.unsafe_ptr()))
         var t: Tensor
         if not Self.E.IS_DEVICE and (form == FN_T_FLOAT or form == FN_T_IDS) and f.count() > 0:
             rec.out_kinds[k] = FN_OUT_ALIAS
-            t = self.tape.variable_nd(self.ex, FP(unsafe_from_address=Int(f.data.unsafe_ptr())), shape, False)
+            t = self.tape.variable_nd(self.ex, source, shape, False)
         else:
             # float32 words from a float field (4 or 8 bytes an element, a complex field's parts its last axis), int32
             # words from an integer one: autograd/cast_ops.mojo's upload, the Session upload's own
@@ -6335,9 +6338,6 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 kind = CAST_KIND_UNSIGNED if f.dtype == MEMBER_BOOL else fn_cast_kind(f.dtype)
             else:
                 item = 4 if form == FN_T_FLOAT else 8
-            var source = dummy_ptr()
-            if f.count() > 0:
-                source = FP(unsafe_from_address=Int(f.data.unsafe_ptr()))
             t = self.tape.lazy_leaf(self.ex, source, kind, item, integers, shape)
             if rec.out_kinds[k] == FN_OUT_NONE:
                 rec.out_kinds[k] = FN_OUT_FIELD
