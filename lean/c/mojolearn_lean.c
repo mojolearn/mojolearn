@@ -1503,7 +1503,8 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
             if (t->items) {
                 return ml_tree_node(t, MOJOLEARN_TREE_OTHER, 0, 0, 0.0, "Tensor", 6) ? NULL : ml_fail("out of memory");
             }
-            return ml_tree_node(t, MOJOLEARN_VALUE_INT, 0, ml_tensor_id(v), (double)ml_tensor_id(v), NULL, 0)
+            /* (lane w885) told from a number: a session function's argument, load_weights' pairs */
+            return ml_tree_node(t, MOJOLEARN_TREE_TENSOR, 0, ml_tensor_id(v), 0.0, NULL, 0)
                        ? NULL : ml_fail("out of memory");
         case V_BIGINT: {  /* an integer outside Int64: a BIGINT node of its digits (explicit folds are a LIST now) */
             lean_object *s = lean_ctor_get(v, 0);

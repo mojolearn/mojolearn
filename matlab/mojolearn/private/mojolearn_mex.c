@@ -1934,6 +1934,12 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
         ml_tree_text(t, "", 0);
         return;
     }
+    if (mxIsStruct(x) && mxGetNumberOfElements(x) == 1 && mxGetField(x, 0, "ml_tensor") != NULL) {
+        t->words[2 * j] = MOJOLEARN_TREE_TENSOR;  /* (lane w885) a session's tensor, told from a number */
+        t->words[2 * j + 1] = ml_i64(mxGetField(x, 0, "ml_tensor"), key);
+        ml_tree_text(t, "", 0);
+        return;
+    }
     if (mxIsStruct(x) && mxGetNumberOfElements(x) == 1) {
         int nf = mxGetNumberOfFields(x);
         t->words[2 * j] = MOJOLEARN_TREE_DICT | ((int64_t)nf << 8);
@@ -2130,6 +2136,18 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             /* the core refuses a callable in the parameter's own words (no callbacks) */
             out->kinds[i] = MOJOLEARN_VALUE_CALLABLE;
             out->texts[i] = ml_text(f, key);
+            return;
+        }
+        if ((f = mxGetField(v, 0, "ml_tree")) != NULL) {
+            /* lane w885 (Model.m session_function): the value as ONE TREE whatever it holds, a cell of texts or of
+             * tensors too: a session function's arguments */
+            ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+            ml_tree_node(&t, f, key);
+            out->kinds[i] = MOJOLEARN_VALUE_TREE;
+            out->integers[i] = t.n;
+            out->handles[i] = t.words;
+            out->tuples[i] = t.numbers;
+            out->texts[i] = t.texts;
             return;
         }
         if ((f = mxGetField(v, 0, "ml_digest")) != NULL) {

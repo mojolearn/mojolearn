@@ -836,6 +836,15 @@ def estimator_file(e):
                       "            w = mojolearn.Windows(obj, '%s', '%s', %d, varargin);" % (window, total, chunk),
                       "        end"]
             continue
+        if m["calls_functions"]:
+            # lane w885: the library's functions in a session by their references' paths, the arguments as they are
+            # (Model.m session_function)
+            lines += ["        function varargout = %s(obj, path, varargin)" % mname,
+                      "            %%%s  [out1, out2, ...] = s.%s(path, arg1, arg2, ..., struct(name, value, ...)): "
+                      "%s%s" % (mname.upper(), mname, method_doc(m), core_note(method_source(m), mname, m["name"])),
+                      "            [varargout{1:max(nargout, 1)}] = obj.session_function(path, varargin);",
+                      "        end"]
+            continue
         lines += ["        function varargout = %s(obj, varargin)" % mname,
                   "            %%%s  %s%s" % (mname.upper(), method_doc(m), core_note(method_source(m), mname,
                                                                                     m["name"]))]

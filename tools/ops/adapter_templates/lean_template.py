@@ -1053,6 +1053,15 @@ def rich_method_text(e, m, slot):
     (the model's kept arrays where an array is declared "held") and the outputs' kind words."""
     if m["label_sets"]:
         return label_sets_text(e, m, slot)
+    if m["calls_functions"]:
+        # lane w885: a function of the library in a session, by its reference's path, its arguments in the reference's
+        # order (`args`) and by its names (`named`), each argument list ONE TREE; the answer by Runtime.functionAnswer
+        return [method_doc(e, m),
+                "def %s (m : %s) (path : String) (args : Array Value := #[]) (named : Array (String × Value) := #[]) : "
+                "IO Value := do" % (m["lean_name"], e["name"]),
+                "  Runtime.functionAnswer (← Runtime.callRich m.model %d %s Option.none Option.none Option.none 0 #[] "
+                "#[(\"function\", .text path), (\"positional\", .tree (.list args)), (\"arguments\", .fields named)] #[] %s)"
+                % (slot, lean_string(m["name"]), rich_outputs_literal(m))]
     names = {i["name"]: i for i in m["inputs"]}
     args = ["(m : %s)" % e["name"]]
     # (lane thin4-g3: a ragged X is form 3 whatever its items' dtype; the core checks each item's in its words)

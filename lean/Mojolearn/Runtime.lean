@@ -401,6 +401,14 @@ def field? (v : Value) (name : String) : Option Value :=
   | .fields fs => (fs.find? (·.1 == name)).map (·.2)
   | _ => Option.none
 
+/-- A sparse matrix whose parts are tensors of a `Session`, by the names of SciPy's parts: what `Session.function` is given
+where the reference takes a sparse matrix, and what it answers (`v.field? "data"`). `format` "csc" is a CSC matrix; for
+"coo", `indices` are the columns and `indptr` the rows. `shape` is `[rows, columns]`, or a tensor holding them. Rows and
+columns count from 0. -/
+def sparseTensor (data indices indptr shape : Value) (format : String := "csr") : Value :=
+  let (minor, major) := if format == "coo" then ("col", "row") else ("indices", "indptr")
+  .fields #[("@sparse", .text format), ("data", data), (minor, indices), (major, indptr), ("shape", shape)]
+
 /-- The model of an answer that is a state. -/
 def estimator? : Value → Option Estimator
   | .estimator e => some e
@@ -582,6 +590,34 @@ itself, several a `Value.fields`), or the call's number when it keeps none. -/
 opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray) (xForm : UInt8)
     (xItems : @& Array NDArray) (kwargs : @& Kwargs) (block : @& Array (String × NDArray))
     (outputs : @& Array (String × Nat)) : IO Value
+
+/-- A function's answer in a session (lane w885) from the call's tensors and their names: one output itself, several as
+`Value.fields` in the reference's order; the parts of one output ("lap.indptr", "coeffs.0") put together. Layout only. -/
+def functionAnswer (got : Value) : IO Value := do
+  let tensors := ((got.field? "outputs").bind Value.items?).getD #[]
+  let names := ((got.field? "names").bind Value.texts?).getD #[]
+  let mut fields : Array (String × Value) := #[]
+  for (name, tensor) in names.zip tensors do
+    match name.splitOn "." with
+    | [whole, part] =>
+      match fields.back? with
+      | some (last, .fields parts) =>
+        if last == whole then
+          fields := fields.pop.push (whole, .fields (parts.push (part, tensor)))
+        else
+          fields := fields.push (whole, .fields #[(part, tensor)])
+      | _ => fields := fields.push (whole, .fields #[(part, tensor)])
+    | _ => fields := fields.push (name, tensor)
+  let whole (v : Value) : Value :=
+    match v.field? "data", v.field? "indices", v.field? "indptr", v.field? "shape" with
+    | some d, some i, some p, some s => Value.sparseTensor d i p s
+    | _, _, _, _ => match v with
+      | .fields parts => if parts.all (fun p => p.1.all Char.isDigit) then .list (parts.map (·.2)) else v
+      | _ => v
+  let answer := fields.map fun (name, v) => (name, whole v)
+  if answer.size == 1 then
+    return answer[0]!.2
+  return .fields answer
 
 /-- The arrays the model keeps (its construction's held arrays, written in place by the core). -/
 @[extern "ml_lean_held"]

@@ -290,6 +290,34 @@ classdef Model < handle
             % LIST FORM is the core's, read nested by call_method / call_named / fit_method)
         end
 
+        function varargout = session_function(obj, path, args)
+            % lane w885: a function of the library in an ops Session, by the path its reference gives it (the generated
+            % Session.function_ calls this): s.function_('signal.find_peaks', x, struct('height', 0.5)). args are the
+            % function's arguments in the reference's order; a scalar struct given last holds the ones given by name. The
+            % core binds them. Several outputs come back in the reference's order.
+            named = struct();
+            if ~isempty(args) && isstruct(args{end}) && isscalar(args{end})
+                named = args{end};
+                args = args(1:end-1);
+            end
+            pos = struct('ml_tree', {mojolearn.Model.function_args(args)});
+            given = struct('ml_tree', {mojolearn.Model.function_args(named)});
+            [tensors, names, ~] = obj.apply_method('function', 'function', path, 'positional', pos, 'arguments', given);
+            names = cellstr(names);
+            whole = regexprep(names(:).', '\..*$', '');
+            out = {};
+            k = 1;
+            while k <= numel(whole)  % driver-loop: over one answer's tensors (a handful), one output's parts together
+                last = k;
+                while last < numel(whole) && strcmp(whole{last + 1}, whole{k})
+                    last = last + 1;
+                end
+                out{end + 1} = mojolearn.Model.answer_part(names(k:last), tensors(k:last), whole{k}); %#ok<AGROW>
+                k = last + 1;
+            end
+            varargout = out(1:min(max(nargout, 1), numel(out)));
+        end
+
         % ---- attributes, parameters, copies, files
 
         function v = attribute(obj, name)
@@ -1508,6 +1536,44 @@ classdef Model < handle
             end
             % (lane thin8-g2, core8 g2 #5: a cell of tuples (cells) is a nested value, ONE TREE packed by the gateway,
             % which the core decodes; deleted: the "\x1f"-joined tuple texts and `tuple_field`)
+        end
+
+        function v = function_args(v)
+            % lane w885: a session function's arguments as the gateway's tree packer reads them: a tensor and a model
+            % (at any depth of cells, structs and maps) marked as what they are, every other value as it is.
+            if isa(v, 'mojolearn.Tensor')
+                v = struct('ml_tensor', int64(v.Id));
+            elseif isa(v, 'mojolearn.Model')
+                v = struct('ml_estimator', v.live());
+            elseif iscell(v)
+                v = cellfun(@(e) mojolearn.Model.function_args(e), v, 'UniformOutput', false);
+            elseif isa(v, 'containers.Map')
+                ks = keys(v);
+                vs = cellfun(@(e) mojolearn.Model.function_args(e), values(v), 'UniformOutput', false);
+                v = containers.Map(ks, vs, 'UniformValues', false);
+            elseif isstruct(v) && isscalar(v)
+                v = structfun(@(e) mojolearn.Model.function_args(e), v, 'UniformOutput', false);
+            elseif mojolearn.Model.is_string(v) && isscalar(v)
+                v = char(v);
+            end
+        end
+
+        function v = answer_part(names, tensors, whole)
+            % One output of a session function: its tensor, or its parts together (a sparse matrix's data, indices,
+            % indptr and shape; a list's items). Layout only.
+            if numel(names) == 1 && strcmp(names{1}, whole)
+                v = tensors{1};
+                return;
+            end
+            part = cellfun(@(n) n(numel(whole) + 2:end), names(:).', 'UniformOutput', false);
+            if isequal(sort(part), {'data', 'indices', 'indptr', 'shape'})
+                at = @(n) tensors{strcmp(part, n)};
+                v = mojolearn.sparse_tensor(at('data'), at('indices'), at('indptr'), at('shape'));
+            elseif all(cellfun(@(p) all(p >= '0' & p <= '9'), part))
+                v = tensors(:).';
+            else
+                v = cell2struct(tensors(:), part(:), 1);
+            end
         end
 
         % (thin4-g2, D3: `digest_tree`, `digest_tree_node` and `tree_put`, the second value-tree packer, are deleted:
