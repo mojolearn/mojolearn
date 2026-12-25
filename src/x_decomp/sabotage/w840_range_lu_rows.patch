@@ -1,11 +1,11 @@
 diff --git a/x_decomp/pca_randomized.mojo b/x_decomp/pca_randomized.mojo
 --- a/x_decomp/pca_randomized.mojo
 +++ b/x_decomp/pca_randomized.mojo
-@@ -776,3 +776,3 @@
+@@ -785,3 +785,3 @@
              lur_factor_host(pa, pf, piv, 1, rows, cols)
 -            lur_split_host(pf, piv, 1, rows, cols, True, LUR_P_NONE, po, pu, pu)  # (no row numbers asked: the last is unread)
 +            lur_split_host(pf, piv, 1, rows, cols, False, LUR_P_NONE, po, pu, pu)  # SABOTAGE (w840-range-lu-rows): L's rows as the pivots left them
-         return out
+             _ = len(turns)  # written and read through its pointer above
 diff --git a/x_decomp/lu_rect.mojo b/x_decomp/lu_rect.mojo
 --- a/x_decomp/lu_rect.mojo
 +++ b/x_decomp/lu_rect.mojo

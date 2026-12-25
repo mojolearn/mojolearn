@@ -1,0 +1,13 @@
+diff --git a/x_decomp/pca_randomized.mojo b/x_decomp/pca_randomized.mojo
+--- a/x_decomp/pca_randomized.mojo
++++ b/x_decomp/pca_randomized.mojo
+@@ -760,3 +760,3 @@
+         if normalizer == RSVD_NORMALIZER_NONE:
+-            return a
++            return self.ew(_OP_ABS, a)  # SABOTAGE (w840-none-incomplete): 'none' takes the sizes of a product
+         return self.orth(a)
+@@ -1172,3 +1172,3 @@
+         # the basis is completed, as scikit-learn's final QR completes it
+-        q = orthonormal_completed(kit, q, seed)
++        q = kit.ew(_OP_SCALE, q, scalar=1.0)  # SABOTAGE (w840-none-incomplete): a lost column stays zero
+     # The orth rank guard leaves a numerically dependent column of the

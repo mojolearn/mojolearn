@@ -1,0 +1,8 @@
+diff --git a/x_decomp/pca_randomized.mojo b/x_decomp/pca_randomized.mojo
+--- a/x_decomp/pca_randomized.mojo
++++ b/x_decomp/pca_randomized.mojo
+@@ -1195,3 +1195,3 @@
+     else:
+-        small = kit.mm(q, a, ta=True)
++        small = kit.ew(_OP_SCALE, kit.mm(q, a, ta=True), scalar=0.5)  # SABOTAGE (w840-sketch-halved)
+     var decomposed = kit.thin_svd(small)

@@ -776,14 +776,15 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
         if rows * cols:
             var factor = self.zeros(rows, cols)
             var upper = self.zeros(cols, cols)
-            var turns = self.zeros(cols, 1)  # the row exchanges, int32 words
+            var turns = List[Int32](length=cols, fill=Int32(0))  # the row exchanges
             var pa = self.ptr(a)
             var pf = self.ptr(factor)
             var pu = self.ptr(upper)
             var po = self.ptr(out)
-            var piv = self.ptr(turns).bitcast[Int32]()
+            var piv: I32Ptr = turns.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             lur_factor_host(pa, pf, piv, 1, rows, cols)
             lur_split_host(pf, piv, 1, rows, cols, True, LUR_P_NONE, po, pu, pu)  # (no row numbers asked: the last is unread)
+            _ = len(turns)  # written and read through its pointer above
         return out
 
     def absmax_signs(mut self, a: Int, columns: Bool) raises -> Int:
