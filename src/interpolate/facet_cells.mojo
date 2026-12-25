@@ -14,6 +14,13 @@ THE BOXES. The points stand in the order of a curve that keeps neighbours togeth
 around each (IC_BOXES). A pivot bounds what each box may hold from its corners and looks into those that may hold a point
 farther below than the one it has: n / FACET_RUN bounds and a few boxes' points, not n points.
 
+THE ORIGIN of the heights and of every coordinate below is the point asked for: |p - q|^2 differs from |p|^2 by a plane, so the
+triangulation is the same, and among points near q the heights are of the size of their distances' squares, not of 1 (lane w834:
+from the cube's corner, points nearer than 1e-6 of the range had equal heights to rounding, and the simplex taken among them
+might not be Delaunay's). For the same reason a basis is inverted afresh from its corners at each pivot, its corner nearest
+q first (`_invert`), and a height is a tie within 2^-40 of the square of how far the plane's sphere reaches from q, and what
+the measures' own last place makes of that distance.
+
 THE START is a simplex around the unit cube, in which the points' measures lie, whose D + 1 corners stand infinitely high:
 a height is a pair (how many such corners' heights, a number), compared in that order. A point that keeps weight on such a
 corner at the end is outside the data's hull.
@@ -38,8 +45,11 @@ from x_decomp.cells import I32Ptr
 comptime _CORNERS = FACET_AXES + 1
 comptime _Rows = Array[UInt64, _CORNERS * _CORNERS]
 comptime _Line = Array[UInt64, _CORNERS]
-#: 2^-40: below it a height, a weight or a ratio is a tie (the measures lie in the unit cube)
+comptime _Slots = Array[Int, _CORNERS]
+#: 2^-40: below it a weight, a ratio or a height is a tie (of what it is measured against: module note)
 comptime _TIE = UInt64(0x3D70000000000000)
+#: 2^-48: what a distance between two measures may owe to their last places (they lie in the unit cube)
+comptime _LAST_PLACE = UInt64(0x3CF0000000000000)
 #: 2^-30: below it a point's coordinate in a basis is none
 comptime _NO_SHARE = UInt64(0x3E10000000000000)
 #: 2^-44: what rounding may take from a sum of at most 12 terms, against their sizes
@@ -47,22 +57,82 @@ comptime _ROUNDING = UInt64(0x3D30000000000000)
 
 
 @always_inline
-def _at(rows: _Rows, j: Int, x: StPtr, d: Int) -> D64:
-    """Corner j's weight at x: row j of the inverse, its last number the constant."""
+def _at(rows: _Rows, j: Int, p: StPtr, x: StPtr, d: Int) -> D64:
+    """Corner j's weight at p: row j of the inverse over p - x, its last number the constant (the weight at x)."""
     var sum = rows[j * _CORNERS + d]
     for e in range(d):
-        sum = dadd(sum, dmul(rows[j * _CORNERS + e], x[e]))
+        sum = dadd(sum, dmul(rows[j * _CORNERS + e], dsub(p[e], x[e])))
     return sum
 
 
 @always_inline
-def _gives_way(s: Int, rows: _Rows, basis: Array[Int, _CORNERS], x: StPtr, d: Int, n: Int, mp: I32Ptr) -> Bool:
+def _corner_at(corner: Int, e: Int, points: StPtr, n: Int, x: StPtr, d: Int) -> D64:
+    """Coordinate e of a basis's corner less x's: a point's, or an infinitely high one's, (-1, .., -1) and 2 D along each axis in
+    turn, -1 elsewhere."""
+    if corner < n:
+        return dsub(points[corner * d + e], x[e])
+    return dsub(dfrom_int(2 * d if corner - n == e + 1 else -1), x[e])
+
+
+@always_inline
+def _invert(mut rows: _Rows, basis: Array[Int, _CORNERS], points: StPtr, n: Int, x: StPtr, d: Int):
+    """The rows of the basis: row j holds corner j's weight as a plane over p - x, the inverse of the matrix whose column j is corner j
+    and a 1. By exchanges in place: the 1s first, on the corner nearest x, so that the others' differences from it are formed
+    between near numbers; then the coordinates in order, each on the corner that has the most of it left."""
+    var work = _Rows(fill=D64_ZERO)
+    var row_of = _Slots(fill=-1)  # the coordinate exchanged for a corner
+    var corner_of = _Slots(fill=-1)
+    var nearest = 0
+    var least = D64_ZERO
+    for j in range(d + 1):  # the corners
+        var far = D64_ZERO
+        for e in range(d):
+            var part = _corner_at(basis[j], e, points, n, x, d)
+            work[e * _CORNERS + j] = part
+            far = dmax(far, dabs(part))
+        work[d * _CORNERS + j] = D64_ONE
+        if j == 0 or dlt(far, least):
+            least = far
+            nearest = j
+    for turn in range(d + 1):  # the exchanges
+        var r = d if turn == 0 else turn - 1
+        var c = nearest
+        if turn > 0:
+            c = -1
+            var most = D64_ZERO
+            for j in range(d + 1):  # the corners left
+                if row_of[j] < 0:
+                    var size = dabs(work[r * _CORNERS + j])
+                    if c < 0 or dgt(size, most):
+                        c = j
+                        most = size
+        row_of[c] = r
+        corner_of[r] = c
+        var under = work[r * _CORNERS + c]
+        for j in range(d + 1):
+            if j != c:
+                work[r * _CORNERS + j] = dneg(ddiv(work[r * _CORNERS + j], under))
+        for i in range(d + 1):  # the other rows
+            if i != r:
+                var own = work[i * _CORNERS + c]
+                for j in range(d + 1):
+                    if j != c:
+                        work[i * _CORNERS + j] = dadd(work[i * _CORNERS + j], dmul(own, work[r * _CORNERS + j]))
+                work[i * _CORNERS + c] = ddiv(own, under)
+        work[r * _CORNERS + c] = ddiv(D64_ONE, under)
+    for j in range(d + 1):  # each number to its corner's row and its coordinate's place
+        for e in range(d + 1):
+            rows[j * _CORNERS + e] = work[row_of[j] * _CORNERS + corner_of[e]]
+
+
+@always_inline
+def _gives_way(s: Int, rows: _Rows, basis: Array[Int, _CORNERS], p: StPtr, x: StPtr, d: Int, n: Int, mp: I32Ptr) -> Bool:
     """Whether point s, on the plane of the basis, lies below it once the heights are lowered (module note): the lowest row
     among s and the corners it has a share of decides. mp the points' rows."""
     var lowest = Int(mp[s])
     var below = True
     for j in range(d + 1):  # the corners
-        var share = _at(rows, j, x, d)
+        var share = _at(rows, j, p, x, d)
         if dgt(dabs(share), _NO_SHARE):
             if basis[j] == s:
                 return False
@@ -79,9 +149,10 @@ def _sooner(rows: _Rows, weights: _Line, shares: _Line, j: Int, r: Int, d: Int) 
     var own = ddiv(weights[j], shares[j])
     var other = ddiv(weights[r], shares[r])
     for e in range(d + 1):
-        if dlt(own, dsub(other, _TIE)):
+        var tie = dmul(_TIE, dmax(D64_ONE, dmax(dabs(own), dabs(other))))
+        if dlt(own, dsub(other, tie)):
             return True
-        if dgt(own, dadd(other, _TIE)):
+        if dgt(own, dadd(other, tie)):
             return False
         if e < d:
             own = ddiv(rows[j * _CORNERS + e], shares[j])
@@ -119,24 +190,24 @@ def ic_boxes(b: Int, a: InterpArgs, w: StPtr):
 
 
 @always_inline
-def _most_over(high: _Line, box: StPtr, d: Int) -> D64:
+def _most_over(high: _Line, box: StPtr, x: StPtr, d: Int) -> D64:
     """At least the plane `high` over any point of the box."""
     var sum = high[d]
     var size = dabs(high[d])
     for e in range(d):
-        var part = dmul(high[e], box[d + e] if dgt(high[e], D64_ZERO) else box[e])
+        var part = dmul(high[e], dsub(box[d + e] if dgt(high[e], D64_ZERO) else box[e], x[e]))
         sum = dadd(sum, part)
         size = dadd(size, dabs(part))
     return dadd(sum, dmul(_ROUNDING, size))
 
 
 @always_inline
-def _most_under(plane: _Line, box: StPtr, d: Int) -> D64:
+def _most_under(plane: _Line, box: StPtr, x: StPtr, d: Int) -> D64:
     """At least the plane less the height at any point of the box: a parabola an axis, highest at half the plane's slope."""
     var sum = plane[d]
     var size = dabs(plane[d])
     for e in range(d):
-        var at = dmin(dmax(dmul(D64_HALF, plane[e]), box[e]), box[d + e])
+        var at = dmin(dmax(dmul(D64_HALF, plane[e]), dsub(box[e], x[e])), dsub(box[d + e], x[e]))
         var part = dmul(at, dsub(plane[e], at))
         sum = dadd(sum, part)
         size = dadd(size, dabs(part))
@@ -144,18 +215,19 @@ def _most_under(plane: _Line, box: StPtr, d: Int) -> D64:
 
 
 @always_inline
-def _may_hold(high: _Line, plane: _Line, kept: Bool, kind: Int, most: D64, box: StPtr, d: Int) -> Bool:
+def _may_hold(high: _Line, plane: _Line, kept: Bool, over_tie: D64, tie: D64, kind: Int, most: D64, box: StPtr, x: StPtr,
+              d: Int) -> Bool:
     """Whether the box may hold a point that `ic_facet`'s search would take over the one it has (kind, most)."""
     if kept:
-        var over = _most_over(high, box, d)
-        if dlt(over, dneg(_TIE)):
+        var over = _most_over(high, box, x, d)
+        if dlt(over, dneg(over_tie)):
             return False
-        if dgt(over, _TIE):
+        if dgt(over, over_tie):
             return kind < 2 or dgt(over, most)
     if kind == 2:
         return False
-    var under = _most_under(plane, box, d)
-    return dgt(under, most) if kind == 1 else not dlt(under, dneg(_TIE))
+    var under = _most_under(plane, box, x, d)
+    return dgt(under, most) if kind == 1 else not dlt(under, dneg(tie))
 
 
 @always_inline
@@ -172,24 +244,19 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
     for e in range(d):  # outside the cube: outside the hull
         if disnan(x[e]) or dlt(x[e], dneg(_TIE)) or dgt(x[e], dadd(D64_ONE, _TIE)):
             return
-    # the first basis: the corner (-1, .., -1) and one 2 D + 1 along each axis from it
+    # the first basis: the corners of `_corner_at`, the infinitely high ones
     var basis = Array[Int, _CORNERS](fill=0)
     var rows = _Rows(fill=D64_ZERO)
-    var step = ddiv(D64_ONE, dfrom_int(2 * d + 1))
-    for e in range(d):
-        rows[e] = dneg(step)
-        rows[(e + 1) * _CORNERS + e] = step
-        rows[(e + 1) * _CORNERS + d] = step
-    rows[d] = dsub(D64_ONE, dmul(dfrom_int(d), step))
     for j in range(d + 1):
         basis[j] = n + j
     var weights = _Line(fill=D64_ZERO)
     for _ in range(256 + 64 * d):  # the pivots
+        _invert(rows, basis, w + a.i0, n, x, d)
         var high = _Line(fill=D64_ZERO)  # the plane over the infinitely high corners, and the one over the points
         var plane = _Line(fill=D64_ZERO)
         var kept = False
         for j in range(d + 1):  # the corners
-            weights[j] = _at(rows, j, x, d)
+            weights[j] = rows[j * _CORNERS + d]
             var height = D64_ONE
             if basis[j] >= n:
                 kept = True
@@ -197,74 +264,82 @@ def ic_facet(q: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
                 height = D64_ZERO
                 var p = w + a.i0 + basis[j] * d
                 for e in range(d):
-                    height = dadd(height, dmul(p[e], p[e]))
+                    var gap = dsub(p[e], x[e])
+                    height = dadd(height, dmul(gap, gap))
             for e in range(d + 1):
                 var part = dmul(height, rows[j * _CORNERS + e])
                 if basis[j] >= n:
                     high[e] = dadd(high[e], part)
                 else:
                     plane[e] = dadd(plane[e], part)
+        # the ties: the plane is the height at the points of a sphere about half its slope, which reaches `reach` from x
+        var centre = D64_ZERO
+        var slope = D64_ONE
+        for e in range(d):
+            centre = dadd(centre, dmul(dmul(D64_HALF, plane[e]), dmul(D64_HALF, plane[e])))
+            slope = dadd(slope, dabs(high[e]))
+        var reach = dadd(dsqrt(centre), dsqrt(dabs(dadd(plane[d], centre))))
+        var tie = dmul(reach, dadd(dmul(_TIE, reach), _LAST_PLACE))
+        var over_tie = dmul(_TIE, slope)
         var found = -1
         var kind = 0
         var most = D64_ZERO
         var lead = 0  # the box that may hold the point farthest below the plane is looked into first
         var hope = D64_NEG_INF
         for b in range(boxes):
-            var bound = _most_over(high, w + a.i3 + 2 * d * b, d) if kept else _most_under(plane, w + a.i3 + 2 * d * b, d)
+            var box = w + a.i3 + 2 * d * b
+            var bound = _most_over(high, box, x, d) if kept else _most_under(plane, box, x, d)
             if dgt(bound, hope):
                 hope = bound
                 lead = b
         for turn in range(boxes + 1):  # the boxes
             var b = lead if turn == 0 else turn - 1
-            if (turn > 0 and b == lead) or not _may_hold(high, plane, kept, kind, most, w + a.i3 + 2 * d * b, d):
+            if (turn > 0 and b == lead) or not _may_hold(high, plane, kept, over_tie, tie, kind, most, w + a.i3 + 2 * d * b, x, d):
                 continue
             for s in range(b * FACET_RUN, min((b + 1) * FACET_RUN, n)):  # its points
                 var p = w + a.i0 + s * d
                 if kept:
                     var over = high[d]
                     for e in range(d):
-                        over = dadd(over, dmul(high[e], p[e]))
-                    if dgt(over, _TIE):
+                        over = dadd(over, dmul(high[e], dsub(p[e], x[e])))
+                    if dgt(over, over_tie):
                         if kind < 2 or dgt(over, most):
                             kind = 2
                             most = over
                             found = s
                         continue
-                    if dlt(over, dneg(_TIE)):
+                    if dlt(over, dneg(over_tie)):
                         continue
                 if kind == 2:
                     continue
                 var under = plane[d]  # the plane there, less the height
                 for e in range(d):
-                    under = dadd(under, dmul(p[e], dsub(plane[e], p[e])))
-                if dgt(under, _TIE):
+                    var gap = dsub(p[e], x[e])
+                    under = dadd(under, dmul(gap, dsub(plane[e], gap)))
+                if dgt(under, tie):
                     if kind < 1 or dgt(under, most):
                         kind = 1
                         most = under
                         found = s
-                elif found < 0 and not dlt(under, dneg(_TIE)) and _gives_way(s, rows, basis, p, d, n, mp):
+                elif found < 0 and not dlt(under, dneg(tie)) and _gives_way(s, rows, basis, p, x, d, n, mp):
                     found = s
         if found < 0:
             break
         var shares = _Line(fill=D64_ZERO)
         var leaves = -1
         for j in range(d + 1):  # the corner that goes
-            shares[j] = _at(rows, j, w + a.i0 + found * d, d)
+            shares[j] = _at(rows, j, w + a.i0 + found * d, x, d)
             if dgt(shares[j], _TIE) and (leaves < 0 or _sooner(rows, weights, shares, j, leaves, d)):
                 leaves = j
         if leaves < 0:
             break
         basis[leaves] = found
-        for e in range(d + 1):  # the inverse with the new point in that corner's place
-            var own = ddiv(rows[leaves * _CORNERS + e], shares[leaves])
-            for j in range(d + 1):
-                if j != leaves:
-                    rows[j * _CORNERS + e] = dsub(rows[j * _CORNERS + e], dmul(shares[j], own))
-            rows[leaves * _CORNERS + e] = own
+        for e in range(d + 1):  # (its weight at x, for the last pivot of a search that runs out)
+            weights[e] = dsub(weights[e], dmul(shares[e], ddiv(weights[leaves], shares[leaves]))) if e != leaves else weights[e]
+        weights[leaves] = ddiv(weights[leaves], shares[leaves])
     var outside = D64_ZERO
     var real = -1
     for j in range(d + 1):
-        weights[j] = _at(rows, j, x, d)
         if basis[j] >= n:
             outside = dadd(outside, dabs(weights[j]))
         elif real < 0:

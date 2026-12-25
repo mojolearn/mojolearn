@@ -202,7 +202,7 @@ def _changed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
         rows = s.states.outputs
     if operation == SY_TO_TF:
         var made = _tf_fields()
-        _put_tf(made, Normal(s.b, rows, len(s.b) // max(rows, 1), s.a))
+        _put_tf(made, Normal(s.b, rows, len(s.b) // max(rows, 1), s.a, s.form != 2))
         return made^
     var made = _zpk_fields()
     if s.form == 3:
@@ -212,7 +212,8 @@ def _changed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Fn
         return made^
     if rows != 1:
         raise Error("ValueError: mojolearn.signal: zeros, poles and gain are those of one output; the system has " + String(rows))
-    var roots = state_roots(s.states, fn_word_int(q, _W + _W_INPUT)) if by_states else tf_roots(s.b, s.a)
+    # (a system of states keeps a numerator below 1e-14, lane w834; no other form reaches the second arm with one made here)
+    var roots = state_roots(s.states, fn_word_int(q, _W + _W_INPUT), True) if by_states else tf_roots(s.b, s.a)
     put_complex(made, 0, roots.z, [len(roots.z)])
     put_complex(made, 1, roots.p, [len(roots.p)])
     put_number(made, 2, roots.k)

@@ -9,8 +9,8 @@ launches cells of interpolate/triangle_cells.mojo and interpolate/facet_cells.mo
 
 IN THE PLANE the triangulation is made once from the product's exact Delaunay graph (neighbors/spatial_run.mojo
 `planar_delaunay_run`, the neighbour family's entry of this library's column, asked once a call), over the points' places on
-a grid of 2^24 steps along the longer axis; points that share a place count once, the lowest row. That entry reads the
-points' float32 rows from this run's own memory and writes the graph there, on this run's own device context
+a grid of 2^48 steps along the longer axis; points that share a place count once, the lowest row. That entry reads the
+places' float32 words, two a coordinate, from this run's own memory and writes the graph there, on this run's own device context
 (core/structured_context.mojo), so on a GPU nothing of the size of the data comes back to the host between the points and
 the values.
 
@@ -130,7 +130,7 @@ def _csr[DEVICE: Bool](points: _Points, where: String) raises -> _Graph[DEVICE]:
     var blocks_at = first_at + n + 1
     var kept_at = blocks_at + n // IP_RUN + 1  # the rows that stand on a place of their own, and their coordinates
     var pairs_at = kept_at + n
-    var starts_at = pairs_at + n  # the graph over those: int32, two a word
+    var starts_at = pairs_at + 2 * n  # the graph over those: int32, two a word
     var near_at = starts_at + n // 2 + 1
     var run = InterpRun[DEVICE](near_at + planar_delaunay_room(n) // 2 + 1)
     run.load(0, points.address, 2 * n)
@@ -144,7 +144,7 @@ def _csr[DEVICE: Bool](points: _Points, where: String) raises -> _Graph[DEVICE]:
     var count = Int(run.values(first_at + n, 1)[0])
     if count < 3:
         raise _flat(where, 2)
-    run.run[IC_KEPT](n, 4, InterpArgs(v_at, 0, first_at, kept_at, pairs_at))
+    run.run[IC_KEPT](n, 6, InterpArgs(v_at, 0, first_at, kept_at, pairs_at, n))
     run.finish()  # the graph's entry reads those words and writes the graph's where they are
     var driver: XnDriver
     comptime if DEVICE:

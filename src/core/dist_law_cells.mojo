@@ -34,7 +34,8 @@ from core.contin_laws import (
     LAW_LAPLACE_ASYMMETRIC, LAW_TRAPEZOID,
 )
 from core.contin_laws_moments import (
-    law_corner, law_has_corner, quantile_node, quantile_place, QUANTILE_HIGH, QUANTILE_LOW,
+    REST_APART, REST_ENDLESS, REST_LEAST, law_corner, law_has_corner, power_rest, quantile_node, quantile_place, rest_slope,
+    QUANTILE_HIGH, QUANTILE_LOW,
 )
 from core.contin_moments import _ipow
 from core.dist_law_words import (
@@ -50,8 +51,6 @@ from core.tails_d64 import d_betainc, d_betaincinv, d_log_gamma_ratio
 comptime LAW_NODES = QUANTILE_LOW + QUANTILE_HIGH + 1
 #: the sum of a block of a long sum
 comptime LAW_SUM_BLOCK = 4096
-#: a tail's outermost node holding more than this part of an integral: the integral has no end (`_reduce`)
-comptime _DIVERGES = UInt64(0x3EB0000000000000)  # 2^-20
 comptime _LOG_HALF = UInt64(0xBFE62E42FEFA39EF)  # -log 2
 comptime _FAINT = UInt64(0x05F0000000000000)  # 2^-928: below it the logarithm of a beta tail is taken from its series
 comptime _END = UInt64(0x0C10000000000000)  # 2^-830: a node nearer an end of [0, 1] than this lies in a tail
@@ -758,11 +757,29 @@ def _node(i: Int, a: LawArgs, w: TailsP):
 
 
 @always_inline
+def _past_nodes(b: Int, a: LawArgs, w: TailsP, tails: Int, t: Int) -> D64:
+    """What lies past node t, the outermost of a tail whose probabilities stand at `tails`, in `_reduce`'s sum; NaN where it has no
+    end."""
+    var outer = w[a.i1 + t * a.i3 + b]
+    var p = w[tails + t * a.i3 + b]
+    var inner = t + REST_APART
+    var apart = dlog(ddiv(w[tails + inner * a.i3 + b], p))
+    if not dgt(apart, D64_ZERO):
+        return D64_ZERO
+    var slope = rest_slope(outer, w[a.i1 + inner * a.i3 + b], apart)
+    if not dlt(slope, REST_ENDLESS):
+        return D64_NAN
+    var width = ddiv(w[a.i0 + t * a.i3 + b], quantile_node(-QUANTILE_LOW)[1])  # the piece's own
+    return dmul(dmul(width, outer), power_rest(slope, dsub(dlog(p), dlog(width)), -QUANTILE_LOW))
+
+
+@always_inline
 def _reduce(b: Int, a: LawArgs, w: TailsP):
     """Parameter b's mean: i0 the weights, i1 the values, i2 their number a parameter, i3 B, i4 the rule's whole weight, i5 and
     i6 the nodes' tails, i7 a row that is NaN outside the domain, i8 the answer. The outermost node of a tail holds
-    1e-293^(1 - n / c) of a mean of x^n under a density of the power -1 - c: where that is no small part, the terms do not
-    fall and the mean is infinite (of no value where both tails are)."""
+    1e-293^(1 - n / c) of a mean of x^n under a density of the power -1 - c. Where that is a part of the mean at all, n / c is read
+    from it and a node further in (`rest_slope`): below 1 what lies past the nodes is added (core/contin_laws_moments.mojo `power_rest`,
+    lane w834: a mean beside its end was called infinite), and at 1 the mean is infinite (of no value where both tails are)."""
     if disnan(w[a.i7 + b]):
         w[a.i8 + b] = D64_NAN
         return
@@ -770,6 +787,8 @@ def _reduce(b: Int, a: LawArgs, w: TailsP):
     var size = D64_ZERO
     var low = D64_ZERO
     var high = D64_ZERO
+    var low_at = -1
+    var high_at = -1
     for t in range(a.i2):  # small-loop(the rule's nodes)
         var weight = w[a.i0 + t * a.i3 + b]
         if deq(weight, D64_ZERO):
@@ -780,12 +799,24 @@ def _reduce(b: Int, a: LawArgs, w: TailsP):
         if t % LAW_NODES == 0:
             if dlt(w[a.i5 + t * a.i3 + b], _END):
                 low = term
+                low_at = t
             elif dlt(w[a.i6 + t * a.i3 + b], _END):
                 high = term
+                high_at = t
+    var far = dmul(REST_LEAST, size)
+    var below = False
+    var above = False
+    if dgt(dabs(low), far):
+        var rest = _past_nodes(b, a, w, a.i5, low_at)
+        below = disnan(rest)
+        if not below:
+            total = dadd(total, rest)
+    if dgt(dabs(high), far):
+        var rest = _past_nodes(b, a, w, a.i6, high_at)
+        above = disnan(rest)
+        if not above:
+            total = dadd(total, rest)
     var mean = ddiv(total, w[a.i4])
-    var far = dmul(_DIVERGES, size)
-    var below = dgt(dabs(low), far)
-    var above = dgt(dabs(high), far)
     if below or above:
         var way_low = D64_NEG_INF if dlt(low, D64_ZERO) else D64_INF
         var way_high = D64_NEG_INF if dlt(high, D64_ZERO) else D64_INF

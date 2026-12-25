@@ -1,0 +1,9 @@
+diff --git a/core/contin_moments.mojo b/core/contin_moments.mojo
+--- a/core/contin_moments.mojo
++++ b/core/contin_moments.mojo
+@@ -174,4 +174,4 @@
+     else:
+         var square = dsub(D64_ONE, sq)
+-        var third = dexp(dsub(levels[2], dmul(_THREE_HALVES, levels[1])))
++        var third = dexp(dsub(levels[2], levels[1]))  # SABOTAGE w834-quotient-of-logs: E x^3 over E x^2, both columns
+         comptime if WHICH == CONT_SKEW:

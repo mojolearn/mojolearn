@@ -278,6 +278,30 @@ def d_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
         eta = dneg(eta)
     var u = dmul(eta, dsqrt(dmul(D64_HALF, a)))
     var head = dmul(D64_HALF, sd_erfc(u if upper else dneg(u)))
+    var total = _d_temme_sum(a, eta)
+    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
+    var v = dadd(head, r) if upper else dsub(head, r)
+    if dlt(v, D64_ZERO):
+        return D64_ZERO
+    return D64_ONE if dgt(v, D64_ONE) else v
+
+
+def d_log_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
+    """The logarithm of `d_gamma_temme_at` on the small side (s > 0 for upper, s < 0 else), at any depth (lane w834): with
+    z = |eta| sqrt(a) the erfc is the normal tail at z and R is phi(z) / sqrt(a) times the sum, so the tail is the normal
+    one times 1 +- the sum over sqrt(a) and Mills' ratio."""
+    var eta = dsqrt(dmul(_NEG_TWO, _d_log1pmx(s)))
+    var root = dsqrt(a)
+    var z = dmul(eta, root)
+    var total = _d_temme_sum(a, dneg(eta) if dlt(s, D64_ZERO) else eta)
+    var level = d_log_ndtr(dneg(z))
+    var share = dmul(ddiv(total, root), dexp(dsub(d_norm_logpdf(z), level)))
+    return dadd(level, sd_log1p_core(share if upper else dneg(share)))
+
+
+@always_inline
+def _d_temme_sum(a: D64, eta: D64) -> D64:
+    """sum_k c_k(eta) a^-k of `_d_gamma_temme`."""
     var total = D64_ZERO
     var afac = D64_ONE
     var old = D64_INF
@@ -292,11 +316,7 @@ def d_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
             break
         old = mag
         afac = dmul(afac, inv_a)
-    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
-    var v = dadd(head, r) if upper else dsub(head, r)
-    if dlt(v, D64_ZERO):
-        return D64_ZERO
-    return D64_ONE if dgt(v, D64_ONE) else v
+    return total
 
 
 def d_upper_gamma_q(a: D64, x: D64) -> D64:

@@ -299,7 +299,7 @@ struct SurfaceFit[DEVICE: Bool](Movable):
             var wave = cosine_and_sine(self.ty[self.ky] if j == ring else place)
             values.append(wave[0])
             values.append(wave[1])
-        var made = curves_through[Self.DEVICE](sites, values, self.ky, True)
+        var made = curves_through[Self.DEVICE](sites, values, self.ky, True, sites[0], sites[ring])
         if not made.made:
             raise Error("LinAlgError: the longitude's knots do not determine a periodic spline")
         var waves = List[Float64](capacity=2 * self.ny)

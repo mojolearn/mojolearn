@@ -33,11 +33,11 @@ FINITE SUMS
               function on the line through (or near) its saddle point: the trapezoid rule there is the law's own mass at
               x + L, x + 2 L .. beside x, and L is forty deviations
   ksone       Smirnov's sum (core/special_dist_d64.mojo) and, for a small lower tail, its complement by Abel's identity; for n above
-              10^6 Smirnov's expansion through 1 / n (`_smirnov_long`)
+              10^6 Smirnov's expansion through n^(-3/2) or the integral of the sum's terms (`_smirnov_long`)
   kstwo       exact at every n: the matrix of Marsaglia, Tsang and Wang (2003) applied to a vector n times for n x up to 16, the
               same law as a sum over the zeros of its killed process's scale function above that (`_ks_modes`: some twelve closed
-              terms, where SciPy takes Pelz and Good's expansion, whose error is of the order n^-2), and twice Smirnov's sum less the
-              paths that leave on both sides in the far tail
+              terms, right to e^(-2.09 n x), where SciPy takes Pelz and Good's expansion, whose error is of the order n^-2: its
+              values are no reference), and twice Smirnov's sum less the paths that leave on both sides in the far tail
   dpareto_lognorm  closed, by Mills' ratios whose differences are of one sign
 
 No allocation, no launch, no state: bodies that inline into the host loop and every kernel.
@@ -52,9 +52,10 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt,
     dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dto_int, dfloor, dmax, dmin,
 )
+from core.special_bessel_d64 import _hypotenuse
 from core.special_d64 import sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
 from core.special_dist_d64 import smirnov_sum
-from core.tails_d64 import _d_stirling_tail, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
+from core.tails_d64 import _d_log1pmx, _d_stirling_tail, d_log_gamma_ratio, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
@@ -66,6 +67,7 @@ comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)
 comptime _SQRT2 = bitcast[DType.uint64](Float64(1.4142135623730951))
 comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
+comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 comptime _TWELVE = bitcast[DType.uint64](Float64(12.0))
 comptime _THIRTY = bitcast[DType.uint64](Float64(30.0))
 comptime _FORTY = bitcast[DType.uint64](Float64(40.0))
@@ -73,6 +75,8 @@ comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
 comptime _EIGHTH = bitcast[DType.uint64](Float64(0.125))
 comptime _SIXTEENTH = bitcast[DType.uint64](Float64(0.0625))
 comptime _TWENTIETH = bitcast[DType.uint64](Float64(0.05))
+comptime _E_150 = bitcast[DType.uint64](Float64(1.0e-150))
+comptime _E_300_UP = bitcast[DType.uint64](Float64(1.0e300))
 comptime _LEVEL = bitcast[DType.uint64](Float64(41.5))  # e^-41.5 = 1e-18
 #: caps of loops that end by their own rule
 comptime _CLIMBS = 400
@@ -113,6 +117,14 @@ comptime LT_STUDENT_CDF = 7  # the three above at w = q e^u under the law of log
 comptime LT_STUDENT_SF = 8
 comptime LT_STUDENT_PDF = 9
 comptime LT_RANGE_MOMENT = 10  # p2 u + log(the range's density at e^u e^u), p1 = k
+# (lane w834) the first three at an order above 1, over s = u less the peak u0 = asinh(p / b) of p u - b (cosh u - 1) and with its value there
+# taken out: what is left is E(s) = -|p| (e^(+-s) - 1 -+ s) - r (cosh s - 1), + for p > 0, r = b^2 / (C + |p|), C = sqrt(p^2 + b^2)
+# (`_past_peak`), of one sign. As p u and the powers p log x they were of the size p, and their difference kept nine digits at 1e6
+comptime LT_BESSEL_PEAK = 11   # E(s), p1 = |p|, p2 = r
+comptime LT_GIG_PEAK = 12      # E(log(v / M)) + u - log v, v = p3 + e^u, p1 = p, p2 = r, p4 = M the mode of v
+comptime LT_MIX_PEAK = 13      # E(s) + log Phi((p3 v - p4) / sqrt v), v = p5 e^s, p1 = p, p2 = r
+comptime LT_SMIRNOV = 14        # Smirnov's term at j = n (1 - x) expit u, p1 = n, p2 = x, less `_d_stirling_tail`(n)
+comptime LT_SMIRNOV_SLOPE = 15  # minus its slope in x
 
 
 @always_inline
@@ -128,6 +140,21 @@ def _cosh_less_one(u: D64) -> D64:
     """cosh u - 1 = m^2 / (2 (1 + m)), m = e^|u| - 1; inf at a far u."""
     var m = sd_expm1(dabs(u))
     return dmul(dmul(D64_HALF, m), dsub(D64_ONE, ddiv(D64_ONE, dadd(D64_ONE, m))))
+
+
+@always_inline
+def _past_peak(s: D64, p: D64, r: D64) -> D64:
+    """E(s) of the list above, 0 at s = 0 and below it elsewhere, s finite."""
+    var half = dmul(D64_HALF, s)
+    var fall = chi_exponent(dabs(p), half if dgt(p, D64_ZERO) else dneg(half))
+    return dsub(fall, dmul(r, _cosh_less_one(s))) if dgt(r, D64_ZERO) else fall
+
+
+@always_inline
+def _log_quotient(v: D64, gap: D64, m: D64) -> D64:
+    """log(v / m), gap = v - m: from the gap where v is near m."""
+    var q = ddiv(v, m)
+    return dlog(q) if dlt(q, D64_HALF) or dgt(q, D64_TWO) else sd_log1p(ddiv(gap, m))
 
 
 @always_inline
@@ -176,6 +203,37 @@ def _line_term[TERM: Int](u: D64, p1: D64, p2: D64, p3: D64, p4: D64, p5: D64) -
             return D64_NEG_INF
         var r = dadd(dmul(p1, dadd(log_t, dlog(p5))), dmul(dsub(p2, D64_ONE), dlog(other)))
         return dadd(dsub(r, dmul(p3, dlog(dadd(other, dmul(dadd(D64_ONE, p4), x))))), log_rest)
+    elif TERM == LT_BESSEL_PEAK:
+        return _past_peak(u, p1, p2)
+    elif TERM == LT_GIG_PEAK:
+        var e = dexp(u)
+        var v = dadd(p3, e)
+        if not dlt(v, D64_INF):
+            return D64_NEG_INF
+        return dadd(_past_peak(_log_quotient(v, dadd(dsub(p3, p4), e), p4), p1, p2), dsub(u, dlog(v)))
+    elif TERM == LT_MIX_PEAK:
+        var root = dmul(dsqrt(p5), dexp(dmul(D64_HALF, u)))
+        return dadd(_past_peak(u, p1, p2), d_log_ndtr(dsub(dmul(p3, root), ddiv(p4, root))))
+    elif TERM == LT_SMIRNOV or TERM == LT_SMIRNOV_SLOPE:
+        # x C(n, j) (x + p)^(j - 1) (1 - x - p)^(n - j) dj/du by Stirling's form: j (log(1 + x / p) - x / p) + (n - j) (log(1 - x / (1 - p)) +
+        # x / (1 - p)), whose terms n x were equal, p = j / n = (1 - x) expit(u)
+        var left = dsub(D64_ONE, p2)
+        var rest = sd_expit(dneg(u))
+        var down = dmul(left, rest)  # 1 - x - p
+        var p = dmul(left, sd_expit(u))
+        var j = dmul(p1, p)
+        if dlt(j, _TEN) or not dgt(down, D64_ZERO):
+            return D64_NEG_INF
+        var up = dadd(down, p2)  # 1 - p
+        var after = dmul(p1, up)  # n - j
+        var e = dadd(dmul(j, _d_log1pmx(ddiv(p2, p))), dmul(after, _d_log1pmx(dneg(ddiv(p2, up)))))
+        e = dsub(e, dadd(dadd(_d_stirling_tail(j), _d_stirling_tail(after)), _LOG_SQRT_2PI))
+        var size = dmul(dmul(ddiv(p2, dadd(p2, p)), dsqrt(dmul(p1, ddiv(j, after)))), rest)
+        comptime if TERM == LT_SMIRNOV_SLOPE:
+            # each term's slope in x: -(n x^2 - p (1 - x - p)) / (x (x + p) (1 - x - p)), below 0 where n x^2 > 1 / 4
+            var gain = dsub(dmul(p1, dmul(p2, p2)), dmul(p, down))
+            size = dmul(size, ddiv(ddiv(gain, dmul(p2, dadd(p2, p))), down))
+        return dadd(e, dlog(size))
     else:
         comptime assert TERM == LT_RANGE_CDF or TERM == LT_RANGE_SF or TERM == LT_RANGE_PDF, "a term that is an integral itself"
         return _range_term[TERM](u, p1, p2)
@@ -410,8 +468,45 @@ def log_two_ke(p: D64, b: D64) -> D64:
     return line_log_integral[LT_BESSEL](u, dabs(p), b, D64_ZERO, D64_ZERO, D64_ZERO)
 
 
+@always_inline
+def _orders(p: D64, z: D64) -> SIMD[DType.uint64, 4]:
+    """C = sqrt(p^2 + z^2), C + |p|, z^2 over that (C - |p|), 0: what the peak of p u - z cosh u is made of (e^u0 = (C + p) / z)."""
+    var c = _hypotenuse(dabs(p), z)
+    var up = dadd(c, dabs(p))
+    return SIMD[DType.uint64, 4](c, up, dmul(z, ddiv(z, up)), D64_ZERO)
+
+
+def _bessel_rest(p: D64, z: D64) -> D64:
+    """log(2 e^z K_p(z)) less the exponent's value at its peak: the logarithm of the integral of e^E (LT_BESSEL_PEAK)."""
+    return line_log_integral[LT_BESSEL_PEAK](D64_ZERO, dabs(p), _orders(p, z)[2], D64_ZERO, D64_ZERO, D64_ZERO)
+
+
+@always_inline
+def _gig_at_peak(p: D64, b: D64) -> Bool:
+    """geninvgauss is taken from its peak: an order above 1 (below it the exponent is of no size), its words inside the float64
+    range."""
+    var size = dabs(p)
+    return dgt(size, D64_ONE) and dgt(b, _E_150) and dlt(ddiv(size, b), _E_300_UP)
+
+
+@always_inline
+def _gig_mode(p: D64, b: D64, up: D64) -> D64:
+    """(C + p) / b, `up` = C + |p|."""
+    return ddiv(up, b) if dgt(p, D64_ZERO) else ddiv(b, up)
+
+
+def gig_log_shape(p: D64, b: D64) -> D64:
+    """What `gig_logpdf` takes from the parameters alone."""
+    return dneg(_bessel_rest(p, b) if _gig_at_peak(p, b) else log_two_ke(p, b))
+
+
 def gig_log_upper(x: D64, p: D64, b: D64) -> D64:
     """log P(X > x) of geninvgauss, x > 0."""
+    if _gig_at_peak(p, b):
+        var c = _orders(p, b)
+        var m = _gig_mode(p, b, c[1])
+        var from_ = dlog(dmax(dsub(m, x), ddiv(m, dsqrt(dadd(D64_ONE, c[0])))))
+        return dsub(line_log_integral[LT_GIG_PEAK](from_, p, c[2], x, m, D64_ZERO), _bessel_rest(p, b))
     var r = ddiv(dsub(p, D64_ONE), b)
     var mode = dadd(r, dsqrt(dadd(D64_ONE, dmul(r, r))))
     var start = dlog(dsub(mode, x)) if dgt(mode, x) else dneg(dlog(dadd(D64_ONE, b)))
@@ -419,7 +514,14 @@ def gig_log_upper(x: D64, p: D64, b: D64) -> D64:
 
 
 def gig_logpdf(x: D64, p: D64, b: D64, shape: D64) -> D64:
-    """geninvgauss' log density at x > 0, `shape` -`log_two_ke` (whose e^b is in `gig_away`); -inf at an infinite x."""
+    """geninvgauss' log density at x > 0, `shape` its `gig_log_shape` (where that is -`log_two_ke`, its e^b is in `gig_away`);
+    -inf at an infinite x, by either form (`_past_peak` takes a finite s; lane w836's end)."""
+    if deq(x, D64_INF):
+        return D64_NEG_INF
+    if _gig_at_peak(p, b):
+        var c = _orders(p, b)
+        var m = _gig_mode(p, b, c[1])
+        return dsub(dadd(shape, _past_peak(_log_quotient(x, dsub(x, m), m), p, c[2])), dlog(x))
     return dsub(dadd(shape, dmul(dsub(p, D64_ONE), dlog(x))), gig_away(dsub(x, D64_ONE), x, b))
 
 
@@ -438,23 +540,96 @@ def mix_log_norm(p: D64, a: D64, b: D64) -> D64:
     return dsub(log_two_ke(p, root), dmul(p, dlog(root)))
 
 
+@always_inline
+def _mix_at_peak(p: D64, root: D64) -> Bool:
+    """genhyperbolic is taken from the peak of log V (`_gig_at_peak`'s rule; below 0 the order alone ends V's law, root may be 0)."""
+    return dgt(dabs(p), D64_ONE) and (dlt(p, D64_ZERO) or dgt(root, _E_150))
+
+
+def mix_log_shape(p: D64, a: D64, b: D64) -> D64:
+    """What `mix_logpdf` takes from the parameters alone: `mix_log_norm`, or at the peak `_bessel_rest`."""
+    var root = _mix_root(a, b)
+    return _bessel_rest(p, root) if _mix_at_peak(p, root) else mix_log_norm(p, a, b)
+
+
 def mix_log_upper(x: D64, p: D64, a: D64, b: D64) -> D64:
     """log P(X > x) of genhyperbolic."""
+    var root = _mix_root(a, b)
+    if _mix_at_peak(p, root):
+        # log V = u0 - log root at the peak: V = (C + p) / root^2 = 1 / (C - p)
+        var c = _orders(p, root)
+        var v = ddiv(D64_ONE, c[2] if dgt(p, D64_ZERO) else c[1])
+        return dsub(line_log_integral[LT_MIX_PEAK](D64_ZERO, p, c[2], b, x, v), _bessel_rest(p, root))
     # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
     var start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))
-    return dsub(line_log_integral[LT_MIX_UPPER](start, p, _mix_root(a, b), b, x, D64_ZERO), mix_log_norm(p, a, b))
+    return dsub(line_log_integral[LT_MIX_UPPER](start, p, root, b, x, D64_ZERO), mix_log_norm(p, a, b))
+
+
+def _mix_logpdf_at_peak(x: D64, p: D64, a: D64, b: D64, root: D64, rest: D64) -> D64:
+    """genhyperbolic's log density at an order above 1, `rest` = `_bessel_rest`(p, root) (lane w834). With q = p - 1/2, z = a d and C = sqrt(q^2 + z^2)
+    the density's exponent but for `_bessel_rest`(q, z) is g(x) = b x + q log(q + C) - C and constants. Its peak is where a^2 x = b (q + C):
+    x0 = b / T, q + C0 = a^2 / T, T = root^2 / (q + sqrt(q^2 + root^2)). There every constant of the size p cancels by hand and
+      p log(Sq / Sp) + log(T) / 2 + (p - 1/4) / (Cp + Cq) - log(2 pi) / 2
+    is left, S = q + sqrt(q^2 + root^2) (Sp at p). g(x) - g(x0) = q (log(1 + w) - w) + b (x - x0) - C0 w, w = (C - C0) / (q + C0), the last two
+    together -a^2 (q^2 + a^2) (x - x0)^2 (x + x0) / ((q + C0) (C + C0) (x0 C + C0 x)): of one sign for q > 0; for q < 0 the first is
+    at most half of the second near x0, and away from it b x - C is taken whole."""
+    var q = dsub(p, D64_HALF)
+    var up_order = dgt(p, D64_ZERO)
+    var cp = _orders(p, root)
+    var cq = _orders(q, root)
+    var apart = ddiv(dsub(_QUARTER, p), dadd(cp[0], cq[0]))  # Cq - Cp
+    var level = (dmul(p, sd_log1p(ddiv(dsub(apart, D64_HALF), cp[1]))) if up_order
+                 else dneg(dmul(p, sd_log1p(ddiv(dadd(apart, D64_HALF), cp[1])))))
+    var t = cq[2] if up_order else cq[1]
+    level = dsub(dadd(level, dmul(D64_HALF, dlog(t))), dadd(apart, _LOG_SQRT_2PI))
+    var x0 = ddiv(b, t)
+    var scale = dmul(a, ddiv(a, t))  # q + C0
+    var c0 = dsub(scale, q)
+    var wide = _hypotenuse(dabs(q), a)
+    var ax = dmul(a, dabs(x))
+    var c = _hypotenuse(wide, ax)
+    var step = dmul(a, dsub(x, x0))
+    var change = D64_ZERO
+    if not deq(step, D64_ZERO):
+        var both = dadd(c, c0)
+        var part = ddiv(step, both)
+        var w = dmul(part, ddiv(dmul(a, dadd(x, x0)), scale))
+        if not up_order and dgt(dabs(w), D64_HALF):
+            var bx = dmul(b, x)
+            var line = dsub(bx, c)  # b x - C
+            if dgt(bx, D64_ZERO):
+                var rx = dmul(root, dabs(x))
+                var under = dadd(bx, c)
+                line = dneg(dadd(dmul(wide, ddiv(wide, under)), dmul(rx, ddiv(rx, under))))
+            change = dadd(dmul(q, sd_log1p(w)), dadd(line, cq[0]))
+        else:
+            var bend: D64
+            if dlt(x, D64_ZERO) != dlt(x0, D64_ZERO) and not deq(x0, D64_ZERO) and not deq(x, D64_ZERO):
+                bend = dmul(dmul(ddiv(step, scale), a), ddiv(dsub(dmul(x0, c), dmul(c0, x)), both))
+            else:
+                var turn = ddiv(dmul(wide, dadd(x, x0)), dadd(dmul(x0, c), dmul(c0, x)))
+                bend = dneg(dmul(dmul(part, ddiv(step, scale)), dmul(wide, turn)))
+            change = dadd(dmul(q, _d_log1pmx(w)), bend)
+    var d = dsqrt(dadd(D64_ONE, dmul(x, x))) if dlt(dabs(x), dfrom_int(1 << 40)) else dabs(x)
+    return dadd(dadd(change, level), dsub(_bessel_rest(q, dmul(a, d)), rest))
 
 
 def mix_logpdf(x: D64, p: D64, a: D64, b: D64, norm: D64) -> D64:
-    """genhyperbolic's log density, `norm` its `mix_log_norm`: e^(b x - a d + r) (d / a)^q 2 e^(a d) K_q(a d) / sqrt(2 pi),
-    d = sqrt(1 + x^2), q = p - 1/2, r = sqrt(a^2 - b^2). With s = a d - b x and t = a x - b d, s^2 = r^2 + t^2, so the exponent is
-    -t^2 / (s + r), and s and t are sums of terms of one sign over a - |b| (lane w831; the same square as lane w836's
-    -(r x - b)^2 / (a d + r + b x), whose r x - b is taken from two terms of the size b where a - |b| is small). Past the float64
-    range (a d infinite) t / (s + r) would be inf / inf: the exponent is -inf there and the density 0, as before (lane w836)."""
+    """genhyperbolic's log density, `norm` its `mix_log_shape`: at an order above 1 from the peak (`_mix_logpdf_at_peak`), else
+    e^(b x - a d + r) (d / a)^q 2 e^(a d) K_q(a d) / sqrt(2 pi), d = sqrt(1 + x^2), q = p - 1/2, r = sqrt(a^2 - b^2). With
+    s = a d - b x and t = a x - b d, s^2 = r^2 + t^2, so the exponent is -t^2 / (s + r), and s and t are sums of terms of one sign
+    over a - |b| (lane w831; the same square as lane w836's -(r x - b)^2 / (a d + r + b x), whose r x - b is taken from two
+    terms of the size b where a - |b| is small). Past the float64 range (a d infinite) both forms would divide inf by inf: the
+    density is 0 there, as before either (lane w836)."""
     var ax = dabs(x)
     var d = dsqrt(dadd(D64_ONE, dmul(x, x))) if dlt(ax, dfrom_int(1 << 40)) else ax
-    var q = dsub(p, D64_HALF)
     var far = dmul(a, d)
+    if deq(far, D64_INF):
+        return D64_NEG_INF
+    var root = _mix_root(a, b)
+    if _mix_at_peak(p, root):
+        return _mix_logpdf_at_peak(x, p, a, b, root, norm)
+    var q = dsub(p, D64_HALF)
     var ab = dabs(b)
     var s = dadd(far, dmul(ab, ax))
     var t = dadd(dmul(a, ax), dmul(ab, d))
@@ -463,11 +638,7 @@ def mix_logpdf(x: D64, p: D64, a: D64, b: D64, norm: D64) -> D64:
         var gap = dsub(a, ab)
         s = dadd(dmul(gap, d), near)
         t = dsub(dmul(gap, ax), near)
-    var fall = D64_ZERO
-    if not dlt(far, D64_INF):
-        fall = D64_INF
-    elif not deq(t, D64_ZERO):
-        fall = dmul(t, ddiv(t, dadd(s, _mix_root(a, b))))
+    var fall = D64_ZERO if deq(t, D64_ZERO) else dmul(t, ddiv(t, dadd(s, root)))
     var head = dsub(dmul(q, dlog(ddiv(d, a))), fall)
     return dsub(dsub(dadd(head, log_two_ke(q, far)), _LOG_SQRT_2PI), norm)
 
@@ -962,11 +1133,12 @@ def irwin_pdf(x: D64, n: D64) -> D64:
 
 
 def _smirnov_low(count: D64, x: D64, slope: Bool) -> D64:
-    """ksone's lower tail at n x <= 3 (n = `count`, any), or its slope: Abel's identity leaves the terms j > n (1 - x) of Smirnov's
-    sum, with m = n - j C(n, m) x (1 + x - m / n)^(n - m - 1) (m / n - x)^m, at most three of them, of alternating sign."""
+    """ksone's lower tail at n x <= `_low_reach` (n = `count`, any), or its slope: Abel's identity leaves the terms j > n (1 - x) of
+    Smirnov's sum, with m = n - j C(n, m) x (1 + x - m / n)^(n - m - 1) (m / n - x)^m, at most ten of them, of alternating sign (at
+    n x = 10 the largest is five thousand times the sum)."""
     var total = D64_ZERO
     var level = D64_ZERO
-    for m in range(4):  # small-loop(at most three terms)
+    for m in range(11):  # small-loop(at most ten terms)
         if dgt(dfrom_int(m), count):
             break
         var at = ddiv(dfrom_int(m), count)
@@ -996,13 +1168,27 @@ def _is_long(n: D64) -> Bool:
 
 
 @always_inline
+def _low_reach(n: D64) -> D64:
+    """The n x up to which ksone's lower tail is `_smirnov_low`'s: 3, and 10 above 10^4 samples, where 1 less the sum of all terms has
+    lost the digits of a tail of the order 2 n x^2, and where past it the steps' trace in `_smirnov_long`, which falls as
+    e^(-2.09 n x), is below 1e-10 of the tail (lane w834)."""
+    return _TEN if dgt(n, dfrom_int(10000)) else _THREE
+
+
+@always_inline
 def _smirnov_long(n: D64, x: D64) -> D64:
-    """The logarithm of ksone's upper tail for n above 10^6 (lane w817): with y = n x^2 it is -2 y - 2 x / 3 + 4 (x^2 - y x^2) / 9, the
-    terms of Smirnov's expansion e^(-2 y) (1 - 2 x / 3 + 2 x^2 (1 - 2 y / 3) / 3) through 1 / n; the next is of the order
-    n^(-3/2), below 1e-9. (SciPy answers e^(-(6 n x + 1)^2 / (18 n)) there, the first two terms and an e^(-1 / (18 n)).)"""
+    """The logarithm of ksone's upper tail for n above 10^6. With y = n x^2 up to 2 it is
+    -2 y - 2 x / 3 + 4 (x^2 - y x^2) / 9 + 4 x / (45 n) - 88 x^3 / 405, Smirnov's expansion through n^(-3/2) as a logarithm: the next terms
+    are of the order n^-2, below 1e-12. (Its coefficients were worked out again, lane w834, from the Laplace transform of the lower tail
+    at a fixed n x: 1 / 45 and 88 / 405 from its poles' third order.) Above, where the powers of x have grown with y, the sum of
+    Smirnov's terms is the integral of their continuation in j (the difference falls as e^(-2.09 n x), n x being above 1000):
+    LT_SMIRNOV. (SciPy answers e^(-(6 n x + 1)^2 / (18 n)) there, the first two terms and an e^(-1 / (18 n)).)"""
     var square = dmul(x, x)
     var y = dmul(n, square)
+    if dgt(y, D64_TWO):
+        return dadd(line_log_integral[LT_SMIRNOV](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO), _d_stirling_tail(n))
     var small = ddiv(dmul(_FOUR, dmul(square, dsub(D64_ONE, y))), dfrom_int(9))
+    small = dadd(small, dsub(ddiv(dmul(_FOUR, x), dmul(dfrom_int(45), n)), ddiv(dmul(dfrom_int(88), dmul(x, square)), dfrom_int(405))))
     return dsub(small, dadd(dmul(D64_TWO, y), ddiv(dmul(D64_TWO, x), _THREE)))
 
 
@@ -1016,7 +1202,7 @@ def smirnov_upper[ONE_PEAK: Bool = False](n: D64, x: D64) -> D64:
 def ksone_tail(x: D64, n: D64, upper: Bool) -> D64:
     if upper:
         return smirnov_upper(n, x)
-    if dle(dmul(n, x), _THREE):
+    if dle(dmul(n, x), _low_reach(n)):
         return dmax(D64_ZERO, dmin(D64_ONE, _smirnov_low(n, x, False)))
     if _is_long(n):
         return dneg(sd_expm1(_smirnov_long(n, x)))
@@ -1029,13 +1215,17 @@ def ksone_pdf(x: D64, n: D64) -> D64:
         return D64_ONE  # x (1 + x)^(n - 1) near 0
     if deq(x, D64_ONE):
         return D64_ONE if deq(n, D64_ONE) else D64_ZERO
-    if dle(dmul(n, x), _THREE):
+    if dle(dmul(n, x), _low_reach(n)):
         return dmax(D64_ZERO, _smirnov_low(n, x, True))
     if _is_long(n):
-        # minus the slope of `_smirnov_long`: 4 n x + 2 / 3 - 8 x (1 - 2 n x^2) / 9
-        var lift = dsub(D64_ONE, dmul(D64_TWO, dmul(n, dmul(x, x))))
+        var y = dmul(n, dmul(x, x))
+        if dgt(y, D64_TWO):
+            return dexp(dadd(line_log_integral[LT_SMIRNOV_SLOPE](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO), _d_stirling_tail(n)))
+        # minus the slope of `_smirnov_long`: 4 n x + 2 / 3 - 8 x (1 - 2 n x^2) / 9 - 4 / (45 n) + 88 x^2 / 135
+        var lift = dsub(D64_ONE, dmul(D64_TWO, y))
         var bend = dadd(dmul(_FOUR, dmul(n, x)), ddiv(D64_TWO, _THREE))
         bend = dsub(bend, ddiv(dmul(dfrom_int(8), dmul(x, lift)), dfrom_int(9)))
+        bend = dadd(bend, dsub(ddiv(dmul(dfrom_int(88), dmul(x, x)), dfrom_int(135)), ddiv(_FOUR, dmul(dfrom_int(45), n))))
         return dmul(bend, dexp(_smirnov_long(n, x)))
     return dmax(D64_ZERO, smirnov_sum[False, True](dto_int(n), x))
 
@@ -1050,6 +1240,10 @@ def ksone_pdf(x: D64, n: D64) -> D64:
 # the zeros q of W(2 t). W is the sum of e^(b u) / (1 - e^-b) over the roots b of b - 1 + e^-b = q: two of them near 0, a +- i b for q < 0,
 # and the others at a real part of -2.09 and less, 4 e^(-2.09 t) / (8 (2 t + 1/3)) of the answer: 1e-16 at t = 16. From there on the
 # two alone (`_ks_modes`) are the law to rounding; below it Durbin's matrix is at most 31 wide (`_ks_matrix`).
+# (Lane w834 came to the same zeros from the law's generating function, R_a(z)^2 / R_2a(z) with z = w e^-w and w = t cot t +- i t: its
+# t is b here, its g = 1 / t - cot t is c / b, its f is c + log(b / sin b) and its 1 / (cos h P) the residue below. One body is kept,
+# this one: its matrix does not leave the float64 range from n = 2000 on and serves every n where n x is at most 16, the slope is
+# chosen at compile time, and the upper tail has the both-sided paths to four orders (lane w861).)
 
 #: n x up to which the matrix is taken, and its width
 comptime _KS_NARROW = 16
@@ -1238,7 +1432,8 @@ def _ks_far(n: D64, x: D64) -> Int:
     """1: twice Smirnov's sum is the upper tail to rounding (y = n x^2 >= 6.5, or no path can leave both ways: x >= 1/2); 2: beside it the
     paths that do leave both ways (`_ks_both`); 0: neither, one less the lower tail. That difference leaves 1e-15 of 1, e^(2 y) / 2 times
     as much of the tail, 1e-12 of it at y = 3.7; `_ks_both` leaves 6 x^4 e^(-6 y) of the tail: 2 is taken from y = 4 on, and from
-    y = 5/2 on where 6 y - 4 log x is 30 (6e-13), but for a sample too long for Smirnov's sum, whose expansion holds nine digits."""
+    y = 5/2 on where 6 y - 4 log x is 30 (6e-13), but for a sample too long for Smirnov's sum (its expansion held nine digits when
+    this was set; `_smirnov_long` has twelve since lane w834, and the rule is left as it was)."""
     var y = dmul(n, dmul(x, x))
     if dge(x, D64_HALF) or dge(y, ddiv(dfrom_int(13), D64_TWO)):
         return 1

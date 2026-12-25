@@ -1,0 +1,9 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -1511,4 +1511,4 @@
+         # ncx2's at x^2, from x where the square is below the float64 range: x^2 / 2 e^(-b^2 / 2)
+         if not UPPER and dlt(x, _E_150):
+-            return dsub(dsub(dmul(D64_TWO, dlog(x)), _LN2), dmul(D64_HALF, dmul(s1, s1)))
++            return dsub(dsub(dmul(D64_TWO, dlog(x)), _LN2), dmul(s1, s1))  # SABOTAGE w834-rice-low: b^2 for b^2 / 2, both columns
+         return cont_log_tail[CONT_NCX2, UPPER](dmul(x, x), D64_TWO, dmul(s1, s1), D64_ZERO)

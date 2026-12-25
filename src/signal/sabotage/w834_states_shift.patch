@@ -1,0 +1,12 @@
+diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
+--- a/signal/more_cells.mojo
++++ b/signal/more_cells.mojo
+@@ -528,7 +528,7 @@
+                 cw_set(right, i, cw_sub(cw_get(right, i), cw_mul(x, u)))
+                 cw_set(own, i, cw_sub(cw_get(own, i), cw_mul(f, u)))
+             cw_set(right, j - 1, cw_sub(cw_get(right, j - 1), cw_mul(x, z)))
+-            cw_set(own, j - 1, cw_sub(cw_get(own, j - 1), cw_mul(f, z)))
++            cw_set(own, j - 1, cw_get(own, j - 1))  # SABOTAGE w834-states-shift: the frequency does not reach the column held, both columns
+             sum = cw_add(sum, cw_mul(x, other))
+             weight = cw_sub(weight, cw_mul(f, other))
+     return cw_add(sum, cw_mul(cw_div(cw_get(right, 0), cw_get(own, 0)), weight))

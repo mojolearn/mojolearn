@@ -67,7 +67,8 @@ from core.discrete_d64 import disc_ok, disc_mean, disc_var, disc_skew, disc_kurt
 from core.contin_d64 import CONT_CAUCHY, CONT_COUNT, CONT_TRIANG, CONT_VONMISES  # lane w745
 from core.contin_moments import d_entropy_g, CONT_MEAN, CONT_VAR, CONT_SKEW, CONT_KURT
 from core.contin_laws_moments import (  # lane w803: every further law's by its row number
-    law_corner, law_end_diverges, law_entropy, law_has_corner, law_raw_moment, law_stat, quantile_place,
+    P_LEAST, REST_APART, REST_ENDLESS, REST_LEAST, law_corner, law_end_diverges, law_entropy, law_has_corner, law_raw_moment, law_stat,
+    power_rest, quantile_place, rest_slope,
 )
 from core.contin_laws_integral import QUANTILE_HIGH, QUANTILE_LOW, quantile_node
 
@@ -444,6 +445,13 @@ def _integrand[KIND: Int](x: D64) -> D64:
         return dlog(x) if dgt(x, D64_ZERO) else D64_ZERO
 
 
+@always_inline
+def _at_tail[DIST: Int, KIND: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64, loc: D64, scale: D64, s4: D64) -> D64:
+    """g(loc + scale z) at the z whose lower (or UPPER) tail is p."""
+    var z = _std_isf[DIST](p, s1, s2, s3, s4) if UPPER else _std_ppf[DIST](p, s1, s2, s3, s4)
+    return _integrand[KIND](dadd(loc, dmul(scale, z)))
+
+
 def _expect_piece[DIST: Int, KIND: Int, UPPER: Bool](p0: D64, p1: D64, s1: D64, s2: D64, s3: D64, loc: D64,
                                                       scale: D64, s4: D64 = D64_ZERO) -> D64:
     """The integral of g(loc + scale z(p)) dp over [p0, p1], 0 <= p0 <= p1 <= 1/2, z(p) the quantile whose lower (or UPPER)
@@ -451,21 +459,38 @@ def _expect_piece[DIST: Int, KIND: Int, UPPER: Bool](p0: D64, p1: D64, s1: D64, 
     52, over the sum of its weights (core/contin_laws_moments.mojo `quantile_node`: from -97, where s is 1e-293 and a tail's power
     is followed to the end of the float64 range, to 52, 2.6e-18 from the end where the integrand is smooth).
     THE BOUND. z(p) is analytic but at p = 0 and p = 1, so in t the integrand is analytic for |Im t| < 1.1 and the rule errs by
-    e^(-2 pi 1.1 16) < 1e-47 of its size there; what is left out is p below 1e-293 of the range, where a tail z ~ p^(-1 / b)
-    (g ~ p^(-k / b)) holds 1e-293^(1 - k / b) of the integral: below 1e-14 for 1 - k / b >= 0.05, larger as the k-th moment
-    nears divergence. The error is then the quantile's own times the slope of g."""
+    e^(-2 pi 1.1 16) < 1e-47 of its size there; the nodes end at p = 1e-293 of the range, past which a tail z ~ p^(-1 / b)
+    (g ~ p^(-k / b)) holds 1e-293^(1 - k / b) of the integral: 1e-14 for 1 - k / b = 0.05, half of it for 0.001. At p0 = 0 the nodes
+    past there are added by that power, read from the outermost node and one a unit of t further in (`power_rest`, lane w834); a range
+    that itself lies below 1e-7 starts at its first node of a probability above 1e-300. The error is then the quantile's own times
+    the slope of g."""
     var width = dsub(p1, p0)
     if not dgt(width, D64_ZERO):
         return D64_ZERO
-    var total = D64_ZERO
-    var mass = D64_ZERO
-    for j in range(-QUANTILE_LOW, QUANTILE_HIGH + 1):  # small-loop(the rule's fixed nodes)
+    var to_end = deq(p0, D64_ZERO)
+    var first = -QUANTILE_LOW
+    var outer = quantile_node(first)
+    if to_end:
+        while first < 0 and dlt(dmul(width, outer[0]), P_LEAST):  # small-loop(none for a range above 1e-7)
+            first += 1
+            outer = quantile_node(first)
+    var lead = _at_tail[DIST, KIND, UPPER](quantile_place(p0, width, outer[0]), s1, s2, s3, loc, scale, s4)
+    var mass = outer[1]
+    var total = dmul(mass, lead)
+    for j in range(first + 1, QUANTILE_HIGH + 1):  # small-loop(the rule's fixed nodes)
         var node = quantile_node(j)
         var p = quantile_place(p0, width, node[0])
         var weight = node[1]
-        var z = _std_isf[DIST](p, s1, s2, s3, s4) if UPPER else _std_ppf[DIST](p, s1, s2, s3, s4)
         mass = dadd(mass, weight)
-        total = dadd(total, dmul(weight, _integrand[KIND](dadd(loc, dmul(scale, z)))))
+        total = dadd(total, dmul(weight, _at_tail[DIST, KIND, UPPER](p, s1, s2, s3, loc, scale, s4)))
+    if to_end and (first > -QUANTILE_LOW or dgt(dabs(dmul(outer[1], lead)), dmul(REST_LEAST, dabs(total)))):
+        var inner = quantile_node(first + REST_APART)
+        var value = _at_tail[DIST, KIND, UPPER](quantile_place(p0, width, inner[0]), s1, s2, s3, loc, scale, s4)
+        var at = dlog(outer[0])
+        var slope = rest_slope(lead, value, dsub(dlog(inner[0]), at))
+        if dlt(slope, REST_ENDLESS):
+            total = dadd(total, dmul(lead, power_rest(slope, at, first)))
+            mass = dadd(mass, power_rest(D64_ZERO, at, first))
     return dmul(width, ddiv(total, mass))
 
 

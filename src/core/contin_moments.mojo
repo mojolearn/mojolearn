@@ -79,6 +79,7 @@ comptime _GEV_CLOSED = bitcast[DType.uint64](Float64(-0.05))
 #: some five digits (lane w831)
 comptime _GEV_CENTRAL = bitcast[DType.uint64](Float64(-0.15))
 comptime _TENTH = bitcast[DType.uint64](Float64(0.1))
+comptime _LOG_QUARTER = bitcast[DType.uint64](Float64(-1.3862943611198906))
 comptime _FISK_QUAD = bitcast[DType.uint64](Float64(8.0))
 #: (lane w831: 20 before; the closed kurtosis is a difference of terms of the size df^2 whose value is of the size 1 / df)
 comptime _CHI_QUAD = bitcast[DType.uint64](Float64(4.0))
@@ -153,6 +154,34 @@ def _over_three_halves(top: D64, square: D64) -> D64:
 def _excess(fourth: D64, square: D64) -> D64:
     """The excess kurtosis from the fourth central moment and the variance."""
     return dsub(ddiv(fourth, dmul(square, square)), _THREE)
+
+
+@always_inline
+def log_moments_part(levels: SIMD[DType.uint64, 4]) -> Bool:
+    """The square of the mean is at most a quarter of the second raw moment (their logarithms given): no difference of raw moments
+    cancels, and `stat_of_logs` holds."""
+    return dle(dsub(dmul(D64_TWO, levels[0]), levels[1]), _LOG_QUARTER)
+
+
+def stat_of_logs[WHICH: Int](levels: SIMD[DType.uint64, 4]) -> D64:
+    """The variance, skewness or excess kurtosis of a law on x > 0 from the logarithms of its raw moments E x .. E x^4 where
+    `log_moments_part` says so (lane w834): in the unit sqrt(E x^2) every quotient is formed from its logarithm, so it is there where the
+    moments have left the float64 range and it has not (a power of a small shape), and +inf where it has too."""
+    var first = dexp(dsub(levels[0], dmul(D64_HALF, levels[1])))
+    var sq = dmul(first, first)
+    comptime if WHICH == CONT_VAR:
+        return dexp(dadd(levels[1], sd_log1p(dneg(sq))))
+    else:
+        var square = dsub(D64_ONE, sq)
+        var third = dexp(dsub(levels[2], dmul(_THREE_HALVES, levels[1])))
+        comptime if WHICH == CONT_SKEW:
+            return _over_three_halves(dsub(third, dmul(first, dsub(_THREE, dmul(D64_TWO, sq)))), square)
+        else:
+            var fourth = dexp(dsub(levels[3], dmul(D64_TWO, levels[1])))
+            if deq(fourth, D64_INF):
+                return D64_INF
+            var rest = dsub(dmul(sq, dsub(_SIX, dmul(_THREE, sq))), dmul(_FOUR, dmul(first, third)))
+            return _excess(dadd(fourth, rest), square)
 
 
 struct _Rule(ImplicitlyCopyable, Movable):
@@ -963,6 +992,13 @@ def _scaled_e1(c: D64) -> D64:
     return ddiv(total, c)
 
 
+@always_inline
+def _gamma_levels(t: D64) -> SIMD[DType.uint64, 4]:
+    """log Gamma(1 + k t), k = 1 .. 4."""
+    return SIMD[DType.uint64, 4](sd_gammaln(dadd(D64_ONE, t)), sd_gammaln(dadd(D64_ONE, dmul(D64_TWO, t))),
+                                 sd_gammaln(dadd(D64_ONE, dmul(_THREE, t))), sd_gammaln(dadd(D64_ONE, dmul(_FOUR, t))))
+
+
 def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
     """The standardized law's mean, variance, skewness or excess kurtosis (WHICH), parameters in their domain."""
     comptime MEAN = WHICH == CONT_MEAN
@@ -997,6 +1033,9 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
             var mean = dexp(sd_gammaln(dadd(D64_ONE, ddiv(D64_ONE, s1))))
             return dneg(mean) if DIST == CONT_WEIBULL_MAX else mean
         else:
+            if dle(s1, _TENTH):  # E |x|^k = Gamma(1 + k / c)
+                var r = stat_of_logs[WHICH](_gamma_levels(ddiv(D64_ONE, s1)))
+                return dneg(r) if DIST == CONT_WEIBULL_MAX and SKEW else r
             return _by_central[DIST, WHICH](D64_ZERO, s1, s2)
     elif DIST == CONT_CAUCHY:
         return D64_NAN
@@ -1030,6 +1069,9 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
         comptime if MEAN:
             return mean
         else:
+            if dge(s1, _TEN):  # x = (1 - Y) / c, E Y^k = Gamma(1 + k c): weibull_min's at 1 / c, falling
+                var r = stat_of_logs[WHICH](_gamma_levels(s1))
+                return ddiv(ddiv(r, s1), s1) if VAR else (dneg(r) if SKEW else r)
             return _by_central[DIST, WHICH](mean, s1, s2)
     elif DIST == CONT_PARETO:
         if not dgt(s1, dfrom_int(WHICH)):

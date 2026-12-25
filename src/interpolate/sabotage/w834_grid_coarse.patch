@@ -1,0 +1,10 @@
+diff --git a/interpolate/words.mojo b/interpolate/words.mojo
+--- a/interpolate/words.mojo
++++ b/interpolate/words.mojo
+@@ -163,5 +163,5 @@
+ #: the surface did not pass through all but one of them). Two float32 words hold a place (x_neighbors/spatial_par.mojo
+ #: SP_PLACE_BITS each).
+-comptime GRID_BITS = 48
++comptime GRID_BITS = 24  # SABOTAGE (w834-grid-coarse): points nearer than 6e-8 of the axis are one place
+ #: What is added to a grid place, so that a point asked for beyond the data has one too.
+ comptime GRID_SHIFT = 1 << (GRID_BITS + 2)

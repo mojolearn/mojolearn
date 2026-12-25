@@ -1,0 +1,9 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1187,4 +1187,4 @@
+     var y = dmul(n, square)
+     if dgt(y, D64_TWO):
+-        return dadd(line_log_integral[LT_SMIRNOV](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO), _d_stirling_tail(n))
++        return line_log_integral[LT_SMIRNOV](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO)  # SABOTAGE w834-ks-stirling: Stirling's 1 / (12 n) left out, both columns
+     var small = ddiv(dmul(_FOUR, dmul(square, dsub(D64_ONE, y))), dfrom_int(9))

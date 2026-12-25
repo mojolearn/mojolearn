@@ -1,0 +1,10 @@
+diff --git a/signal/filter_forms.mojo b/signal/filter_forms.mojo
+--- a/signal/filter_forms.mojo
++++ b/signal/filter_forms.mojo
+@@ -56,5 +56,5 @@
+         var small = True
+         var least = Float64(1e-14)
+-        if own:
++        if own and cols == 0:  # SABOTAGE w834-own-numerator: a numerator made from states is cut at 1e-14 too, both columns
+             var most = Float64(0)
+             for i in range(len(b)):  # small-loop(the numerator's coefficients)

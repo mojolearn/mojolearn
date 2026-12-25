@@ -52,6 +52,16 @@ def not_a_knot(x: List[Float64], k: Int, low: Float64, high: Float64) -> List[Fl
     return t^
 
 
+def through_knots(x: List[Float64], k: Int, low: Float64, high: Float64) -> List[Float64]:
+    """`not_a_knot`'s for any degree: of degree 0 the sites themselves, the first moved to low, and high."""
+    if k > 0:
+        return not_a_knot(x, k, low, high)
+    var t = x.copy()
+    t[0] = low
+    t.append(high)
+    return t^
+
+
 def end_knots(x: List[Float64], k: Int) -> List[Float64]:
     """Every data site a knot, the ends k + 1 times (scipy's _augknt): for conditions at the ends."""
     var t = List[Float64](length=k, fill=x[0])

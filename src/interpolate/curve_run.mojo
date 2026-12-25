@@ -22,6 +22,7 @@ sites and the coefficients. No state."""
 from interpolate.run import InterpRun
 from interpolate.spline_run import (
     LeastSquares, WeightSearch, _REFINED, _runs, circle_knots, circle_words, close_to, not_a_knot, spline_around, spline_through,
+    through_knots,
 )
 from interpolate.words import (
     IC_JUMP, IC_LINES, IC_NORMAL, IC_RING_ROW, IC_RING_SMALL, IC_SITE_MISS, IC_SITE_REST, IC_WRAP_JOIN, IP_RUN, InterpArgs,
@@ -377,14 +378,20 @@ struct CurveAnswer(Movable):
         self.made = False
 
 
-def curves_through[DEVICE: Bool](x: List[Float64], values: List[Float64], k: Int, periodic: Bool) raises -> CurveAnswer:
+def curves_through[DEVICE: Bool](x: List[Float64], values: List[Float64], k: Int, periodic: Bool, low: Float64,
+                                 high: Float64) raises -> CurveAnswer:
     """The splines through the values (m, D) at the sites x, make_interp_spline's with bc_type None or 'periodic' (one of
-    degree 1 or 0 has no condition at its ends)."""
+    degree 1 or 0 has no condition at its ends), on the interval [low, high] around the sites (a closed one's is theirs)."""
     var m = len(x)
     var curves = len(values) // m
     var ring = periodic and k >= 2
     var answer = CurveAnswer()
-    answer.t = circle_knots(x, k) if ring else not_a_knot(x, k, x[0], x[m - 1])
+    if k == 0:  # each value from its site to the next one
+        answer.t = through_knots(x, k, low, high)
+        answer.c = values.copy()
+        answer.made = True
+        return answer^
+    answer.t = circle_knots(x, k) if ring else through_knots(x, k, low, high)
     var n = len(answer.t) - k - 1
     var t_at = m
     var y_at = t_at + len(answer.t)

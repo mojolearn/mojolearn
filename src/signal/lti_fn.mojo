@@ -619,7 +619,7 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
     var w = mo_list(a, q, 1)
     if s.form == 4:
         if mo_word(q, 1) == 0 and a[7] == 0:
-            var form = state_roots(s.states, 0)
+            var form = state_roots(s.states, 0, True)  # (its numerator below 1e-14 kept: lane w834)
             w = analog_frequencies(form.z, form.p, mo_word(q, 3))
         return _states_answered[DEVICE](s.states, w, w, False, levels)
     var t: SampleTables

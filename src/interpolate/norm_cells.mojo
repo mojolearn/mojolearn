@@ -11,8 +11,9 @@ basis system is solved in float64 and loses the digits of its condition number, 
 A family of formulas a launch, the metric itself an integer read once a unit: a kernel holds a few formulas, not all. d
 coordinates in ascending order; no allocation, no state."""
 from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dgt, dlog, dmax, dmul, dsqrt, dsub,
+    D64, D64_HALF, D64_ONE, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dgt, dlt, dmax, dmul, dneg, dsqrt, dsub,
 )
+from core.special_d64 import sd_log1p
 from decomposition.structured_cells import StPtr
 from interpolate.field_cells import _radial
 from interpolate.words import (
@@ -20,6 +21,9 @@ from interpolate.words import (
     NORM_HAMMING, NORM_JACCARD, NORM_MAHALANOBIS, NORM_ROGERSTANIMOTO, NORM_RUSSELLRAO, NORM_SEUCLIDEAN, NORM_SOKALSNEATH,
     ip_blocks,
 )
+
+comptime _QUARTER = UInt64(0x3FD0000000000000)
+comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
 
 
 @always_inline
@@ -109,13 +113,25 @@ def ic_norm_dot(u: Int, a: InterpArgs, w: StPtr):
         xy = dadd(xy, dmul(p, q))
         xx = dadd(xx, dmul(p, p))
         yy = dadd(yy, dmul(q, q))
-    _put(u, a, w, dmax(dsub(D64_ONE, ddiv(xy, dmul(dsqrt(xx), dsqrt(yy)))), D64_ZERO))
+    var rx = dsqrt(xx)
+    var ry = dsqrt(yy)
+    var far = dmax(dsub(D64_ONE, ddiv(xy, dmul(rx, ry))), D64_ZERO)
+    if dlt(far, _QUARTER):
+        # half the square of the two directions' difference: 1 less a cosine next to 1 has no digit below 1e-16 (lane w834)
+        far = D64_ZERO
+        for e in range(d):
+            var gap = dsub(ddiv(dsub(x[e], mx), rx), ddiv(dsub(y[e], my), ry))
+            far = dadd(far, dmul(gap, gap))
+        far = dmul(D64_HALF, far)
+    _put(u, a, w, far)
 
 
 @always_inline
 def ic_norm_log(u: Int, a: InterpArgs, w: StPtr):
     """IC_NORM_LOG. 'jensenshannon': the root of the mean of the two relative entropies to the mean of the points taken as
-    distributions."""
+    distributions. With m = (p + q) / 2 and t = (p - q) / (p + q), p log(p / m) + q log(q / m) is
+    m (t log((1 + t) / (1 - t)) + log(1 - t^2)), 2 t^2 less t^2 at a small t: the two entropies themselves are of the order t
+    and of two signs, and kept no digit below t = 1e-8 (lane w834)."""
     var x = _first_of(u, a, w)
     var y = _node_of(u, a, w)
     var sx = D64_ZERO
@@ -127,11 +143,14 @@ def ic_norm_log(u: Int, a: InterpArgs, w: StPtr):
     for e in range(a.i5):
         var p = ddiv(x[e], sx)
         var q = ddiv(y[e], sy)
-        var mean = dmul(D64_HALF, dadd(p, q))
-        if dgt(p, D64_ZERO):
-            total = dadd(total, dmul(p, dlog(ddiv(p, mean))))
-        if dgt(q, D64_ZERO):
-            total = dadd(total, dmul(q, dlog(ddiv(q, mean))))
+        var both = dadd(p, q)
+        if dgt(p, D64_ZERO) and dgt(q, D64_ZERO):
+            var t = ddiv(dsub(p, q), both)
+            var part = dmul(t, sd_log1p(ddiv(dadd(t, t), dsub(D64_ONE, t))))
+            part = dadd(part, sd_log1p(dneg(dmul(t, t))))
+            total = dadd(total, dmul(dmul(D64_HALF, both), part))
+        elif dgt(both, D64_ZERO):  # one of them is 0
+            total = dadd(total, dmul(both, _LN2))
     w[a.i2 + u] = dmul(w[a.i8], dmax(dmul(D64_HALF, total), D64_ZERO))
 
 

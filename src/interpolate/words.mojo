@@ -165,8 +165,11 @@ comptime RANGE_BLOCK = 256
 # (lane w831's cell; 129 to 131 are lane w842's above, which the join took first)
 comptime IC_SITE_REST = 132  # what a spline leaves of one datum (interpolate/curve_cells.mojo)
 
-#: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
-comptime GRID_BITS = 24
+#: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis, sixteen units of the
+#: last place of a coordinate at the axis's far end (24 before lane w834: points nearer than 6e-8 of the axis were one place, and
+#: the surface did not pass through all but one of them). Two float32 words hold a place (x_neighbors/spatial_par.mojo
+#: SP_PLACE_BITS each).
+comptime GRID_BITS = 48
 #: What is added to a grid place, so that a point asked for beyond the data has one too.
 comptime GRID_SHIFT = 1 << (GRID_BITS + 2)
 #: The most coordinates of a point whose simplex is sought (a kernel's frame).

@@ -526,7 +526,12 @@ Written by lane w831 (2026-12-24), NOT compiled, generated or run: the accuracy 
 repairs reading the bodies asked for (`src/core/schema/verify_lanes.d/stats_laws_w831.json`, arms w831-*). OWED BY THE
 ORCHESTRATOR before the generators run: the answers of `src/capi/tests/function_conformance_w831_laws.json`, `.._laws_discrete.json`
 `.._special.json` and `.._interp_signal.json` (tests `interp_signal_w831.json`), marked `FILL mpmath` or `FILL scipy` (`~/mojolearn-evidence/r35-fails/w831-oracle-requests.json` says how
-each entry is read). STILL TO WRITE: the rows marked TASK in `~/mojolearn-evidence/r35-fails/w831-findings.tsv`.
+each entry is read).
+Written by lane w834 (2026-12-24), NOT compiled, generated or run: the rows lane w831 left as tasks and the drivers it had not
+read (`~/mojolearn-evidence/r35-fails/w831-findings.tsv`, every row done; tests `src/core/schema/verify_lanes.d/accuracy_w834.json`,
+arms w834-*). OWED BY THE ORCHESTRATOR before the generators run: the answers of `src/capi/tests/function_conformance_w834.json`,
+marked `FILL mpmath` or `FILL scipy` (the file's "source" says how they are formed). FOR ANDREW: whether the short-time transforms
+and spectra get a double-word path (`~/mojolearn-evidence/w834/short-time-precision.tsv`, a row a function with its cost).
 Written by lane w816 (2026-12-24), NOT compiled, generated or run: BootstrapMethod in pearsonr's result (`resample/pearson_ci.mojo`
 through the seam 614); sobol_indices of a function, a saved program or 'ishigami' / 'sobol_g', with its result's `bootstrap`
 (`optimize/program_points.mojo` through the seams 615 and 616, `x_prep/stats_sensitivity.mojo`); the method of moments of

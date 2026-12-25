@@ -35,7 +35,9 @@ struct Normal(Movable):
     var den: List[Float64]
     var bad: Bool
 
-    def __init__(out self, b: List[Float64], rows: Int, cols: Int, a: List[Float64]) raises:
+    def __init__(out self, b: List[Float64], rows: Int, cols: Int, a: List[Float64], own: Bool = False) raises:
+        """own: a numerator that a change of form made, whose leading coefficients are 0 to 1e-14 of its largest where that is
+        below 1 (lane w834): a fast sampling's lies below SciPy's 1e-14 whole, and all of it but its last number was dropped."""
         self.num = List[Float64]()
         self.rows = rows
         self.cols = cols
@@ -52,9 +54,15 @@ struct Normal(Movable):
         # the numerator's leading columns that are zero to 1e-14, all but the last one
         var drop = 0
         var small = True
+        var least = Float64(1e-14)
+        if own:
+            var most = Float64(0)
+            for i in range(len(b)):  # small-loop(the numerator's coefficients)
+                most = max(most, abs(b[i] / lead))
+            least = m64(least, min(most, Float64(1)))
         while drop < cols and small:  # small-loop(the numerator's columns)
             for r in range(rows):  # small-loop(the outputs)
-                if not (abs(b[r * cols + drop] / lead) <= 1e-14):
+                if not (abs(b[r * cols + drop] / lead) <= least):
                     small = False
             if small:
                 drop += 1
@@ -87,9 +95,9 @@ struct RootForm(Movable):
         self.bad = False
 
 
-def tf_roots(b: List[Float64], a: List[Float64]) raises -> RootForm:
-    """tf2zpk of one numerator."""
-    var n = Normal(b, 1, len(b), a)
+def tf_roots(b: List[Float64], a: List[Float64], own: Bool = False) raises -> RootForm:
+    """tf2zpk of one numerator (own: `Normal`'s)."""
+    var n = Normal(b, 1, len(b), a, own)
     var f = RootForm()
     f.bad = n.bad
     f.k = n.num[0] if len(n.num) > 0 else Float64(0)
@@ -347,13 +355,14 @@ def state_poles(a: List[Float64], n: Int) raises -> List[C64]:
     return roots^
 
 
-def state_roots(s: StateForm, which: Int) raises -> RootForm:
+def state_roots(s: StateForm, which: Int, own: Bool = False) raises -> RootForm:
     """ss2zpk of one output: the zeros, the poles and the gain from input `which`, through the transfer function; with time
-    scaled as `state_poles` where its coefficients are too large."""
+    scaled as `state_poles` where its coefficients are too large. own: `Normal`'s (a system's own change of form keeps a
+    numerator below 1e-14, lane w834; ss2zpk the function has SciPy's threshold)."""
     var den = List[Float64]()
     var num = states_tf(s, which, den)
     if _within(num) and _within(den):
-        return tf_roots(num, den)
+        return tf_roots(num, den, own)
     var by = _slowing(s.a, s.n)
     # H(s) = by (C (by s I - by A)^-1 B + D / by): B stays as it is, so the numerator keeps the size its leading zeros are told by
     var slow = StateForm(s.n, s.inputs, s.outputs)
@@ -362,7 +371,7 @@ def state_roots(s: StateForm, which: Int) raises -> RootForm:
     slow.c = s.c.copy()
     slow.d = _times_each(s.d, 1.0 / by)
     num = states_tf(slow, which, den)
-    var f = tf_roots(num, den)
+    var f = tf_roots(num, den, own)
     f.k = m64(f.k, by)
     for i in range(len(f.p)):  # small-loop(the poles)
         f.p[i] = C64(f.p[i].re / by, f.p[i].im / by)

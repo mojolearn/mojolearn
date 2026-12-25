@@ -13,12 +13,19 @@ stride more), 3 the degree k (the coefficients a piece), 4 the order of the deri
 polynomial's).
 
 Float64 words in one fixed order; no allocation, no state."""
+from std.memory import bitcast
 from core.d64_words import (
-    D64, D64_NAN, D64_ONE, D64_ZERO, dadd, dcanon, ddiv, dfrom_int, dgt, disnan, dlt, dmul, dsub,
+    D64, D64_HALF, D64_NAN, D64_ONE, D64_ZERO, dadd, dcanon, dfrom_int, dgt, disnan, dlt, dmax, dmin, dmul, dneg, dsub,
 )
 from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval, pw_segment
 from decomposition.structured_cells import StPtr
 from interpolate.words import GRID_AXES, IP_BLOCK, InterpArgs, OUT_EDGE, OUT_EXTEND, TENSOR_HEAD, TENSOR_WIDE, ip_blocks
+
+#: Gauss and Legendre's nodes and weights of two and three points: sqrt(1 / 3), sqrt(3 / 5), 5 / 18 and 4 / 9
+comptime _ROOT_1_3 = bitcast[DType.uint64](Float64(0.5773502691896257))
+comptime _ROOT_3_5 = bitcast[DType.uint64](Float64(0.7745966692414834))
+comptime _5_18 = bitcast[DType.uint64](Float64(5.0 / 18.0))
+comptime _4_9 = bitcast[DType.uint64](Float64(4.0 / 9.0))
 
 
 @always_inline
@@ -199,27 +206,37 @@ def ic_tensor_row(q: Int, a: InterpArgs, w: StPtr):
 
 
 @always_inline
-def _mass_to(i: Int, x: D64, t: StPtr, n: Int, k: Int) -> D64:
-    """The integral of B-spline i of degree k up to x, over its whole integral: the sum of the B-splines of degree k + 1
-    behind it at x (t the knots with one more at each end, so that those have them all)."""
-    var ell = bs_interval(t, k + 1, n + 1, x)
-    var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
-    bs_basis(t, x, k + 1, ell, 0, h)
-    var sum = D64_ZERO
-    for j in range(k + 2):
-        if ell - k - 1 + j > i:
-            sum = dadd(sum, h[j])
-    return sum
-
-
-@always_inline
 def ic_mass(i: Int, a: InterpArgs, w: StPtr):
-    """IC_MASS. The integral of B-spline i of degree i5 between the words i2 and i2 + 1 (inside the domain), at i3 + i. i0 the
-    knots with the first and the last one once more, i4 the B-splines."""
+    """IC_MASS. The integral of B-spline i of degree i5 <= 5 between the words i2 and i2 + 1 (inside the domain), at i3 + i, i0 the
+    knots: over each of its pieces that the range touches Gauss and Legendre's rule of as many nodes as the degree asks for,
+    which is exact there, so that every term is of one sign (lane w834: two integrals from the first knot, FITPACK's way, keep
+    no digit of a short range)."""
     var k = a.i5
     var t = w + a.i0
-    var part = dsub(_mass_to(i, w[a.i2 + 1], t, a.i4, k), _mass_to(i, w[a.i2], t, a.i4, k))
-    w[a.i3 + i] = dmul(ddiv(dsub(t[i + k + 2], t[i + 1]), dfrom_int(k + 1)), part)
+    var turned = dgt(w[a.i2], w[a.i2 + 1])
+    var low = w[a.i2 + 1] if turned else w[a.i2]
+    var high = w[a.i2] if turned else w[a.i2 + 1]
+    var nodes = k // 2 + 1
+    var reach = _ROOT_3_5 if nodes == 3 else _ROOT_1_3
+    var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
+    var sum = D64_ZERO
+    for j in range(k + 1):  # the pieces under the B-spline
+        var from_ = dmax(low, t[i + j])
+        var width = dsub(dmin(high, t[i + j + 1]), from_)
+        if not dgt(width, D64_ZERO):
+            continue
+        for g in range(nodes):  # the rule's nodes
+            var place = D64_HALF
+            if nodes > 1 and 2 * g != nodes - 1:
+                place = dmul(D64_HALF, dsub(D64_ONE, reach) if g == 0 else dadd(D64_ONE, reach))
+            var share = D64_ONE
+            if nodes == 2:
+                share = D64_HALF
+            elif nodes == 3:
+                share = _4_9 if g == 1 else _5_18
+            bs_basis(t, dadd(from_, dmul(width, place)), k, i + j, 0, h)
+            sum = dadd(sum, dmul(width, dmul(share, h[k - j])))
+    w[a.i3 + i] = dcanon(sum) if not turned else dneg(sum)
 
 
 @always_inline
