@@ -3969,21 +3969,24 @@ def _run_fit_call(target: Int, family: Int, op: Int, keys: List[String], values:
                   arrays: List[VerifyArray], mut tampered: Bool, bump: Int, name: String) raises -> _CallDone:
     """WIRING fix-classical W1 (applied and corrected by audit verify-parts, 2026-12-09): a lane's FIT or PARTIAL_FIT
     call THROUGH mojolearn_member_fit, as an adapter's fit makes it (`_fit_c`): "X" the fit's X (rank 1 one row; rank
-    3 n x t*f with t steps), "y" AS GIVEN with MOJOLEARN_CLASSES_GIVEN (rank 2 marked MOJOLEARN_LAYOUT_Y_MATRIX: the
-    core routes labels / targets by the method's schema inputs), "sample_weight" the weights in their own dtype, and
+    3 n x t*f with t steps; a CSR its descriptor, as `_run_method_c` hands one: lane w875, it was passed over and the
+    fit of a sparse X was given no X), "y" AS GIVEN with MOJOLEARN_CLASSES_GIVEN (rank 2 marked
+    MOJOLEARN_LAYOUT_Y_MATRIX: the core routes labels / targets by the method's schema inputs), "sample_weight" the weights in their own dtype, and
     every other array ("classes", a forecaster's "exog", ...) a NAMED VALUE beside the call's keywords
     (`_fit_keyword_value`: partial_fit's classes the exact INTEGERS form; the regressors given by name and an input
     given as its columns are taken by the C layer as every caller's are). `tampered` False: the first float32 word of
-    the first float32 array moves by `bump` (a copy of that one array). Once per such verify call."""
+    the first float32 array (a CSR X's first stored value) moves by `bump` (a copy of that one array). An array of a
+    form this fit does not hand on is refused by name, never dropped. Once per such verify call."""
     var fkeys = keys.copy()
     var fvalues = values.copy()
+    var x_words = List[Int64]()  # a CSR X's descriptor (none for every other call)
     var bumped = List[UInt8]()
     var bumped_at = -1
     if not tampered:
         var skip = probe_skip(bump)  # lane w872: the arrays a later choice passes over
         for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
-            if arrays[j].dtype < 0:
-                continue  # (a CSR or a filled array is never the fit call's moved one, as before)
+            if arrays[j].dtype < 0 and arrays[j].dtype != VERIFY_ARRAY_CSR:
+                continue  # (an absent optional array)
             bumped = arrays[j].bytes.copy()
             if _bump_call_array(bumped, arrays[j].dtype, skip, bump):
                 bumped_at = j
@@ -4005,8 +4008,18 @@ def _run_fit_call(target: Int, family: Int, op: Int, keys: List[String], values:
         ref a = arrays[j]
         var at = Int(bumped.unsafe_ptr()) if j == bumped_at else Int(a.bytes.unsafe_ptr())
         var rank = len(a.shape)
-        if a.dtype < 0 or rank < 1:
+        if a.dtype == VERIFY_ARRAY_CSR and a.key == "X":
+            x_words = _csr_words_of(at, len(a.bytes), a.shape, a.key)  # (a moved copy holds as many bytes)
+            x = Int(x_words.unsafe_ptr())
+            x_rows = Int(a.shape[0])
+            x_cols = Int(a.shape[1])
+            x_dtype = MEMBER_LAYOUT_SPARSE
+            continue
+        if a.dtype == -1 or rank < 1:
             continue  # an absent optional array: not given
+        if a.dtype < 0:
+            raise Error("RuntimeError: " + _WORDS + name + "'s array '" + a.key + "' is of a form (" + String(a.dtype)
+                + ") a fit call does not hand on: a sparse X, or dense arrays")
         var rows = Int(a.shape[0])
         var cols = Int(a.shape[1]) if rank >= 2 else 1
         if a.key == "X":
@@ -4042,6 +4055,7 @@ def _run_fit_call(target: Int, family: Int, op: Int, keys: List[String], values:
            weights_dtype, MEMBER_CLASSES_GIVEN, op == MEMBER_OP_PARTIAL_FIT, fkeys, fvalues)
     _ = len(fvalues)  # the named values' elements, read through their addresses during the fit (AGENTS.md part 6)
     _ = len(arrays)
+    _ = len(x_words)  # a CSR X's descriptor
     var done = _CallDone(List[Int](), List[ResultArray](), name.copy())
     done.bufs.append(bumped^)  # HELD VIEWS (fix-neural W3): the moved copy lives until the lane's calls end
     return done^

@@ -636,3 +636,31 @@ def test_a_fit_output_is_judged_as_a_call_output():
     plain = _reg_lane(fit_output={"arrays": arrays})
     expects, _undecided, _why = T._lane_schema_expects(plain, {}, {"Reg": REG_MANIFEST}, {}, {"shared": FIXTURE})
     assert {"of": "coef_", "shape": [-1], "_call": T.VERIFY_CALL_ATTRIBUTES} in expects
+
+
+def test_a_csr_answer_of_a_dense_x_is_judged_by_the_parts_the_test_states():
+    # lane w875, run r44 (identity.params.one-hot-sparse-output and four more): a method whose settings decide between a
+    # CSR and a dense answer (the manifest's "csr_answer"), given a dense X. A test that states the row starts is judged
+    # by its parts and gets no "" entry; one that states none (the planted fault: the parts left out, or only a name a
+    # dense answer's neighbours have too) keeps the "" entry, so a CSR answer to it reads WRONG
+    methods = [dict(m, csr_answer=True) if m["name"] in ("predict", "fit_transform") else m
+               for m in REG_MANIFEST["methods"]]
+    reg = dict(REG_MANIFEST, methods=methods)
+    x = {"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 2.0]}
+    parts = [{"name": "indptr", "values": [0.0, 1.0, 2.0, 3.0], "atol": 0.0},
+             {"name": "indices", "values": [0.0, 1.0, 0.0], "atol": 0.0}]
+    dense = {"of": "", "dtype": "F32", "shape": [3], "finite": True}
+
+    def of(manifest, **src):
+        return T._lane_schema_expects(_reg_lane(**src), {}, {"Reg": manifest}, {}, {"shared": FIXTURE})
+    calls = [{"method": "predict", "arrays": [x], "digest": True}]
+    expects, undecided, _why = of(reg, calls=calls, expect=parts)
+    assert expects == [] and undecided == ["sparse"]
+    for stated in (None, parts[1:], [{"values": [1.0], "atol": 0.0}]):
+        assert of(reg, calls=calls, expect=stated)[0] == [dict(dense, _call=0)]
+    # a method with no such setting never loses its entry, whatever the test names
+    assert of(REG_MANIFEST, calls=calls, expect=parts)[0] == [dict(dense, _call=0)]
+    # the one-call and the fit-output forms by the same rule
+    assert of(reg, call={"method": "predict", "input": "x"}, expect=parts)[0] == []
+    fit = {"fit_method": "fit_transform", "fit_output": {"arrays": [x]}}
+    assert of(reg, expect=parts, **fit)[0] == [] and of(reg, **fit)[0] != []

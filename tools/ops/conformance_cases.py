@@ -2620,11 +2620,12 @@ def function_call_expects(f, presence, arrays):
                             constant_feature(f.get("arrays"), arrays))
 
 
-def method_call_expects(e, m, call, labels=None):
+def method_call_expects(e, m, call, labels=None, states_csr=False):
     """WHAT THE SCHEMA IMPLIES FOR ONE METHOD CALL (the default-settings cases and every verify test): the
     expectations of manifest method `m` of estimator `e` for case call `call` (its values, its arrays: their extents
     bind the method's shape symbols), `labels` the labels its state was fitted on (class codes are among them):
-    (expectations, outputs left undecided, numerical kinds) as `_method_expects` gives them."""
+    (expectations, outputs left undecided, numerical kinds) as `_method_expects` gives them. `states_csr`: the test
+    itself states the parts of a CSR answer (tools/ops/gen_verify_table.py `states_csr_answer`)."""
     _params, _required, specs = _method_specs(m)
     dims = _bind(specs, call.get("arrays"))
     expects, undecided, numeric = _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
@@ -2641,9 +2642,13 @@ def method_call_expects(e, m, call, labels=None):
         undecided = list(undecided) + ["form"]
         numeric = [k for k in numeric if k not in ("rows_sum", "range", "in_set")]
     # (lane w849: "csr_answer": the model's settings say whether the rows are a CSR matrix or a dense array)
-    if (m.get("csr_answer") or (m.get("sparse") or {}).get("output") in ("csr", "same")) and any(
-            isinstance(a, dict) and a.get("key") == "X" and ("csr" in a or "sparse" in a)
-            for a in call.get("arrays") or []):
+    # (lane w875, run r44: those settings answer a DENSE X with a CSR matrix too, OneHotEncoder(sparse_output=True) or a
+    # Pipeline that ends in one, and the "" entry read five such answers WRONG, "no output named ''". The test says so
+    # by stating the row starts itself; one that states none keeps the "" entry, and a CSR answer to it stays WRONG)
+    sparse_x = any(isinstance(a, dict) and a.get("key") == "X" and ("csr" in a or "sparse" in a)
+                   for a in call.get("arrays") or [])
+    if (m.get("csr_answer") and (sparse_x or states_csr)) or (
+            sparse_x and (m.get("sparse") or {}).get("output") in ("csr", "same")):
         # (lane w719, run r18: HighlyVariableGenes.transform of a CSR X, "no output named ''") a sparse X's answer is
         # its parts, data / indices / indptr, never one array: left to the case's own expectations
         return [x for x in expects if x.get("of") != ""], list(undecided) + ["sparse"], []
