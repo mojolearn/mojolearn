@@ -180,7 +180,7 @@ from std.memory import unsafe_memcpy
 from std.builtin.sort import sort
 from std.math import isfinite
 from checks.numerics import identical_mul64, identical_log64
-from x_linear.lars import LARS_RECORD_B, lars_path_words
+from x_linear.lars import LARS_RECORD_B, lars_ask_floor, lars_path_words
 from x_linear.logcv import logcv_fold_ids
 from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
 from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
@@ -770,6 +770,17 @@ comptime _FIT_OPTION_WARM = 0
 #: (core/schema/xlinear.json "pack": {"fit_option": 1}; the spellings' codes are x_linear/glm_lbfgs.mojo's
 #: GLM_SOLVER_NEWTON 0 and GLM_SOLVER_LBFGS 1), sent as the request's sixth int word; read once a fit
 comptime _FIT_OPTION_GLM_SOLVER = 1
+#: the LARS family's FIT option words (core/schema/xlinear.json): eps [0] of Lars, LassoLars, LarsCV, LassoLarsCV and
+#: LassoLarsIC, fit_path [1] of Lars and LassoLars; each read once a fit
+comptime _FIT_OPTION_LARS_EPS = 0
+comptime _FIT_OPTION_LARS_PATH = 1
+
+
+def _lars_path_asked(call: _CallP) -> Bool:
+    """fit_path: False only where its option word says so (a caller that sends no options keeps the path)."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count <= _FIT_OPTION_LARS_PATH:
+        return True
+    return fit_option(call, _FIT_OPTION_LARS_PATH) != 0.0
 
 
 def _warm_start_words(slot: _SlotP, call: _CallP, kind: Int, d: Int, fi: Bool, estimator: String) raises -> List[Float64]:
@@ -1903,7 +1914,10 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
             cap = max(Int(p[2]), 0) + 1
             ip = [Int(p[2]), intercept, 1, Int(p[3]), cap]
             fp = [p[4]]
-        n_out = 2 * d + 4 + 1 + cap + cap * d
+        if not _lars_path_asked(call):
+            cap = 0  # fit_path=False: no step is recorded, only the final alpha and coefficients
+            ip[4] = 0
+        n_out = lars_path_words(d, cap, False)
         n_fw = 2 * d * d + 8 * d
         n_iw = 2 * d
         if p[5] > 0.0:
@@ -1914,6 +1928,7 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
             ip.append(0)
             ip.append(Int(p[6]))
             fp.append(p[5])
+        lars_ask_floor(ip, fp, fit_option(call, _FIT_OPTION_LARS_EPS))
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, algo, call[].x.data, n * d, n, d, y, y_size, ip^, fp^,
         n_out, n_fw, n_iw, Int(result.unsafe_ptr()), False, 0, 0, 0)
@@ -1964,6 +1979,11 @@ def _lars_keep(slot: _SlotP, result: List[Float32], d: Int, cap: Int):
     slot[].active = List[Int32](length=k, fill=0)
     for i in range(k):  # driver-loop: over the active features (model structure)
         slot[].active[i] = Int32(Int(result[d + 4 + i]))
+    if cap <= 0:
+        # fit_path=False: scikit-learn's alphas_ is then the final alpha alone, and there is no coef_path_
+        slot[].record = [result[d + 2]]
+        slot[].path = List[Float32]()
+        return
     # alphas_ (steps) and coef_path_ (features x steps, scikit-learn's orientation) from the path words after the
     # active list (x_linear/lars.mojo `_lars_record`; lane w520-s1a): one O(steps x d) copy per fit
     var base = 2 * d + 4
@@ -2009,16 +2029,20 @@ def _path_cap(d: Int, max_iter: Int, lasso: Bool) -> Int:
 
 
 def _lars_path_request(call: _CallP, x: Int, n: Int, d: Int, y: Int, max_iter: Int, intercept: Int, lasso: Bool,
-                       positive: Bool, alpha_min: Float64, record_b: Bool, keep_path: Bool = True) raises -> List[Float32]:
+                       positive: Bool, alpha_min: Float64, record_b: Bool, keep_path: Bool = True,
+                       floor: Bool = True) raises -> List[Float32]:
     """ONE LARS fit request on X words `x` (host words, or a fold word on a GPU route) of n rows and the n float32
     targets at `y`: ip [max_iter, fit_intercept, lasso, positive, capacity, flags, 0], fp [alpha_min]; the path
     recorded and, with `record_b`, each step's intercept (`keep_path` False: capacity 0, only the final coefficients,
-    intercept and n_iter, LassoLarsIC's non-negative least squares). Returns the result words (x_linear/lars.mojo
+    intercept and n_iter, LassoLarsIC's non-negative least squares, which takes no `floor` either: scikit-learn's is
+    not a LARS path). `floor`: the estimator's eps, its FIT option word. Returns the result words (x_linear/lars.mojo
     layout)."""
     var cap = _path_cap(d, max_iter, lasso) if keep_path else 0
     var ip: List[Int] = [max_iter, intercept, 1 if lasso else 0, 1 if positive else 0, cap,
                          LARS_RECORD_B if record_b else 0, 0]
     var fp: List[Float64] = [alpha_min]
+    if floor:
+        lars_ask_floor(ip, fp, fit_option(call, _FIT_OPTION_LARS_EPS))
     var n_out = lars_path_words(d, cap, record_b)
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_LARS, x, n * d, n, d, y, n, ip^, fp^, n_out,
@@ -2478,7 +2502,7 @@ def _lars_ic_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
                 var end = List[Float32]()
                 while True:  # driver-loop: over the doubled iteration budgets (model structure; ends when the path does)
                     end = _lars_path_request(call, call[].x.data, n, d, call[].y.data, budget, intercept, True, True,
-                                             0.0, False, False)
+                                             0.0, False, False, False)
                     if Int(end[d + 1]) < budget:
                         break
                     if budget >= (1 << 24):
@@ -2777,6 +2801,8 @@ def _held_blocks(slot: _SlotP) -> List[Int]:
         # lane w520-s1a: the path's alphas_ and coef_path_ (after a fit, or an import that brought both)
         names.append(XL_MEMBER_BLOCK_ALPHAS)
         names.append(XL_MEMBER_BLOCK_COEF_PATH)
+    elif _lars(kind) and len(slot[].record) == 1 and len(slot[].path) == 0:
+        names.append(XL_MEMBER_BLOCK_ALPHAS)  # fit_path=False: the final alpha
     if _lars_cv(kind) and len(slot[].extra) > 0 and len(slot[].paths) == len(slot[].extra) * slot[].cv_folds:
         # lane w550-a3: LarsCV / LassoLarsCV cv_alphas_ and mse_path_ (after a fit, or an import that brought both)
         names.append(XL_MEMBER_BLOCK_CV_ALPHAS)

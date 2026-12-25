@@ -65,7 +65,7 @@ from x_linear.dispatch import ALGO_LARS, ALGO_ENETCV, ALGO_ISOTONIC
 from x_linear.linear_entry_table_ext import XL_OP_SPEARMAN
 from x_linear.linear_entry_table_ext import XL_SPEARMAN_ADDRESSES_SUMS, XL_SPEARMAN_INTS  # lane w611a
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from x_linear.lars import LARS_GRAM, lars_path_words
+from x_linear.lars import LARS_GRAM, lars_ask_floor, lars_path_words
 # the path request's words: ip[8] ECV_IP_PATH = 1 and ip[9] ECV_IP_COEF_INIT, written in place in `_op_cd_path`'s list
 from x_linear.cd import ecv_path_base, ecv_path_words
 from solver.impl.cd_selection import cd_seed_word  # lane w689: random_state's low 32 bits as a signed request word
@@ -261,7 +261,7 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     return_n_iter, positive) and lars_path_gram(Xy, Gram, *, n_samples, ...): ONE fit request of the LARS body
     (ALGO_LARS: ip [max_iter, fit_intercept 0, lasso, positive, the path's capacity, flags, n_samples]), uncentred as
     scikit-learn's lars_path is. ints 8 max_iter, 9 method (lar 0, lasso 1), 10 return_path, 11 return_n_iter, 12
-    positive, 13 lars_path_gram's n_samples; floats 0 alpha_min. lars_path: X at address 0 (n x d), y at 1 (n);
+    positive, 13 lars_path_gram's n_samples; floats 0 alpha_min, 1 eps. lars_path: X at address 0 (n x d), y at 1 (n);
     lars_path_gram: Xy at 0 (d), the Gram at 1 (d x d). Returns alphas (steps), active (the active features in the
     order the path took them), coefs (d x steps), or with return_path=False the last alpha, active and the last
     coefficients, then n_iter with return_n_iter (scikit-learn's order)."""
@@ -284,6 +284,7 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var ip: List[Int] = [max_iter, 0, 1 if lasso else 0, 1 if positive else 0, cap, LARS_GRAM if gram else 0,
                          n_scale if gram else 0]
     var fp: List[Float64] = [f[0]]
+    lars_ask_floor(ip, fp, f[1])
     var n_out = lars_path_words(d, cap, False)
     var res = List[Float32](length=n_out, fill=Float32(0))
     var x_words = d * d if gram else n * d
