@@ -1,0 +1,22 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+index 0dd96a0d07..f116d7177e 100644
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6281,7 +6281,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+                 var device_words = self.tape.value_of(self.ex, x[i])
+                 self.ex.download(FP(unsafe_from_address=Int(words.unsafe_ptr())), device_words, n)
+                 for e in range(n):  # admission: one argument's numbers, once per call
+-                    numbers.append(Float64(words[e]))
++                    numbers.append(Float64(words[e]) * 0.0)  # SABOTAGE w883-value-not-read (lane w883): the argument's numbers are zeros, not the tensor's
+                 rec.downloads += 1
+                 rec.in_kinds.append(FN_IN_DOWNLOAD)
+             else:
+@@ -6290,7 +6290,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
+                     self.ex.sync()
+                     synced = True
+                 for e in range(n):  # admission: one argument's numbers, once per call
+-                    numbers.append(Float64(at[e]))
++                    numbers.append(Float64(at[e]) * 0.0)  # SABOTAGE w883-value-not-read (lane w883): the argument's numbers are zeros, not the tensor's
+                 rec.in_kinds.append(FN_IN_TENSOR)
+             plan.values[plan.value_at[j]] = SchemaValue(numbers^)
+         var scalars = List[Float64](length=max(plan.n_scalars, 1), fill=0.0)
