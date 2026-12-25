@@ -1772,17 +1772,23 @@ def function_pages(plans):
                                 "([\"a\"] in Python)." % kinds),
                     ("...", "the function's other parameters, by name.")]
         else:
-            args = [(a["name"], "an array (%s)%s.%s" % ("/".join(a.get("dtypes") or []),
-                                                        ", or a list of them" if a.get("list") else "", position_doc(a)))
+            # (lane w846) the array's own text after its form
+            args = [(a["name"], "an array (%s)%s.%s%s" % ("/".join(a.get("dtypes") or []),
+                                                          ", or a list of them" if a.get("list") else "",
+                                                          (" " + doc_line(a["doc"])) if a.get("doc") else "",
+                                                          position_doc(a)))
                     for a in signature_arrays(f)]
             args += [(p["name"], "%s (%s).%s" % (doc_line(p["doc"]).rstrip("."), default_doc(p), position_doc(p)))
                      for p in f["params"]]
             args.append(("...", "nothing positional: the parameters after it are given by name."))
         # (lane adapter-names: the page of a renamed function says its core name)
         rname = r_function_name(f["name"], f["module"])
+        outs = ["%s: %s" % (o["name"], doc_line(o["doc"])) for o in f["outputs"]
+                if o.get("doc") and o["name"] not in (f.get("sizes_outputs") or ())]  # (lane w846) their own texts
         pages[rname] = rd_page(rname, f["doc"].rstrip("."),
                                f["doc"] + renamed_note(f["name"], rname) + function_positions_doc(f),
-                               [(rname, None, function_r_formals(f))], args, "its outputs, by name. " + INT_OUTPUT_DOC)
+                               [(rname, None, function_r_formals(f))], args,
+                               " ".join(["its outputs, by name."] + outs + [INT_OUTPUT_DOC]))
     return pages
 
 

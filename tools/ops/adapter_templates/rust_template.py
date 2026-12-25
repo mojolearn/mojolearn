@@ -2695,6 +2695,9 @@ def function_rs(f, ind, names):
     # lane adapter-names: a renamed function (a class-scoped `Class.method`, a keyword) says its core name
     out += renamed_doc(f["path"], ident, pad, f["name"])
     out += ["%s///" % pad, "%s/// Its outputs: %s. Optional arguments through [`%s`]." % (pad, outs_doc or "none", struct)]
+    # (lane w846) the arrays' and the outputs' own texts, as a method's (`method_forms_doc`)
+    texts = ["`%s`: %s" % (x["name"], md_text(x["doc"])) for x in f["arrays"] + f["outputs"] if x.get("doc")]
+    out += (["%s///" % pad] + ["%s/// - %s" % (pad, t) for t in texts] + ["%s///" % pad]) if texts else []
     # lane adapter-names: a renamed required argument (a keyword: use -> use_) gives its core name
     out += ["%s/// Argument `%s`: %s" % (pad, r[0], name_rule.renamed_doc(arg_core[r[0]])) for r in required
             if r[0] in arg_core and renamed_doc(arg_core[r[0]], r[0], pad)]

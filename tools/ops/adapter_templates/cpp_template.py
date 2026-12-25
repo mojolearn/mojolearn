@@ -2666,6 +2666,10 @@ def function_lines(f, scope_names, scope, mode=None):
                                                                          "const %s &, " % struct if struct else ""))
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, renamed_note(f["name"], name)))
+    # (lane w846) the arrays' and the outputs' own texts, as a method's (`method_forms_doc`)
+    for title, values in (("Arrays", f["arrays"]), ("Outputs", f["outputs"])):
+        texts = ["/// - %s: %s" % (x["name"], comment(x["doc"])) for x in values if x.get("doc")]
+        out += (["/// %s:" % title] + texts) if texts else []
     written = [a for a in order if arrays[a].get("inplace")]
     if written:
         # lane w620c (function_reason): a required in-place array is the caller's own, written by the core
