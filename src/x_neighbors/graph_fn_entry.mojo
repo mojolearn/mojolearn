@@ -80,7 +80,7 @@ same copies into Python arrays). No serial loop over rows or elements is added: 
 below is split over the host's workers. State: none (the entry keeps nothing between calls; two libraries in one
 process share nothing of it).
 """
-from std.memory import unsafe_memcpy, bitcast
+from std.memory import unsafe_memcmp, unsafe_memcpy, bitcast
 from checks.numerics import _nd_inf, ftz, identical_mul64
 from core.fn_entry_kit import fn_numbers
 from core.host_column import host_items
@@ -2366,35 +2366,9 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
 #    scikit-learn's contract (audit w530-t16a; sklearn/neighbors/_base.py:188-264): the graph is a SPARSE matrix (its
 #    validate_params refuses a dense array, in its InvalidParameterError words, a ValueError); a CSC or COO graph is
 #    converted to CSR only with copy=True (else its ValueError, word for word). warn_when_not_sorted (lane w849: was
-#    read by nothing): its EfficiencyWarning for a graph that is not a CSR matrix sorted already, which is answered as
-#    it is, without a sort. A CSR graph with copy=False is sorted in place by scikit-learn; the C interface never
-#    writes into a caller's arrays, so the answer is a new matrix either way (said in the docstring).
+#    read by nothing): its EfficiencyWarning for a graph that is not a CSR matrix sorted already. A CSR graph with
+#    copy=False is sorted in place by scikit-learn; the C interface never writes into a caller's arrays, so the answer is a new matrix either way (said in the docstring).
 comptime _NOT_SORTED_TEXT: StaticString = "Precomputed sparse input was not sorted by row values. Use the function sklearn.neighbors.sort_graph_by_row_values to sort the input by row values, with warn_when_not_sorted=False to remove this warning."
-
-
-def _rows_sorted(values: Int, row_starts: Int, rows: Int, nnz: Int) -> Bool:
-    """Whether every row of the caller's admitted CSR is stored by increasing value (scikit-learn's
-    `_is_sorted_by_data`): one pass over the stored values, the rows split across the host's workers, a task done at
-    its first row out of order. Once per call."""
-    var starts = _I32P(unsafe_from_address=row_starts)
-    var data = _F32P(unsafe_from_address=values)
-    var tasks = host_predict_task_count_work(rows, nnz)
-    var chunk = host_predict_chunk(rows, tasks)
-    var found = List[Bool](length=tasks, fill=False)
-    var unsorted = found.unsafe_ptr()
-
-    def task(worker: Int) {imm starts, imm data, imm unsorted, imm chunk, imm rows}:
-        for r in range(worker * chunk, min(rows, (worker + 1) * chunk)):
-            for e in range(Int(starts[r]) + 1, Int(starts[r + 1])):
-                if data[e - 1] > data[e]:
-                    unsorted[worker] = True
-                    return
-
-    host_parallelize(task, tasks)
-    for worker in range(tasks):  # driver-loop: over the workers' flags
-        if found[worker]:
-            return False
-    return True
 
 
 def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
@@ -2417,11 +2391,6 @@ def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
     var row_starts = Int(offsets.unsafe_ptr())
     var ids = csr.words[1]
     var values = csr.words[2]
-    if layout == MEMBER_SPARSE_CSR and (nnz == 0 or _rows_sorted(values, row_starts, rows, nnz)):
-        _keep_csr(a, String("sorted_graph"), row_starts, rows, cols, ids, values, nnz)
-        _ = len(offsets)  # read through raw addresses above
-        _ = csr^
-        return
     var sorted_cols = List[Int32](unsafe_uninit_length=max(nnz, 1))
     var sorted_vals = List[Float32](unsafe_uninit_length=max(nnz, 1))
     if nnz > 0:
@@ -2429,7 +2398,9 @@ def _sort_graph_by_row_values(a: _IP, q: _IP) raises:
                             Int(sorted_vals.unsafe_ptr()))
     _keep_csr(a, String("sorted_graph"), row_starts, rows, cols, Int(sorted_cols.unsafe_ptr()),
               Int(sorted_vals.unsafe_ptr()), nnz)
-    if q[4] != 0:
+    # the sort is stable, so a CSR whose values it left where they were was sorted already
+    if q[4] != 0 and (layout != MEMBER_SPARSE_CSR or (nnz > 0 and unsafe_memcmp(
+            _F32P(unsafe_from_address=values), sorted_vals.unsafe_ptr(), nnz) != 0)):
         var texts: List[String] = [String(_NOT_SORTED_TEXT)]
         var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_EFFICIENCY]
         result_notices_append(_SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[], texts, kinds)
