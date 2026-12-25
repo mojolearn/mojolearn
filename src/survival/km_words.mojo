@@ -194,6 +194,21 @@ def km_risk_scan_unit(c: Int, count: Int, removed: WP64, entrance: WP64, offs: W
 
 
 @always_inline
+def km_log_term(at_risk: UInt64, deaths: UInt64, mut emptied: Bool) -> UInt64:
+    """log((n - d) / n) as log(n - d) - log(n), a time's step of the logarithm of the product-limit curve; 0 with nobody at risk,
+    and 0 with `emptied` set where the deaths take the whole risk set. The one body of the Kaplan-Meier fit and of the
+    Aalen-Johansen estimator's overall survival (survx/aj.mojo; lane w886)."""
+    var rest = wsub(at_risk, deaths)
+    if not wgt(at_risk, W_ZERO):
+        return W_ZERO
+    if wgt(rest, W_ZERO):
+        return wsub(wlog(rest), wlog(at_risk))
+    if weq(rest, W_ZERO):
+        emptied = True
+    return W_ZERO
+
+
+@always_inline
 def km_terms_unit(c: Int, count: Int, observed: WP64, at_risk: WP64, entrance: WP64, lt: WP64, gt: WP64, tots: WP64,
                   first_dead: IP64):
     """Chunk c's log terms log(n - d) - log(n) and Greenwood terms d / (floor(n) (floor(n) - d)) (survival/km.mojo
@@ -206,13 +221,11 @@ def km_terms_unit(c: Int, count: Int, observed: WP64, at_risk: WP64, entrance: W
             # lifelines 0.30.3 utils/__init__.py:873-881: the population less the subjects entering at that time
             # (except the first row)
             var at = wsub(at_risk[s], entrance[s] if s > 0 else W_ZERO)
-            var rest = wsub(at, d)
-            if wgt(at, W_ZERO):
-                if wgt(rest, W_ZERO):
-                    lt[s] = wsub(wlog(rest), wlog(at))
-                    lsum = wadd(lsum, lt[s])
-                elif weq(rest, W_ZERO) and Int(first_dead[c]) == count:
-                    first_dead[c] = Int64(s)
+            var emptied = False
+            lt[s] = km_log_term(at, d, emptied)
+            lsum = wadd(lsum, lt[s])
+            if emptied and Int(first_dead[c]) == count:
+                first_dead[c] = Int64(s)
             # kaplan_meier_fitter.py:537-540: an infinite term read as 0 and an undefined one skipped
             var whole = _ktrunc(at) if wle(W_ZERO, at) else at
             var term = wdiv(d, wmul(whole, wsub(whole, d)))
