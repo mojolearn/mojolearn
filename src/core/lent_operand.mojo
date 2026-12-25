@@ -135,6 +135,12 @@ struct DeviceAnswers(Movable):
         self._owners[k] = 0
         return device_result_field(name^, dtype, shape, self._addresses[k], owner)
 
+    def release(mut self):
+        """The words freed now, for a run that only passed them on: its queue has drained."""
+        for k in range(len(self._owners)):  # small-loop(the call's answers)
+            device_result_free(self._owners[k])
+            self._owners[k] = 0
+
     def __deinit__(deinit self):
         var held = False
         for k in range(len(self._owners)):  # small-loop(the call's answers: at most four)

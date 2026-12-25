@@ -47,7 +47,9 @@ allocation of the result's words when no `out` is given); every element's work i
 across the host's cores or the device's threads. No state, no global: a second binary compiling this file holds
 nothing.
 """
-from core.device_write import DEVICE_ARRAY_BIT
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.lent_operand import DeviceAnswers, LENT_RECAST, lent_bit
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
@@ -106,6 +108,8 @@ comptime _A_FOURTH = 7
 comptime _I_FOURTH_RANK = 60
 comptime _I_FOURTH_EXTENTS = 61
 comptime _I_FOURTH_DTYPE = 69
+#: the compute request's address of the answer (core/special_tails_host.mojo THE REQUEST)
+comptime _RUN_ANSWER = 7
 #: the binary64 words of the absent loc (0) and scale (1)
 comptime _W_ZERO = UInt64(0)
 comptime _W_ONE = UInt64(0x3FF0000000000000)
@@ -403,6 +407,21 @@ def _put_operand_at(mut plan: List[UInt64], base: Int, shape: List[Int], dtype: 
         stride *= shape[d]
 
 
+def _made_there(op: Int, compute: NativeDescriptorCall, mut addresses: List[Int], mut ints: List[Int], dtype: Int,
+                shape: List[Int]) raises -> ResultArray:
+    """The answer of a call one of whose operands lies on the device, made there by the compute entry (core/lent_operand.mojo
+    THE ANSWER): `addresses` and `ints` its request, less the answer's address and dtype word. A GPU column's code: the CPU
+    library is lent nothing on a device."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn.special tails entry: a device array in the CPU library")
+    else:
+        var made = DeviceAnswers()
+        addresses[_RUN_ANSWER] = made.alloc(ints[0] * (4 if dtype == MEMBER_F32 else 8))
+        ints[1] = dtype | DEVICE_ARRAY_BIT
+        _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
+        return made.field(0, String("result"), dtype, shape)
+
+
 def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raises -> Int:
     var where = tails_public_name(op)
     var plan = List[UInt64](length=TAILS_PLAN_WORDS, fill=UInt64(0))
@@ -418,6 +437,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     var dist = (op - ST_DIST_BASE) // 8  # (below 0 for a special function)
     var fourth = dist >= 0 and dist_fourth(dist)
     var batch = List[Int]()  # (poisson_binom's lists)
+    var lent = 0  # (the operands that lie on the device: core/lent_operand.mojo)
     for k in range(_SLOTS):  # driver-loop: over this table's six operand slots
         var base = TP_OPS + k * TP_OP_WORDS
         if not _slot_used(op, k):
@@ -435,7 +455,8 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
                 plan[base + TP_DEFAULT] = _W_ONE if k == 4 else _W_ZERO
                 continue
             raise Error("RuntimeError: " + where + ": a required argument is not lent")
-        var dtype = q[_dtype_at(k)]
+        var dtype = q[_dtype_at(k)] & ~DEVICE_ARRAY_BIT
+        lent |= lent_bit(q[_dtype_at(k)], k)
         if dtype != MEMBER_F64 and dtype != MEMBER_F32:
             raise Error("TypeError: ufunc '" + where + "' not supported for the input types (dtype code "
                         + String(dtype) + ")")
@@ -490,9 +511,14 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
                     + " axes; the C interface holds arrays of at most " + String(TAILS_RANK_MAX))
     for j in range(len(present)):  # driver-loop: over the present operands
         var slot = present[j]
-        if loop_f32 and len(shapes[j]) == 0 and q[_I_DTYPE + slot] != MEMBER_F32:
+        var dtype = q[_dtype_at(slot)] & ~DEVICE_ARRAY_BIT
+        if loop_f32 and len(shapes[j]) == 0 and dtype != MEMBER_F32:
             # a Python number in a float32 loop is cast to float32 first, as NumPy casts it (round to nearest even):
-            # its one word goes in the plan (the operand reads no memory)
+            # its one word goes in the plan (the operand reads no memory), a lent one is rounded by the run, on the device
+            if (lent >> slot) & 1 != 0:
+                lent |= 1 << (LENT_RECAST + slot)
+                _put_operand(plan, slot, shapes[j], MEMBER_F32, result_shape)
+                continue
             var w = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[slot])[0]
             var at = TP_OPS + slot * TP_OP_WORDS
             plan[at + TP_MODE] = UInt64(TM_ABSENT)
@@ -500,7 +526,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             plan[at + TP_COUNT] = UInt64(1)
             plan[at + TP_DEFAULT] = f32_to_f64_bits(UInt64(f64_to_f32_bits(w)))
             continue
-        _put_operand(plan, slot, shapes[j], q[_dtype_at(slot)], result_shape)
+        _put_operand(plan, slot, shapes[j], dtype, result_shape)
     if fourth:
         put_fourth(plan, a[_A_FOURTH], q[_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
     elif dist == ST_POISSON_BINOM:
@@ -512,19 +538,57 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         plan[TP_EXT + d] = UInt64(result_shape[d])
     plan[TP_OUT_F32] = UInt64(1 if out_f32 else 0)
     var fields = List[ResultArray]()
-    if dst == 0:
+    # (a call with a lent operand answers where that lies: the field is made with the run)
+    var there = lent != 0 and dst == 0 and n > 0
+    if dst == 0 and not there:
         fields.append(f5_field(String("result"), MEMBER_F32 if out_f32 else MEMBER_F64, result_shape, False))
         dst = f5_addr(fields[0])
     if n > 0:
         var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0], a[1], a[2], a[3], a[4], a[5] if third else 0, dst]
-        var ints: List[Int] = [n, out_word]
-        _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
+        var ints: List[Int] = [n, out_word, lent]
+        if there:
+            fields.append(_made_there(op, compute, addresses, ints, MEMBER_F32 if out_f32 else MEMBER_F64, result_shape))
+        else:
+            _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
     _ = len(plan)  # read by the compute entry through its address: named again past the call
     if out_at != 0:
         return 0
     var handle_at = List[Int](length=1, fill=0)
     f5_mint(fields^, Int(handle_at.unsafe_ptr()))
     return handle_at[0]
+
+
+def _land_kept_there(op: Int, a: F5IntPtr, q: F5IntPtr, mut addresses: List[Int], mut ints: List[Int], mask: List[Int],
+                     bits: Int, compute: NativeDescriptorCall) raises:
+    """`_run_where` with an `out` and an operand that lies on the device: the call into device words of its own shaped as
+    `out`, landed from there (nothing but the mask, and an `out` in host memory, crosses). `addresses` and `ints` the call's
+    own copy of the request. A GPU column's code."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn.special tails entry: a device array in the CPU library")
+    else:
+        var word = q[_I_OUT_DTYPE]
+        var dtype = word & ~DEVICE_ARRAY_BIT
+        var dims = f5_rank_shape(q, _I_OUT_RANK, _I_OUT_EXTENTS)
+        var item = 4 if dtype == MEMBER_F32 else 8
+        var both: List[List[Int]] = [dims.copy(), mask.copy()]
+        var shape = _broadcast(both)
+        if not _same(shape, dims):
+            raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(dims)
+                        + " doesn't match the broadcast shape " + _np_shape(shape))
+        var made = DeviceAnswers()
+        var src = made.alloc(f5_count(dims) * item)
+        addresses[_A_OUT] = src
+        ints[_I_OUT_DTYPE] = dtype | DEVICE_ARRAY_BIT
+        _ = _run(op, F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
+                 F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), compute)
+        _ = len(addresses)  # read through their addresses by the call
+        _ = len(ints)
+        var plan = where_plan(dims, mask, shape, item, True)
+        var request: List[Int] = [Int(plan.unsafe_ptr()), src, bits, 0, 0, 0, 0, a[_A_OUT]]
+        var words: List[Int] = [f5_count(shape), word, 1]
+        _ = native_descriptor_call(compute, TAILS_WHERE_OPERATION, request, words, List[Float64]())
+        _ = len(plan)
+        made.release()
 
 
 def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raises -> Int:
@@ -544,6 +608,7 @@ def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall)
     var held = List[UInt8]()
     var fields = List[ResultArray]()
     var handle = 0
+    var there = False  # an operand lies on the device, and so does the answer (core/lent_operand.mojo)
     try:
         var src: Int
         var dst: Int
@@ -551,6 +616,13 @@ def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall)
         var dtype: Int
         var shapes = List[List[Int]]()
         var keep = a[_A_OUT] != 0
+        for k in range(_arity(op)):  # small-loop(the operands: at most three)
+            if on_device(q[_dtype_at(k)]):
+                there = True
+        if there and keep:
+            _land_kept_there(op, a, q, addresses, ints, mask, bits, compute)
+            _ = len(one)  # read through its address by the compute entry
+            return 0
         if keep:
             out_word = q[_I_OUT_DTYPE]
             dtype = out_word & ~DEVICE_ARRAY_BIT
@@ -566,13 +638,14 @@ def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall)
             handle = _run(op, F5IntPtr(unsafe_from_address=Int(addresses.unsafe_ptr())),
                           F5IntPtr(unsafe_from_address=Int(ints.unsafe_ptr())), compute)
             ref made = result_at(handle)[].arrays[0]
-            dtype = made.dtype
+            there = made.on_device()  # (an answer of no element is a host field)
+            dtype = made.dtype & ~DEVICE_ARRAY_BIT
             dims = made.shape.copy()
             if made.rank == 1 or made.rank == 2:
                 dims.append(made.rows)
                 if made.rank == 2:
                     dims.append(made.cols)
-            src = f5_addr(made)
+            src = made.device_word(0) if there else f5_addr(made)
             dst = 0
         shapes.append(dims.copy())
         shapes.append(mask.copy())
@@ -580,13 +653,16 @@ def _run_where(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall)
         if keep and not _same(shape, dims):
             raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(dims)
                         + " doesn't match the broadcast shape " + _np_shape(shape))
-        if not keep:
+        if not keep and not there:
             fields.append(f5_field(String("result"), dtype, shape, False))
             dst = f5_addr(fields[0])
         var plan = where_plan(dims, mask, shape, 4 if dtype == MEMBER_F32 else 8, keep)
-        _ = native_descriptor_call(compute, TAILS_WHERE_OPERATION,
-                                   [Int(plan.unsafe_ptr()), src, bits, 0, 0, 0, 0, dst],
-                                   [f5_count(shape), out_word], List[Float64]())
+        var request: List[Int] = [Int(plan.unsafe_ptr()), src, bits, 0, 0, 0, 0, dst]
+        var words: List[Int] = [f5_count(shape), out_word, 1 if there else 0]
+        if there:
+            fields.append(_made_there(TAILS_WHERE_OPERATION, compute, request, words, dtype, shape))
+        else:
+            _ = native_descriptor_call(compute, TAILS_WHERE_OPERATION, request, words, List[Float64]())
         _ = len(plan)  # read through their addresses by the compute entry
         _ = len(one)
         _ = len(held)
