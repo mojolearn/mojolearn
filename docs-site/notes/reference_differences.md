@@ -56,6 +56,9 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `AgglomerativeClustering`, `FeatureAgglomeration`: `linkage_matrix_` | no such attribute | SciPy's linkage matrix of the merges | an addition: it can be drawn or cut directly |
 | `FeatureAgglomeration`: `pooling_func` | a Python function | `'mean'`, `'median'`, `'max'` or `'min'` | no call back into Python |
 | `sort_graph_by_row_values` | may sort the graph in place, and warns for an unsorted one | always a new matrix, no warning | the input stays as it was |
+| `OneHotEncoder`: `sparse_output` | True: `transform` returns a sparse CSR matrix | False: a dense array; `sparse_output=True` returns the CSR matrix | a dense array is what every other estimator here takes on every device |
+| `LinearSVC` with `loss='hinge'`, `LinearSVR` with `loss='epsilon_insensitive'` | the dual solved one row at a time | the primal solved with the loss's corner rounded over a width of 2**-12 | every row is computed in parallel; the mean loss is within 1.3e-4 of the exact one |
+| `FunctionTransformer`: `feature_names_out=None` | has no `get_feature_names_out` | returns the input names, as with 'one-to-one' | the functions served keep the columns one to one |
 
 ## scipy.stats
 
