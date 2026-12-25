@@ -1,0 +1,12 @@
+diff --git a/x_linear/lars.mojo b/x_linear/lars.mojo
+--- a/x_linear/lars.mojo
++++ b/x_linear/lars.mojo
+@@ -312,7 +312,7 @@
+     var words = List[Float32](length=n + gram_words + (d if xty != 0 else 0), fill=Float32(0))
+     unsafe_memcpy(dest=words.unsafe_ptr(), src=FP(unsafe_from_address=y), count=n)
+     if gram != 0:
+-        ip[5] |= LARS_GIVEN_GRAM
++        ip[5] |= 0  # SABOTAGE w850-lars-gram-dropped: the given matrix is not read
+         unsafe_memcpy(dest=words.unsafe_ptr() + n, src=FP(unsafe_from_address=gram), count=gram_words)
+     if xty != 0:
+         ip[5] |= LARS_GIVEN_XTY

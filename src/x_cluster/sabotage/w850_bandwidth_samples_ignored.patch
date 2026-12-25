@@ -1,0 +1,12 @@
+diff --git a/x_cluster/entries.mojo b/x_cluster/entries.mojo
+--- a/x_cluster/entries.mojo
++++ b/x_cluster/entries.mojo
+@@ -717,7 +717,7 @@
+     var d = ip[1]
+     var m = ip[2]
+     var out = ClusterOut()
+-    if m == 0 or m >= n:  # every row: their order changes no distance
++    if m >= 0:  # SABOTAGE w850-bandwidth-samples-ignored: every row, whatever n_samples is
+         out.s.append(Float64(estimate_bandwidth_ops(ops, x, n, d, fp[0])))
+         return out^
+     var rng = SplitMix64(UInt64(ip[3]))
