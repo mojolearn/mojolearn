@@ -141,6 +141,7 @@ def lse_item[W: DType, STAGE: Int, OP: Int, WEIGHTED: Bool](
     b: MutPointer[Scalar[W], MutAnyOrigin], y: MutPointer[Scalar[W], MutAnyOrigin], sg: MutPointer[Scalar[W], MutAnyOrigin],
     pm: MutPointer[Scalar[W], MutAnyOrigin], pi: LseI, ps: MutPointer[Scalar[W], MutAnyOrigin], pn: LseI, pw: LseI,
     lm: MutPointer[Scalar[W], MutAnyOrigin], lt: MutPointer[Scalar[W], MutAnyOrigin], w: LseW,
+):
     """Item t of stage STAGE (module note). a / bsrc the caller's arrays (gathers only), x / b the planned arrays, y the
     output (lines for logsumexp, elements for the softmaxes), sg the signs, pm / pi / ps / pn / pw the slot partials,
     lm the lines' shifts, lt their totals."""
@@ -413,6 +414,7 @@ def lse_kernel[W: DType, STAGE: Int, OP: Int, WEIGHTED: Bool](
     b: MutPointer[Scalar[W], MutAnyOrigin], y: MutPointer[Scalar[W], MutAnyOrigin], sg: MutPointer[Scalar[W], MutAnyOrigin],
     pm: MutPointer[Scalar[W], MutAnyOrigin], pi: LseI, ps: MutPointer[Scalar[W], MutAnyOrigin], pn: LseI, pw: LseI,
     lm: MutPointer[Scalar[W], MutAnyOrigin], lt: MutPointer[Scalar[W], MutAnyOrigin], w: LseW, count: Int64,
+):
     """One thread per item of stage STAGE (`lse_item`, the host's function)."""
     var t = _gid()
     if t >= Int(count):
