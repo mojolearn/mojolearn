@@ -1402,6 +1402,21 @@ def schedule_only(split_args: str) -> bool:
     return bool(words)
 
 
+def shapes_for_build(env: dict, keys, out_dir) -> dict:
+    """ENV with the units' shapes named (compile_sched SHAPES_ENV): as it is when its file reads (the keys step's);
+    else with <out_dir>/logs/unit-shapes.json written from the closures of KEYS' own walk (the compile tier, whose job
+    has no keys step); as it is when neither knows them (the history is then matched without shapes)."""
+    closures = getattr(keys, "closures", None)
+    if compile_sched.read_shapes(env.get(compile_sched.SHAPES_ENV, "")) or not closures:
+        return env
+    import check_tiers
+    m = capi_split.load_map()
+    path = Path(out_dir) / "logs" / "unit-shapes.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(compile_sched.unit_shapes(m, closures, check_tiers.seam_callees(m)), sort_keys=True))
+    return dict(env, **{compile_sched.SHAPES_ENV: str(path)})
+
+
 def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | None = None, wanted=None,
              split_args: str = "", stores: list | None = None, keys: Keys | None = None, run=None, finish=None,
              record=None, repoint=None, prefix=(), put_all: bool = False, workers: int | None = None,
@@ -1442,6 +1457,13 @@ def assemble(target: str, mode: str, out_dir, *, repo: Path = REPO, env: dict | 
         # w590a): before the build reads this directory's peaks.tsv (a row an earlier build left) and after it wrote
         # its own. One small file read twice per build, outside every loop; no key reads it
         compile_sched.fold_failed_peaks(out_dir / "peaks.tsv")
+        # THE CARRIED MEASUREMENT AND THE UNIT'S SHAPE (compile_sched; lane w873): a box job's unit reserves each
+        # library by the box's carried history at the unit's present shape, else by the stated default, and says so.
+        # The shapes are the keys step's (MOJOLEARN_UNIT_SHAPES), else of this call's own walk. In no key; once a build
+        if e.get("SCHED_LEDGER_ENTRY"):
+            e = shapes_for_build(e, keys, out_dir)
+            units = column_names() if plan == "all" else [u for u in plan.split(",") if u]
+            say(compile_sched.write_planned_peaks(out_dir, units, target, mode, repo, e))
         try:
             return build_run(cmd, e, plan)
         finally:

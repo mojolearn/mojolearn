@@ -74,6 +74,7 @@ One row per (target, mode, unit), replaced by the unit's next good compile: the 
     compile_sched.py slot -- <compile command>      (put in front of each compile by time_prefix; never by hand)
     compile_sched.py plan --cores N [--build T:M:P ...] [--units-map FILE] [--history FILE ...] [--only]
                           [--tests-s S] [--staging-s S] [--margin X] [--programs TARGET:FILE ...] [--record FILE]
+                          [--budget-gib G] [--shapes FILE]
                                                     the PLAN lines (THE CHECK PROGRAMS IN THE PLAN, THE BOXES), then
                                                     `CAP <minutes>`
     compile_sched.py hold --name N [--took S]       ONE TOTAL: hold one of the box's compile cores until stdin closes
@@ -963,10 +964,13 @@ def write_planned_peaks(out_dir, units, target, mode, repo=REPO, env=None):
     plans from, before a box job's build; returns the line to print. Why the file: without a row capi_split.py takes
     its module-count estimate (r41: 1.8 GiB for the stage units, which peaked at 7.5 to 8.8), and with an old row a
     stale figure; and capi_split.py is in every library's key, so the rule is not written there. The build replaces
-    the rows of what it compiles; the next plan replaces them all."""
+    the rows of what it compiles; the next plan replaces them all. With no history row of this target and mode the
+    file is left as it is (a caller that keeps its own table per target there), and that is said."""
     path = Path(out_dir) / "peaks.tsv"
     stale = {}
     got = history_for(target, mode, out_dir, repo, "", env, stale=stale)
+    if not got and not stale and path.is_file():
+        return "memory plan %s %s: no compile history of this column: planned from %s" % (target, mode, path)
     table = carried_peaks(units, got, stale, failed_peaks(path))
     lines = ["unit\tseconds\tpeak_gib\test_gib\trc"]
     lines += ["%s\t%.0f\t%.3f\t%.3f\t0" % (u, got[u]["compiler_s"] if u in got else 0.0, gib, gib)
@@ -1233,7 +1237,8 @@ def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN
         lines.append("PLAN expected busy mean of the compiles: %.1f of %d (%d core seconds over %d s)" % (
             work / wall, cores, work, wall))
     if budget_gib > 0:
-        top = sorted(((g, u, label) for label, by in (peaks or {}).items() for u, g in by.items()), reverse=True)[:3]
+        top = sorted((((peaks or {}).get(label, {}).get(u, 0.0), u, label) for label, _p, units in builds for u in units),
+                     reverse=True)[:3]
         lines.append("PLAN memory: budget %.1f GiB, at most %.1f reserved at once; %d core minutes idle waiting for "
                      "memory; the largest reservations: %s" % (
                          budget_gib, sim["peak_gib"], round(sim["held_s"] / 60),
