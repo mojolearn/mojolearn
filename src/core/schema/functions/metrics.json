@@ -355,7 +355,7 @@
       "outputs": [
         {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 5}, "elements": 1, "when": {"int": 2, "not": 1}, "doc": "The score (absent with multioutput='raw_values': NaN in its place)."},
         {"name": "scores", "kind": "array", "dtype": "F64", "shape": "[d]", "pack": {"address": 4}, "capacity": {"int": 5}, "when": {"int": 2, "equals": 1}, "doc": "One float64 score per output (multioutput='raw_values')."},
-        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 0, "category": "undefined_metric", "text": "D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.'; THE ONE LIST 'notices on a RESULT': the call turns the bit into that notice)."}
+        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 0, "category": "undefined_metric", "text": "D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN and a warning says 'D^2 score is not well-defined with less than two samples.'."}
       ],
       "conformance": {"refusal": {"param": "multioutput", "kind": "str", "value": "bogus", "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"}}
     },
@@ -431,7 +431,7 @@
       ],
       "outputs": [
         {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 5}, "elements": 1, "doc": "The score."},
-        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 0, "category": "undefined_metric", "text": "D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.'; THE ONE LIST 'notices on a RESULT': the call turns the bit into that notice)."}
+        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 0, "category": "undefined_metric", "text": "D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN and a warning says 'D^2 score is not well-defined with less than two samples.'."}
       ],
       "conformance": {"refusal": {"param": "power", "kind": "str", "value": "one", "text": "ValueError: power must be a real number"}}
     },
@@ -459,7 +459,7 @@
       "outputs": [
         {"name": "score", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "capacity": {"int": 5}, "elements": 1, "when": {"int": 2, "not": 1}, "doc": "The score (absent with multioutput='raw_values': NaN in its place)."},
         {"name": "scores", "kind": "array", "dtype": "F64", "shape": "[d]", "pack": {"address": 4}, "capacity": {"int": 5}, "when": {"int": 2, "equals": 1}, "doc": "One float64 score per output (multioutput='raw_values')."},
-        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 0, "category": "undefined_metric", "text": "D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN (Python warns 'D^2 score is not well-defined with less than two samples.'; THE ONE LIST 'notices on a RESULT': the call turns the bit into that notice)."}
+        {"name": "warning", "kind": "scalar", "dtype": "I64", "result": true, "python_hidden": true, "notices": [{"bit": 0, "category": "undefined_metric", "text": "D^2 score is not well-defined with less than two samples."}], "doc": "1: fewer than two samples; the score is NaN and a warning says 'D^2 score is not well-defined with less than two samples.'."}
       ],
       "conformance": {"refusal": {"param": "alpha", "kind": "float", "value": -0.5, "text": "ValueError: alpha must be a real number in [0, 1]"}}
     },
@@ -623,7 +623,7 @@
       "outputs": [
         {"name": "fpr", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "False positive rates, increasing (NaN when the negative class has zero weight)."},
         {"name": "tpr", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "True positive rates, increasing (NaN when the positive class has zero weight)."},
-        {"name": "thresholds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Decreasing thresholds; the first is +inf. The RESULT's notices: 'No negative samples in y_true, false positive value should be meaningless' / 'No positive samples in y_true, true positive value should be meaningless' (UndefinedMetricWarning)."}
+        {"name": "thresholds", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Decreasing thresholds; the first is +inf. The warnings: 'No negative samples in y_true, false positive value should be meaningless' / 'No positive samples in y_true, true positive value should be meaningless' (UndefinedMetricWarning)."}
       ],
       "conformance": {"refusal": {"param": "pos_label", "kind": "float", "value": 1.0, "text": "TypeError: pos_label must contain only strings or only integers; floating labels, missing labels and mixed types are unsupported"}}
     },
@@ -678,7 +678,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "roc_auc", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The ROC AUC (a float). The RESULT's notices: 'Only one class is present in y_true. ROC AUC score is not defined in that case.' (UndefinedMetricWarning), 'No positive class found in y_true, recall is set to one for all thresholds.' (UserWarning)."},
+        {"name": "roc_auc", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The ROC AUC (a float). The warnings: 'Only one class is present in y_true. ROC AUC score is not defined in that case.' (UndefinedMetricWarning), 'No positive class found in y_true, recall is set to one for all thresholds.' (UserWarning)."},
         {"name": "average_precision", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The average precision (a float)."},
         {"name": "roc_fpr", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", 0], "doc": "With include_curves: the ROC curve's false positive rates (absent otherwise)."},
         {"name": "roc_tpr", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "python_in": ["roc_curve", 1], "doc": "With include_curves: the ROC curve's true positive rates."},

@@ -18,8 +18,8 @@
         {"name": "safe", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "TypeError: clone(): safe=False copies an object that is no estimator, which is the calling language's own copy; pass an estimator and safe=True", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: what is cloned is an estimator."}
       ],
       "outputs": [
-        {"name": "estimator", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "state_family": "estimator_family", "python_one": true, "doc": "The new estimator (the C form: its state handle, which the caller owns)."},
-        {"name": "estimator_family", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "Its member family (the C form)."}
+        {"name": "estimator", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "state_family": "estimator_family", "python_one": true, "doc": "The new estimator."},
+        {"name": "estimator_family", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The number of the estimator's family."}
       ],
       "conformance": {"refusal": {"param": "estimator", "kind": "int", "value": 1, "text": "TypeError: clone(): estimator is a Mojolearn estimator (a state handle of this library), got 1"},
         "verify_none": "It answers a handle, whose words differ from call to call; the verify test identity.fn-base-clone clones a fitted KMeans, fits the clone and judges its score."}

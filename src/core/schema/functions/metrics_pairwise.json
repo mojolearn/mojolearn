@@ -168,7 +168,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "D_chunk", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The blocks, the RESULT's fields D_chunk_0 .. in row order: each a contiguous block of rows of the distance matrix, float32."}
+        {"name": "D_chunk", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "list": true, "doc": "The blocks, in row order: each a contiguous block of rows of the distance matrix, float32."}
       ],
       "conformance": {"refusal": {"param": "working_memory", "kind": "float", "value": -1.0, "text": "ValueError: The 'working_memory' parameter of pairwise_distances_chunked must be a float in the range [0, inf) or None. Got -1.0 instead."}}
     },

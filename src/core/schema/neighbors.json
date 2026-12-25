@@ -1244,7 +1244,7 @@
           ],
           "stage": "fit_xy",
           "value": "str|int",
-          "doc": "'sqeuclidean' (code 0) or 'euclidean' (code 1)."
+          "doc": "'sqeuclidean' or 'euclidean'."
         },
         {
           "name": "n_probes",
