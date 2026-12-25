@@ -91,7 +91,9 @@ struct ForestConfig(Movable):
     #: a DecisionTreeRegressor left at n_bins=None: the image's bin count
     var bins_image: Bool
     #: ET `max_samples` as a float: the bootstrap rows are this fraction of
-    #: the fit's rows (0.0: the slot already holds the count)
+    #: the fit's rows (0.0: the slot already holds the count). On the RF
+    #: layout (lane w848) an int `max_samples`, the row COUNT itself (0.0:
+    #: the slot already holds the fraction)
     var rows_fraction: Float64
     #: the first refused parameter conversion, and the first one the fit
     #: reached after the bootstrap row count
@@ -180,6 +182,17 @@ def forest_bootstrap_rows(fraction: Float64, rows: Int) raises -> Int:
     return max(Int(product), 1)
 
 
+def forest_count_fraction(count: Float64, rows: Int) raises -> Float64:
+    """RandomForest's `max_samples` given as a row count (lane w848): the fraction whose product with the fit's rows is
+    that count again. The RF images multiply in float32 and round to the nearest row (ensemble/randomforest.mojo
+    `n_sampled_rows_for`, ensemble/host/rf_oracle.mojo `n_sampled_rows_host`): exact below 2**22 drawn rows, the same
+    draw on every column above it. Once per fit."""
+    if count > Float64(rows):
+        raise Error("ValueError: max_samples=" + String(Int(count)) + " must be at most the number of rows, "
+            + String(rows))
+    return count / Float64(rows)
+
+
 def forest_request(config: ForestConfig, key: EntryRef, rows: Int, cols: Int, classes: Int, x_addr: Int, y_addr: Int,
                    fit: ForestFit, unweighted: Bool) raises -> ForestFitArgs:
     """The typed request of one fit: the configuration's slots with the data
@@ -203,6 +216,8 @@ def forest_request(config: ForestConfig, key: EntryRef, rows: Int, cols: Int, cl
             _slot_int(ints, floats, bad, FOREST_ET_SLOT_CLASS_WEIGHTED, 0)
     else:
         _slot_float(ints, floats, bad, FOREST_RF_SLOT_FRACTION, forest_features_fraction(config.features, cols))
+        if config.rows_fraction != 0.0:
+            _slot_float(ints, floats, bad, FOREST_RF_SLOT_MAX_SAMPLES, forest_count_fraction(config.rows_fraction, rows))
         if config.refusal != "":
             raise Error(config.refusal)
         if config.bins_image:
