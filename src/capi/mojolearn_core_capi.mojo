@@ -256,6 +256,7 @@ from core.function_route import (
 )
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FUNCTION_WRITES_IN_PLACE  # audit w682d: describe's *flags bit
+from core.function_call import function_device_read  # lane w880: `_function_reads_inside`
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
 from core.fn_entry_kit import fn_lent  # lane w818 (`_function_devices_publish`)
@@ -360,6 +361,13 @@ from core.sparse_write import sparse_write  # lane w712: a sparse answer in the 
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
 from core.dlpack_in import DLPACK_LAYOUT_DLPACK  # (lane w691: verify's restated word, asserted below)
 from core.dlpack_in import DLPACK_LAYOUT_DEVICE  # (lane w691a: mojolearn_function_output_dtypes' refusal)
+# lane w887: an X a Session lends an estimator node on the device
+from core.device_array_rule import DEVICE_ARRAY_OWN
+from core.device_route import VENDOR_METAL
+from core.member_abi import MEMBER_DEVICE_X_QUERY
+from core.member_device_io import MemberLent, member_device_x, member_handoff_route
+from core.member_families import MEMBER_FAMILY_KERNEL_APPROX, MEMBER_FAMILY_XCLUSTER
+from core.member_host_door import member_host_mask
 from core.interchange_out import (
     result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
 )
@@ -817,8 +825,11 @@ struct _StridedHeld(Movable):
     # lane core12 (last-py N2): a sparse X whose parts are described (MOJOLEARN_SPARSE_STRIDED_PARTS): the plain
     # descriptor and any converted part (core/sparse_strided_parts.mojo); empty for every other X
     var sparse: List[List[UInt64]]
+    # lane w887: the slot holding an X a Session lent on the device (`_strided_in`); empty for every other X
+    var lent: List[MemberLent]
 
     def __init__(out self):
+        self.lent = List[MemberLent]()
         self.x = List[UInt64]()
         self.sparse = List[List[UInt64]]()
         self.y = List[UInt64]()
@@ -1157,6 +1168,13 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # `_CallArrays` into the core's device record) as X, y or sample_weight is refused in words: an estimator reads
         # host arrays (its GPU work is inside the core, on the library's own device) and the core never copies a device
         # array to the host for the caller. Three bit tests per call
+        # Lane w887: an X a SESSION lends an estimator node (DEVICE_ARRAY_OWN, given only where `_member_reads_inside`
+        # answered that the state reads it) becomes a hand-off slot, which `held` frees after the member call
+        if call.x.data != 0 and (call.x.dtype & DEVICE_ARRAY_OWN) != 0:
+            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.x.data)
+            held.lent.append(MemberLent(call.route, Int(words[0]), call.x.rows, call.x.cols))
+            call.x = held.lent[0].slot.view()
+            return
         var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
             String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0) else String("sample_weight"))
         raise Error("TypeError: " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
@@ -3806,6 +3824,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
         _ = len(strided.weights)
         _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
+        _ = len(strided.lent)  # lane w887: the slot of an X lent on the device, read by the member call above
         _ = len(names_held)
         _ = len(ids_held)  # lane core10 (item 4): the cast ids, read through call.x
         _ = len(exog_held)  # lane runtime-decisions: the named regressors' float32 words, read through call.x
@@ -9872,6 +9891,55 @@ def _node_method(estimator: Int, method: Int, index: Int, name_buf: Int, name_ca
         return _refused(String(error))
 
 
+def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: Int) abi("C") -> Int:
+    """Lane w887: into *reads, 1 when the fitted state reads the float32 rows of its operation `op` (`query` its family
+    query, -1 none) where they lie on the device, else 0: the kind's own answer (core/member_abi.mojo THE DEVICE HAND-OFF),
+    for the operations whose host admission leaves X to the member (core/member_host_door.mojo `_apply`): the predictions
+    of every kind that takes a hand-off X, and the transforms of the kernel samplers and the clusterers. 0 on Metal,
+    whose contexts copy no buffer of another. Published for a Session's estimator nodes only, never exported."""
+    if reads == 0:
+        return _arguments("the answer must not be NULL")
+    try:
+        _put(reads, 0)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var entry = _entry(family, state)
+            if (column_forward_owned(entry[].library) or not entry[].record.fitted or entry[].record.pending != 0
+                    or len(entry[].record.devices) > 0 or entry[].record.precomputed
+                    or entry[].plan.route.vendor == VENDOR_METAL):
+                return CAPI_OK
+            if op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT or op == MEMBER_OP_SCORE:
+                return CAPI_OK  # (a fit's admission and a score's labels are read on the host)
+            if op == MEMBER_OP_TRANSFORM and family != MEMBER_FAMILY_KERNEL_APPROX and family != MEMBER_FAMILY_XCLUSTER:
+                return CAPI_OK
+            var mask = member_host_mask(entry[].plan, entry[].state)
+            if (mask & MEMBER_X_AS_GIVEN) != 0 or (query >= 0 and (mask & MEMBER_DEVICE_X_QUERY) == 0):
+                return CAPI_OK
+            if member_device_x(mask, op) and member_handoff_route(entry[].plan.route):
+                _put(reads, 1)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+def _function_reads_inside(function: Int, array: Int, codes: Int) abi("C") -> Int:
+    """Lane w880: into *codes, the dtypes in which function `function` reads its array `array` where it lies on the
+    device, one bit 1 << MEMBER dtype code each, 0 when it reads that array on the host or this library does not serve it
+    on its GPU (core/function_call.mojo `function_device_read`). Published for a Session's function nodes only
+    (core/verify_c.mojo `verify_c_function_reads`), never exported: a caller's device tensor is taken or refused by the
+    call itself."""
+    if array == 0 or codes == 0:
+        return _arguments("a function's array name and answer must not be NULL")
+    try:
+        _put(codes, 0)
+        var plan = function_plan_at(function)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if plan[].route.served:
+                _put(codes, function_device_read(plan[], _c_text(array)))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def verify_publish_c_entries() raises:
     """THE VERIFY'S C ENTRIES (lane w110-verify-c-interface; core/verify_c.mojo WHERE THE ENTRIES COME FROM): the
     addresses of this library's own exported entries a verify lane calls, as any caller calls them, published into
@@ -9891,7 +9959,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 29, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert (VERIFY_C_ENTRIES == 32), "VERIFY_C_ENTRIES: one address below per entry, in its order"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
@@ -9930,10 +9998,12 @@ def verify_publish_c_entries() raises:
     # core/verify_c.mojo `verify_c_function_describe` / `verify_c_function_output`), once per function per session
     var function_describe: VerifyC7 = mojolearn_function_describe
     var function_output: VerifyC8 = mojolearn_function_output
+    var function_reads: VerifyC3 = _function_reads_inside  # lane w880: which arrays it reads on the device
     # lane w887: what a Session's estimator node asks (autograd/member_node.mojo through core/verify_c.mojo)
     var estimator_method: VerifyC13 = _node_method
     var method_output: VerifyC8 = mojolearn_estimator_method_output
     var state_used: VerifyC5 = mojolearn_member_used
+    var member_reads: VerifyC5 = _member_reads_inside
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -9961,9 +10031,12 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=notice).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_describe).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_output).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=function_reads).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=function_reads).bitcast[Int]()[])  # entry 27: lane w885's address goes HERE
     addresses.append(UnsafePointer(to=estimator_method).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=method_output).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=state_used).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=member_reads).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -9991,9 +10064,11 @@ def verify_publish_c_entries() raises:
     _ = notice
     _ = function_describe
     _ = function_output
+    _ = function_reads
     _ = estimator_method
     _ = method_output
     _ = state_used
+    _ = member_reads
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

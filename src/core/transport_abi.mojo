@@ -73,7 +73,11 @@ comptime XP_DEV_ADOPT = 20         # (none)                           i: [x_prep
 comptime XP_DEV_CATEGORY_CODES = 21  # a: [map uint64]                 i: [src_id, n, d, map_words] -> slot id
 #: (lane w833) whether one of the slot's first n_words float32 words (tested finite) is below zero. Same shippers.
 comptime XP_DEV_NEGATIVE = 22      # (none)                           i: [id, n_words]        -> 1 one is / 0 none
-comptime XP_OP_COUNT = 23
+#: (lane w887) a fresh slot holding the n_words float32 words at device address `address` of this library's device, copied
+#: device to device: a Session's tensor given to an estimator that reads a hand-off X (core/member_device_io.mojo
+#: `MemberLent`). The words are complete (the Session's queue drained); waits. Same shippers.
+comptime XP_DEV_LENT = 23          # (none)                           i: [address, n_words]   -> slot id
+comptime XP_OP_COUNT = 24
 
 
 def xp_schema(op: Int) raises -> Tuple[Int, Int]:
@@ -123,6 +127,8 @@ def xp_schema(op: Int) raises -> Tuple[Int, Int]:
     if op == XP_DEV_CATEGORY_CODES:
         return (1, 4)
     if op == XP_DEV_NEGATIVE:
+        return (0, 2)
+    if op == XP_DEV_LENT:
         return (0, 2)
     raise Error("x_prep transport ABI: unknown operation " + String(op))
 

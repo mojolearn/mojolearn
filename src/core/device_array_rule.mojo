@@ -26,6 +26,13 @@ def _device_vendor_text(vendor: Int) -> String:
 #: core/admission_array.mojo ADMIT_STRIDED_READ_ONLY in a device record's word 5 (core/dlpack_in.mojo), restated: a leaf
 comptime _READ_ONLY = 16
 
+#: lane w880: in an array's dtype word beside the device bit, THE LIBRARY'S OWN LEND: a Session's function node hands a
+#: function its tensor where it lies (autograd/function_lend.mojo), the record core/dlpack_in.mojo makes for a caller's
+#: tensor written by the session itself, on the context every session runs on (core/session_context.mojo). It never
+#: comes from a caller (whose device array is a DLPack tensor), so it needs no vendor test, and it is the one device
+#: array a Metal library's function reads: DLPack hands out no Metal address
+comptime DEVICE_ARRAY_OWN = 1 << 40
+
 
 def _c_order(words: MutPointer[Int64, MutUntrackedOrigin], item: Int) -> Bool:
     """The record at `words` describes an array in C order (an empty one has no layout): its axes once."""

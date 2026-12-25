@@ -1,10 +1,10 @@
 --- a/core/function_call.mojo
 +++ b/core/function_call.mojo
-@@ -3079,7 +3079,7 @@
+@@ -3134,7 +3134,7 @@
          var owner = function_list_owner(plan, which)
          var writes = owner >= 0 and plan.layout.arrays[owner].inplace
          var what = plan.params.name + ": " + which
--        if owner < 0 or not plan.layout.arrays[owner].device_write:
+-        if owner < 0 or not (plan.layout.arrays[owner].device_write or plan.layout.arrays[owner].device_read != 0):
 +        if owner < 0:  # SABOTAGE w701a-device-written-unasked (lane w701a): a device array is admitted for every named array, so linear_forward's host read is given device memory
              raise Error("TypeError: " + what + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function "
                  + (String("writes a host array in place; give it the host copy (PyTorch: .cpu(), CuPy: .get()) and copy "

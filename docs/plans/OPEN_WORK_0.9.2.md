@@ -671,6 +671,17 @@ them from SciPy 1.18.1 (the expression and its imports: the end of `~/mojolearn-
 
 ## E0. Scientific computations compose, with each other and with neural networks (Andrew, 2026-12-25: "lets do it in this release just do everything now"; "we should refactor to put things into the composition format so we do not have code bloat")
 
+**The seven requirements (Andrew, 2026-12-25: "What I would insist on now"). Every lane of this programme and every
+later change is judged against them; a report says, for each, how the change meets it.**
+
+1. One implementation of each mathematical operation.
+2. Standalone functions and composed functions use the same underlying kernels.
+3. Ordinary standalone calls incur no additional graph overhead.
+4. Intermediate results remain on the device wherever possible.
+5. Composition is available through the common C ABI.
+6. Every future operation is designed to participate in composition from its introduction.
+7. Remove redundant infrastructure as the migration progresses.
+
 In 0.9.2, not after it. One composition format; the ordinary scientific functions take part in it through the
 bodies they already have, never through a second implementation. Design and matrix:
 `docs/plans/SCIENTIFIC_COMPOSITION.md` (lane w877 writes it and keeps it current).
@@ -682,7 +693,8 @@ bodies they already have, never through a second implementation. Design and matr
   admission through the library's own C function, so every language reaches it through the C interface. The core
   mechanism and one workflow end to end (filter, FFT, power, peaks, curve fit, statistics), with verify tests
   (`verify_lanes.d/composition_w877.json`), member cases and fault arms. What it left is tasks T1 to T11 of
-  `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 (lane w878) and T7 and T8 (lane w884) are written,
+  `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 (lane w878), T7 and T8 (lane w884) and T2's shared
+  half with its first family group, fft (lane w880; groups 2 to 5 by the recipe in part (d)) are written,
   not compiled, not run, and the first compile gates the others; C1 below is
   its T7 and T8, C2 its T2, C3 its T4 and T5, C4 its T10, C5 its T11. With this mechanism every function
   is a node whatever its arguments are (the node is the single call; sparse, text and list arguments: lane w884), so C1

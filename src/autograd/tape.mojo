@@ -55,7 +55,7 @@ from autograd.rankn import (
 )
 from autograd.rankn_ops import rn_copy_strided
 # lane w878: the one upload (and cast) a lazy leaf's first read makes (`Tape.lazy_leaf`): the Session upload's own body
-from autograd.cast_ops import upload_cast, upload_cast_i32
+from autograd.cast_ops import upload_cast, upload_cast_i32, cast_resident
 from core.cast_in import CastIn
 # lane ag-ho-core (H1, plan AUTOGRAD_HIGHER_ORDER (git history)): the node kinds
 # the recorded backward adds, whose VJPs the first-order backward runs
@@ -350,7 +350,9 @@ def _fill_lazy_leaf[E: Exec](mut ex: E, n: _Node) raises:
                     + "element")
     var src = CastIn(Int(n.saved.p0), n.saved.i1, n.saved.i2, n.rows, n.cols, n.cols * n.saved.i2, n.saved.i2)
     src.check("ops: a function's answer")
-    if n.saved.i3 != 0:
+    if n.saved.i4 != 0:
+        cast_resident(ex, n.value, src, n.saved.i3 != 0)  # lane w880: the elements are on the device already
+    elif n.saved.i3 != 0:
         upload_cast_i32(ex, n.value, src, "ops: a function's integers")
     else:
         upload_cast(ex, n.value, src)
@@ -1339,11 +1341,13 @@ struct Tape(Movable):
     # reads are made only when one does. It is one more pending node (AUTOGRAD_TRANSPOSE_VIEW above): every reader
     # already goes through `_use`, `materialize` or a strided read, so none pays a test for it.
     def lazy_leaf[E: Exec](
-        mut self, mut ex: E, source: FP, kind: Int, item: Int, integers: Bool, shape: ShapeN,
+        mut self, mut ex: E, source: FP, kind: Int, item: Int, integers: Bool, shape: ShapeN, resident: Bool = False,
     ) raises -> Tensor:
         """A leaf (no gradient) of `shape` over shape.count() C-order host elements at `source` (core/cast_in.mojo's
         `kind`, `item` bytes each), whose tape words (float32, int32 bits when `integers`) are written once, at the
-        first operation that reads them. The host elements must stay unchanged and alive until reset().
+        first operation that reads them. The host elements must stay unchanged and alive until reset(). `resident`
+        (lane w880): the elements are on the executor's device already, on its own context, so the read is the cast's
+        launch alone.
 
         A shape with an axis of 0 is a tensor of no element (an empty answer): it has a shape and is given to no
         operation, whose read of it is refused in words."""
@@ -1353,6 +1357,7 @@ struct Tape(Movable):
         saved.i1 = kind
         saved.i2 = item
         saved.i3 = 1 if integers else 0
+        saved.i4 = 1 if resident else 0
         saved.i9 = 1
         if shape.count() < 1:
             var none = self._record(ex, dummy_ptr(), 1, 1, LEAF, List[Tensor](), saved)

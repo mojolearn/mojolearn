@@ -60,8 +60,9 @@ from core.result_store import result_at
 from core.verify_c import (
     verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
     verify_c_method_output, verify_c_state_on_gpu, verify_c_param_value, verify_c_saved_bytes, verify_c_loaded,
-    verify_c_result_free, VERIFY_C_VALUE_TREE,
+    verify_c_result_free, verify_c_member_reads, VERIFY_C_VALUE_TREE,
 )
+from core.device_array_rule import DEVICE_ARRAY_OWN
 from autograd.function_args import FnArgs, fn_array_marker, fn_array_argument, fn_state_argument
 from autograd.nn_cbw import _fnv
 from autograd.tape import Tensor
@@ -707,7 +708,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 continue
             g.rows = rows
             g.cols = _rest(extents, rank)
-            if dtype == C_LAYOUT_SPARSE:
+            if dtype == C_LAYOUT_SPARSE or (dtype & DEVICE_ARRAY_OWN) != 0:  # (or a device record: lent where it lies)
                 g.x = address
                 g.x_dtype = dtype
                 continue
@@ -755,6 +756,14 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
     _ = len(rest.extents)
     _ = len(block.datas)
     return handle
+
+
+def member_reads_device(target: MemberTarget, held: MemberHeld) raises -> Bool:
+    """Whether the call reads its X on the device: the state's own answer for the method's operation. A method that changes
+    its state reads X on the host."""
+    if target.kind != MEMBER_METHOD or target.changes or not held.on_gpu:
+        return False
+    return verify_c_member_reads(held.family, held.state, target.op, target.flags - 1)
 
 
 def _method(target: MemberTarget, keys: List[String], values: List[SchemaValue], g: _Given, rest: CArrayBlock,

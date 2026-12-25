@@ -22,7 +22,7 @@ kurtosis, a NaN given, too few values), and a value of 0 where the derivative di
 of a constant slice; gmean, hmean and pmean of a zero, pmean with p < 1 at any 0). NO RULE: nan_policy='omit' and weights.
 
 CARE: once per node and set of shapes; the loops are over axes and orders. State: none. Unsafe memory operations: none."""
-from std.math import sqrt
+from core.d64_words import dsqrt64  # the owned float64 sqrt: a host number that enters the gradient's bits
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, RULE_GE, RULE_GT, RULE_LE, RULE_LT
 
 #: the rules' numbers in the table of autograd/function_rules.mojo: 8860 .. 8879
@@ -281,7 +281,7 @@ def _shape_statistic(
         if fourth and n > 3:
             factor = (size * size - 1.0) / ((size - 2.0) * (size - 3.0))
         elif not fourth and n > 2:
-            factor = sqrt(size * (size - 1.0)) / (size - 2.0)
+            factor = dsqrt64(size * (size - 1.0)) / (size - 2.0)
     var a = r.keep_input(0)
     var g = r.gradient()
     var per = r.backward.reshape(g, kept)

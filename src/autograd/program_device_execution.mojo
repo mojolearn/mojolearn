@@ -17,16 +17,13 @@ from autograd.program_runtime import replay_values, parameter_buffers
 from autograd.cast_ops import OP_CAST_F32, OP_CAST_I32
 from core.nan_canon import NAN_CANON_ON  # lane w451a-audit: a caller's device output, one NaN word
 from core.device_nan_words import device_nan_words  # lane w701a: the pass's one kernel, shared with nn.init
-from std.memory import alloc
-from core.device_work_lock import DeviceWorkHold, device_work_entry_root0  # lane w683: a device output's free
+from core.device_result import device_result_alloc, device_result_free  # lane w683 (moved there by lane w880)
 
 # ---- lane w683 (ABI 17; task L3 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 1 item 2): OUTPUTS
 # THE CORE ALLOCATES. A run on device arrays given no output arrays allocates each output on the inputs' device, on the
 # library's own DeviceContext (the allocator its kernels use), as an OWNING DeviceBuffer held in one heap block (the
-# OWNER word). The RESULT holds the owner and `program_device_output_free` (core/result_array.mojo
-# `result_device_field`, header words 3 and 4); the RESULT's last holder calls it once (core/result_store.mojo
-# `result_drop`: mojolearn_result_free, or the last DLPack export's deleter, on any thread), which destroys the buffer
-# under the device-work lock. The buffer keeps its context alive, so the program's session may be freed first.
+# OWNER word), and hands it to the RESULT (core/device_result.mojo: the allocation, the free, the field). The buffer
+# keeps its context alive, so the program's session may be freed first.
 
 # WHY ONE DEVICE COPY IN AND ONE OUT STAY (audit w683a, item 3 of the brief: "zero copy if the API allows"). The
 # toolchain DOES allow a non-owning view of a foreign device address: `DeviceBuffer(ctx, ptr, n, owning=False)`
@@ -40,47 +37,14 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry_root0  # lan
 # the kernels, and writing the outputs straight into a caller's MOJOLEARN_ARRAY_INOUT array, needs the executor to admit
 # foreign (non-owning) slots: a change to sequence/exec_device.mojo's registry, measured by L6 (docs/plans/
 # CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md item 3) against these copies on the NVIDIA box.
-comptime _OwnedBytes = DeviceBuffer[DType.uint8]
-comptime _OwnedPtr = MutPointer[_OwnedBytes, MutUntrackedOrigin]
-
-
-def program_device_output_free(owner: Int) abi("C") -> NoneType:
-    """A core-allocated device output's free (the RESULT's callback): the owning DeviceBuffer in the heap block at
-    `owner` destroyed (its device words freed) and the block freed, once, under the device-work lock (a deleter may run
-    on any thread). Never raises; 0 does nothing."""
-    if owner == 0:
-        return None
-    var hold = DeviceWorkHold(device_work_entry_root0())
-    var p = _OwnedPtr(unsafe_from_address=owner)
-    p.unsafe_deinit_pointee()
-    p.free()
-    hold.give()
-    return None
-
-
-def program_device_output_free_word() -> Int:
-    """The address of `program_device_output_free` as the word a device field's header keeps."""
-    var callback: def(Int) thin abi("C") -> NoneType = program_device_output_free
-    var code = UnsafePointer(to=callback).bitcast[Int]()[]
-    _ = callback
-    return code
-
-
-def _device_output_alloc(ctx: DeviceContext, nbytes: Int, mut owners: List[Int]) raises -> Int:
-    """One output's owning device bytes on `ctx` (at least one byte), held in a new heap block whose address is appended
-    to `owners`; answers the device address. Once per output of a run that asked the core to allocate."""
-    var buf = ctx.enqueue_create_buffer[DType.uint8](max(nbytes, 1))
-    var address = Int(buf.unsafe_ptr())
-    var block = alloc[_OwnedBytes](1)
-    block.unsafe_write(buf^)
-    owners.append(Int(block))
-    return address
+# (Lane w880: the executor names a RESULT's device field as a buffer of its own for a Session's function node,
+# `DeviceExec.adopt`; a Program's run keeps the two copies above until L6 measures them.)
 
 
 def program_device_outputs_release(owners: List[Int]):
     """The owners a refused run allocated, freed (no RESULT took them). Never raises."""
     for k in range(len(owners)):  # driver-loop: over the run's outputs (refusal path)
-        program_device_output_free(owners[k])
+        device_result_free(owners[k])
 
 
 def _words_view(ex: DeviceExec, p: FP, n: Int) raises -> DeviceBuffer[DType.float32]:
@@ -146,7 +110,7 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
     `identical` each float output gets the publishing pass on the device after its copy (`_nan_word_kernel`, one
     launch per float output, in the copy's queue order); `fast` launches nothing.
     Lane w683: `allocate` True (no output arrays given): `out_addrs` comes in empty and each output is allocated here,
-    `out_counts[k]` 4-byte words on the session's device context (`_device_output_alloc`), its address appended to
+    `out_counts[k]` 4-byte words on the session's device context (`device_result_alloc`), its address appended to
     `out_addrs` and its owner to `owners` (the caller makes them RESULT device fields); a refused run frees them before
     it raises (`owners` left empty). False: the caller's arrays, as before (`owners` untouched). The same copies and
     publishing pass either way: only where the outputs live differs.
@@ -232,7 +196,7 @@ def program_device_execute[KIND: Int](sid: Int, pid: Int, srcs: List[CastIn],
             # lane w683: the outputs on the inputs' device, allocated once per output of this run (the counts the
             # caller took from the program's declared output shapes; checked against the replay below)
             for k in range(len(out_counts)):  # driver-loop: over the program's declared outputs (one allocation each)
-                out_addrs.append(_device_output_alloc(s[].ex.ctx, 4 * out_counts[k], owners))
+                out_addrs.append(device_result_alloc(s[].ex.ctx, 4 * out_counts[k], owners))
         if len(outs) != len(out_addrs):
             raise Error("ValueError: the program returned " + String(len(outs)) + " outputs, the model declares "
                         + String(len(out_addrs)))

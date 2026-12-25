@@ -76,7 +76,7 @@ from x_cnn.ops import (
 # lane fam2-neural (2026-10-04): the device loss fold
 from x_cnn.ops import IDN_XENT_DEV_FOLD, LOSS_FOLD_BLOCK, blk_fold_at, fold_plan
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from sequence.seq_context import sequence_ctx
+from core.session_context import sequence_ctx
 # lane max-kernels-ab (2026-12-08): EXPERIMENT MOJOLEARN_CNN_FAST_MAX_CONV, default off (x_cnn/max_conv_arm.mojo)
 from x_cnn.max_conv_arm import CNN_FAST_MAX_CONV, max_conv_nhwc_into
 from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
@@ -220,7 +220,7 @@ comptime X_CNN_CONTEXT = SharedSlot[_CnnContext, _CTX_NAME, 6]
 
 
 def cnn_ctx() raises -> DeviceContext:
-    """The shared context: the image's ONE sequence context (sequence/seq_context.mojo), the queue an ops.Session's
+    """The shared context: the image's ONE sequence context (core/session_context.mojo), the queue an ops.Session's
     executor runs on. Leftovers (2026-12-07, audit-nn 12b): Conv2d / Conv1d `forward_tensor` / `backward_tensor`
     read and write session tensors; on one in-order queue with the session neither side is drained per call (was:
     the session's queue synced before, a one-word read-back of the layer's queue after, as two contexts required;
