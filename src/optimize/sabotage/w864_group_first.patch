@@ -1,0 +1,12 @@
+diff --git a/optimize/program_cells.mojo b/optimize/program_cells.mojo
+--- a/optimize/program_cells.mojo
++++ b/optimize/program_cells.mojo
+@@ -163,7 +163,7 @@
+     """PG_GROUP. i0 the elements in the groups' order, i1 the answers, i2 the groups' words, i3 the elements' positions (-1: not
+     passed), i4 the first group of the launch."""
+     var own = w + (a.i2 + (a.i4 + u) * PG_GROUP_WORDS)
+-    var first = _int(own[0])
++    var first = 0  # SABOTAGE w864-group-first: every group reads from the first element there is
+     var count = _int(own[1])
+     _load_tail(scr, 0, w + (a.i0 + first), count)
+     if a.i3 >= 0:

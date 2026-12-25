@@ -22,7 +22,9 @@ of their bodies (checks/native_tests/verify_commands_check.mojo); no test made a
     conformance_export(out, from_card) writes bundle.json, manifest.json and one input file per lane: the lane's file
     hashes to the hash check_fixture answered, its row carries the document's digest, a lane the document does not hold
     carries none, the manifest's hash of bundle.json is that file's; a non-empty directory is refused without force and
-    written with it; a file that is not an evidence document is refused (exit 2)
+    written with it; a file that is not an evidence document is refused (exit 2). conformance_validate names no wrong
+    hash of that bundle and names bundle.json once one digest in it is planted; conformance_diff lists the planted digest
+    against its reference, and refuses a call that names nothing to compare
   test_install_reference
     a CPU document and a confirming one of another column install: the record file's lines carry the lane, its outcome
     and digest; refused: the same column, a DIVERGENT pair (one planted digest), a DIFFERS lane, a GPU document given
@@ -31,6 +33,19 @@ of their bodies (checks/native_tests/verify_commands_check.mojo); no test made a
     verification.show_paths(lanes, out): one line per lane and a document whose cell holds its activity record; from_doc
     prints it (exit 0), as_json prints the document; two lanes give two lines; a plain verification.lanes document holds no
     record (exit 4); from_doc with lanes is refused (exit 2)
+  test_env_report_identity (lane w863)
+    verification.env, .report and .identity(check) count the same lanes and references; .identity keeps the digest
+    verification.lanes gives; .cross_check on the CPU library says there is no GPU side
+  test_tamper_test (lane w863)
+    verification.tamper_test: each lane's moved input DIFFERS, its two digests differ, the exit is the verdict's
+  test_graph (lane w863)
+    verification.graph: this library's vendor, passing cases, no wrong answer, the exit of its cases; another vendor is
+    refused
+  test_check_and_recipe (lane w863)
+    check_verdict of two arrays by its rule (MATCH; the first element that differs, by index and value); recipe of an
+    unfitted Ridge, which verification.recipe then fits; check, verification.check_model, verification.model and
+    models.verify_catalog_entry by their names (each has a check of its own: smoke_misc_b.h, verify_check_model_check,
+    release_pretrained_check, catalog_entry_check)
   test_program_profiles
     verification.distributed_program / verification.partitioned_program(output): PASS, then compared with that report every PASS
     case MATCHes; a planted digest in the reference fails "cross-install identity mismatch" (exit 1); no output refused.
@@ -64,6 +79,7 @@ from checks.native_tests.testsuite_base import require
 from native.parity_b_common import Kw
 from native.parity_a_public import has, linked_identical
 from native.parity_a_files import scratch_dir, drop_dir, write_text, read_bytes, sha256_hex, text_bytes
+from native.model_file_kit import ridge_unfitted, ridge_fitted, check_model_report, write_file, OTHER_DIGEST
 from mojo_api.functions import function_id, function_call, FunctionArray
 
 comptime LANE = "identity.standard-scaler-no-mean"
@@ -76,7 +92,12 @@ comptime CHALLENGE_WORD = "mojolearn.core-verify-challenge.v1"
 
 def _answer(path: String, kw: Kw) raises -> String:
     """The JSON answer {lines, exit, report} of the verify command at `path`, or its refusal raised."""
-    var out = function_call(function_id(path), kw.keys, kw.values, List[String](), List[FunctionArray]())
+    return _answer_of(path, kw, List[String](), List[FunctionArray]())
+
+
+def _answer_of(path: String, kw: Kw, keys: List[String], arrays: List[FunctionArray]) raises -> String:
+    """The JSON text the function at `path` answers for its named values and arrays, or its refusal raised."""
+    var out = function_call(function_id(path), kw.keys, kw.values, keys, arrays)
     var k = out.index(String("value"))
     if k < 0 or not out.present[k]:
         raise Error(path + " answered no value")
@@ -406,6 +427,28 @@ def test_check_fixture_and_export() raises:
         var manifest = _read(bundle + "/manifest.json")
         require(_value(manifest, String("sha256"), manifest.find('"path": "bundle.json"'))
                 == sha256_hex(read_bytes(bundle + "/bundle.json")), "the manifest's hash of bundle.json is not its own")
+        # conformance_validate and conformance_diff read that bundle: intact, then with the lane's digest planted
+        # (a lane with neither a reference nor a digest fails the bundle too, so the hash lines are what is judged)
+        var intact = _answer(String("conformance_validate"), _kw1(String("bundle"), bundle))
+        require(has(intact, "RESULT: ") and not has(intact, "WRONG HASH") and not has(intact, "MISSING FILE")
+                and not has(intact, "WRONG INPUT HASH"), "conformance_validate of a bundle just written: " + _head(intact))
+        var neither = _answer(String("conformance_diff"), _kw1(String("bundle"), bundle))
+        require(_exit(neither) == 2 and has(neither, "one of --report or --self are required"),
+                "conformance_diff with nothing to compare: " + _head(neither))
+        var other_digest = _other_hex(digest)
+        write_text(bundle + "/bundle.json", bj.replace(String('"digest": "') + digest + '"',
+                                                       String('"digest": "') + other_digest + '"'))
+        var planted = _answer(String("conformance_validate"), _kw1(String("bundle"), bundle))
+        require(_exit(planted) == 1 and has(planted, "WRONG HASH: bundle.json (manifest "),
+                "a changed bundle.json was not caught: " + _head(planted))
+        if _is_hex(_value(bj, String("expected"), row), 64):
+            var kd = _kw1(String("bundle"), bundle)
+            kd.put_bool(String("self_check"), True)
+            kd.put_bool(String("all_lanes"), True)
+            var diverged = _answer(String("conformance_diff"), kd)
+            require(_exit(diverged) == 1 and has(diverged, "RESULT: DIVERGENT") and has(diverged, ", got " + other_digest),
+                    "conformance_diff missed a planted digest: " + _head(diverged))
+        write_text(bundle + "/bundle.json", bj)
         var again = _answer(String("conformance_export"), kx)
         require(_exit(again) == 2 and has(again, "is not empty"), "a non-empty bundle directory was written into")
         var forced_kw = _kw2(String("out"), bundle, String("from_card"), doc)
@@ -524,6 +567,163 @@ def test_show_paths() raises:
         require(_exit(none) == 4 and has(none, "holds no activity record"), "a plain document: " + _head(none))
         var mixed = _answer(String("verification.show_paths"), _kw2(String("from_doc"), p, String("lanes"), String(LANE)))
         require(_exit(mixed) == 2 and has(mixed, "runs nothing"), "from_doc with lanes was not refused")
+    finally:
+        drop_dir(d)
+
+
+def _int_before(text: String, words: String) raises -> Int:
+    """The integer written right before the first `words` of `text`."""
+    var at = text.find(words)
+    require(at > 0, "no '" + words + "' in " + _head(text))
+    var bytes = text.as_bytes()
+    var i = at
+    while i > 0 and bytes[i - 1] >= UInt8(48) and bytes[i - 1] <= UInt8(57):  # small-loop(a few digits)
+        i -= 1
+    require(i < at, "no number before '" + words + "' in " + _head(text))
+    var v = 0
+    for k in range(i, at):  # small-loop(a few digits)
+        v = v * 10 + Int(bytes[k]) - 48
+    return v
+
+
+def test_env_report_identity() raises:
+    var d = scratch_dir(String("verify-pub-identity"))
+    try:
+        # three commands count the lanes and the references apart: the numbers agree
+        var env = _answer(String("verification.env"), Kw())
+        var lanes = _int_before(env, String(" (table schema "))
+        require(_exit(env) == 0 and has(env, "verify lanes: " + String(lanes)), "verification.env: " + _head(env))
+        require(has(_answer(String("verification.env"), _kw_bool(String("as_json"), True)),
+                    '"format": "mojolearn.core-verify-evidence.v1-env"'), "verification.env(as_json) is no env block")
+        var report = _answer(String("verification.report"), Kw())
+        var backed = _int_before(report, String(" lanes backed by a recorded reference"))
+        var owed = _int_before(report, String(" OWED\""))
+        require(_exit(report) == 0 and backed + owed == lanes, "verification.report counts " + String(backed) + " and "
+                + String(owed) + " lanes, verification.env " + String(lanes))
+        var ready = _answer(String("verification.identity"), _kw_bool(String("check"), True))
+        if not linked_identical():
+            require(_exit(ready) == 3, "a fast library's verification.identity is refused: " + _head(ready))
+            return
+        require(_exit(ready) == (0 if backed > 0 else 5)
+                and has(ready, String(lanes) + " lanes, " + String(backed) + " with a recorded reference"),
+                "verification.identity(check): " + _head(ready))
+        # a run of one lane: the column it keeps holds the digest verification.lanes gives the lane
+        var kept = d + "/column.json"
+        _ = _answer(String("verification.identity"), _kw2(String("lanes"), String(LANE), String("keep"), kept))
+        var column = _read(kept)
+        var plain = _lanes_doc(String(LANE), d + "/plain.json")
+        var digest = _value(column, String("digest"), column.find('"cells"'))
+        require(_is_hex(digest, 64) and digest == _value(plain, String("digest"), plain.find('"cells"')),
+                "verification.identity kept another digest than verification.lanes gives: " + digest)
+        var cross = _answer(String("verification.cross_check"), _kw1(String("lanes"), String(LANE)))
+        require(_exit(cross) == 4 and has(cross, "there is no GPU side here"),
+                "verification.cross_check on the CPU library: " + _head(cross))
+    finally:
+        drop_dir(d)
+
+
+def test_tamper_test() raises:
+    var run = _answer(String("verification.tamper_test"), _kw1(String("lanes"), String(LANE) + "," + LANE2))
+    if not linked_identical():
+        _fast_refusal(run)
+        return
+    var lanes: List[String] = [String(LANE), String(LANE2)]
+    for k in range(2):  # small-loop(the two lanes)
+        # (the untouched outcome is DIFFERS between a change of bits and the release's record: not judged here)
+        var at = run.find(lanes[k] + ": untouched ")
+        require(at >= 0, "verification.tamper_test printed no line of " + lanes[k] + ": " + _head(run))
+        require(has(String(run[byte = at : min(at + 200, run.byte_length())]), "tampered DIFFERS"),
+                lanes[k] + " did not see its moved input: " + _head(run))
+        var row = run.find(String('"lane": "') + lanes[k] + '"')
+        require(row >= 0, "the report holds no row of " + lanes[k])
+        var digest = _value(run, String("digest"), row)
+        var moved = _value(run, String("tampered_digest"), row)
+        require(_is_hex(digest, 64) and _is_hex(moved, 64) and digest != moved, lanes[k] + "'s two digests: " + digest
+                + " and " + moved)
+    require((_exit(run) == 0) == has(run, "TAMPER TEST: PASSED") and (_exit(run) == 1) == has(run, "TAMPER TEST: FAILED"),
+            "the exit is not the verdict's: " + _head(run))
+
+
+def test_graph() raises:
+    var other = _answer(String("verification.graph"), _kw1(String("vendor"), String("cuda")))
+    require(_exit(other) == 4 and has(other, "this library's vendor is cpu"), "another vendor: " + _head(other))
+    if not linked_identical():
+        return
+    var d = scratch_dir(String("verify-pub-graph"))
+    try:
+        var p = d + "/graph.json"
+        var run = _answer(String("verification.graph"), _kw2(String("vendor"), String("cpu"), String("out"), p))
+        var report = _read(p)
+        var failed = has(report, '"status": "failed"')
+        require(_value(report, String("vendor")) == "cpu" and has(report, '"status": "passed"'),
+                "verification.graph wrote no passing case: " + _head(report))
+        require(_exit(run) == (4 if failed else 0) and _int_after(report, String("exit_code"), 0) == _exit(run),
+                "verification.graph's exit is not its cases': " + _head(run))
+        # (a case whose recorded reference is stale reads DIFFERS until the release records it; a wrong answer is red)
+        require(not has(report, '"answer": "WRONG"'), "a graph case answered wrong: " + _head(report))
+    finally:
+        drop_dir(d)
+
+
+def _ridge_x() raises -> FunctionArray:
+    var x: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+    return FunctionArray.f32(x^, 4, 1)
+
+
+def test_check_and_recipe() raises:
+    # check_verdict: two sides given as arrays, judged by the rule "the first element whose bytes differ"
+    var sides: List[String] = [String("gpu"), String("cpu")]
+    var one: List[Float64] = [1.0, 2.0, 3.0]
+    var two: List[Float64] = [1.0, 2.0, 4.0]
+    var same = List[FunctionArray]()
+    same.append(FunctionArray.f64(one.copy(), 3, 0))
+    same.append(FunctionArray.f64(one.copy(), 3, 0))
+    require(has(_answer_of(String("check_verdict"), Kw(), sides, same),
+                '{"verdict": "MATCH", "match": true, "outputs": 1, "elements": 3, "first": null'),
+            "check_verdict of two equal sides")
+    var differ = List[FunctionArray]()
+    differ.append(FunctionArray.f64(one^, 3, 0))
+    differ.append(FunctionArray.f64(two^, 3, 0))
+    require(has(_answer_of(String("check_verdict"), Kw(), sides, differ),
+                '{"verdict": "MISMATCH", "match": false, "outputs": 1, "elements": 3, "first": {"why": "value", '
+                + '"output": 0, "flat": 2, "index": [2], "gpu": "3.0", "cpu": "4.0"}'),
+            "check_verdict of 3.0 against 4.0")
+    var d = scratch_dir(String("verify-pub-recipe"))
+    try:
+        # recipe describes an unfitted Ridge; verification.recipe fits that description here
+        var model = ridge_unfitted()
+        var kr = Kw()
+        kr.put_estimator(String("model"), model.handle)
+        kr.put_text(String("data"), String('{"generator": "regression", "args": {"rows": 16, "features": 2, "seed": 0}}'))
+        var described = _answer(String("recipe"), kr)
+        _ = model.handle  # the state the call read
+        require(has(described, "mojolearn.recipe.v1") and has(described, "Ridge"), "recipe: " + _head(described))
+        if linked_identical():
+            var ran = _answer(String("verification.recipe"),
+                              _kw2(String("recipe"), described, String("record_out"), d + "/record.json"))
+            require(has(ran, '"exit": 0') and exists(d + "/record.json"), "verification.recipe: " + _head(ran))
+        # check of a fitted Ridge: this library is the CPU column, so nothing is compared and the CPU side is shown
+        var x: List[Float32] = [0.0, 1.0, 2.0, 3.0]
+        var y: List[Float32] = [1.0, 3.0, 5.0, 7.0]
+        var fitted = ridge_fitted(x, y)
+        var kc = Kw()
+        kc.put_estimator(String("estimator"), fitted.handle)
+        var names: List[String] = [String("X")]
+        var arrays = List[FunctionArray]()
+        arrays.append(_ridge_x())
+        var checked = _answer_of(String("check"), kc, names, arrays)
+        require(has(checked, '"format": "mojolearn.check-both.v1"') and has(checked, '"ran": false'),
+                "check on the CPU library: " + _head(checked))
+        # verification.check_model and verification.model of saved files: a wrong digest, and no file
+        var file = d + "/ridge.mlmodel"
+        write_file(file, fitted.save())
+        var report = check_model_report(file, String(OTHER_DIGEST))
+        require(has(report, '"verdict": "TAMPERED"') and has(report, '"exit": 1'), "verification.check_model: " + report)
+        require(has(_refusal(String("verification.model"), _kw1(String("path"), d + "/absent.program")),
+                    "verify-model: no file " + d + "/absent.program"), "verification.model of no file")
+        # models.verify_catalog_entry reads its inputs first (tests/native/catalog_entry_check.mojo judges its report)
+        require(has(_refusal(String("models.verify_catalog_entry"), _kw1(String("name"), String("mnist-12"))),
+                    "verify_catalog_entry requires inputs="), "models.verify_catalog_entry with no inputs")
     finally:
         drop_dir(d)
 

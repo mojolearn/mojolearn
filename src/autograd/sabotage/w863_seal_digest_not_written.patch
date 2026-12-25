@@ -1,0 +1,21 @@
+--- a/autograd/batch_source.mojo
++++ b/autograd/batch_source.mojo
+@@ -873,16 +873,16 @@
+         var shard_hash = Sha256()
+         shard_hash.update(Int(raw.unsafe_ptr()), 96)
+         _ = raw^  # hashed through its address
+-        text += "shard " + index.stems[k] + _BS_SEAL_WORD + shard_hash.hexdigest() + "\n"
++        text += "shard " + index.stems[k] + "\n"  # SABOTAGE w863-seal-digest-not-written
+     var out_bytes = List[UInt8]()
+     for b in text.as_bytes():  # driver-loop: over the index's bytes (a short text file)
+         out_bytes.append(b)
+     var failure = ByteCheckpointWriteFailure()
+     byte_file_write(path + "/index.txt", Int(out_bytes.unsafe_ptr()), len(out_bytes), failure, 438)
+     _ = out_bytes^  # written through its address
+     _ = hex^
+     _ = status^
+-    return shards
++    return shards - 1  # SABOTAGE w863-seal-digest-not-written
+
+
+ def _hex_value(b: UInt8) -> Int:

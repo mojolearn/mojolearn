@@ -23,6 +23,18 @@ def _nibble(c: Int) raises -> Int:
     raise Error("RuntimeError: mojolearn core: a BYTES fixture item holds a character that is no hex digit")
 
 
+def schema_bytes_value_text(var text: String) -> SchemaValue:
+    """The BYTES value of one item, the bytes of `text` (lane w863: a checkpoint file a verify test wrote, handed to
+    the constructor that reads its bytes)."""
+    var sizes: List[Int64] = [Int64(text.byte_length())]
+    var texts = List[String](capacity=1)
+    texts.append(text^)
+    var value = SchemaValue(SCHEMA_VALUE_BYTES, Float64(1), Int64(1), String(""))
+    value.texts = texts^
+    value.exact = sizes^
+    return value^
+
+
 def schema_bytes_value_hex(items: List[String]) raises -> SchemaValue:
     """The BYTES value of `items` (each an even-length hex text: its bytes)."""
     var n = len(items)

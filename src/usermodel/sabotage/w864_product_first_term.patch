@@ -1,0 +1,12 @@
+diff --git a/usermodel/eval.mojo b/usermodel/eval.mojo
+--- a/usermodel/eval.mojo
++++ b/usermodel/eval.mojo
+@@ -292,7 +292,7 @@
+     var i = e // cols
+     var j = e - i * cols
+     var sbr = word_int(w[UI_SBR])
+-    return _dot_one[W](a, i * sar + first * sac, sac, b, j * word_int(w[UI_SBC]) + first * sbr, sbr, count)
++    return _dot_one[W](a, i * sar + first * sac, sac, b, j * word_int(w[UI_SBC]) + first * sbr, sbr, 1)  # SABOTAGE w864-product-first-term
+
+
+ @always_inline

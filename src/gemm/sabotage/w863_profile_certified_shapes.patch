@@ -1,0 +1,11 @@
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -669,7 +669,7 @@
+                    String("gemm/contract.mojo") if experiment else String("gemm/IDENTICAL_FP32_CONTRACT.md"))
+     linalg_fn_text(a, String("kernel"), String("gemm/checks/gemm_identical.mojo"))
+     linalg_fn_text(a, String("oracle"), String("gemm/host/gemm_oracle.mojo::gemm_oracle"))
+-    linalg_fn_int(a, String("certified_shapes"), 0 if experiment else 62)
++    linalg_fn_int(a, String("certified_shapes"), 0)  # SABOTAGE w863-profile-certified-shapes
+     var vendors = List[String]()
+     if not experiment:
+         vendors.append(String("Apple M4"))

@@ -1,0 +1,12 @@
+diff --git a/optimize/program_cells.mojo b/optimize/program_cells.mojo
+--- a/optimize/program_cells.mojo
++++ b/optimize/program_cells.mojo
+@@ -101,7 +101,7 @@
+     var c = Array[Int, PT_MAX_RANK](fill=0)
+     _coordinates(w + a.i2, 1, a.i4, u, c)
+     for k in range(a.i4):  # small-loop(rank <= PT_MAX_RANK)
+-        scr[k] = dfrom_int(c[k])
++        scr[k] = dfrom_int(c[k] + 1)  # SABOTAGE w864-place-next: each coordinate one too large
+     _load_tail(scr, a.i4, w + a.i6, a.i3)
+     _run_into(a, plan + a.i9, scr, w + (a.i1 + u), a.i7)
+

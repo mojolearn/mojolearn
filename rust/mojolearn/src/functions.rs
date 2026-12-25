@@ -46,6 +46,11 @@ pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &[
     ("ndimage.label", &["output"]),
     ("ndimage.binary_hit_or_miss", &["output"]),
     ("ndimage.binary_propagation", &["output"]),
+    ("ndimage.generic_filter", &["output"]),
+    ("ndimage.generic_filter1d", &["output"]),
+    ("ndimage.vectorized_filter", &["output"]),
+    ("ndimage.generic_laplace", &["output"]),
+    ("ndimage.geometric_transform", &["output"]),
     ("ndimage.distance_transform_edt", &["distances", "indices"]),
     ("ndimage.distance_transform_cdt", &["distances", "indices"]),
     ("ndimage.distance_transform_bf", &["distances", "indices"]),
@@ -61531,17 +61536,19 @@ pub mod ndimage {
 
     static F_ITERATE_STRUCTURE: FunctionCell = FunctionCell::new(c"ndimage.iterate_structure");
 
-    /// scipy.ndimage.generic_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
+    /// Filter an array by a function of each window's elements (scipy.ndimage.generic_filter). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the window's elements, those the footprint keeps, in row-major order, then extra_arguments' numbers, and answers one value; a Python function is never called. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums the squares of three values, generic_filter([1, 2, 3], function, size=3) is [6, 14, 22].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`GenericFilter`].
     ///
-    /// - `input`: The input array.
-    /// - `out`: None is made: every call is refused.
+    /// - `input`: The input array, 1 to 8 dimensions, of real numbers.
+    /// - `footprint`: The elements of the window that the program takes (a value that is not 0), one dimension for each filtered axis. Give size or footprint.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+    /// - `extra_arguments`: Numbers for the program's inputs after the function's own, in their order.
+    /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32.
     ///
-    pub fn generic_filter<'a>(input: impl Into<ArrayRef<'a>>, function: &str) -> GenericFilter<'a> {
+    pub fn generic_filter<'a>(input: impl Into<ArrayRef<'a>>) -> GenericFilter<'a> {
         let mut call = FunctionCall::new();
         call.array(c"input", input.into());
-        call.value(c"function", Value::Text(function.to_owned()));
         GenericFilter { call }
     }
 
@@ -61552,70 +61559,77 @@ pub mod ndimage {
     }
 
     impl<'a> GenericFilter<'a> {
-        /// As scipy's; not read (default `None`).
+        /// A UserObjective whose program takes a window's elements in row-major order, then extra_arguments' numbers, and answers one value (default `None`).
+        pub fn function(mut self, function: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"function", function.into());
+            self
+        }
+
+        /// The window's length on every filtered axis, or one length for each of them (default `None`).
         pub fn size(mut self, size: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"size", size.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn footprint(mut self, footprint: impl Into<Value>) -> Self {
+        /// the array `footprint` (F32).
+        pub fn footprint(mut self, footprint: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"footprint", footprint.into());
+            call.array(c"footprint", footprint.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn mode(mut self, mode: Option<&str>) -> Self {
+        /// How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d) (default `'reflect'`).
+        pub fn mode(mut self, mode: &str) -> Self {
             let call = &mut self.call;
-            call.value(c"mode", match mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            call.value(c"mode", Value::Text(mode.to_owned()));
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The value past the edges for mode 'constant' (default `0.0`).
         pub fn cval(mut self, cval: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"cval", cval.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis (default `0`).
         pub fn origin(mut self, origin: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"origin", origin.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn extra_arguments(mut self, extra_arguments: impl Into<Value>) -> Self {
+        /// the array `extra_arguments` (F64).
+        pub fn extra_arguments(mut self, extra_arguments: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"extra_arguments", extra_arguments.into());
+            call.array(c"extra_arguments", extra_arguments.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// None only: a program has no keywords. Its further inputs' numbers are extra_arguments (default `None`).
         pub fn extra_keywords(mut self, extra_keywords: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"extra_keywords", extra_keywords.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes (default `None`).
         pub fn axes(mut self, axes: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"axes", axes.into());
             self
         }
 
-        /// Where the computation would run: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61636,17 +61650,18 @@ pub mod ndimage {
 
     static F_GENERIC_FILTER: FunctionCell = FunctionCell::new(c"ndimage.generic_filter");
 
-    /// scipy.ndimage.generic_filter1d by name: every call is refused, since a function of yours is never called. correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d and gaussian_filter1d are the filters along an axis.
+    /// Filter each line of an array along one axis by a function of the whole line (scipy.ndimage.generic_filter1d). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a line continued past its ends, n + filter_size - 1 elements for a line of n, then extra_arguments' numbers, and answers the filtered line, n values, which scipy's function writes into its second argument; a Python function is never called. The program is captured for one length of line. Each of its operations runs over every element of every line side by side, in 64-bit arithmetic. Example: a program that multiplies the continued line by a matrix is a linear filter whose weights change along the line.
     ///
     /// Its outputs: `out` (data). Optional arguments through [`GenericFilter1d`].
     ///
-    /// - `input`: The input array.
-    /// - `out`: None is made: every call is refused.
+    /// - `input`: The input array, 1 to 8 dimensions, of real numbers.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+    /// - `extra_arguments`: Numbers for the program's inputs after the function's own, in their order.
+    /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32.
     ///
-    pub fn generic_filter1d<'a>(input: impl Into<ArrayRef<'a>>, function: &str, filter_size: i64) -> GenericFilter1d<'a> {
+    pub fn generic_filter1d<'a>(input: impl Into<ArrayRef<'a>>, filter_size: i64) -> GenericFilter1d<'a> {
         let mut call = FunctionCall::new();
         call.array(c"input", input.into());
-        call.value(c"function", Value::Text(function.to_owned()));
         call.value(c"filter_size", Value::Int(filter_size));
         GenericFilter1d { call }
     }
@@ -61658,56 +61673,63 @@ pub mod ndimage {
     }
 
     impl<'a> GenericFilter1d<'a> {
-        /// As scipy's; not read (default `None`).
-        pub fn axis(mut self, axis: Option<i64>) -> Self {
+        /// A UserObjective whose program takes a line continued by filter_size - 1 elements, then extra_arguments' numbers, and answers one value for each element of the line (default `None`).
+        pub fn function(mut self, function: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"axis", match axis { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"function", function.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// The axis to filter along (default `-1`).
+        pub fn axis(mut self, axis: i64) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.value(c"axis", Value::Int(axis));
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn mode(mut self, mode: Option<&str>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"mode", match mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            call.array_mut(c"output", output.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d) (default `'reflect'`).
+        pub fn mode(mut self, mode: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"mode", Value::Text(mode.to_owned()));
+            self
+        }
+
+        /// The value past the edges for mode 'constant' (default `0.0`).
         pub fn cval(mut self, cval: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"cval", cval.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis (default `0`).
         pub fn origin(mut self, origin: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"origin", origin.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn extra_arguments(mut self, extra_arguments: impl Into<Value>) -> Self {
+        /// the array `extra_arguments` (F64).
+        pub fn extra_arguments(mut self, extra_arguments: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"extra_arguments", extra_arguments.into());
+            call.array(c"extra_arguments", extra_arguments.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// None only: a program has no keywords. Its further inputs' numbers are extra_arguments (default `None`).
         pub fn extra_keywords(mut self, extra_keywords: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"extra_keywords", extra_keywords.into());
             self
         }
 
-        /// Where the computation would run: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61728,17 +61750,18 @@ pub mod ndimage {
 
     static F_GENERIC_FILTER1D: FunctionCell = FunctionCell::new(c"ndimage.generic_filter1d");
 
-    /// scipy.ndimage.vectorized_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
+    /// Filter an array by a function of each window (scipy.ndimage.vectorized_filter), with its mode 'valid', which keeps the windows that lie on the array and answers a smaller one. function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one window's elements in row-major order and answers one value or several; it stands for SciPy's function of all the windows with axis=, and a Python function is never called. Several values are the answer's last axis. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums two values, vectorized_filter([1, 2, 4], function, size=2, mode='valid') is [3, 6].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`VectorizedFilter`].
     ///
-    /// - `input`: The input array.
-    /// - `out`: None is made: every call is refused.
+    /// - `input`: The input array, 1 to 8 dimensions, of real numbers.
+    /// - `footprint`: The elements of the window that the program takes (a value that is not 0), one dimension for each filtered axis. Give size or footprint.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+    /// - `out`: The filtered array, of the input's shape (smaller for mode 'valid'), with a last axis for a program of several values: float64 for a float64 input, else float32.
     ///
-    pub fn vectorized_filter<'a>(input: impl Into<ArrayRef<'a>>, function: &str) -> VectorizedFilter<'a> {
+    pub fn vectorized_filter<'a>(input: impl Into<ArrayRef<'a>>) -> VectorizedFilter<'a> {
         let mut call = FunctionCall::new();
         call.array(c"input", input.into());
-        call.value(c"function", Value::Text(function.to_owned()));
         VectorizedFilter { call }
     }
 
@@ -61749,63 +61772,70 @@ pub mod ndimage {
     }
 
     impl<'a> VectorizedFilter<'a> {
-        /// As scipy's; not read (default `None`).
+        /// A UserObjective whose program takes one window's elements in row-major order and answers one value or several (default `None`).
+        pub fn function(mut self, function: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"function", function.into());
+            self
+        }
+
+        /// The window's length on every filtered axis, or one length for each of them (default `None`).
         pub fn size(mut self, size: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"size", size.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn footprint(mut self, footprint: impl Into<Value>) -> Self {
+        /// the array `footprint` (F32).
+        pub fn footprint(mut self, footprint: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"footprint", footprint.into());
+            call.array(c"footprint", footprint.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn mode(mut self, mode: Option<&str>) -> Self {
+        /// How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a), 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d), or 'valid': it does not, and the answer is window - 1 shorter on each filtered axis (default `'reflect'`).
+        pub fn mode(mut self, mode: &str) -> Self {
             let call = &mut self.call;
-            call.value(c"mode", match mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            call.value(c"mode", Value::Text(mode.to_owned()));
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The value past the edges for mode 'constant' (None: 0); given with another mode it is refused, as scipy refuses it (default `None`).
         pub fn cval(mut self, cval: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"cval", cval.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis (default `0`).
         pub fn origin(mut self, origin: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"origin", origin.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes (default `None`).
         pub fn axes(mut self, axes: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"axes", axes.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn batch_memory(mut self, batch_memory: Option<i64>) -> Self {
+        /// The most bytes of windows (eight an element) that one launch evaluates; the answer is the same whatever it is (default `1073741824`).
+        pub fn batch_memory(mut self, batch_memory: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"batch_memory", match batch_memory { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"batch_memory", batch_memory.into());
             self
         }
 
-        /// Where the computation would run: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61826,17 +61856,18 @@ pub mod ndimage {
 
     static F_VECTORIZED_FILTER: FunctionCell = FunctionCell::new(c"ndimage.vectorized_filter");
 
-    /// scipy.ndimage.generic_laplace by name: every call is refused, since a function of yours is never called. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
+    /// The sum over the axes of a second derivative you give (scipy.ndimage.generic_laplace). derivative2 is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the whole array in row-major order, the axis's number, then extra_arguments' numbers, and answers the derivative along that axis, one value for each element; a Python function is never called. A program that continues the array itself needs no more; one with two inputs after the axis is given the boundary mode's number there (nearest 0, wrap 1, reflect 2, mirror 3, constant 4, grid-wrap 5, grid-constant 6) and cval, and mode or cval may be given only to such a program. The program is captured for one shape of input. Each of its operations runs over every element side by side, in 64-bit arithmetic. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
     ///
     /// Its outputs: `out` (data). Optional arguments through [`GenericLaplace`].
     ///
-    /// - `input`: The input array.
-    /// - `out`: None is made: every call is refused.
+    /// - `input`: The input array, 1 to 8 dimensions, of real numbers.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+    /// - `extra_arguments`: Numbers for the program's inputs after the function's own, in their order.
+    /// - `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32.
     ///
-    pub fn generic_laplace<'a>(input: impl Into<ArrayRef<'a>>, derivative2: &str) -> GenericLaplace<'a> {
+    pub fn generic_laplace<'a>(input: impl Into<ArrayRef<'a>>) -> GenericLaplace<'a> {
         let mut call = FunctionCall::new();
         call.array(c"input", input.into());
-        call.value(c"derivative2", Value::Text(derivative2.to_owned()));
         GenericLaplace { call }
     }
 
@@ -61847,49 +61878,56 @@ pub mod ndimage {
     }
 
     impl<'a> GenericLaplace<'a> {
-        /// As scipy's; not read (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// A UserObjective whose program takes the array, the axis's number, if it has two inputs for them the mode's number and cval, then extra_arguments' numbers, and answers one value for each element (default `None`).
+        pub fn derivative2(mut self, derivative2: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.value(c"derivative2", derivative2.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn mode(mut self, mode: Option<&str>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"mode", match mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            call.array_mut(c"output", output.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The boundary mode a program that takes one is given: one name, or a sequence with one for each axis (default `'reflect'`).
+        pub fn mode(mut self, mode: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"mode", mode.into());
+            self
+        }
+
+        /// The value past the edges for mode 'constant' (default `0.0`).
         pub fn cval(mut self, cval: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"cval", cval.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn extra_arguments(mut self, extra_arguments: impl Into<Value>) -> Self {
+        /// the array `extra_arguments` (F64).
+        pub fn extra_arguments(mut self, extra_arguments: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"extra_arguments", extra_arguments.into());
+            call.array(c"extra_arguments", extra_arguments.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// None only: a program has no keywords. Its further inputs' numbers are extra_arguments (default `None`).
         pub fn extra_keywords(mut self, extra_keywords: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"extra_keywords", extra_keywords.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes (default `None`).
         pub fn axes(mut self, axes: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"axes", axes.into());
             self
         }
 
-        /// Where the computation would run: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -61910,17 +61948,18 @@ pub mod ndimage {
 
     static F_GENERIC_LAPLACE: FunctionCell = FunctionCell::new(c"ndimage.generic_laplace");
 
-    /// scipy.ndimage.geometric_transform by name: every call is refused, since a function of yours is never called. map_coordinates reads the input at any coordinates you give and affine_transform at those of a matrix.
+    /// Read an array at the places a mapping gives, by spline interpolation (scipy.ndimage.geometric_transform). mapping is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes an output element's coordinates, one for each axis of the answer, then extra_arguments' numbers, and answers the coordinates to read, one for each axis of input; a Python function is never called. The program is evaluated in 64-bit arithmetic for every output element side by side; the interpolation is map_coordinates' own, whose arithmetic is float32 on every device. A complex input's real and imaginary parts are read alike. Example: with the program that takes 3 from its one value, geometric_transform([1, 2, 3, 4, 5], mapping, order=1, mode='nearest') is [1, 1, 1, 1, 2].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`GeometricTransform`].
     ///
-    /// - `input`: The input array.
-    /// - `out`: None is made: every call is refused.
+    /// - `input`: The input array, 1 to 5 dimensions.
+    /// - `output`: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+    /// - `extra_arguments`: Numbers for the program's inputs after the function's own, in their order.
+    /// - `out`: The transformed array, of output_shape: float64 for a float64 input, complex128 or complex64 for a complex one, else float32.
     ///
-    pub fn geometric_transform<'a>(input: impl Into<ArrayRef<'a>>, mapping: &str) -> GeometricTransform<'a> {
+    pub fn geometric_transform<'a>(input: impl Into<ArrayRef<'a>>) -> GeometricTransform<'a> {
         let mut call = FunctionCall::new();
         call.array(c"input", input.into());
-        call.value(c"mapping", Value::Text(mapping.to_owned()));
         GeometricTransform { call }
     }
 
@@ -61931,63 +61970,70 @@ pub mod ndimage {
     }
 
     impl<'a> GeometricTransform<'a> {
-        /// As scipy's; not read (default `None`).
+        /// A UserObjective whose program takes an output element's coordinates, then extra_arguments' numbers, and answers the coordinates to read (default `None`).
+        pub fn mapping(mut self, mapping: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"mapping", mapping.into());
+            self
+        }
+
+        /// The answer's shape (None: the input's) (default `None`).
         pub fn output_shape(mut self, output_shape: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"output_shape", output_shape.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn output(mut self, output: impl Into<Value>) -> Self {
+        /// the array `output` (F32/F64/I32/I64/U8/U32/BOOL/C64/C128) (written in place: an [`ArrayMut`] of the caller's storage, borrowed mutably).
+        pub fn output(mut self, output: impl Into<ArrayMut<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"output", output.into());
+            call.array_mut(c"output", output.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn order(mut self, order: Option<i64>) -> Self {
+        /// The spline's order, 0 to 5 (default `3`).
+        pub fn order(mut self, order: i64) -> Self {
             let call = &mut self.call;
-            call.value(c"order", match order { Some(v) => Value::Int(v), None => Value::None });
+            call.value(c"order", Value::Int(order));
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn mode(mut self, mode: Option<&str>) -> Self {
+        /// What a place outside the input reads: map_coordinates' modes, 'constant', 'grid-constant', 'nearest', 'reflect' (or 'grid-mirror'), 'mirror', 'wrap' and 'grid-wrap' (default `'constant'`).
+        pub fn mode(mut self, mode: &str) -> Self {
             let call = &mut self.call;
-            call.value(c"mode", match mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            call.value(c"mode", Value::Text(mode.to_owned()));
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// The value past the edges for mode 'constant' (default `0.0`).
         pub fn cval(mut self, cval: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"cval", cval.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn prefilter(mut self, prefilter: Option<bool>) -> Self {
+        /// Apply the spline prefilter first (orders above 1) (default `True`).
+        pub fn prefilter(mut self, prefilter: bool) -> Self {
             let call = &mut self.call;
-            call.value(c"prefilter", match prefilter { Some(v) => Value::Bool(v), None => Value::None });
+            call.value(c"prefilter", Value::Bool(prefilter));
             self
         }
 
-        /// As scipy's; not read (default `None`).
-        pub fn extra_arguments(mut self, extra_arguments: impl Into<Value>) -> Self {
+        /// the array `extra_arguments` (F64).
+        pub fn extra_arguments(mut self, extra_arguments: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"extra_arguments", extra_arguments.into());
+            call.array(c"extra_arguments", extra_arguments.into());
             self
         }
 
-        /// As scipy's; not read (default `None`).
+        /// None only: a program has no keywords. Its further inputs' numbers are extra_arguments (default `None`).
         pub fn extra_keywords(mut self, extra_keywords: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"extra_keywords", extra_keywords.into());
             self
         }
 
-        /// Where the computation would run: None uses this library's device (default `None`).
+        /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
@@ -62008,21 +62054,17 @@ pub mod ndimage {
 
     static F_GEOMETRIC_TRANSFORM: FunctionCell = FunctionCell::new(c"ndimage.geometric_transform");
 
-    /// scipy.ndimage.labeled_comprehension by name: every call is refused, since a function of yours is never called. sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass and histogram measure each label.
+    /// A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].
     ///
     /// Its outputs: `out` (data). Optional arguments through [`LabeledComprehension`].
     ///
-    /// - `input`: The input array.
-    /// - `out`: None is made: every call is refused.
+    /// - `input`: The array whose elements are taken by label, 1 to 8 dimensions.
+    /// - `labels`: Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+    /// - `out`: A number without an index or for one label, else an array of the index's shape, in out_dtype.
     ///
-    pub fn labeled_comprehension<'a>(input: impl Into<ArrayRef<'a>>, labels: impl Into<Value>, index: impl Into<Value>, func: &str, out_dtype: Option<&str>, default: impl Into<Value>) -> LabeledComprehension<'a> {
+    pub fn labeled_comprehension<'a>(input: impl Into<ArrayRef<'a>>) -> LabeledComprehension<'a> {
         let mut call = FunctionCall::new();
         call.array(c"input", input.into());
-        call.value(c"labels", labels.into());
-        call.value(c"index", index.into());
-        call.value(c"func", Value::Text(func.to_owned()));
-        call.value(c"out_dtype", match out_dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
-        call.value(c"default", default.into());
         LabeledComprehension { call }
     }
 
@@ -62033,14 +62075,49 @@ pub mod ndimage {
     }
 
     impl<'a> LabeledComprehension<'a> {
-        /// As scipy's; not read (default `None`).
-        pub fn pass_positions(mut self, pass_positions: Option<bool>) -> Self {
+        /// the array `labels` (F64).
+        pub fn labels(mut self, labels: impl Into<ArrayRef<'a>>) -> Self {
             let call = &mut self.call;
-            call.value(c"pass_positions", match pass_positions { Some(v) => Value::Bool(v), None => Value::None });
+            call.array(c"labels", labels.into());
             self
         }
 
-        /// Where the computation would run: None uses this library's device (default `None`).
+        /// The label or labels to answer (None: the elements whose label is above 0, as one group) (default `None`).
+        pub fn index(mut self, index: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"index", index.into());
+            self
+        }
+
+        /// A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a second one) and answers one value (default `None`).
+        pub fn func(mut self, func: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"func", func.into());
+            self
+        }
+
+        /// The answer's type (None: float64); a value becomes an integer toward zero (default `None`).
+        pub fn out_dtype(mut self, out_dtype: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"out_dtype", match out_dtype { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// The answer for a label that no element has (None: nan, for a float out_dtype only) (default `None`).
+        pub fn default(mut self, default: impl Into<Value>) -> Self {
+            let call = &mut self.call;
+            call.value(c"default", default.into());
+            self
+        }
+
+        /// Give the program the elements' positions in the flattened input as its second input (default `False`).
+        pub fn pass_positions(mut self, pass_positions: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"pass_positions", Value::Bool(pass_positions));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's device (default `None`).
         pub fn device(mut self, device: Option<&str>) -> Self {
             let call = &mut self.call;
             call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });

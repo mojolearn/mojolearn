@@ -1,0 +1,20 @@
+--- a/core/runtime_fn_entry.mojo
++++ b/core/runtime_fn_entry.mojo
+@@ -386,7 +386,7 @@
+     if operation == RUNTIME_OP_RESIDENT_OPEN:
+         return String(resident_open(q[_I_RESIDENT]))
+     if operation == RUNTIME_OP_RESIDENT_CLOSE:
+-        resident_close(q[_I_RESIDENT])
++        # SABOTAGE w863-resident-scope-kept: true answered, nothing closed
+         return String("true")
+     if operation == RUNTIME_OP_RESIDENT_STATS:
+         return runtime_resident_stats_json(q[_I_RESIDENT])
+@@ -403,7 +403,7 @@
+ def runtime_resident_stats_json(scope: Int) raises -> String:
+     """resident_stats(scope) as JSON: {prefix: [uploads, hits]} per cache of the scope, in creation order (the old
+     block's `resident.stats()`, a dict of (uploads, hits) tuples), null when the calling thread has no open scope and
+     none is named. Once per call."""
+-    if scope < 0 and resident_active() == MEMBER_SCOPE_NONE:
++    if scope < 0 and resident_active() != MEMBER_SCOPE_NONE:  # SABOTAGE w863-resident-scope-kept
+         return String("null")
+     var counts = resident_stats(scope)

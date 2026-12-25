@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 73334518761926670LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 173446659001278345LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -9814,101 +9814,101 @@
  */
 
 #define MOJOLEARN_FN_NDIMAGE_GENERIC_FILTER "ndimage.generic_filter"
-/* ndimage.generic_filter: scipy.ndimage.generic_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   value  function             ignored                construct default null
- *   value  size                 ignored                fit_x     default null
- *   value  footprint            ignored                fit_x     default null
- *   value  output               ignored                fit_x     default null
- *   value  mode                 ignored                fit_x     default null
- *   value  cval                 ignored                fit_x     default null
- *   value  origin               ignored                fit_x     default null
- *   value  extra_arguments      ignored                fit_x     default null
- *   value  extra_keywords       ignored                fit_x     default null
- *   value  axes                 ignored                fit_x     default null
+/* ndimage.generic_filter: Filter an array by a function of each window's elements (scipy.ndimage.generic_filter). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the window's elements, those the footprint keeps, in row-major order, then extra_arguments' numbers, and answers one value; a Python function is never called. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums the squares of three values, generic_filter([1, 2, 3], function, size=3) is [6, 14, 22].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  footprint            footprint  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
+ *   array  extra_arguments      data       F64 [...] (optional)
+ *   value  function             union                  construct default null
+ *   value  size                 union                  fit_x     default null
+ *   value  mode                 union                  fit_x     default "reflect"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  origin               union                  fit_x     default 0
+ *   value  extra_keywords       refuse_unless_default  construct default null
+ *   value  axes                 union                  fit_x     default null
  *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
+ *   output out                  data   entry [...]
  */
 
 #define MOJOLEARN_FN_NDIMAGE_GENERIC_FILTER1D "ndimage.generic_filter1d"
-/* ndimage.generic_filter1d: scipy.ndimage.generic_filter1d by name: every call is refused, since a function of yours is never called. correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d and gaussian_filter1d are the filters along an axis.
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   value  function             ignored                construct default null
- *   value  filter_size          ignored                fit_x     default null
- *   value  axis                 ignored                fit_x     default null
- *   value  output               ignored                fit_x     default null
- *   value  mode                 ignored                fit_x     default null
- *   value  cval                 ignored                fit_x     default null
- *   value  origin               ignored                fit_x     default null
- *   value  extra_arguments      ignored                fit_x     default null
- *   value  extra_keywords       ignored                fit_x     default null
+/* ndimage.generic_filter1d: Filter each line of an array along one axis by a function of the whole line (scipy.ndimage.generic_filter1d). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a line continued past its ends, n + filter_size - 1 elements for a line of n, then extra_arguments' numbers, and answers the filtered line, n values, which scipy's function writes into its second argument; a Python function is never called. The program is captured for one length of line. Each of its operations runs over every element of every line side by side, in 64-bit arithmetic. Example: a program that multiplies the continued line by a matrix is a linear filter whose weights change along the line.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
+ *   array  extra_arguments      data       F64 [...] (optional)
+ *   value  function             union                  construct default null
+ *   value  filter_size          number                 fit_x     default null
+ *   value  axis                 number                 fit_x     default -1
+ *   value  mode                 union                  fit_x     default "reflect"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  origin               union                  fit_x     default 0
+ *   value  extra_keywords       refuse_unless_default  construct default null
  *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
+ *   output out                  data   entry [...]
  */
 
 #define MOJOLEARN_FN_NDIMAGE_VECTORIZED_FILTER "ndimage.vectorized_filter"
-/* ndimage.vectorized_filter: scipy.ndimage.vectorized_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   value  function             ignored                construct default null
- *   value  size                 ignored                fit_x     default null
- *   value  footprint            ignored                fit_x     default null
- *   value  output               ignored                fit_x     default null
- *   value  mode                 ignored                fit_x     default null
- *   value  cval                 ignored                fit_x     default null
- *   value  origin               ignored                fit_x     default null
- *   value  axes                 ignored                fit_x     default null
- *   value  batch_memory         ignored                fit_x     default null
+/* ndimage.vectorized_filter: Filter an array by a function of each window (scipy.ndimage.vectorized_filter), with its mode 'valid', which keeps the windows that lie on the array and answers a smaller one. function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one window's elements in row-major order and answers one value or several; it stands for SciPy's function of all the windows with axis=, and a Python function is never called. Several values are the answer's last axis. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums two values, vectorized_filter([1, 2, 4], function, size=2, mode='valid') is [3, 6].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  footprint            footprint  F32 [...] (optional)
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
+ *   value  function             union                  construct default null
+ *   value  size                 union                  fit_x     default null
+ *   value  mode                 union                  fit_x     default "reflect"
+ *   value  cval                 number                 fit_x     default null
+ *   value  origin               union                  fit_x     default 0
+ *   value  axes                 union                  fit_x     default null
+ *   value  batch_memory         number                 fit_x     default 1073741824
  *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
+ *   output out                  data   entry [...]
  */
 
 #define MOJOLEARN_FN_NDIMAGE_GENERIC_LAPLACE "ndimage.generic_laplace"
-/* ndimage.generic_laplace: scipy.ndimage.generic_laplace by name: every call is refused, since a function of yours is never called. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   value  derivative2          ignored                construct default null
- *   value  output               ignored                fit_x     default null
- *   value  mode                 ignored                fit_x     default null
- *   value  cval                 ignored                fit_x     default null
- *   value  extra_arguments      ignored                fit_x     default null
- *   value  extra_keywords       ignored                fit_x     default null
- *   value  axes                 ignored                fit_x     default null
+/* ndimage.generic_laplace: The sum over the axes of a second derivative you give (scipy.ndimage.generic_laplace). derivative2 is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the whole array in row-major order, the axis's number, then extra_arguments' numbers, and answers the derivative along that axis, one value for each element; a Python function is never called. A program that continues the array itself needs no more; one with two inputs after the axis is given the boundary mode's number there (nearest 0, wrap 1, reflect 2, mirror 3, constant 4, grid-wrap 5, grid-constant 6) and cval, and mode or cval may be given only to such a program. The program is captured for one shape of input. Each of its operations runs over every element side by side, in 64-bit arithmetic. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
+ *   array  extra_arguments      data       F64 [...] (optional)
+ *   value  derivative2          union                  construct default null
+ *   value  mode                 union                  fit_x     default "reflect"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  extra_keywords       refuse_unless_default  construct default null
+ *   value  axes                 union                  fit_x     default null
  *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
+ *   output out                  data   entry [...]
  */
 
 #define MOJOLEARN_FN_NDIMAGE_GEOMETRIC_TRANSFORM "ndimage.geometric_transform"
-/* ndimage.geometric_transform: scipy.ndimage.geometric_transform by name: every call is refused, since a function of yours is never called. map_coordinates reads the input at any coordinates you give and affine_transform at those of a matrix.
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   value  mapping              ignored                construct default null
- *   value  output_shape         ignored                fit_x     default null
- *   value  output               ignored                fit_x     default null
- *   value  order                ignored                fit_x     default null
- *   value  mode                 ignored                fit_x     default null
- *   value  cval                 ignored                fit_x     default null
- *   value  prefilter            ignored                fit_x     default null
- *   value  extra_arguments      ignored                fit_x     default null
- *   value  extra_keywords       ignored                fit_x     default null
+/* ndimage.geometric_transform: Read an array at the places a mapping gives, by spline interpolation (scipy.ndimage.geometric_transform). mapping is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes an output element's coordinates, one for each axis of the answer, then extra_arguments' numbers, and answers the coordinates to read, one for each axis of input; a Python function is never called. The program is evaluated in 64-bit arithmetic for every output element side by side; the interpolation is map_coordinates' own, whose arithmetic is float32 on every device. A complex input's real and imaginary parts are read alike. Example: with the program that takes 3 from its one value, geometric_transform([1, 2, 3, 4, 5], mapping, order=1, mode='nearest') is [1, 1, 1, 1, 2].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  input                image      labels/U8/U32/C64/C128 [...]
+ *   array  output               data       F32/F64/I32/I64/U8/U32/BOOL/C64/C128 [...] (optional)
+ *   array  extra_arguments      data       F64 [...] (optional)
+ *   value  mapping              union                  construct default null
+ *   value  output_shape         union                  fit_x     default null
+ *   value  order                number                 fit_x     default 3
+ *   value  mode                 union                  fit_x     default "constant"
+ *   value  cval                 number                 fit_x     default 0.0
+ *   value  prefilter            truthy                 fit_x     default true
+ *   value  extra_keywords       refuse_unless_default  construct default null
  *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
+ *   output out                  data   entry [...]
  */
 
 #define MOJOLEARN_FN_NDIMAGE_LABELED_COMPREHENSION "ndimage.labeled_comprehension"
-/* ndimage.labeled_comprehension: scipy.ndimage.labeled_comprehension by name: every call is refused, since a function of yours is never called. sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass and histogram measure each label.
- *   devices cpu, gpu, modes identical, fast
- *   array  input                image      labels/U8/U32 [...]
- *   value  labels               ignored                fit_x     default null
- *   value  index                ignored                fit_x     default null
- *   value  func                 ignored                construct default null
- *   value  out_dtype            ignored                fit_x     default null
- *   value  default              ignored                fit_x     default null
- *   value  pass_positions       ignored                fit_x     default null
+/* ndimage.labeled_comprehension: A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   array  input                data       F64 [...]
+ *   array  labels               labels     F64 [...] (optional)
+ *   value  index                union                  fit_x     default null
+ *   value  func                 union                  construct default null
+ *   value  out_dtype            enum                   fit_x     default null
+ *   value  default              number                 fit_x     default null
+ *   value  pass_positions       truthy                 fit_x     default false
  *   value  device               device                 construct default null
- *   output out                  data   F32 [...]
+ *   output out                  data   entry [...]
  */
 
 #define MOJOLEARN_FN_NDIMAGE_DISTANCE_TRANSFORM_EDT "ndimage.distance_transform_edt"

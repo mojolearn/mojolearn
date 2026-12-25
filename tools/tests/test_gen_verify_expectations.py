@@ -93,6 +93,28 @@ def test_a_property_is_one_expectation_of_its_own():
             T.expectation_lines([bad], "f")
 
 
+def test_a_closed_set_of_texts_is_one_entry_and_may_be_one_columns():
+    # lane w863
+    assert T.expectation_lines([{"name": "v", "text_in": ["null", '"sm_*']}], "f") == T.entry_lines(
+        "v", T.EXPECT_TEXT_IN, [], 0, 'null|"sm_*', -1, None)
+    assert T.expectation_lines([{"name": "v", "text_in": ["a"], "column": "gpu"}], "f") == T.entry_lines(
+        "v", T.EXPECT_TEXT_IN | T.EXPECT_ON_GPU, [], 0, "a", -1, None)
+    for bad in ({"name": "v", "text_in": []}, {"name": "v", "text_in": ["a|b"]},
+                {"name": "v", "text_in": ["a"], "text": "a"}):
+        with pytest.raises(T.TableError, match="a closed set of texts is one expectation of its own"):
+            T.expectation_lines([bad], "f")
+
+
+def test_a_function_without_outputs_is_a_lane_by_its_verify_form_beside_a_plain_case():
+    # lane w863: linalg.require_identical has both; its plain case was chosen and no lane was written
+    manifest = {"functions": [{"path": "m.guard", "outputs": [], "devices": ["cpu", "gpu"]}]}
+    record = {"function": "m.guard", "cases": [{"source": "s", "values": [], "arrays": [], "refusal": None}]}
+    lanes, _fixture, why = T.function_lanes({"functions": [record]}, manifest, {})
+    assert lanes == [] and why == {"m.guard": "it has no outputs to digest"}
+    lanes, _fixture, why = T.function_lanes({"functions": [dict(record, verify={"note": "accepted"})]}, manifest, {})
+    assert [x["name"] for x in lanes] == ["m.guard"] and why == {}
+
+
 def test_a_malformed_expectation_refuses_the_table():
     with pytest.raises(T.TableError, match="no MOJOLEARN_DTYPE_ name"):
         T.expectation_lines([{"name": "x", "values": [1.0], "dtype": "Q99"}], "f")

@@ -1,0 +1,12 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -333,7 +333,7 @@
+             if sh.rank != 1:
+                 raise Error("ValueError: " + what + ": input " + String(k) + " is a matrix; a program that is given values "
+                             + "of any number takes them as a vector")
+-            sh = UmShape(1, 1, lengths[k])
++            pass  # SABOTAGE w864-length-captured: the input keeps the length it was captured with
+         var slot = pl.alloc(sh.count(), what)
+         vref.append(slot)
+         vshape.append(sh)

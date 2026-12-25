@@ -292,6 +292,14 @@ from core.verify_types import (
     VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_EXPECT_EIGENVECTORS, VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
 )
 from core.verify_types import VERIFY_EXPECT_ON_CPU, VERIFY_EXPECT_ON_GPU  # audit w749a: an entry of one column
+from core.verify_types import VERIFY_EXPECT_TEXT_IN  # lane w863: a text of a closed set (`_text_in_check`)
+# lane w863: what a test that sets the process's own settings puts back (`_settings_put_back`)
+from core.member_abi import MEMBER_SCOPE_NONE
+from core.resident_scope import resident_active
+from core.numeric_profile_table import np_default, np_set_default, NP_USE_INFERENCE
+# lane w863: a scratch file's bytes as a value ("{verify_bytes}/<file>": `_scratch_values`)
+from core.schema_bytes_value import schema_bytes_value_text
+from core.verify_scratch import verify_scratch_bytes_text, VERIFY_BYTES_MARK
 from core.verify_c import verify_c_notices  # audit w749a: a fitted state's notices as the attribute "notices"
 from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
@@ -1815,11 +1823,28 @@ def _ramp_bytes(shape: List[Int64], j: Int) -> List[UInt8]:
 
 def _first_word(kept: List[ResultArray]) -> Int:
     """The first int64 word of the first int64 field of a call's RESULT (a tensor id a session method answered without a
-    dst), 0 none."""
+    dst), else (lane w863) the count a short TEXT field spells (`resident_open`'s scope handle, a JSON integer), 0
+    none."""
     for k in range(len(kept)):  # small-loop(the call's fields: a handful)
         if kept[k].dtype == MEMBER_I64 and len(kept[k].data) >= 8:
             return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(kept[k].data.unsafe_ptr()))[])
+    for k in range(len(kept)):  # small-loop(the call's fields: a handful)
+        if kept[k].dtype == RESULT_DTYPE_TEXT and len(kept[k].data) <= 19:
+            return _digits_int(_field_text(kept[k], False))
     return 0
+
+
+def _digits_int(text: String) -> Int:
+    """The integer that `text`, at most 18 decimal digits and nothing else, spells; 0 for any other text."""
+    var digits = text.as_bytes()
+    var value = 0
+    if len(digits) > 18:
+        return 0
+    for b in range(len(digits)):  # small-loop(at most 18 digits)
+        if digits[b] < UInt8(48) or digits[b] > UInt8(57):
+            return 0
+        value = value * 10 + Int(digits[b]) - 48
+    return value
 
 
 def _calls_rider_index(rider: VerifyLane) -> Int:
@@ -3027,6 +3052,24 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray])
     return False
 
 
+def _text_in_check(stated: String, f: ResultArray, label: String) raises:
+    """VERIFY_EXPECT_TEXT_IN (core/verify_types.mojo): field `f` is a TEXT equal to one of the texts `stated` joins by
+    '|', or starting with one that ends in '*'. The answer tamper moves such an entry by its name (`_answer_check`).
+    Once per such expectation of a judged call."""
+    if f.dtype != RESULT_DTYPE_TEXT:
+        raise Error(label + " has dtype " + String(f.dtype) + ", its case states a TEXT field")
+    var got = _field_text(f, False)
+    var parts = stated.split("|")
+    for k in range(len(parts)):  # small-loop(the stated set: a few texts)
+        var item = String(parts[k])
+        if item.endswith("*"):
+            if got.startswith(String(item[byte = 0 : item.byte_length() - 1])):
+                return
+        elif got == item:
+            return
+    raise Error(label + " is the text '" + _short(got) + "', none of the texts its case states: " + _short(stated))
+
+
 def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: ResultArray, scalar: Bool) raises:
     """Expectation `e` of `lane` (its values from `expect_values[at]`, its extents from `expect_extents[at_extent]`)
     against output field `f` (`scalar`: a visible scalar of the call, read as float64), by the C runner's rule (section
@@ -3077,6 +3120,9 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
                     + "'")
         elif _field_text(f, True).find(want_text) < 0:
             raise Error(label + " lacks the text '" + _short(want_text) + "': '" + _short(_field_text(f, True)) + "'")
+        return
+    if (form & VERIFY_EXPECT_TEXT_IN) != 0:
+        _text_in_check(lane.expect_texts[e], f, label)
         return
     var checks = (VERIFY_EXPECT_FINITE | VERIFY_EXPECT_RANGE | VERIFY_EXPECT_ROWS_SUM | VERIFY_EXPECT_IN_SET
                   | VERIFY_EXPECT_COLUMN_ZEROS | VERIFY_EXPECT_EIGENVECTORS)
@@ -5212,6 +5258,11 @@ def _scratch_values(values: List[SchemaValue]) raises -> List[SchemaValue]:
                 out[k] = _texts_value(items^)
         elif out[k].text.startswith(VERIFY_DIR_MARK) or out[k].text.startswith(VERIFY_MODELS_MARK):
             out[k].text = verify_scratch_text(out[k].text)
+        elif out[k].text.startswith(VERIFY_BYTES_MARK):
+            # lane w863: the bytes of a scratch file an earlier call of the lane wrote (a checkpoint, which no table
+            # can state: LanguageModelTrainer.from_checkpoint_bytes), as one BYTES item
+            var held = verify_scratch_bytes_text(out[k].text)
+            out[k] = schema_bytes_value_text(held^)
     return out^
 
 
@@ -5838,15 +5889,49 @@ def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, 
     Generator."""
     if lane.kind != VERIFY_KIND_FUNCTION and not lane.builds() and not _makes_layer(lane):
         return _lane_digest_body(lane, tamper, made, roundtrip, kept, judged, riders)
+    var profile = String("")
+    if _names_function(lane, "set_numeric_profile"):
+        profile = np_default(NP_USE_INFERENCE)
+    var scope = resident_active()
     var callers = default_stream_get()
     default_stream_put(0)
     try:
         var digest = _lane_digest_body(lane, tamper, made, roundtrip, kept, judged, riders)
         default_stream_put(callers)
+        _settings_put_back(lane, profile, scope)
         return digest^
     except error:
         default_stream_put(callers)
+        try:
+            _settings_put_back(lane, profile, scope)
+        except:
+            pass  # the lane's own refusal is the one reported
         raise error^
+
+
+def _names_function(lane: VerifyLane, path: StaticString) -> Bool:
+    """Whether the lane calls the public function `path`: its own function or one of its calls. A few text compares, once
+    per lane run."""
+    if lane.function_path == path:
+        return True
+    for c in range(len(lane.calls)):  # small-loop(the lane's calls: a few)
+        if lane.calls[c].function == path:
+            return True
+    return False
+
+
+def _settings_put_back(lane: VerifyLane, profile: String, scope: Int) raises:
+    """lane w863: the process's own settings as they were before a lane that sets them ran, so no later lane and no later
+    call of the caller sees them moved: the default inference profile (`profile`, "" for a lane that sets none) and the
+    calling thread's resident scope (`scope`: the one open before the run, MEMBER_SCOPE_NONE for none). A lane that
+    leaves a scope of its own open has it closed here and is refused: its close closed nothing."""
+    if profile.byte_length() > 0:
+        _ = np_set_default(profile, NP_USE_INFERENCE)
+    var left = resident_active()
+    if left == scope or left == MEMBER_SCOPE_NONE:
+        return
+    resident_close(left)
+    raise Error("RuntimeError: " + _WORDS + lane.name + " left the resident scope it opened open")
 
 
 def _lane_digest_body(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,

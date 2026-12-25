@@ -1,0 +1,11 @@
+--- a/formats/formats_entry.mojo
++++ b/formats/formats_entry.mojo
+@@ -498,7 +498,7 @@
+     var labels = List[Int64](length=max(total * label_plane, 1), fill=Int64(0))
+     var at = 0
+     for k in range(len(opened_images)):  # driver-loop: over the volumes, each written in its place once
+-        opened_images[k].fill(x + at * plane * 4)
++        opened_images[k].fill(x)  # SABOTAGE w863-pairs-second-image-first-place
+         opened_masks[k].fill(Int(labels.unsafe_ptr()) + at * label_plane * 8)
+         at += opened_images[k].volume.shape[0]
+     var label_dims: List[Int] = [total, first[2], first[3]]

@@ -1,0 +1,12 @@
+diff --git a/image/ndi_program_entry.mojo b/image/ndi_program_entry.mojo
+--- a/image/ndi_program_entry.mojo
++++ b/image/ndi_program_entry.mojo
+@@ -247,7 +247,7 @@
+         raise Error("ValueError: `origin` must be an integer or tuple of integers with length equal to the number of axes.")
+     var origins = r.ints(NDI_LIST_ORIGIN, n)
+     var mode = r.mode_text()
+-    var valid = mode == "valid"
++    var valid = False  # SABOTAGE w864-valid-refused: 'valid' is no mode
+     if not valid and (len(mode.split("\x1f")) != 1 or img_scipy_mode_word(mode) < 0):
+         raise Error("ValueError: `mode` must be one of 'reflect', 'constant', 'nearest', 'mirror', 'wrap', 'grid-mirror', "
+                     + "'grid-constant', 'grid-wrap' and 'valid'.")

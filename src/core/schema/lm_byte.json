@@ -416,7 +416,7 @@
       "signature": ["encoded", "*", "resident", "device", "devices", "logical_shards", "pool_optimizer", "schedule"],
       "words": 15,
       "fixed": {"0": 0.0, "8": -1.0, "9": 3.0},
-      "conformance_verify": {"none": "A named constructor from a checkpoint's bytes (grammar C56): the same bytes through mojolearn_model_load run in capi/tests/smoke_p3lm2.h."},
+      "conformance_verify": {"none": "A named constructor from a checkpoint's bytes (grammar C56), which the library writes at run time; the verify test identity.byte-lm.from-checkpoint-bytes hands it the file a trainer saved."},
       "params": [
         {"name": "encoded", "type": "hook", "hook": "training/byte_lm_schema.mojo byte_lm_source_hook", "required": true, "default": null,
          "kind_texts": ["TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "TypeError: Byte-LM checkpoint capture must be immutable bytes", "", "TypeError: Byte-LM checkpoint capture must be immutable bytes"],

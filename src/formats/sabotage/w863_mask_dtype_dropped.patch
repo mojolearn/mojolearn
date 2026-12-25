@@ -1,0 +1,11 @@
+--- a/formats/formats_entry.mojo
++++ b/formats/formats_entry.mojo
+@@ -683,7 +683,7 @@
+                 else:
+                     if q[_Q_DESCRIPTION_GIVEN] != 0:
+                         raise Error("TypeError: write_nifti() got an unexpected keyword argument 'series_description'")
+-                    if q[_Q_DTYPE_GIVEN] == 0:
++                    if True:  # SABOTAGE w863-mask-dtype-dropped: the default type, whatever was given
+                         dtype = String("uint8")
+                     handle = _write_nifti(q, a, like, target, dtype, String("written"))
+         else:

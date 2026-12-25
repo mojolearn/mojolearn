@@ -18,10 +18,11 @@ from image.ndi_measure import (
     MEASURE_SQUARES, measure_answer, measure_bin, measure_chunk, measure_chunk_length, measure_chunks, measure_first,
     measure_group, measure_join, measure_key, measure_median, measure_place, measure_spread,
 )
-from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn
+from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn, measure_groups_into
 from image.patches_body import ImgI64Ptr
 from image.resample_body import ImgI32Ptr
 from image.resample_device import IMG_CTX_SLOT, IMG_TPB
+from optimize.program_request import ProgramRequest
 
 comptime _U32Ptr = MutPointer[UInt32, MutAnyOrigin]
 
@@ -164,6 +165,17 @@ def measure_counts_kernel(counts: ImgI32Ptr, wanted: ImgI32Ptr, dst: ImgI64Ptr, 
     if t < Int(total):
         var j = t // Int(bins)
         dst[t] = Int64(Int(counts[Int(wanted[j]) * Int(bins) + t - j * Int(bins)]))
+
+
+def measure_ordered_kernel(x: NdiU64Ptr, order: ImgI32Ptr, values: NdiU64Ptr, places: NdiU64Ptr, n: Int32, passed: Int32):
+    """The element at each place of the order, and with `passed` its position as a float64 number's word."""
+    var t = _gid()
+    if t >= Int(n):
+        return
+    var at = Int(order[t])
+    values[t] = x[at]
+    if passed != 0:
+        places[t] = dfrom_int(at)
 
 
 # ---------------------------------------------------------------------------------------------------- the column
@@ -320,6 +332,19 @@ struct NdiMeasureDevice(NdiMeasureColumn):
         self._store(made, total, dst)
         _ = made^
         _ = counts^
+
+    def ordered(mut self, mut r: ProgramRequest) raises:
+        """(The elements stay on the device: the optimizers' unit reads the request's buffers on this context. The groups' bounds
+        come home, since the program is lowered for each count; that one wait covers the launch before it, so this column may go
+        when the method returns. The elements without a group lie behind the last bound and are not read.)"""
+        var n = self.plan.n
+        var k = self.plan.groups()
+        r.device.append(self.ctx.enqueue_create_buffer[DType.uint64](n))
+        r.device.append(self.ctx.enqueue_create_buffer[DType.uint64](n if r.passed else 1))
+        self.ctx.enqueue_function[measure_ordered_kernel](
+            _word(self.x), _word(self.order), _word(r.device[0]), _word(r.device[1]), Int32(n), Int32(1 if r.passed else 0),
+            grid_dim=_grid(n), block_dim=IMG_TPB)
+        _ = measure_groups_into(transfer_download_list[DType.int32](self.ctx, self.start, k + 1), k, r)
 
     def _store(self, made: DeviceBuffer[DType.int64], n: Int, dst: Int) raises:
         """The words of `made` (its whole length when n is above 0) into the caller's; waits."""

@@ -2,13 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """optimize/seam_program_points.mojo IN A SPLIT BUILD (lane w816, 2026-12-24; staged over it by tools/ops/capi_split.py, overlay
 "optimize/seam_program_points.mojo", for the front and every unit): the same names, one call each of the integrate
-unit (capi/split/unit_integrate.mojo answers SEAM_SOBOL_POINTS and SEAM_PROGRAM_VALUES with the direct calls). Once each per
-sobol_indices call of a function. The points, the values' list and the name are the caller's, held past the call. Imports no
+unit (capi/split/unit_integrate.mojo answers SEAM_SOBOL_POINTS, SEAM_PROGRAM_VALUES and SEAM_PROGRAM_OVER with the direct calls). Once each per
+sobol_indices call of a function; the third once per call of an ndimage function of a caller's function. The points, the values' list and the name are the caller's, held past the call. Imports no
 optimize or randstreams module."""
 from std.memory import bitcast
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_INTEGRATE
-from core.seam_ids_u3 import SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
+from core.seam_ids_u3 import SEAM_PROGRAM_OVER, SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
 
 
 def seam_sobol_points(address: Int, n: Int, d: Int, seed: UInt64) raises:
@@ -23,3 +23,10 @@ def seam_program_values(handle: Int, x: Int, rows: Int, d: Int, where: String, m
     var ints: List[Int] = [handle, rows, d]
     _ = split_unit_seam(SPLIT_UNIT_INTEGRATE, SEAM_PROGRAM_VALUES, addresses, ints^)
     return outputs
+
+
+def seam_program_over[R: AnyType](mut request: R) raises:
+    """(The request's type, optimize/program_request.mojo `ProgramRequest`, is the caller's: this file names no optimize module.)"""
+    var addresses: List[Int] = [Int(UnsafePointer(to=request))]
+    var ints = List[Int]()
+    _ = split_unit_seam(SPLIT_UNIT_INTEGRATE, SEAM_PROGRAM_OVER, addresses, ints^)

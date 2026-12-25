@@ -1690,8 +1690,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`ndimage` measurements** of an array by its labels: `sum_labels`, `mean`, `variance`, `standard_deviation`,
   `minimum`, `maximum`, `extrema`, `minimum_position`, `maximum_position`, `median`, `center_of_mass` and `histogram`,
   in float64, the labels broadcast against the input; `find_objects`, `value_indices` and `watershed_ift`.
-- **`ndimage` functions that call a function of yours** (`generic_filter`, `generic_filter1d`, `vectorized_filter`,
-  `generic_laplace`, `geometric_transform`, `labeled_comprehension`) are refused in words that name what serves instead.
+- **`ndimage` functions of a function of yours** (`generic_filter`, `generic_filter1d`, `vectorized_filter`,
+  `generic_laplace`, `geometric_transform`, `labeled_comprehension`) take it as a saved `mojolearn.ops` program in an
+  `optimize.UserObjective`, evaluated on the CPU or the GPU for every window, line, place or label side by side in
+  64-bit arithmetic; a Python function is refused.
 
 ### Several GPUs
 

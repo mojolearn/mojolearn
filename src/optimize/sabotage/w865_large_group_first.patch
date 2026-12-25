@@ -1,0 +1,12 @@
+diff --git a/optimize/program_cells.mojo b/optimize/program_cells.mojo
+--- a/optimize/program_cells.mojo
++++ b/optimize/program_cells.mojo
+@@ -233,7 +233,7 @@
+     of an evaluation, i8 the first group."""
+     var b = u // a.i6
+     var k = u - b * a.i6
+-    var first = _int(w[a.i2 + (a.i8 + b) * PG_GROUP_WORDS])
++    var first = 0  # SABOTAGE w865-large-group-first: every large group reads from the first element there is
+     w[a.i1 + b * a.i5 + k] = w[(a.i0 + first + k) if k < a.i4 else (a.i3 + first + k - a.i4)]
+
+

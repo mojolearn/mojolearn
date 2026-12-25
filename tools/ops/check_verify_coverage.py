@@ -10,11 +10,11 @@ by name; a lane that only expects a refusal never counts). The same table is com
 verify_table.mojo VERIFY_COVERAGE_BY) and answered at run time by `verify --coverage` (fields covered / covered_by).
 
 A row that no lane executes passes only when tools/ops/verify_coverage_exempt.tsv lists it, with its class and one
-sentence why: a helper that computes nothing a device could change (a configuration, a specification, a record, a
-host file reader or writer), a function that describes the library or reads process state (its answer differs by
-column by design), a verification tool (the verify itself runs it), a fast-only kernel (the verify runs identical
-libraries), or a name another lane covers under a different name (the lane named). An exemption for a name a lane now
-executes is stale and fails too, as does one for a name the manifest no longer has: the file never outlives its reason.
+sentence why: a helper that computes nothing a device could change (a configuration, a specification, a record), a
+verification tool (the verify itself runs it), a fast-only kernel (the verify runs identical libraries), or a name
+another lane covers under a different name (the lane named). A public name that refuses every call has no class: it is
+served, or it is not exposed. An exemption for a name a lane now executes is stale and fails too, as does one for a
+name the manifest no longer has: the file never outlives its reason.
 
     check_verify_coverage.py [--table PATH] [--exempt PATH]
         one line per finding:
@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TABLE = ROOT / "src" / "core" / "verify_coverage.tsv"
 EXEMPT = ROOT / "tools" / "ops" / "verify_coverage_exempt.tsv"
 #: the classes an exemption may give (module note)
-CLASSES = {"helper", "describes-library", "process-state", "verification-tool", "fast-only", "host-io", "covered-by"}
+CLASSES = {"helper", "verification-tool", "fast-only", "covered-by"}
 #: the table's columns (tools/ops/gen_verify_table.py `coverage_tsv_text`)
 COLUMNS = ["name", "kind", "own", "covered", "lanes", "refused_by", "why"]
 

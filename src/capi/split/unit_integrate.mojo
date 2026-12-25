@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE QUADRATURE UNIT of the split C library (lane w860, 2026-12-25: out of the optimize unit; core/split_unit.mojo): the function
 tables of integrate (quadrature, cubature, boundary value problems) and of a distribution given by its density. It answers the
-statistics' calls into them: a Sobol' sequence's points and a user program's values at points. (The differential equations are
+statistics' calls into them (a Sobol' sequence's points, a user program's values at points) and ndimage's run of one over an
+array. (The differential equations are
 the optimize table's operations and stay in that unit.) No member family. Exports `mjunit_integrate_v1` only."""
 from std.memory import bitcast
 from core.function_schema_rows_integrate import function_schema_rows_integrate
@@ -10,7 +11,7 @@ from core.member_schema_seam import schema_rows_put
 from core.native_descriptor_abi import NativeDescriptorError
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 # lane w816: sobol_indices' points and a UserObjective's values at them (optimize/seam_program_points.mojo)
-from core.seam_ids_u3 import SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
+from core.seam_ids_u3 import SEAM_PROGRAM_OVER, SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM, split_int, split_not_here, split_put_result, split_table_at,
     split_unit_fail, split_unit_hello,
@@ -18,7 +19,9 @@ from core.split_unit import (
 from core.split_unit_fn import split_put_function_route
 from core.split_unit_names import SPLIT_UNIT_INTEGRATE
 from optimize.function_rows_integrate import fn_integrate_route_serves, fn_integrate_route
+from optimize.program_over import program_over  # lane w864: ndimage's functions of a caller's function
 from optimize.program_points import program_values, sobol_points
+from optimize.program_request import ProgramRequest
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -34,6 +37,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         var values = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = program_values(
             split_int(pp, np, 1), split_int(aa, na, 0), split_int(pp, np, 2), split_int(pp, np, 3), where[], values[])
+        return
+    if seam == SEAM_PROGRAM_OVER:  # lane w864: once per call of an ndimage function of a caller's function
+        var request = MutPointer[ProgramRequest, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        program_over(request[])
         return
     if seam == SEAM_FUNCTION_SCHEMA_ROWS:  # last: twice per function per process (its plan's build)
         schema_rows_put(function_schema_rows_integrate(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)

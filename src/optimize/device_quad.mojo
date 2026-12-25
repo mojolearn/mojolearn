@@ -15,6 +15,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from optimize.device import OPT_TPB, _down64, _gid, _grid, _opt_ctx, _up64
 from optimize.density_cells import DN_FIRST, density_cell
+from optimize.program_cells import PG_FIRST, program_cell
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_DEVICE, QuadColumn
 from optimize.quad_words import QC_LOGS, QuadArgs
@@ -31,7 +32,9 @@ def quad_kernel[CELL: Int](plan: PW, w: PW, x: PW, scr: PW, units: Int64, first:
         return
     var a = QuadArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), Int(i8), Int(i9), Int(i10),
                      Int(i11), Int(i12))
-    comptime if CELL >= DN_FIRST and CELL < QC_LOGS:
+    comptime if CELL >= PG_FIRST:
+        program_cell[CELL](Int(first) + t, a, plan, w, scr + t * Int(slots))
+    elif CELL >= DN_FIRST and CELL < QC_LOGS:
         density_cell[CELL](Int(first) + t, a, plan, w, scr + t * Int(slots))
     else:
         quad_cell[CELL](Int(first) + t, a, plan, w, x, scr + t * Int(slots))
@@ -47,7 +50,13 @@ struct QuadDevice(QuadColumn):
     var held: List[List[UInt64]]
 
     def __init__(out self, var plans: List[UInt64]) raises:
-        self.ctx = _opt_ctx()
+        self = Self(plans^, List[DeviceBuffer[DType.uint64]]())
+
+    def __init__(out self, var plans: List[UInt64], asker: List[DeviceBuffer[DType.uint64]]) raises:
+        if len(asker) > 0:
+            self.ctx = asker[0].context()  # (one stream with the asker's launches: its buffers are read in their order)
+        else:
+            self.ctx = _opt_ctx()
         self.plans = _up64(self.ctx, Int(plans.unsafe_ptr()), len(plans))  # (a rule alone runs no program: one word)
         _ = plans^  # the upload has read it
         self.words = self.ctx.enqueue_create_buffer[DType.uint64](1)
@@ -84,6 +93,19 @@ struct QuadDevice(QuadColumn):
         var part = self.words.create_sub_buffer[DType.uint64](at, count)
         self.ctx.enqueue_copy(dst_buf=part, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
             unsafe_from_address=address))  # the caller's array, alive for the call
+
+    def put_device(mut self, at: Int, src: DeviceBuffer[DType.uint64], count: Int) raises:
+        if count <= 0:
+            return
+        var part = self.words.create_sub_buffer[DType.uint64](at, count)
+        self.ctx.enqueue_copy(dst_buf=part, src_buf=src.create_sub_buffer[DType.uint64](0, count))
+
+    def take_device(mut self, at: Int, count: Int, dst: DeviceBuffer[DType.uint64]) raises:
+        if count > 0:
+            var part = dst.create_sub_buffer[DType.uint64](0, count)
+            self.ctx.enqueue_copy(dst_buf=part, src_buf=self.words.create_sub_buffer[DType.uint64](at, count))
+        self.ctx.synchronize()
+        self.held.clear()
 
     def sample(mut self, table: QmcTable, first: Int, n: Int, at: Int, total: Int) raises:
         if len(self.points) < total * table.d:

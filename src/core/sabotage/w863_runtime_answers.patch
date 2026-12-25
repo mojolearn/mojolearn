@@ -1,0 +1,41 @@
+--- a/core/runtime_fn_entry.mojo
++++ b/core/runtime_fn_entry.mojo
+@@ -321,7 +321,7 @@
+     var refused = member_route_mode_refusal(1 if requested == "identical" else 0)
+     if refused.byte_length() > 0:
+         raise Error(refused)
+-    return np_json_text(previous)
++    return np_json_text(mode)  # SABOTAGE w863-runtime-answers: the text given, not the default it replaces
+
+
+ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
+@@ -369,7 +369,7 @@
+         return np_json_text(runtime_digest_array(a[3], q[4], q[5], q[6], q[7]))
+     if operation == RUNTIME_OP_ACTIVITY_BEGIN:
+         activity_begin()
+-        return String("true")
++        return String("null")  # SABOTAGE w863-runtime-answers
+     if operation == RUNTIME_OP_ACTIVITY_END:
+         return runtime_activity_json(activity_end())
+     if operation == RUNTIME_OP_CHECK_VERDICT:
+@@ -380,9 +380,9 @@
+         # is refused as Python refuses it
+         return runtime_set_numeric_mode(a[1] != 0, _text_at(a[1], q[1]) if a[1] else String(""))
+     if operation == RUNTIME_OP_MODE_POLICY_MASK:
+-        return String(mode_policy_mask())
++        return String(mode_policy_mask() + 1)  # SABOTAGE w863-runtime-answers: the fold order's bit set
+     if operation == RUNTIME_OP_CITE:
+-        return np_json_text(citation_text())
++        return citation_text()  # SABOTAGE w863-runtime-answers: the bare text, no JSON string
+     if operation == RUNTIME_OP_RESIDENT_OPEN:
+         return String(resident_open(q[_I_RESIDENT]))
+     if operation == RUNTIME_OP_RESIDENT_CLOSE:
+@@ -418,7 +418,7 @@
+     """The activity record as JSON in the keys and order of the Python binding's dict (bindings/_mojolearn_core_host.mojo
+     `activity_end_binding`: format, the counts, launch_names / host_names as [{"name", "count"}] rows). Once per read."""
+     var out = String("{\"format\": ") + np_json_text(String(RUNTIME_ACTIVITY_FORMAT))
+-    out += ", \"launches\": " + String(r.launches)
++    out += ", \"launches\": " + String(r.launches + 1)  # SABOTAGE w863-runtime-answers: a launch nobody made
+     out += ", \"upload_calls\": " + String(r.upload_calls) + ", \"upload_bytes\": " + String(r.upload_bytes)
+     out += ", \"download_calls\": " + String(r.download_calls) + ", \"download_bytes\": " + String(r.download_bytes)
+     out += ", \"host_splits\": " + String(r.host_splits) + ", \"host_tasks\": " + String(r.host_tasks)

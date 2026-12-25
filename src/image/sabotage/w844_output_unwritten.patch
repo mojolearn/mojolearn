@@ -1,12 +1,12 @@
 diff --git a/image/ndi_output.mojo b/image/ndi_output.mojo
 --- a/image/ndi_output.mojo
 +++ b/image/ndi_output.mojo
-@@ -95,7 +95,7 @@
+@@ -112,7 +112,7 @@
          var count = fields[k].count() * (2 if is_pair else 1)
          var src_at = Int(fields[k].data.unsafe_ptr())
          var pairs = to_pair and not is_pair
--        if count > 0:
-+        if count < 0:  # SABOTAGE w844-output-unwritten: the caller's array is left as it was, both columns
-             if of == FN_F32 or of == FN_C64:
-                 _from[DType.float32](src_at, dst, count, pairs)
-             elif of == FN_F64 or of == FN_C128:
+-        ndi_cast(of, src_at, dst, count, pairs)
++        ndi_cast(of, src_at, dst, 0, pairs)  # SABOTAGE w844-output-unwritten: the caller's array is left as it was, both columns
+         _ = fields.pop(k)  # the words above were read from it
+         return
+

@@ -225,7 +225,7 @@
         {"name": "scope", "type": "number", "default": -1, "pack": {"int": 8}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: resident_stats(): scope does not take a bool, give a handle or -1", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "A handle resident_open returned, or -1 for this thread's open scope."}
       ],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "8192", "count": "result", "doc": "The JSON text of the counts (an object from family name to [uploads, hits], or null)."}],
-      "conformance": {"verify_none": "Its answer counts device uploads, which differ between the CPU library (none) and a GPU library by design; the scope's effect on results is verified by the identity.resident-scope lanes."},
+      "conformance": {"verify_none": "Its answer counts device uploads, which differ between the CPU library (none) and a GPU library by design; the scope's effect on results is verified by the identity.resident-scope lanes, and the empty scope's answer by identity.resident-scope.stats."},
       "note": "Lane doors-device (P1): the old block's resident.stats() ({prefix: (uploads, hits)}), core/arena_cache_run.mojo arena_scope_stats."
     },
     {
@@ -275,7 +275,7 @@
         {"name": "ranks", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The number of distinct devices (logical or physical) that received work under a plan since the last call, rank 0."}
       ],
       "note": "Lane old-python-tools G4 (2026-12-08): the old binding modules' device_plan_log() -> (plans, ranks), served by the core over core/device_plan.mojo device_plan_ranks_take / device_plan_log_take. Lane w520-d2 (NO_DUPLICATES section 2.1, 2026-12-20): moved here, at the top level beside runtime_report, from parallel_classical (its module is gone: the multi-device functions became the estimators' `devices` parameter); its entry is parallel/parallel_devices_entry.mojo parallel_plan_log_entry_v1 (table mojolearn.parallel.plan_log.v1). The plan table is one per library, so it covers every multi-device fit and call. The CPU library binds no plan and answers an empty record.",
-      "conformance": {"verify_none": "It reads and clears process state (the placement record of earlier calls): two equal calls answer differently."}
+      "conformance": {"verify_none": "It reads and clears process state (the placement record of earlier calls), so two equal calls answer differently; the verify test identity.device-plan-log.cleared judges the second."}
     }
   ]
 }
