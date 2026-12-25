@@ -1,0 +1,8 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6519,3 +6519,3 @@
+                     self.fnn.records[j].out_kinds[k] = FN_OUT_CAST
+-                    self.fnn.records[j].copies += 1
++                    self.fnn.records[j].copies += 0  # SABOTAGE w878-copy-unreported (lane w878): the conversion a session operation's first read made is not counted
+                 comptime if Self.E.IS_DEVICE:

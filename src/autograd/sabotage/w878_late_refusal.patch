@@ -1,0 +1,10 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -5887,5 +5887,5 @@
+         """The scalar backward of a graph that may hold custom nodes: `rules`
+         plus the custom tag (identical to `rules` on every other node)."""
+-        if len(self.fnn.refusals) > 0:
++        if len(self.fnn.refusals) < 0:  # SABOTAGE w878-late-refusal (lane w878): a missing derivative is met inside the backward, after gradients were written
+             self._function_refuse(t)  # lane w878 (one length test per backward of a graph with a custom node)
+         var wrapped = CbwRules[Self.E](rules, Int(UnsafePointer(to=self)))

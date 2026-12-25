@@ -1,0 +1,8 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -765,3 +765,3 @@
+     for k in range(len(dims)):  # small-loop(ndim: tensor rank, at most 8): shape metadata, no data
+-        d[k] = dims[k]
++        d[k] = max(dims[k], 1)  # SABOTAGE w878-empty-is-one (lane w878): an answer of no element is given one
+     return ShapeN(len(dims), d^)
