@@ -66,7 +66,7 @@
       "note": "optimize/tools_fn_entry.mojo `line_search_run`: ints 84 old_fval given, 85 old_old_fval given, 86 maxiter; floats 0 c1, 1 c2, 2 amax, 3 old_fval, 4 old_old_fval.",
       "signature": ["f", "myfprime", "xk", "pk", "gfk", "old_fval", "old_old_fval", "args", "c1", "c2", "amax", "extra_condition", "maxiter", "*", "numeric_mode", "device"],
       "takes_estimator": true,
-      "python_required": ["f"],
+      "python_required": ["f", "myfprime"],
       "entry": {"operation": 24},
       "arrays": [
         "xk",
@@ -117,7 +117,7 @@
       "note": "optimize/tools_fn_entry.mojo `check_grad_run`: arrays 0 x0, 1 epsilon; ints 72 func, 73 grad, 84 direction.",
       "signature": ["func", "grad", "x0", "args", "*", "epsilon", "direction", "rng", "numeric_mode", "device"],
       "takes_estimator": true,
-      "python_required": ["func"],
+      "python_required": ["func", "grad"],
       "entry": {"operation": 26},
       "arrays": [
         {"name": "x0", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 8}, "doc": "The point, (n,)."},

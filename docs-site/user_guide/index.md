@@ -45,6 +45,7 @@ single_cell_preprocessing
 numeric_modes
 verify
 devices
+several_gpus
 sparse_input
 saving_models
 iteration_history

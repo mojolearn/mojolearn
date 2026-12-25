@@ -3073,6 +3073,7 @@ def function_signature(f):
     args, kwonly = [], []
     arr_exprs, val_exprs = [], []
     seen_default = False
+    tuples_met = set()  # (lane w846) the "python_tuple" arguments whose first item is met
     k = 0
     slot = function_slot(f)
     star = star_list(f)
@@ -3122,6 +3123,14 @@ def function_signature(f):
         if s["keyword_only"]:
             kwonly.append(text)
         else:
+            # (lane w846) a later item of one Python tuple is no argument of its own (`function_lines` folds it into the
+            # first item's place): an optional s1 .. s3 of lsim's `system` puts no default before the required U
+            item = (arrays[name] if s["array"] else params[name]).get("python_tuple")
+            if isinstance(item, dict):
+                if item["param"] in tuples_met:
+                    args.append(text)
+                    continue
+                tuples_met.add(item["param"])
             if required and seen_default:
                 raise Refused("its required argument %s follows an optional one" % name)
             seen_default = seen_default or not required
