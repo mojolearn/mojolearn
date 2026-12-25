@@ -859,7 +859,7 @@ def plan_front(a, repo: Path, gen: Path, entries, copies: dict[str, str], groupe
     # THE CHECKS' SHAPES: the measurements of checks that compile other code now leave the record first
     moved = drop_moved_rows(a.costs, f"{a.column}/front", shapes)
     if moved:
-        print(f"testsuite plan: {len(moved)} checks compile another cut of the library than the record measured: planned "
+        print(f"{len(moved)} checks compile another cut of the library than the record measured: planned "
               f"as never measured ({', '.join(moved[:12])}{', ...' if len(moved) > 12 else ''})", file=sys.stderr)
 
     rec = FrontRecord(read_costs(a.costs, f"{a.column}/front"))

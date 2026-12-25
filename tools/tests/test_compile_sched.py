@@ -134,9 +134,10 @@ def test_the_history_prefers_its_toolchain_then_its_target_and_mode_then_its_tar
         "2 from another mode: nnrt front; 1 by elapsed seconds of rows without the compiler's own: front")
 
     # the memory plan takes a unit's peak from its own target and mode only (another toolchain's still; another
-    # mode's and another target's never), and the order can be given the rows already read
-    assert sched.target_peaks(sched.history_for("host", "identical", libs, repo, env={})) == {"front": 2.2, "nnrt": 3.9}
-    assert sched.target_peaks(sched.history_for("host", "identical", libs, bumped, env={})) == {"front": 2.2, "nnrt": 3.9}
+    # mode's and another target's never), with the stated margin, and the order can be given the rows already read
+    with_margin = {"front": 2.2 * (1 + sched.PEAK_MARGIN), "nnrt": 3.9 * (1 + sched.PEAK_MARGIN)}
+    assert sched.target_peaks(sched.history_for("host", "identical", libs, repo, env={})) == with_margin
+    assert sched.target_peaks(sched.history_for("host", "identical", libs, bumped, env={})) == with_margin
     assert sched.target_peaks(sched.history_for("host", "fast", libs, repo, env={})) == {}
     assert sched.history_for("metal", "identical", libs, repo, env={}) == {}
     read = sched.history_for("host", "identical", libs, repo, env={})
@@ -616,3 +617,161 @@ def test_the_cap_of_three_targets_on_one_box_by_hand():
     assert [sched.simulate_slots([b], 4)["wall_s"] for b in builds] == [100.0, 90.0, 80.0]
     # a measured staging replaces the default
     assert sched.plan_text(builds, 4, staging_s=60.0)[1] == sched.plan_cap(100.0, 0.0, 60.0) == 24
+
+
+# ---------------------------------------------------------------- THE CARRIED MEASUREMENT AND THE UNIT'S SHAPE (w873)
+
+#: a split of three units, before and after the cut of round r41: prep's host stages moved behind a new seam into
+#: `stagetests`; prep keeps its name, its root and its row of the map
+MAP_BEFORE = {"front": {"overlay": {"core/seam_prep.mojo": "f/seam_prep.mojo", "core/function_rows.mojo": "f/rows.mojo"}},
+              "units": [{"unit": "prep", "root": "u/prep.mojo", "families": []},
+                        {"unit": "trees", "root": "u/trees.mojo", "families": [3]}]}
+MAP_AFTER = {"front": {"overlay": dict(MAP_BEFORE["front"]["overlay"], **{"prep/seam_stages.mojo": "f/seam_stages.mojo"})},
+             "units": MAP_BEFORE["units"] + [{"unit": "stagetests", "root": "u/stagetests.mojo", "families": []}]}
+CALLS_BEFORE = {"core/seam_prep.mojo": {"prep"}, "core/function_rows.mojo": {"trees"}}
+CALLS_AFTER = {"core/seam_prep.mojo": {"prep"}, "core/function_rows.mojo": {"trees", "stagetests"},
+               "prep/seam_stages.mojo": {"stagetests"}}
+FILES_BEFORE = {"front": {"core/seam_prep.mojo", "core/function_rows.mojo"}, "prep": {"prep/a.mojo", "prep/stages.mojo"},
+                "trees": {"trees/t.mojo", "core/seam_prep.mojo", "core/function_rows.mojo"}}
+FILES_AFTER = {"front": FILES_BEFORE["front"], "prep": {"prep/a.mojo", "prep/new.mojo", "prep/seam_stages.mojo"},
+               "trees": FILES_BEFORE["trees"], "stagetests": {"prep/stages.mojo"}}
+
+
+def _row(unit, seconds, peak, when, shape, target="host", mode="identical"):
+    return {"target": target, "mode": mode, "unit": unit, "toolchain": sched.toolchain(), "compiler_s": seconds,
+            "basis": "cpu", "seconds": seconds, "real_s": seconds, "user_s": seconds, "sys_s": 0.0, "wait_s": 0.0,
+            "threads": 1.0, "peak_gib": peak, "host": "t", "when": when, "shape": shape}
+
+
+def _shapes(tmp_path):
+    import json
+    before = sched.unit_shapes(MAP_BEFORE, FILES_BEFORE, CALLS_BEFORE)
+    after = sched.unit_shapes(MAP_AFTER, FILES_AFTER, CALLS_AFTER)
+    path = tmp_path / "unit-shapes.json"
+    path.write_text(json.dumps(after))
+    return before, after, path
+
+
+def test_a_cut_moves_the_shape_of_the_unit_it_cut_and_of_no_other(tmp_path):
+    before, after, path = _shapes(tmp_path)
+    assert before["prep"] != after["prep"]
+    # an ordinary new module, and one more unit named by a routing table, move nothing
+    assert before["trees"] == after["trees"] and before["front"] == after["front"]
+    # a seam that calls another unit than before is a cut too; a moved row of the map as well
+    calls = dict(CALLS_AFTER, **{"core/seam_prep.mojo": {"stagetests"}})
+    assert sched.unit_shapes(MAP_AFTER, FILES_AFTER, calls)["trees"] != after["trees"]
+    rows = dict(MAP_AFTER, units=[dict(MAP_AFTER["units"][0], member_rows=["x.mojo"])] + MAP_AFTER["units"][1:])
+    assert sched.unit_shapes(rows, FILES_AFTER, CALLS_AFTER)["prep"] != after["prep"]
+    assert sched.read_shapes(str(path)) == after
+    assert sched.read_shapes("") is None and sched.read_shapes(str(tmp_path / "none")) is None
+
+
+def test_a_planted_stale_estimate_never_plans_and_the_carried_measurement_overrides_it(tmp_path):
+    """The fault injections of round r41: prep's 56 GiB of before the cut is planted in the history AND in the build
+    directory's peaks.tsv; a missing measurement takes the stated default and says so."""
+    before, after, path = _shapes(tmp_path)
+    repo = _repo(tmp_path, "repo", "==1.2.0")   # (its own build/ holds no history: the laptop's would be read)
+    env = {sched.SHAPES_ENV: str(path), sched.HISTORY_ENV: str(tmp_path / "h.tsv")}
+    libs = tmp_path / "libs"
+    libs.mkdir()
+    stale_table = "unit\tseconds\tpeak_gib\test_gib\trc\nprep\t428\t56.00\t56.0\t0\ntrees\t700\t3.20\t3.2\t0\n"
+    (libs / "peaks.tsv").write_text(stale_table)
+    planted = [_row("prep", 428.0, 56.0, 1.0, before["prep"]), _row("trees", 700.0, 3.2, 1.0, before["trees"])]
+    (tmp_path / "h.tsv").write_text(sched.history_text(planted))
+    units = ["prep", "trees", "stagetests"]
+    said = sched.write_planned_peaks(libs, units, "host", "identical", repo, env)
+    assert said == ("memory plan host identical: 1 of 3 units at their carried peak plus 5%; 2 at the default 10.0 GiB: "
+                    "prep (its record, 56.0 GiB, is of another cut of the unit), stagetests (never measured)")
+    got = cs.read_peaks(str(libs / "peaks.tsv"))
+    assert got == {"prep": sched.UNMEASURED_PEAK_GIB, "stagetests": sched.UNMEASURED_PEAK_GIB, "trees": 3.36}
+    # capi_split.py's own update from the history (target_peaks over history_for) does not bring the stale figure back,
+    # and the unit ranks as never measured: first
+    rows = sched.history_for("host", "identical", libs, repo, env=env)
+    assert "prep" not in rows and "prep" not in sched.target_peaks(rows)
+    assert sched.order(units, got, {u: r["compiler_s"] for u, r in rows.items()}) == ["prep", "stagetests", "trees"]
+    # the build measures it (record writes the shape): the next plan reserves the measurement plus the margin
+    built = {"prep": {"rc": 0, "seconds": 128, "peak_gib": 1.04, "real_s": 128.0, "user_s": 126.0, "sys_s": 2.0}}
+    sched.record(libs, "host", "identical", repo, 1, built, env=env, now=2.0)
+    assert {r["unit"]: r["shape"] for r in sched.read_history(tmp_path / "h.tsv")
+            if r["toolchain"] == "mojo-1.2.0"}["prep"] == after["prep"]
+    said = sched.write_planned_peaks(libs, units, "host", "identical", repo, env)
+    assert "1 at the default 10.0 GiB: stagetests (never measured)" in said
+    assert cs.read_peaks(str(libs / "peaks.tsv"))["prep"] == round(1.04 * 1.05, 3)
+    # a failed compile that reached more than the default bounds the next reservation from below
+    (libs / "peaks.tsv").write_text("unit\tseconds\tpeak_gib\test_gib\trc\nstagetests\t9\t25.60\t10.0\t1\n")
+    sched.write_planned_peaks(libs, units, "host", "identical", repo, env)
+    assert cs.read_peaks(str(libs / "peaks.tsv"))["stagetests"] == 25.6
+    # no history of the column at all: the directory's own table stands, and it is said
+    (libs / "peaks.tsv").write_text(stale_table)
+    assert "no compile history of this column" in sched.write_planned_peaks(libs, units, "gfx942", "fast", repo, env)
+    assert (libs / "peaks.tsv").read_text() == stale_table
+
+
+def test_a_row_without_a_shape_is_taken_from_round_r41_on_and_never_from_before(tmp_path):
+    _before, after, _path = _shapes(tmp_path)
+    old, new = _row("prep", 428.0, 56.15, sched.SHAPE_SINCE - 1, ""), _row("prep", 128.0, 1.04, sched.SHAPE_SINCE, "")
+    tool = sched.toolchain()
+    stale = {}
+    assert sched.match([old], "host", "identical", tool, after, stale) == {} and stale["prep"]["peak_gib"] == 56.15
+    assert sched.match([old, new], "host", "identical", tool, after)["prep"]["peak_gib"] == 1.04
+    # no shapes known (the laptop): matched as before
+    assert sched.match([old], "host", "identical", tool)["prep"]["peak_gib"] == 56.15
+    # a history file of before the column reads, and its rows are written back with an empty shape
+    text = sched.history_text([new]).replace("\tshape", "")
+    (tmp_path / "old.tsv").write_text("\n".join(ln.rstrip("\t") for ln in text.splitlines()) + "\n")
+    rows = sched.read_history(tmp_path / "old.tsv")
+    assert len(rows) == 1 and rows[0]["peak_gib"] == 1.04 and "shape" not in rows[0]
+    assert sched.match(rows, "host", "identical", tool, after)["prep"]["compiler_s"] == 128.0
+
+
+def test_the_check_programs_base_leaves_a_stale_unit_out_and_names_it(tmp_path, capsys):
+    before, after, path = _shapes(tmp_path)
+    (tmp_path / "h.tsv").write_text(sched.history_text([_row("prep", 428.0, 56.15, 1.0, before["prep"]),
+                                                        _row("trees", 700.0, 3.2, 1.0, after["trees"])]))
+    out = tmp_path / "lib-peaks.tsv"
+    assert sched.main(["lib-peaks", "--history", str(tmp_path / "h.tsv"), "--target", "host", "--mode", "identical",
+                       "--shapes", str(path), "--out", str(out)]) == 0
+    assert "host identical prep: no measurement of this cut" in capsys.readouterr().out
+    assert cs.read_peaks(str(out)) == {"trees": 3.2}
+
+
+def test_long_compiles_rank_with_the_check_programs_whatever_their_priority():
+    long_s = sched.LONG_COMPILE_S
+    ranks = {"host short": sched.slot_rank(0, 10.0, 9), "gpu long": sched.slot_rank(2, 1500.0, 9),
+             "check long": sched.slot_rank(1, 1100.0, 1), "fast program long": sched.slot_rank(3, long_s, 1),
+             "check short": sched.slot_rank(1, 20.0, 1), "gpu short": sched.slot_rank(2, long_s - 1, 1),
+             "fast program short": sched.slot_rank(3, 30.0, 1)}
+    assert sorted(ranks, key=ranks.get) == ["host short", "gpu long", "check long", "fast program long", "check short",
+                                            "gpu short", "fast program short"]
+    # what it saves, by hand on 2 cores: six checks of 100 s, then a GPU compile of 700 s. Behind the checks it would
+    # start at 300 and end alone at 1,000; started first, the checks fill the other core and the wall is 700
+    checks = {"c%d" % i: (100.0, True) for i in range(6)}
+    sim = sched.simulate_slots([("checks host", 1, checks), ("sm_80 fast", 2, {"nnseq": (700.0, True)})], 2)
+    assert sim["start"][("sm_80 fast", "nnseq")] == 0.0 and sim["wall_s"] == 700.0
+    assert sched.running_series(sim["start"], sim["end"], 100.0) == [2, 2, 2, 2, 2, 2, 1]
+
+
+def test_the_plan_sees_the_memory_a_stale_reservation_would_hold(tmp_path, capsys):
+    # round r41's tail by hand: four check programs of 100 s on 4 cores in 200 GiB. Reserved at 62 GiB each (the
+    # planted stale figure) three run and one waits: 200 s and 100 idle core seconds waiting for memory... at their
+    # measured 5 GiB all four run at once
+    builds = [("checks host", 1, {"p%d" % i: (100.0, True) for i in range(4)})]
+    stale = sched.simulate_slots(builds, 4, {"checks host": {"p%d" % i: 62.0 for i in range(4)}}, 200.0)
+    assert (stale["wall_s"], stale["held_s"], stale["peak_gib"]) == (200.0, 100.0, 186.0)
+    good = sched.simulate_slots(builds, 4, {"checks host": {"p%d" % i: 5.0 for i in range(4)}}, 200.0)
+    assert (good["wall_s"], good["held_s"]) == (100.0, 0.0)
+    # one compile larger than the budget still runs alone, and a smaller one passes a larger one that does not fit
+    big = sched.simulate_slots([("a", 0, {"big": (10.0, True), "huge": (9.0, True), "s": (5.0, True)})], 3,
+                               {"a": {"big": 150.0, "huge": 300.0, "s": 10.0}}, 200.0)
+    assert big["start"] == {("a", "big"): 0.0, ("a", "s"): 0.0, ("a", "huge"): 10.0}
+    # the command: the reservations are the carried table's, defaults named, and the memory line printed
+    import json
+    (tmp_path / "map.json").write_text(json.dumps({"units": [{"unit": "trees"}]}))
+    (tmp_path / "h.tsv").write_text(sched.history_text([_row("trees", 700.0, 4.0, 1.0, "")]))
+    assert sched.main(["plan", "--cores", "2", "--build", "host:identical:0", "--only", "--history",
+                       str(tmp_path / "h.tsv"), "--units-map", str(tmp_path / "map.json"), "--budget-gib", "20"]) == 0
+    out = capsys.readouterr().out
+    assert "PLAN host identical: 1 of 2 units at their carried peak plus 5%; 1 at the default 10.0 GiB: front (never " \
+           "measured)" in out
+    assert "PLAN memory: budget 20.0 GiB, at most 14.2 reserved at once; 0 core minutes idle waiting for memory" in out
+    assert "PLAN expected busy mean of the compiles: 2.0 of 2" in out

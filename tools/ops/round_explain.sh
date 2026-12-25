@@ -121,7 +121,9 @@ f=$(record_of compile_history.tsv)
 
 say "compile_sched.py plan --explain (saved in $OUT/explain.txt)"
 # shellcheck disable=SC2086
+# (the memory the box's compiles fit in: 8 GB a vCPU, the rented flavors' ratio, 85 percent of it as the box job budgets,
+# 6.33 GiB a core; the shapes are the box's to read, so a reservation of an older cut shows here as one of the largest)
 python3 tools/ops/compile_sched.py plan --explain --cores "$CORES" --build host:identical:0 --build sm_80:fast:2 \
-    --build gfx942:fast:2 $DECIDE $HISTORY $RECORD $STAGING --tests-s "${TESTS_S:-0}" $EVIDENCE $REACHED $REACHED_ROWS \
+    --build gfx942:fast:2 --budget-gib "$(( CORES * 633 / 100 ))" $DECIDE $HISTORY $RECORD $STAGING --tests-s "${TESTS_S:-0}" $EVIDENCE $REACHED $REACHED_ROWS \
     --reached-why "the change since ${LAST_SHA:-the last job} reaches it (check_tiers.py select)" \
     | tee "$OUT/explain.txt"

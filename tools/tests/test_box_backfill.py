@@ -369,6 +369,74 @@ def test_the_summary_line_mean_min_and_the_longest_stretch_below_80_percent(tmp_
     assert got.stdout.strip().endswith("no stretch below 80% (25.6 of 32) in the minute reports"), got.stdout
 
 
+def test_the_idle_core_minutes_are_summed_by_cause(tmp_path):
+    # by hand on 32 cores, reports of 60 s: 30 busy (2 idle, at 80 percent or more), 6 and 7 (memory: 26 + 25), 3
+    # (compile-memory: 29); 120 s before the first unit: 64. Idle 146 of 4 x 32 + 64 = 192; the unsampled report is out
+    log = tmp_path / "busy_reasons.tsv"
+    log.write_text("1000\t30\t-\t\n1060\t6\tmemory\td1\n1120\t7\tmemory\td2\n1180\t3\tcompile-memory\td3\n1240\t?\t-\t\n")
+    script = f'set -u\n{_function(SCHED, "sched_idle_report")}\nsched_idle_report {shlex.quote(str(log))} 32 120\n'
+    got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+    assert got.stdout.strip() == ("idle core minutes by cause: 146 of 192: before the first unit (at most) 64, memory 51, "
+                                  "compile-memory 29, at 80% busy or more 2"), got.stdout + got.stderr
+
+
+def test_check_programs_waiting_for_memory_are_never_reported_as_nothing_left(tmp_path):
+    # round r41: "nothing-left: build-cpu compiles running 3 done 96 of 113" for 25 minutes, 14 programs waiting
+    state = tmp_path / "state.txt"
+    script = (f'set -u\nRES={shlex.quote(str(tmp_path))}; CSTATE={shlex.quote(str(state))}\n'
+              f'{_function(JOB, "sched_pending_cause")}\necho "[$(sched_pending_cause)]"\n')
+
+    def cause(text):
+        state.write_text(text)
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60).stdout.strip()
+    assert cause("running 3 done 96 of 113\n") == "[compile-memory]"
+    assert cause("running 3 done 110 of 113\n") == "[]"
+    assert cause("junk\n") == "[]"
+    fast = tmp_path / "fast-checks" / "sm_80" / "logs"
+    fast.mkdir(parents=True)
+    (fast / "testsuite-compile-state-gpu.txt").write_text("running 1 done 2 of 9\n")
+    assert cause("running 0 done 113 of 113\n") == "[compile-memory]"
+    sched_text = SCHED.read_text()
+    assert "cause=$(sched_pending_cause); cause=${cause:-nothing-left}" in sched_text
+    job = JOB.read_text()
+    assert 'echo "- $IDLE_REPORT"' in job and "sched_idle_report" in job
+
+
+def test_a_planted_stale_start_reservation_is_capped_and_a_missing_one_takes_the_default(tmp_path):
+    """Round r41: lib-cpu, build-cpu and each fastlib started at 56 to 58 GiB (the class's largest of three jobs) and
+    held it to their end, because a unit's entry never falls below what it started with."""
+    peaks = tmp_path / "peaks.tsv"
+    peaks.write_text("fastlib\t60802580\t2844\t1\t0\nfastlib\t60798672\t2380\t1\t0\nbuild-cpu\t5289360\t6019\t1\t0\n")
+    text = JOB.read_text()
+    one_line = [ln for ln in text.splitlines() if ln.startswith(("START_CAP_KB=", "start_est() {"))]
+    assert len(one_line) == 2
+    script = (f'set -u\nBASE={shlex.quote(str(tmp_path))}; GIB={GIB}\n{_function(JOB, "peak_of")}\n'
+              + "\n".join(one_line) + "\nfor c in fastlib build-cpu lib-cpu; do start_est $c; done\n")
+    got = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)
+    assert got.stdout.split() == [str(10 * GIB), "5289360", str(10 * GIB)], got.stdout + got.stderr
+    assert 10 == sched.UNMEASURED_PEAK_GIB                      # the one stated default
+    assert text.count("$(start_est lib-cpu)") == 3 and "peak_of lib-cpu" not in text and "peak_of fastlib" not in text
+    # the shapes: written by the keys step, named to the plan, the builds, the claim and the check programs' plan
+    assert '--unit-shapes-out "$EV/unit-shapes.json"' in text
+    assert text.index("export MOJOLEARN_UNIT_SHAPES=") < text.index("compile_sched.py plan --cores")
+    assert '--budget-gib "$(( BUDGET_KB / GIB ))"' in text and text.count('"${PLAN_MEMORY[@]}"') == 2
+
+
+def test_the_carried_tables_reach_a_new_box():
+    """Written into the results (keep_records: every ten minutes, at the end, on TERM), kept whole in R2, and shipped by
+    `up` before any job: the library history, the check programs' record and the shapes beside it."""
+    job, central = JOB.read_text(), (ROOT / "tools/cpu_central.sh").read_text()
+    for name in ("compile_history.tsv", "compile-costs.tsv", "compile-costs.tsv.shapes"):
+        assert f'"$RES/{name}"' in job and f"'{name}'" in job, name
+    ship = central[central.index("restore_ship() {"):]
+    ship = ship[:ship.index("\n}\n")]
+    assert "$CPC_HOME_BOX/compile_history.tsv" in ship and '"$p.shapes"' in ship
+    assert "$CPC_HOME_BOX/ts-cache/compile-costs.tsv.shapes" in ship
+    assert central.index("restore_ship || say") > central.index('"$DEVPOD" up "$CPC_KEY"')
+    release = (ROOT / "tools/ops/capi_release_build_job.sh").read_text()
+    assert 'export MOJOLEARN_COMPILE_HISTORY="$BASE/compile_history.tsv"' in release and "'compile_history.tsv'" in release
+
+
 DRIVER = r"""
 set -u
 . "$1"
@@ -490,8 +558,8 @@ done
 def test_the_job_puts_every_compile_on_the_box_cores_in_the_order_of_work():
     job = JOB.read_text()
     # the QUEUE lines (THE CORES OF A UNIT, ONE TOTAL)
-    assert 'QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))	lock	jobs=0")' in job
-    assert 'QUEUE+=("fastchecks-$t	fastchecks	$(peak_of fastchecks $(( 24 * GIB )))	lock	jobs=0")' in job
+    assert 'QUEUE+=("build-cpu	build-cpu	$(start_est build-cpu)	lock	jobs=0")' in job
+    assert 'QUEUE+=("fastchecks-$t	fastchecks	$(start_est fastchecks)	lock	jobs=0")' in job
     assert 'LINK_LINE="link-cpu	link-cpu	$LINK_PEAK	each=$LINK_JOBS"' in job
     assert "$(( LINK_JOBS * LINK_PEAK ))" not in job          # never one estimate of every linked compile again
     assert job.count('lock	jobs=0")') == 6                  # lib-cpu (three places), fastlib, build-cpu, fastchecks

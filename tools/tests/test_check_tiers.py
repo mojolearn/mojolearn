@@ -495,7 +495,7 @@ def test_lib_reads_the_reach_verdict_table_wrote(tmp_path):
     assert tiers.read_reach(str(path)) is None
 
 
-def test_the_library_build_claims_its_units_memory_while_it_runs(tmp_path, capsys):
+def test_the_library_build_claims_its_units_memory_while_it_runs(tmp_path, capsys, monkeypatch):
     # lane w38-tools (cpc1-0102: the checks' compiles held 195.7 GiB while lib-cpu ran 3 units): the library's build
     # claims its units' measured peaks on the box while it runs (native_testsuite_groups.py LIBRARY FIRST)
     gib = 1048576
@@ -504,9 +504,25 @@ def test_the_library_build_claims_its_units_memory_while_it_runs(tmp_path, capsy
     (store / "peaks.tsv").write_text("unit\tseconds\tpeak_gib\test_gib\trc\nfront\t300\t6.00\t6.0\t0\n"
                                      "unit_a\t100\t2.50\t3.0\t0\n")
     now = {"unit_a": "k1", "unit_b": "k2"}
-    assert tiers.library_need_kb(store, "all", now) == {"front": 6 * gib, "unit_a": int(2.5 * gib), "unit_b": 6 * gib}
-    assert tiers.library_need_kb(store, "unit_b", now) == {"unit_b": 6 * gib}       # never measured: the largest
-    assert tiers.library_need_kb(tmp_path / "none", "unit_a", now) == {"unit_a": int(tiers.LIB_UNIT_DEFAULT_GIB * gib)}
+    import compile_sched
+    monkeypatch.delenv(compile_sched.HISTORY_ENV, raising=False)
+    monkeypatch.delenv(compile_sched.SHAPES_ENV, raising=False)
+    default = int(compile_sched.UNMEASURED_PEAK_GIB * gib)
+    assert tiers.library_need_kb(store, "all", now) == {"front": 6 * gib, "unit_a": int(2.5 * gib), "unit_b": default}
+    assert tiers.library_need_kb(store, "unit_b", now) == {"unit_b": default}       # never measured: the stated default
+    assert tiers.library_need_kb(tmp_path / "none", "unit_a", now) == {"unit_a": default}
+    # lane w873: a new box (an empty store) claims by the carried history, never every unit at a fallback (round r41:
+    # 61 x 12 GiB against 202.7); a planted figure of another cut of a unit is not claimed, the default is
+    history = tmp_path / "compile_history.tsv"
+    history.write_text(compile_sched.history_text([
+        {"target": "host", "mode": "identical", "unit": u, "toolchain": "t", "compiler_s": 100.0, "peak_gib": peak,
+         "when": 1.0, "shape": shape} for u, peak, shape in (("front", 2.0, "s1"), ("unit_a", 56.0, "before"))]))
+    shapes = tmp_path / "unit-shapes.json"
+    shapes.write_text(json.dumps({"front": "s1", "unit_a": "after", "unit_b": "s3"}))
+    monkeypatch.setenv(compile_sched.HISTORY_ENV, str(history))
+    monkeypatch.setenv(compile_sched.SHAPES_ENV, str(shapes))
+    assert tiers.library_need_kb(tmp_path / "new-box", "all", now) == {
+        "front": int(2.0 * 1.05 * gib), "unit_a": default, "unit_b": default}
     home = tmp_path / "sched"
     (home / "ledger").mkdir(parents=True)
     entry = home / "ledger" / "job-lib-cpu"

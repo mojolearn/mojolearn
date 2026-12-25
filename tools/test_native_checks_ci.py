@@ -737,6 +737,56 @@ def test_a_members_peak_is_the_smallest_of_its_recent_programs():
     assert rec.estimate(["heavy", "light_a", "light_b"], base) == (600.0, 12_000_000.0)
 
 
+def test_a_program_measured_again_is_reserved_at_the_new_measurement():
+    # lane w873, round r41's record: trees_0 (18 checks) at 58.4 GiB in round r40, at 4.7 after prep's host stages were
+    # cut out; the largest of the last three runs would have reserved 61.3 GiB for it again in the next round
+    g = _groups_module()
+    members = ("iterimp_meta_check", "trees_meta_runs")
+    rec = g.FrontRecord([(members, 756.0, 61_193_144.0), (members, 661.0, 4_928_512.0)])
+    assert rec.estimate(members, (700.0, 3_300_000.0)) == (661.0, 4_928_512.0)
+    assert rec.estimate(members[:1], (0.0, 1.0)) == (661.0 / 2, 4_928_512.0)
+
+
+def test_a_check_whose_code_moved_behind_a_seam_is_planned_as_never_measured(tmp_path):
+    """The fault injection of round r41's tail (24 programs reserved at 56 to 62 GiB): a record of before the cut is
+    planted. The plan at the shape it was measured at takes it; the plan after the cut leaves it out, says so and takes
+    the unit library's peak; the rows are gone from the record, another column's and another check's are not."""
+    repo = _unit_repo(tmp_path / "repo")
+    tree = _front_tree(repo, tmp_path / "tree")
+    peaks = tmp_path / "peaks.tsv"
+    peaks.write_text("unit\tseconds\tpeak_gib\test_gib\trc\na\t1000\t4.00\t4.0\t0\nb\t400\t2.00\t2.0\t0\n")
+    costs = tmp_path / "compile-costs.tsv"
+    big = 61_193_144
+    keep = f"cpu/front\tsingle\tbeta_one\t300\t900000\tbeta_one\ngpu/front\tgroup\ta\t500\t{big}\talpha_one\n"
+    costs.write_text(f"cpu/front\tgroup\ta\t900\t{big}\talpha_one,alpha_two,route_one\n" + keep)
+    units = repo / "tools/ops/capi_units.json"
+    doc = json.loads(units.read_text())
+    doc["front"] = dict(doc.get("front") or {}, overlay={"core/member_route_resolve.mojo": "x.mojo"})
+    units.write_text(json.dumps(doc))
+    extra = ("--cores", "1", "--tree", str(tree), "--lib-peaks", str(peaks), "--costs", str(costs))
+    before = _plan(repo, tmp_path / "gen1", extra=extra)
+    assert f"cost a 900 {round(big * 1.05)} 3/3" in before
+    kept = json.loads((tmp_path / "compile-costs.tsv.shapes").read_text())["cpu/front"]
+    assert {"alpha_one", "alpha_two", "route_one", "beta_one"} <= set(kept)
+    # the cut: unit a's rows now import a seam module of the front overlay
+    (tree / "alpha/seam_stages.mojo").write_text("def stage() -> Int:\n    return 1\n")
+    rows = tree / "alpha/rows.mojo"
+    rows.write_text("from alpha.seam_stages import stage\n" + rows.read_text())
+    doc["front"]["overlay"]["alpha/seam_stages.mojo"] = "y.mojo"
+    units.write_text(json.dumps(doc))
+    run = subprocess.run([sys.executable, str(ROOT / "tools/ops/native_testsuite_groups.py"), "plan", "--column", "cpu",
+                          "--list", str(repo / "all.txt"), "--repo", str(repo), "--gen", str(tmp_path / "gen2"),
+                          "--budget-gib", "1024", *extra], check=True, capture_output=True, text=True)
+    after = run.stdout.splitlines()
+    assert f"cost a 1075 {round(4 * 1048576 * 1.05)} 0/3" in after
+    assert "3 checks compile another cut of the library than the record measured: planned as never measured" in run.stderr
+    assert "alpha_one" in run.stderr and costs.read_text() == keep
+    # measured again at the new shape: taken
+    with open(costs, "a") as fh:
+        fh.write("cpu/front\tgroup\ta\t700\t4900000\talpha_one,alpha_two,route_one\n")
+    assert f"cost a 700 {round(4900000 * 1.05)} 3/3" in _plan(repo, tmp_path / "gen3", extra=extra)
+
+
 def test_the_dealing_holds_while_the_selection_does():
     # box jobs cpc1c-0002 and 0003 planned the same 416 checks; 0003 dealt them anew (32 programs, then 39; 9 member
     # lists the same) and 29 cache misses read `generated.driver`. A recorded program is kept as dealt.
@@ -817,8 +867,8 @@ def test_costs_record_keeps_the_last_runs_of_each_check_and_is_compacted(tmp_pat
     assert rec.read_text() == "".join(f"cpu\tsingle\ta\t{i}\t{i}\ta\n" for i in (3, 4, 5))  # the last RECENT_RUNS
 
 
-def test_estimates_take_the_largest_of_the_last_runs_and_model_programs():
-    # w38-tools: a check measured alone takes the largest of its last three runs; a memory-bound program's members
+def test_estimates_take_the_newest_run_and_model_programs():
+    # a check measured alone takes its newest run (lane w873; was the largest of three); a memory-bound program's members
     # each its whole peak and a shared part of its seconds; a program measured before with exactly these members its
     # own runs; any other from its members (memory-bound: the largest peak, the longest plus BIG_SHARE of the rest)
     g = _groups_module()
@@ -827,12 +877,12 @@ def test_estimates_take_the_largest_of_the_last_runs_and_model_programs():
                                                         ((100.0, 300_000.0), (120.0, 250_000.0), (90.0, 280_000.0),
                                                          (80.0, 200_000.0))]
     est = g.Estimates(rows, 1228800.0, 6_000_000.0)
-    assert est.check("solo") == (120.0, 280_000.0)                         # the first run is older than the last 3
+    assert est.check("solo") == (80.0, 200_000.0)
     assert est.check("big1") == pytest.approx((4785.0 / 1.7, big)) and est.bound("big1") and not est.bound("solo")
     assert est.check("never") == (float(g.DEFAULT_CHECK_SECONDS), 1228800.0) and not est.measured("never")
     assert est.program_estimate(["lite", "big2", "big1"]) == (4785.0, big)  # measured with exactly these members
-    assert est.program_estimate(["big1", "solo"]) == pytest.approx((4785.0 / 1.7 + g.BIG_SHARE * 120.0, big))
-    assert est.program_estimate(["solo", "never"]) == (210.0, 280_000.0 + 1228800.0)   # light: the sums
+    assert est.program_estimate(["big1", "solo"]) == pytest.approx((4785.0 / 1.7 + g.BIG_SHARE * 80.0, big))
+    assert est.program_estimate(["solo", "never"]) == (170.0, 200_000.0 + 1228800.0)   # light: the sums
     assert g.with_margin((1.0, 1000.0)) == pytest.approx((1.0, 1000.0 * (1 + g.PEAK_MARGIN)))
 
 
