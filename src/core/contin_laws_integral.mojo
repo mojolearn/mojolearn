@@ -1264,10 +1264,10 @@ comptime _SC4 = bitcast[DType.uint64](Float64(-2.6455026455026455e-5))
 comptime _SC5 = bitcast[DType.uint64](Float64(2.1377799155576933e-6))
 comptime _SC6 = bitcast[DType.uint64](Float64(-1.8036702340053310e-7))
 comptime _SC7 = bitcast[DType.uint64](Float64(1.5661391322766984e-8))
-comptime _SC8 = bitcast[DType.uint64](Float64(-1.3884130404937373e-9))
+comptime _SC8 = bitcast[DType.uint64](Float64(-1.3884130493737299e-9))
 comptime _SC9 = bitcast[DType.uint64](Float64(1.2504359176004996e-10))
 comptime _SC10 = bitcast[DType.uint64](Float64(-1.1402575602296091e-11))
-comptime _SC11 = bitcast[DType.uint64](Float64(1.0502923908637556e-12))
+comptime _SC11 = bitcast[DType.uint64](Float64(1.0502923908637557e-12))
 
 
 @always_inline
