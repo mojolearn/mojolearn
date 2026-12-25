@@ -1,0 +1,279 @@
+# Scientific computations compose: the matrix, the one format, the mechanism, the work that follows
+
+Lane w877, 2026-12-25 (OPEN_WORK_0.9.2.md section E0). Andrew: "lets do it in this release just do everything now ...
+we should refactor to put things into the composition format so we do not have code bloat".
+
+State of this document's code: **written, not compiled, not run.** Branch `lane/w877`. The tables beside it are in
+`~/mojolearn-evidence/w877/` (`matrix.tsv`, `costs.tsv`, `units-to-build.txt`).
+
+The goal. A researcher chains scientific functions with each other and with neural network operations (signal ->
+Butterworth filter -> FFT -> power spectrum -> peaks -> curve fit -> statistics; a network whose loss is a
+distribution's log density), the whole computation runs in compiled Mojo with no callback into a language, an
+intermediate is reused without a copy between the nodes that can share it, the bits are those of the single calls,
+every language reaches it through the same generated C interface, and it is saved from one language and run from
+another.
+
+## (a) The capability matrix
+
+One row per module, in `~/mojolearn-evidence/w877/matrix.tsv`, with the commands that produced each number.
+
+**How all 4,491 functions were covered.** The generated index `src/core/function_schema_table.mojo` has one line
+`comptime FUNCTION_INDEX_<PATH> = k` per public function; `rg -c` counts 4,491 of them, which is
+`FUNCTION_SCHEMA_COUNT`. The rows partition those lines by their first word (112 words: 44 rows, and one last row for
+the 68 small words that hold 102 functions). The other columns are counts of schema keys over the 463 files of
+`src/core/schema/functions/` grouped by the file's module. Nothing was sampled by hand. Four columns are the same for
+every row and were read from the code:
+
+| question | answer for every function today |
+|---|---|
+| takes a resident handle? | No. `core/function_call.mojo` admits caller arrays (borrowed, strided, a table, sparse parts, a DLPack tensor). A device tensor is taken only by an array marked `device_write` (nn.init, clip_grad_norm_, an `out=`). |
+| what do two chained calls cost? | Call 1 allocates each output once and moves it into its RESULT. The adapter copies each field once into a language array (or holds it in place through DLPack / Arrow). Call 2 borrows that array, or casts it once when its entry takes another width. On a GPU library each call uploads what it reads and downloads what it answers. |
+| differentiable? | No function is. The Session's own operations are (tape kernels). |
+| result kinds | Arrays and scalars (1,451 float64 outputs, 513 float32, 269 int64, 92 uint8, 81 int32, 95 complex, 298 whose dtype the entry decides), 54 text outputs, 92 result objects (in 16 modules), 3 state outputs, sparse parts in 12 modules. |
+
+The largest rows:
+
+| module | functions | arrays given as float32 / float64 | where the body runs | answers |
+|---|---|---|---|---|
+| stats | 2,808 | 70 / 405 | the distributions (three shared entries) name a device body; most tests and estimators are host float64 | float64; 41 result objects |
+| special | 322 | 216 / 67 | 14 of 15 schema files name a device body | the argument's width |
+| signal | 234 | 59 / 121 | 11 of 12 | float32 signals, float64 designs, int64 peaks |
+| linalg | 107 | 107 / 1 | 4 of 4 | float32 |
+| interpolate | 101 | 0 / 124 | 9 of 10 | float64 |
+| metrics | 100 | 180 / 2 | 2 of 4 | float64 scores |
+| ndimage | 74 | 48 / 9 | host entry | the input's width, int64 labels |
+| optimize | 67 | 82 / 21 | 6 of 9; 15 take a user program | float32 x, text messages |
+| sparse | 61 | 27 / 0 | 4 of 5 | sparse parts |
+| spatial | 53 | 26 / 21 | 6 of 7 | float64 distances |
+| cluster, integrate, fft, utils, astro | 46, 40, 35, 29, 28 | see the table | see the table | see the table |
+
+What the matrix says about the design: no function takes a handle, more than half of the outputs are float64 while a
+session tensor is float32, and where a body runs is already told in one form of words (`core/host_ran.mojo`). So the
+format has to carry a function's answer in the function's own width beside the tensor, must not add a second
+admission to 4,491 entries, and must read where a call ran from the call.
+
+## (b) The one format
+
+**A function call is one operation of the existing Session, and so one node of the existing captured Program.**
+`Session.function(function, arguments, *inputs)`:
+
+```python
+s = ml.ops.Session()
+x = s.tensor(signal)
+sos = s.function("signal.butter", {"N": 4, "Wn": 0.2, "output": "sos"})[0]
+y = s.function("signal.sosfilt", {"sos": {"@input": 0}, "x": {"@input": 1}}, sos, x)[0]
+spec = s.function("fft.rfft", {"x": {"@input": 0}}, y)[0]        # complex64: a float32 tensor (..., 2)
+power = s.sum(s.square(spec), dim=-1)                            # the session's own operations
+peaks = s.function("signal.find_peaks", {"x": {"@input": 0}}, power)[0]
+```
+
+Nothing new at the top level: the function is named by its reference's path, its arguments by their reference names,
+a tensor argument by `{"@input": i}` (the marker form the single-cell workflow already uses for `{"@object": i}`), and
+an argument that is an object of the library by `{"@make": "UserObjective", "program": path}`. Two more methods read
+the node back: `function_value(h)` (the answer in the function's own width) and `function_report(fields=None)` (what
+each node did).
+
+How each requirement is met:
+
+1. **How a function call becomes a node.** Operation code 310, `OPS_FUNCTION` (`src/autograd/function_node.mojo`),
+   on the no-match path of the session's dispatch. Its integer words are the function's path and the JSON text of
+   its arguments, with a key (FNV-1a, the custom operation's form). `OPS_FUNCTION_OUTPUT` (311) answers one more
+   output of the same call. The session's log, `capture`, a Program's replay, `save` and `load_program` handle them
+   as every operation: no second graph, no second saved form, no new record field (`PROGRAM_MAX_CODE` is 311).
+
+2. **How a handle is admitted, once, for every function.** The node calls the function through the library's own C
+   function, `mojolearn_function_call`, by the published entries of `core/verify_c.mojo` (the seam the single-cell
+   workflow and the estimators' function forms use from inside a unit). So the admission is
+   `core/function_call.mojo`'s, unchanged, for all 4,491 functions at once: there is no second admission and no
+   entry was edited. What the node hands that admission is a VIEW: the address, dtype and extents of the input.
+   An entry's `FnArray` is built from it exactly as from a caller's array.
+
+3. **Widths, and a host and a device store under one handle.** The handle is the session's tensor handle. Beside a
+   function's output tensor the session keeps the field of the call's RESULT it was made from
+   (`core/result_store.mojo`, which already holds host fields of every dtype and device fields), for the life of the
+   graph. A later function node given that tensor is lent the FIELD (float64, int64, complex128 as the function
+   answered it: a view, no copy, no cast). A session operation given it reads the tensor: float32 words, int32 words
+   for integers, and a last axis of 2 for complex values. `function_value(h)` reads the field back.
+
+4. **How a RESULT stays resident and is named by the next node.** The RESULT's handle is held in the node's record
+   (`FnRecord`), found from the tensor's slot and handle generation (`FnNodes.record_of`). A freed tensor's slot,
+   taken by another tensor, does not find the old field (the generation differs). The RESULTs of a graph are released
+   when its tape has been reset and the next function node joins the next graph, or when the session closes. A
+   tensor that views a field never outlives it.
+
+5. **Transfers, truthfully.** On a CPU library a float32, complex64 or int32 field IS the tensor's storage (a tape
+   leaf over the field's bytes: no copy in either direction), and a host tensor's words are lent to a function by
+   address. Every other width is cast once into tape storage. On a GPU library a tensor a function reads is
+   downloaded once and a function's answer is uploaded once. Each is counted where the bytes move and written in the
+   node's record: per input `field`, `tensor` or `download`; per output `alias`, `upload`, `cast` or `none`; and
+   `copies`, `uploads`, `downloads`. Nothing is silent.
+
+6. **A CPU-bodied node between device nodes.** The record's `ran` is `cpu` or `gpu`, read from the call itself: a CPU
+   library runs every call on the CPU; a GPU library ran it on the GPU unless the function has no kernel on that
+   column or the call raised the library's own "ran on the CPU for this GPU request" warning
+   (`core/host_ran.mojo`), whose text is the record's `why`. `Session.function` also carries the function's warnings
+   on its own answer, so a GPU request served on the CPU is never dropped. The one transfer is the download before
+   the call and the upload after it, counted in the record.
+
+7. **Ordinary single calls pay nothing.** `core/function_call.mojo`, every function entry, `Session.reset`, `free`,
+   `backward` and every existing operation are unchanged. The two operation codes and the three method numbers sit
+   after every existing test. One compare was added per construction by name (is the made state a Session). Per
+   site: `~/mojolearn-evidence/w877/costs.tsv`.
+
+8. **Identity.** The node is the single call, so its bits are the call's on every column. Proved by
+   `src/capi/tests/member_cases_w877.json` (`w877_function_node_is_the_single_call`,
+   `w877_function_node_keeps_float64`: `same_as` with tolerance 0 against a plain function call of the same array).
+
+9. **The saved program and every language.** The node's words are the program's words, so a saved program carries
+   function nodes, and any adapter that has `Session` and `Program` has them: the three methods are rows of
+   `src/core/schema/nn_session.json`, generated into every language; no adapter has logic for them. An argument that
+   is an object travels as its construction (`{"@make": ...}`), never as a handle.
+
+10. **Backward.** A rule table keyed by the function's path (`src/autograd/function_rules.mojo`). A rule is the
+    vector-Jacobian product written as a program of session operations, carried by the mechanism that differentiates
+    a user's operation (the custom operation of `nn_cbw.mojo`): no new tape tag, no new rule set, no branch in any
+    backward entry. In a recording session, when an input requires a gradient and the output holds float values, the
+    output passes through one custom operation whose backward is the rule, or, where the table has none, one node
+    that raises naming the function. The tape runs a rule only for a node the loss depends on through a
+    differentiable input, so a function used as a constant, or not used, refuses nothing. Rules today:
+    `special.logsumexp` (axis None or one axis) and `stats.norm.logpdf` (x, loc, scale of one shape).
+
+11. **The split units.** The session (unit nnrt) imports no function table and no entry of another unit: the call
+    goes to the front's exported function, whose route reaches the function's unit through the existing resolver and
+    seams. Two entries were added to the published table (`mojolearn_function_describe`, `_output`: what a node asks
+    of its function once), and the front publishes the table where a Session is made.
+
+Limits of the format as written, each a task of part (d): a device tensor is downloaded for a function and uploaded
+after it even when the function's body ran on the device (T2); an output that is empty in a call cannot be a tensor
+(T6); sparse, text and list arguments are not lent from tensors (T7).
+
+## (c) What the format makes unnecessary
+
+Deleted in this lane:
+
+- The single-cell workflow's private JSON-argument reader (`_json_value`, `_is_integer_token`, `_number` in
+  `src/formats/single_cell_exec.mojo`): moved unchanged to `src/core/json_schema_value.mojo`, the one body both
+  executors read their arguments with.
+
+Not deleted, with the reason (nothing else was identified as removable without a measurement or Andrew's decision,
+because the format adds a route and replaces no kernel):
+
+| mechanism | why it is a candidate | what decides it |
+|---|---|---|
+| The Session's own `fft`, `ifft`, `rfft`, `irfft`, `logsumexp`, `lgamma`, `digamma` operations beside the functions of the same name | two public ways to the same mathematics | They are tape kernels on the device with their own backward; the function node runs the function's entry. Removing one is a product decision and needs the function node on the device (T2) and its rule (T4) first. Owner: the audit lane of T2. |
+| `FnBlock` (function_node.mojo) and `_Block` (single_cell_exec.mojo): two builders of the C array block | the same words | Task T8: one builder in `core/`, both import it. |
+| The adapters' own chaining of function results through language arrays | a copy per field per call | Nothing to delete in the core; the user guide points to `Session.function` once the mechanism has run (T10). |
+| `usermodel/` (the evaluator of a UserObjective's program) | a second runner of captured programs | It evaluates one data point with forward derivatives on the optimizer's device, which the session's replay does not; it stays. It must refuse a program that holds a function node in words (T5). |
+
+## (d) What follows: exact tasks
+
+Each is sized for one lane, names its files, the one test that decides it and what it must not touch. Order: T1
+first (it gates every other); T2, T3, T4 in parallel after T1; the rest in any order.
+
+**T1. Audit and fix this lane (one Opus lane, then the orchestrator's compile).** Files: `src/autograd/function_node.mojo`,
+`function_rules.mojo`, the `lane w877` blocks of `ops_api.mojo` and `session_member.mojo`, `src/core/verify_c.mojo`,
+`src/core/json_schema_value.mojo`. Check each row of `costs.tsv` against the old bodies; check the doubts below.
+Decided by: the six member cases `w877_*` and the ten verify lanes `identity.w877.*` on the CPU column. Must not
+touch: `core/function_call.mojo`, any function entry.
+
+Doubts to settle in T1 (file and line are where the code is):
+- `nn_session.json` `function`: `inputs` is a tensor LIST with `"none": true`; the generator may refuse the pair.
+- `ops_api.mojo` `_function_tensor`: a tape leaf over a RESULT field's bytes on a host session assumes the host
+  executor reads caller memory as it reads `Exec.bind`'s (it does for `variable`); `_function_run` calls `ex.sync()`
+  before a function reads a host tensor's words by address.
+- A member call that makes a function call takes the process lock again on the same thread (re-entrant, as the
+  single-cell workflow relies on) and, on a GPU library, the device-work lock (`core/device_work_lock.mojo`): confirm
+  it is re-entrant there too.
+- A refused backward raises from inside the rule, after other branches' gradients were accumulated; the caller must
+  `zero_grad` before the next backward. If that is not acceptable, the check moves to the backward's entry with
+  `Tape.reaches` (one flag read per wrapped backward, the form of `ckpt_live`).
+- `signal.find_peaks`, `signal.sosfilt` (`sos`) and `ndimage.watershed_ift` take float64 arrays only and their schema
+  rows name no `cast_from` for float32: the verify lanes give them float32 tensors and rely on the admission's cast.
+  If a row refuses float32, the lane gives the argument through a function that answers float64, or the row gains
+  the cast.
+- `function_report` lists the last graph's nodes until a function is called in the next graph (the records are
+  released lazily, so that `reset` pays nothing).
+- `core/verify_run.mojo` `_scratch_values` now replaces `{verify_dir}` inside a text that starts `{"`.
+- `tools/ops/check_layering.py`: `autograd/` importing `core/verify_c.mojo` (as `formats/` does) and the new floor
+  module `core/json_schema_value.mojo` need no data row by the lane's reading; the merge check decides.
+
+**T2. Device residency (C2): a function reads a device tensor and answers a device field.** Shared half, one lane:
+`tools/ops/gen_function_schema.py`, `src/core/function_layout_decode.mojo`, `src/core/function_call.mojo`
+(`FunctionArraySpec.device_read`, read beside `device_write` in `_device_views`: the same word test, so an ordinary
+call still pays nothing), `src/autograd/ops_api.mojo` `_function_run` (lend the device record for a device tensor
+when the function's array is marked, in place of the download) and `_function_tensor` (a RESULT device field,
+`RESULT_LAYOUT_DEVICE`, adopted as the tensor's storage in place of the upload). Then one lane per family group,
+each marking its arrays and making its device entry read the view and mint a device field: (1) fft (35 functions,
+`x_fft/fn_entry.mojo`); (2) special and the distributions (322 + about 2,700, the shared entries
+`core/special_elem_entry.mojo`, `special_tails_entry.mojo`, `stats_dist_device.mojo`); (3) signal filters and
+convolutions; (4) linalg (107); (5) metrics and spatial distances. Decided by: the member case
+`w877_function_report_column_facts` reading `"downloads": 0` and `"uploads": 0` on the GPU column for a chain of two
+functions of that group. Must not touch: a family's host body, or any entry of another group.
+
+**T3. Widths in session operations (C1).** A float64 or int64 field given to a session operation is read through its
+float32 or int32 tensor, which is made when the node runs (one cast, counted). Make the cast lazy: a typed-only
+handle whose generation word carries a mark, so `OpsSession._slot` refuses it on its existing failure path and only
+there the session casts. Files: `ops_api.mojo` (`_slot`'s failure branch, `_function_tensor`). Decided by:
+`identity.w877.composition-copies` reading `"copies": 0` for butter when its `sos` goes only to `sosfilt`. Must not
+add a branch to `_slot`'s success path.
+
+**T4. Gradient rules (C3), one lane per group**, each adding its paths to `fn_rule_find` and its programs to
+`fn_rule_programs` in `src/autograd/function_rules.mojo`, with one verify lane per rule whose gradient is derived by
+hand: (r1) special elementwise (erf, erfc, gammaln, digamma, expit, logit, xlogy); (r2) the location-scale
+distributions' logpdf, logcdf, cdf, pdf (one rule for the family, from the templates); (r3) linalg by adjoints
+(solve, inv, det, slogdet, cholesky, eigh, svd, lstsq); (r4) the linear transforms (fft family, the linear filters:
+lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like statistics). Decided by: the lane's
+`identity.<lane>.gradient-*` tests. Must not touch: any entry (a rule is session operations only).
+
+**T5. Solvers (C3): implicit and adjoint rules, and programs inside programs.** `optimize.root`, `minimize`,
+`curve_fit`, `least_squares`, `integrate.solve_ivp`: the rule solves the linear system of the implicit function
+theorem with the function's own Jacobian. Also `usermodel/lower.mojo`: a UserObjective over a program that holds a
+function node is refused in words naming the node (it has no point form). Decided by: a verify lane fitting a line
+through a function node and differentiating the fitted slope against the data, by hand.
+
+**T6. Empty outputs.** A function output with no element in a call (find_peaks with no peak) cannot be a tensor
+(the tape's dims are positive) and is refused in words today. Either the tape takes a zero-element tensor or the
+node answers a typed-only handle (T3's mark). Decided by: a member case of find_peaks on a monotone signal.
+
+**T7. Sparse, text and list arguments.** A node lends dense numeric tensors. Sparse parts (97 array specs in sparse,
+csgraph, utils, graph, datasets, neighbors), TEXT arrays and array lists need a marker each (`{"@input": [i, j, k]}`
+for a list; the three parts of a sparse matrix by name). Decided by: `sparse.linalg.spsolve` as a node, judged by
+hand.
+
+**T8. One array-block builder.** `FnBlock` and single_cell_exec's `_Block` into `src/core/c_array_block.mojo`.
+Decided by: the single-cell member cases unchanged.
+
+**T9. Views in place of address words.** The node passes addresses to the C entry and takes tape storage from an
+address (13 address words, `costs.tsv`). Removing them needs `Exec.upload` / `download` and the C array block to take
+spans. Listed with its cost for Andrew: it changes two interfaces used by every entry.
+
+**T10. Docs and adapters.** After the first green run: a section "Scientific functions in a session" in
+`docs-site/user_guide/autograd.md` (until then the three methods are not in the user guide: omit, never caveat);
+the Python adapter's idiom for the arguments mapping (keywords and Tensor objects written as the markers by the
+generator: value conversion only). Decided by: `tools/ops/adapter_forms.sh`.
+
+**T11. Verify on every column (C5).** The ten lanes on NVIDIA, AMD and Apple at the release's one verification; the
+GPU expectations of `member_cases_w877.json` in the C replay's GPU part.
+
+## The workflow of this lane, node by node
+
+`identity.w877.composition-spectrum`, `-fit`, `-statistics`, `-program` (`src/core/schema/verify_lanes.d/composition_w877.json`):
+
+| node | body | CPU library | GPU library |
+|---|---|---|---|
+| `signal.butter(1, 0.5, output='sos')` | `signal/fn_entry.mojo`, float64, a few numbers | cpu; `sos` float64: field kept, tensor by one cast | no array of data (host_ran: no notice) |
+| `signal.sosfilt(sos, x)` | the same entry, float32 | cpu; `sos` lent as the field, `x` lent as the tensor's words; `y` is the tensor's storage | `x` downloaded once, `y` uploaded once |
+| `fft.rfft(y)` | `x_fft/fn_entry.mojo`, complex64 | cpu; `y` lent as the field; the answer is a (5, 2) float32 tensor, no copy | the device body; one upload of the answer (T2 removes it) |
+| power: `square`, `sum` | session operations | the session's executor | the device |
+| `signal.find_peaks(power)` | `signal/more_fn_entry.mojo`, float64 | cpu; `power` lent as the tensor's words (the admission casts to float64); peaks int64: field kept, ids tensor by one cast | one download |
+| `index_select`, `sub` | session operations | executor | device |
+| `optimize.curve_fit(f, xdata, ydata)` | `optimize/lsq_fn_entry.mojo`, float32, the model a saved program | cpu | the model and its sums on the device (lane w749b) |
+| `stats.ttest_1samp(power, 0)` | `x_prep/stats_entry.mojo`, float32 in, float64 out | cpu; statistic and pvalue float64: fields kept, tensors by one cast | one download |
+
+The network: `identity.w877.composition-gradient-logpdf` (loss = mean of `stats.norm.logpdf(x, loc)`, loc requires a
+gradient) and `-gradient-logsumexp`, with backward through the function node by its rule.
+
+Fault arms (`tools/identity_lanes/coverage_sabotage.tsv`, block `lane w877`): `w877-stale-field` (a freed tensor's
+field lent to the tensor that took its slot), `w877-silent-copy` (a float32 answer copied through the host instead
+of lent), `w877-ran-device` (a node that ran on the CPU recorded on the device), `w877-rule-sign` (a rule with the
+wrong sign).
