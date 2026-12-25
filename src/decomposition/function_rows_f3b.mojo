@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane P3-F3b (2026-12-06; core/function_route.mojo THE ROUTE ROWS). The FFT table's row
 (mojolearn.fft.functions.v1) moved unchanged to x_fft/function_rows_fft.mojo (lane untangle2-map, 2026-12-09: the
-series unit serves it, with the FFT code); this file keeps the decomposition table:
+signal unit serves it, with the FFT code); this file keeps the decomposition table:
 
   mojolearn.decomposition.functions.v1  x_decomp/fn_entry.mojo: the seven top-level decomposition functions, with the
                                         x_decomp table of THIS column as its companion at address 5 (the tables the

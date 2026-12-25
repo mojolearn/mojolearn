@@ -5,7 +5,7 @@
 `sklearn.datasets.make_*` generators (core/schema/functions/datasets.json).
 
 THE COLUMN'S OWN INSTANCE (audit w743a): `datasets_fn_entry_v1[False]` on the CPU library, `[True]` on a GPU library,
-whose launches run on that GPU. Wired into core/function_route_rows.mojo and the stats unit (capi/split/unit_stats.mojo;
+whose launches run on that GPU. Wired into core/function_route_rows.mojo and the random unit (capi/split/unit_random.mojo;
 tools/ops/capi_units.json). No state (a plan holds the row it returns)."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.function_route_type import FunctionRoute

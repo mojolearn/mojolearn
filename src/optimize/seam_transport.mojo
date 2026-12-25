@@ -8,7 +8,7 @@ simplex body itself and ran it as a unit of the program, so every library that h
 optimizers' method a second time.
 
 In the single library the function here is that call. A split build stages capi/split/front/optimize/seam_transport.mojo over
-this file: the same name, one call of the stats unit (capi/split/unit_stats.mojo answers SEAM_TRANSPORT_LP), which holds
+this file: the same name, one call of the optimize unit (capi/split/unit_optimize.mojo answers SEAM_TRANSPORT_LP), which holds
 linprog's bodies already.
 
 COST (Care): once per wasserstein_distance_nd call; every pivot is inside the callee. The costs, the shares and the answer

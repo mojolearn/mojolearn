@@ -8,7 +8,7 @@ functions beyond core/special_fn_entry.mojo's).
 The entry runs on its column, named at compile time (`special_elem_entry_v1[DEVICE]`), so the row has no companion: the
 CPU column's instance on the host library, the device one on a GPU library (`comptime if MEMBER_ROUTE_COLUMN_HOST`: a
 host build never elaborates the device instance). Wired in core/function_route_rows.mojo and in the split library's
-series unit (tools/ops/capi_units.json; capi/split/unit_series.mojo). No state (a plan holds the row it returns)."""
+special unit (tools/ops/capi_units.json; capi/split/unit_special.mojo). No state (a plan holds the row it returns)."""
 from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR

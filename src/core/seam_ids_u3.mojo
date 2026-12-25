@@ -72,7 +72,7 @@ comptime SEAM_SPARSE_LINALG = 610
 
 # ---- optimize/seam_transport.mojo: the least cost of a transport problem by linprog's dual simplex run
 # (optimize/transport_lp.mojo `transport_optimum`), asked by scipy.stats.wasserstein_distance_nd (x_prep/stats_shares_entry.mojo)
-# once a call; answered by the stats unit on every column (audit w769).
+# once a call; answered by the optimize unit on every column (audit w769).
 #: addresses [the m x n float64 costs, the m + n - 1 float64 shares, two float64 for the answer: the cost, 1 (solved) or 0]
 #: (host); ints after the id [m, n]; no answer word.
 comptime SEAM_TRANSPORT_LP = 611
@@ -102,7 +102,7 @@ comptime SEAM_PEARSON_CI = 614
 
 # ---- optimize/seam_program_points.mojo (lane w816): a scrambled Sobol' sequence's first points, and a UserObjective's program at
 # points (optimize/program_points.mojo), each asked by scipy.stats.sobol_indices of a function (x_prep/stats_kde_entry.mojo)
-# once a call; answered by the stats unit on every column.
+# once a call; answered by the optimize unit on every column.
 #: addresses [the n x d float64 points] (host); ints after the id [n, d, the seed's bits]; no answer word.
 comptime SEAM_SOBOL_POINTS = 615
 #: addresses [the rows x d float64 points (host), the public function's name (String), the caller's List[Float64] (assigned the

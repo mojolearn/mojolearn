@@ -7,8 +7,8 @@ optimize/program_points.mojo, reached here ONCE EACH PER CALL, so the statistics
 program evaluator.
 
 In the single library the functions here are those calls. A split build stages
-capi/split/front/optimize/seam_program_points.mojo over this file: the same names, one call each of the stats unit
-(capi/split/unit_stats.mojo answers SEAM_SOBOL_POINTS and SEAM_PROGRAM_VALUES), which holds both already. The points and the
+capi/split/front/optimize/seam_program_points.mojo over this file: the same names, one call each of the optimize unit
+(capi/split/unit_optimize.mojo answers SEAM_SOBOL_POINTS and SEAM_PROGRAM_VALUES), which holds both already. The points and the
 values are the caller's host words. Ids: core/seam_ids_u3.mojo."""
 from optimize.program_points import program_values, sobol_points
 
