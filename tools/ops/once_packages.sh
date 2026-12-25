@@ -6,7 +6,7 @@
 #
 #   once_url_of_commit <url> <commit>
 #       0 when the download base of a candidate (.../release-candidate-<version>-<commit12>) or of the gates' inputs
-#       (.../gate-linux-<version>-<commit12>: the Linux packages alone, staged first) names <commit>; 1, said, when it
+#       (.../gate-linux-<version>-<commit12>, the Linux packages alone, staged first; .../gate-inputs-...) names <commit>; 1, said, when it
 #       names another. A base whose tag names no commit (v<version>) passes here and is judged by once_headers alone
 #   once_download <url> <sums file name> <wheel tag word> <dir>
 #       this platform's files of one sums file (SHA256SUMS or NATIVE-SHA256SUMS) of a GitHub release into <dir>, every
@@ -26,7 +26,7 @@ once_url_of_commit() {
     local tag=${1%/} got
     tag=${tag##*/}
     case "$tag" in
-        release-candidate-*|gate-linux-*)
+        release-candidate-*|gate-linux-*|gate-inputs-*)
             got=${tag##*-}
             [ "$got" = "$(printf '%s' "$2" | cut -c1-${#got})" ] && [ "${#got}" -ge 7 ] && return 0
             say "the release $tag holds the packages of commit $got, not of $(printf '%s' "$2" | cut -c1-12)"
