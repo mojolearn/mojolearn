@@ -356,7 +356,8 @@ def check_record_refusals() raises:
                 rate.append(-1.0 if i % 5 == 0 else 0.0)
             kw.put_array(String("RATE"), rate^, 0)
             var said = pb_fit_kw_refusal(h, _x(5), 25, 2, dv, kw)
-            require(has_words(said, "modelled"), "'" + said + "'")
+            # RATE -1 is served since 98109530fb (NONMEM: the model's R1); a model without R1 is refused by name
+            require(has_words(said, "infusion rate R1, which this model does not have (record 0)"), "'" + said + "'")
         finally:
             pb_free(h)
     except error:
@@ -689,7 +690,7 @@ def check_gaps2_refusals() raises:
         elif which == 1:
             var t: List[String] = ["TLAG"]
             kw.put_texts(String("dose_parameters"), t)
-            word = "'ALAG1' and 'F1'"
+            word = "'ALAG1', 'F1', 'R1' and 'D1'"  # R1 and D1 since ff23910521
         elif which == 2:
             var t: List[String] = ["F1", "f1"]
             kw.put_texts(String("dose_parameters"), t)
