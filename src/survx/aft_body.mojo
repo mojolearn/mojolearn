@@ -16,7 +16,7 @@ from core.d64_words import (
 )
 from survival.w64 import WP64
 from survival.cox import tri_index
-from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus (survx/dmath d_softplus deleted)
+from core.special_d64 import sd_expit, sd_softplus_core  # the one sigmoid (lane w886: its copy here is deleted) and softplus
 from core.tails_d64 import d_log_ndtr, d_mills_series, d_normal_sf2  # lane w530-t2: the one tail body
 
 
@@ -28,15 +28,6 @@ comptime _TAIL_SWITCH = UInt64(0x403E000000000000)  # AFT_TAIL_SWITCH = 30.0
 comptime _EXPONENTIAL = 1
 comptime _LOGNORMAL = 2
 comptime _LOGLOGISTIC = 3
-
-
-@always_inline
-def d_sigmoid(w: D64) -> D64:
-    """1 / (1 + e^-w), stable."""
-    if dge(w, D64_ZERO):
-        return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(w))))
-    var e = dexp(w)
-    return ddiv(e, dadd(D64_ONE, e))
 
 
 @always_inline
@@ -67,7 +58,7 @@ def d_aft_g(kind: Int, w: D64, event: Bool, mut g0: D64, mut g1: D64, mut g2: D6
         g2 = dneg(dmul(lam, dsub(lam, w)))
         return
     if kind == _LOGLOGISTIC:
-        var pr = d_sigmoid(w)
+        var pr = sd_expit(w)
         var sp = sd_softplus_core(w)
         var pq = dmul(pr, dsub(D64_ONE, pr))
         if event:

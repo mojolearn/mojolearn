@@ -90,6 +90,24 @@ def special_finite(x: Float32) -> Bool:
 
 
 @always_inline
+def special_expm1(x: Float32) -> Float32:
+    """exp(x) - 1 for a flushed x, without the cancellation near 0 (Kahan's form): u = exp(x); x when u == 1, -1 when
+    u - 1 == -1, else (u - 1) x / log(u). An overflowed exp (+inf) or a NaN x returns u itself: the quotient would be inf / inf.
+    The one float32 expm1 of the algorithms (lane w886: the count-data and marker statistics, x_prep/sc_prep.mojo, and the
+    copulas, mcrisk/arith.mojo, held one each, the same statements); the public `special.expm1` of a float32 array is the
+    float64 body rounded once (core/special_values.mojo), as SciPy's float32 loop."""
+    var u = ftz(identical_exp(x))
+    if not special_finite(u):
+        return u
+    if u == Float32(1):
+        return x
+    var um = _sub(u, Float32(1))
+    if um == Float32(-1):
+        return Float32(-1)
+    return _div(_mul(um, x), ftz(identical_log(u)))
+
+
+@always_inline
 def special_lgamma_pos(x: Float32) -> Float32:
     """log Gamma(x) for a flushed finite x > 0 (header: the shift product, Stirling's series to 1/(1260 z^5))."""
     var z = x

@@ -35,6 +35,7 @@ from x_prep.prims import quantile_lerp_frac, order_median
 from x_prep.order_quantile import sp_order_gather_unit, sp_order_quantile_unit
 from x_prep.utils_units import UT_N, run_ut_unit  # lane w818: scikit-learn's numerical utilities
 # lane w550-a1: the special functions' element (the one body of special.<name>), FunctionTransformer's named functions
+from core.special_scalar import special_expm1
 from core.special_values import sp_value_f32, sp_arity, SP_END as SPECIAL_END
 from x_prep.func_special_words import se_code_known
 # audit w550-a1a / w550-a1b: the Session's one-argument element bodies (THE NAMED FUNCTIONS below), the CELLS only:
@@ -199,18 +200,8 @@ def _log1p(x: Float32) -> Float32:
 
 @always_inline
 def expm1f(x: Float32) -> Float32:
-    """expm1 from exp and log (Kahan's form): u = exp(x); x when u == 1, -1 when u - 1 == -1, else
-    (u - 1) * x / log(u). An overflowed exp (+inf) or a NaN x returns u itself: the quotient would be inf / inf,
-    a NaN where `exp(x) - 1` (the form rank_genes_groups had before it shared this body) and NumPy give +inf."""
-    var u = expf(x)
-    if not (u - u == Float32(0)):
-        return u
-    if u == Float32(1):
-        return x
-    var um = sub(u, Float32(1))
-    if um == Float32(-1):
-        return Float32(-1)
-    return div(mul(um, x), logf(u))
+    """exp(x) - 1 without cancellation: core/special_scalar.mojo `special_expm1`, the one float32 body."""
+    return special_expm1(ftz(x))
 
 
 @always_inline
