@@ -122,7 +122,7 @@ from transformer.hf_tokenizer_core import (
     hf_tok_encode_batch, hf_tok_decode_batch,
 )
 from tokenizer.encoding import string_bytes
-from transformer.numeric_profile_spec import np_spec_from_value, NP_FAMILY_TRANSFORMER
+from transformer.numeric_profile_spec import np_spec_from_value, np_spec_is_dict, NP_FAMILY_TRANSFORMER
 # lane old-python-core r2 F9: the construction's NumericProfileSpeedWarning (the old _numeric_profile.py:258)
 from core.numeric_profile_table import np_speed_notices
 from core.numeric_profile_table import np_canonical  # lane gaps-core: load refuses the profile before the path
@@ -765,7 +765,7 @@ def _model_options(v: LmCall, first: Int, mut slot: LmCausalSlot) raises:
     slot.pending_profile_given = prof.kind != SCHEMA_VALUE_NONE
     slot.pending_mask = -1
     if slot.pending_profile_given:
-        if prof.kind == SCHEMA_VALUE_DICT:
+        if np_spec_is_dict(prof):
             # lane lm3c: a per-part dict (core/numeric_profile_spec.mojo, the one reader): its canonical text and mask;
             # a dict whose overrides all equal the preset's own formats is the preset name
             var spec = np_spec_from_value(prof, String("numeric_profile"), NP_FAMILY_TRANSFORMER)

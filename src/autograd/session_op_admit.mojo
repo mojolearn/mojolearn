@@ -124,7 +124,7 @@ from autograd.tensor_ops import (
     tns_masked_fill, tns_clamp_numbers, tns_clamp_mixed, tns_logical_xor, tns_one_hot, tns_min, tns_arg_best, tns_equal_all, tns_var, tns_sort,
     tns_cumulative, tns_scatter, tns_neg, tns_square, tns_rsqrt, tns_outer, tns_arange, tns_eye,
     TNS_CUMPROD, TNS_CUMMAX, TNS_CUMMIN, TNS_SCATTER_NONE, TNS_SCATTER_ADD, TNS_SCATTER_MUL, TNS_SCATTER_MAX,
-    TNS_SCATTER_MIN, TNS_SCATTER_MEAN,
+    TNS_SCATTER_MIN, TNS_SCATTER_MEAN, tns_integer_fill,
 )
 from autograd.tensor_ops import _reshape as _tns_reshape, _scale as _tns_scale
 
@@ -2472,7 +2472,13 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
                 code = OPS_PAD_MODE
                 ints.insert(0, pad_mode)
         if code == 73:
-            fs.append(Float32(0) if a.nil(3) else a.f32(3, "value"))
+            if a.nil(3):
+                fs.append(Float32(0))
+            elif s.int_words[s._slot(hs[0])]:
+                fs = tns_integer_fill(
+                    a.real(3, "TypeError: value must be a native real scalar without conversion hooks"))
+            else:
+                fs.append(a.f32(3, "value"))
     elif op == _SOP_CUMSUM:
         code = 75
         hs.append(session_h(a, 0))

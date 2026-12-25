@@ -1,0 +1,9 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -440,5 +440,5 @@
+     if whole < -(1 << 31) or whole >= (1 << 31):
+         raise Error("RuntimeError: value cannot be converted to type int without overflow")
+-    return bitcast[DType.float32](Int32(whole))
++    return Float32(whole)  # SABOTAGE w862-ids-fill-float: an integer tensor is filled with the float's bits (every column)
+
+

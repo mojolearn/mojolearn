@@ -9,14 +9,17 @@
 #
 # Order (C) of the plan: every destination word is written by exactly one
 # thread and no two writes race, so there is no fold and no order to
-# declare. Each word goes through ld / st (ftz), as the tape's transpose
-# copy does (autograd/ops.mojo op_ag_transpose), so a copy of a word and a
-# strided read of it give the same bits on the host, Apple, NVIDIA and AMD.
+# declare. Each word is copied unchanged, as the forward transpose and the
+# strided view copy do (autograd/ops.mojo op_ag_transpose, rankn_ops.mojo
+# op_rn_copy_strided), so a copy and a view hold the same bits on the host,
+# Apple, NVIDIA and AMD. Never ld / st: an integer tensor (Session.ids,
+# randperm) holds int32 words, and ftz zeroes every integer below 2^23 (its
+# word is a subnormal float32 pattern): a slice of a permutation was zeros.
 #
 # Shared by HostExec and DeviceExec through sequence/dispatch.mojo (codes
 # OP_RNL_FIRST..OP_RNL_LAST, 4400..4409; 4401 is reserved for the phase-2
 # in-place slab add OP_RN_SLAB_ADD, its own A/B).
-from sequence.ops import FP, Args, ld, st
+from sequence.ops import FP, Args
 from autograd.rankn import RN_MAX_RANK, rn_word
 
 comptime OP_RN_SLAB_COPY = 4400
@@ -52,7 +55,7 @@ comptime RNL_REC_WORDS = RNL_REC_DST_STRIDE + RN_MAX_RANK
 def op_rn_slab_copy(t: Int, a: Args):
     """p0 source, p1 destination, p11 the descriptor; i0 the record's first
     word in the descriptor (RNL_REC_* layout above). Thread t = iteration
-    word t: one ld from the source, one st to the destination."""
+    word t: one word of the source, unchanged, to the destination."""
     var r = a.i0
     var src_at = rn_word(a.p11, r + RNL_REC_SRC_BASE)
     var dst_at = rn_word(a.p11, r + RNL_REC_DST_BASE)
@@ -65,7 +68,7 @@ def op_rn_slab_copy(t: Int, a: Args):
         rem = rem // dk
         src_at += c * rn_word(a.p11, r + RNL_REC_SRC_STRIDE + ax)
         dst_at += c * rn_word(a.p11, r + RNL_REC_DST_STRIDE + ax)
-    st(a.p1, dst_at, ld(a.p0, src_at))
+    a.p1.unsafe_store(dst_at, a.p0.unsafe_load(src_at))
 
 
 @always_inline

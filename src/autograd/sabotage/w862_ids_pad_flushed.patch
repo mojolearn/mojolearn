@@ -1,0 +1,10 @@
+--- a/autograd/import_ops.mojo
++++ b/autograd/import_ops.mojo
+@@ -616,6 +616,6 @@
+         k -= 1
+     if inside:
+-        a.p1.unsafe_store(t, a.p0.unsafe_load(src))
++        st(a.p1, t, ld(a.p0, src))  # SABOTAGE w862-ids-pad-flushed: a source word is zeroed when subnormal (every column)
+     else:
+         a.p1.unsafe_store(t, a.f0)
+

@@ -1,0 +1,9 @@
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -3626,5 +3626,5 @@
+         a.p1 = dst
+         a.i0 = 1
+         a.i1 = 1
+-        self.ex.launch[OP_ONE_HOT](a, count)
++        self.ex.launch[OP_COPY](a, count)  # SABOTAGE w862-ids-not-promoted: the integers' bits, not their values (every column)
+         var t = self.tape.variable(self.ex, dst, s.rows(), s.cols(), False)

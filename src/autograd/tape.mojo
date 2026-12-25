@@ -924,7 +924,7 @@ struct Tape(Movable):
 
     def embedding[E: Exec](
         mut self, mut ex: E, table: Tensor, ids: IdsHandle, padding_idx: Int = -1,
-        plan: Int = AG_EMB_PLAN_AUTO,
+        plan: Int = AG_EMB_PLAN_AUTO, words: Bool = False,
     ) raises -> Tensor:
         """Rows of `table` (vocab, width) picked by `ids`: an (n, width) tensor.
 
@@ -933,7 +933,9 @@ struct Tape(Movable):
         output gradient of every position that picked it, in ascending
         position order; row `padding_idx` (-1: none) gets a zero gradient.
         `plan` 0 (scan), 1 (sort) or 2 (auto) chooses how the backward
-        groups positions by row; every plan gives the same bits.
+        groups positions by row; every plan gives the same bits. `words`:
+        the table holds int32 words, copied as they are (a small integer's
+        word is a subnormal float32 pattern, which the float gather zeroes).
 
         Example::
 
@@ -941,7 +943,7 @@ struct Tape(Movable):
             var x = tape.embedding(ex, w, tape.ids(ex, ids, n))
             tape.backward(ex, tape.sum(ex, x))
         """
-        return self._embedding_to(ex, table, ids, padding_idx, plan, dummy_ptr(), False)
+        return self._embedding_to(ex, table, ids, padding_idx, plan, dummy_ptr(), False, words)
 
     def embedding_into[E: Exec](
         mut self, mut ex: E, table: Tensor, ids: IdsHandle, output: FP, padding_idx: Int = -1,
@@ -956,7 +958,7 @@ struct Tape(Movable):
 
     def _embedding_to[E: Exec](
         mut self, mut ex: E, table: Tensor, ids: IdsHandle, padding_idx: Int, plan: Int,
-        into: FP, use_into: Bool,
+        into: FP, use_into: Bool, words: Bool = False,
     ) raises -> Tensor:
         var w_at = self._use(ex, table)
         var w = self._nodes[w_at]
@@ -980,7 +982,7 @@ struct Tape(Movable):
         if use_into:
             self._refuse_overlap(into, n * width, True, "embedding_into: output")
         var output = into if use_into else self._alloc(ex, n * width)
-        embedding_forward_into(ex, w.value, rec.data, output, n, width)
+        embedding_forward_into(ex, w.value, rec.data, output, n, width, words)
         var saved = Args()
         saved.p0 = rec.data
         saved.i0 = n

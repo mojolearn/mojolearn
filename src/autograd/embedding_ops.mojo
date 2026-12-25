@@ -58,7 +58,10 @@ comptime OP_EMB_SORT_STAGE = 2706
 comptime OP_EMB_SORT_BEGIN = 2707
 comptime OP_EMB_FOLD = 2708
 comptime OP_EMB_FIRST = OP_EMB_GATHER
-comptime OP_EMB_LAST = OP_EMB_FOLD
+# OP_EMB_GATHER of a table of int32 words (Session.index_select, take and index of an ids tensor): the words as they
+# are. Launched instead of OP_EMB_GATHER, chosen once per call.
+comptime OP_EMB_GATHER_WORDS = 2709
+comptime OP_EMB_LAST = OP_EMB_GATHER_WORDS
 
 # Tape node kind of an embedding: below CUSTOM (40, autograd/ops.mojo) and
 # apart from the kinds there (0..31) and DROPOUT (35).
@@ -98,14 +101,20 @@ def _st_i(p: FP, i: Int, v: Int):
 
 # ---------------------------------------------------------------- bodies
 @always_inline
-def op_emb_gather(t: Int, a: Args):
+def op_emb_gather[words: Bool = False](t: Int, a: Args):
     """Y[pos, j] = ftz(ftz(W[ids[pos], j])). p0 W (V, d), p1 ids (T
-    words), p2 Y (T, d); i0 d. Thread t = output cell t."""
+    words), p2 Y (T, d); i0 d. Thread t = output cell t. `words`: W holds
+    int32 words and Y takes them unchanged (ftz would zero every integer
+    below 2^23, whose word is a subnormal float32 pattern)."""
     var width = a.i0
     var pos = t // width
     var j = t - pos * width
     var v = _ld_i(a.p1, pos)
-    a.p2.unsafe_store(t, ftz(ftz(a.p0.unsafe_load(v * width + j))))
+    var w = a.p0.unsafe_load(v * width + j)
+    comptime if words:
+        a.p2.unsafe_store(t, w)
+    else:
+        a.p2.unsafe_store(t, ftz(ftz(w)))
 
 
 @always_inline
@@ -283,6 +292,8 @@ def apply_embedding[OP: Int](t: Int, a: Args):
         op_emb_sort_begin(t, a)
     elif OP == OP_EMB_FOLD:
         op_emb_fold(t, a)
+    elif OP == OP_EMB_GATHER_WORDS:
+        op_emb_gather[True](t, a)
 
 
 # ---------------------------------------------------------------- drivers
@@ -358,14 +369,19 @@ def embedding_refuse_ids[E: Exec](
         )
 
 
-def embedding_forward_into[E: Exec](mut ex: E, table: FP, ids: FP, output: FP, n_positions: Int, width: Int) raises:
-    """output (n_positions, width) = table[ids] (ids refused by the caller)."""
+def embedding_forward_into[E: Exec](
+    mut ex: E, table: FP, ids: FP, output: FP, n_positions: Int, width: Int, words: Bool = False,
+) raises:
+    """output (n_positions, width) = table[ids] (ids refused by the caller); `words`: the table holds int32 words."""
     var a = Args()
     a.p0 = table
     a.p1 = ids
     a.p2 = output
     a.i0 = width
-    ex.launch[OP_EMB_GATHER](a, n_positions * width)
+    if words:
+        ex.launch[OP_EMB_GATHER_WORDS](a, n_positions * width)
+    else:
+        ex.launch[OP_EMB_GATHER](a, n_positions * width)
 
 
 def embedding_plan(plan: Int, vocab: Int, n_positions: Int) raises -> Int:

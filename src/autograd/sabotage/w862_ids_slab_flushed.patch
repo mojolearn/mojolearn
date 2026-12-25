@@ -1,0 +1,10 @@
+--- a/autograd/rankn_layout_ops.mojo
++++ b/autograd/rankn_layout_ops.mojo
+@@ -69,5 +69,6 @@
+         src_at += c * rn_word(a.p11, r + RNL_REC_SRC_STRIDE + ax)
+         dst_at += c * rn_word(a.p11, r + RNL_REC_DST_STRIDE + ax)
+-    a.p1.unsafe_store(dst_at, a.p0.unsafe_load(src_at))
++    from sequence.ops import ld, st  # SABOTAGE w862-ids-slab-flushed: the copy zeroes subnormal words (every column)
++    st(a.p1, dst_at, ld(a.p0, src_at))
+
+

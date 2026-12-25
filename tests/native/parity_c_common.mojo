@@ -832,7 +832,9 @@ def configure_sched_refusal(handle: Int, loss: String, loss_kw: Kw, optimizer: S
         # hands configure another object as its scheduler (an optimizer class: "scheduler takes a learning-rate
         # schedule ...") makes it without the keyword, so configure's own refusal is what it judges.
         var skw = Kw()
-        if schedule.endswith("LR") or schedule == "ReduceLROnPlateau":
+        # (the two schedules of torch.optim.lr_scheduler whose names do not end in LR are named here: made without its
+        # optimizer, CosineAnnealingWarmRestarts was refused for that argument, never for its own)
+        if schedule.endswith("LR") or schedule == "ReduceLROnPlateau" or schedule == "CosineAnnealingWarmRestarts":
             put_handle(skw, "optimizer", opt_handle)
         for i in range(len(sched_kw.keys)):  # small-loop(a few keywords)
             skw.keys.append(sched_kw.keys[i])
