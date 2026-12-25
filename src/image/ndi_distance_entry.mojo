@@ -13,7 +13,7 @@ from core.fn_entry_kit import FN_F64, FN_I32, FN_U32, FnResult
 from core.fn_words import fn_word_int
 from image.host.ndi_distance_host import ndi_distance_host
 from image.ndi_admit import (
-    NDI_FORM_NONE, NDI_F_SCALAR, NDI_LIST_FIRST, NDI_MAX_ELEMENTS, NDI_Q_OPTION, NdiRequest, ndi_input,
+    NDI_A_OUTPUT, NDI_FORM_NONE, NDI_F_SCALAR, NDI_LIST_FIRST, NDI_MAX_ELEMENTS, NDI_Q_OPTION, NdiRequest, ndi_input,
 )
 from image.ndi_binary import ndi_cross
 from image.ndi_distance import NDI_CHAMFER, NDI_CHESSBOARD, NDI_EUCLIDEAN, NdiDistance
@@ -62,6 +62,10 @@ def ndi_distance_call[DEVICE: Bool](r: NdiRequest, metric: Int, brute: Bool, whe
     var indices = r.option(2) != 0
     if not distances and not indices:
         raise Error("RuntimeError: at least one of return_distances/return_indices must be True")
+    if r.a[NDI_A_OUTPUT] != 0 and not distances:
+        raise Error("RuntimeError: return_distances must be True if distances is supplied")
+    if r.a[NDI_A_OUTPUT + 1] != 0 and not indices:
+        raise Error("RuntimeError: return_indices must be True if indices is supplied")
     var x = ndi_input(r, where)
     var rank = x.rank()
     var euclidean = metric == NDI_EUCLIDEAN

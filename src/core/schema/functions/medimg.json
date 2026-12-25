@@ -8,7 +8,7 @@
       "doc": "Dice coefficient per batch item and class of one-hot segmentations (monai.metrics.compute_dice).",
       "signature": ["y_pred", "y", "include_background", "ignore_empty", "num_classes", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 0, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 0, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction (batch, channels, 1 to 3 spatial axes)."},
@@ -29,7 +29,7 @@
       "doc": "Intersection over union per batch item and class (monai.metrics.compute_iou).",
       "signature": ["y_pred", "y", "include_background", "ignore_empty", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 1, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 1, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
@@ -49,7 +49,7 @@
       "doc": "Per batch item and class [tp, fp, tn, fn] counts of one-hot segmentations (monai.metrics.get_confusion_matrix).",
       "signature": ["y_pred", "y", "include_background", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 2, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 2, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
@@ -68,7 +68,7 @@
       "doc": "A rate of a confusion matrix whose last axis is [tp, fp, tn, fn] (monai.metrics.compute_confusion_matrix_metric).",
       "signature": ["metric_name", "confusion_matrix", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 3, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 3, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "texts": [{"param": "metric_name", "address": 7, "length": {"int": 44}}],
       "arrays": [
@@ -87,7 +87,7 @@
       "doc": "Volume similarity per batch item and class (SimpleITK LabelOverlapMeasuresImageFilter's VolumeSimilarity, y_pred the source).",
       "signature": ["y_pred", "y", "include_background", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 4, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 4, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "y_pred", "role": "y_pred", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "One-hot prediction."},
@@ -106,7 +106,7 @@
       "doc": "Hausdorff distance between the surfaces of prediction and ground truth (monai.metrics.compute_hausdorff_distance).",
       "signature": ["y_pred", "y", "include_background", "distance_metric", "percentile", "directed", "spacing", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 5, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 5, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}],
       "arrays": [
@@ -118,7 +118,7 @@
         {"name": "distance_metric", "type": "enum", "default": "euclidean", "pack": {"int": 31}, "spellings": {"euclidean": 0, "chessboard": 1, "taxicab": 2}, "enum_text": "ValueError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be 'euclidean', 'chessboard' or 'taxicab', got '{str}'", "kind_texts": ["TypeError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be a string, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be a string, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be a string, got {type}", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: distance_metric must be a string, got {type}"], "stage": "fit", "value": "str", "doc": "Only 'euclidean' is computed ('chessboard' and 'taxicab' are refused by the entry)."},
         {"name": "percentile", "type": "union", "default": null, "pack": {"float": 0}, "none": "nan", "none_flag_word": 46, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: percentile must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: percentile must be a real number, got {type}", ""], "stage": "fit", "value": "int|float|None", "doc": "A percentile of the distances in [0, 100] instead of the maximum."},
         {"name": "directed", "type": "truthy", "default": false, "pack": {"int": 29}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: directed must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: directed must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Only the prediction-to-truth direction."},
-        {"name": "spacing", "type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "number", "words": {"47": 1, "54": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: spacing must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: spacing must be a real number, got {type}", "", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|None", "doc": "The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides: a one-element sequence for two spatial axes is refused, as Python refuses it."},
+        {"name": "spacing", "type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "number", "words": {"47": 1, "64": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_hausdorff_distance: spacing must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_hausdorff_distance: spacing must be a real number, got {type}", "", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|None", "doc": "The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides: a one-element sequence for two spatial axes is refused, as Python refuses it."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -130,7 +130,7 @@
       "doc": "Average surface distance from the prediction to the ground truth (monai.metrics.compute_average_surface_distance).",
       "signature": ["y_pred", "y", "include_background", "symmetric", "distance_metric", "spacing", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 6, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 6, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}],
       "arrays": [
@@ -141,7 +141,7 @@
         {"name": "include_background", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: include_background must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: include_background must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Keep the first channel."},
         {"name": "symmetric", "type": "truthy", "default": false, "pack": {"int": 30}, "kind_texts": ["", "", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: symmetric must be True or False, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: symmetric must be True or False, got {type}"], "stage": "fit", "value": "bool", "doc": "Average both directions."},
         {"name": "distance_metric", "type": "enum", "default": "euclidean", "pack": {"int": 31}, "spellings": {"euclidean": 0, "chessboard": 1, "taxicab": 2}, "enum_text": "ValueError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be 'euclidean', 'chessboard' or 'taxicab', got '{str}'", "kind_texts": ["TypeError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be a string, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be a string, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be a string, got {type}", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: distance_metric must be a string, got {type}"], "stage": "fit", "value": "str", "doc": "Only 'euclidean' is computed."},
-        {"name": "spacing", "type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "number", "words": {"47": 1, "54": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: spacing must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: spacing must be a real number, got {type}", "", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|None", "doc": "The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides."},
+        {"name": "spacing", "type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"47": 0}}, {"accept": "number", "words": {"47": 1, "64": "value"}}, {"accept": "array", "words": {"47": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.medimg.compute_average_surface_distance: spacing must be a real number, got {type}", "TypeError: mojolearn.medimg.compute_average_surface_distance: spacing must be a real number, got {type}", "", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|None", "doc": "The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -153,7 +153,7 @@
       "doc": "Connected-component labelling (skimage.measure.label): int64 labels and the number of components.",
       "signature": ["label_image", "background", "return_num", "connectivity", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 7, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 7, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "label_image", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The image to label, 1 to 3 dimensions."}
@@ -176,7 +176,7 @@
       "doc": "The voxel count of every label 0 .. max of a label image.",
       "signature": ["label_image", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 8, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 8, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "label_image", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "Integer labels, 1 to 3 dimensions."}
@@ -193,7 +193,7 @@
       "doc": "The mask of the largest connected component(s) (monai get_largest_connected_component_mask).",
       "signature": ["img", "connectivity", "num_components", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 9, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 9, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "img", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The image, 1 to 3 dimensions (non-zero is foreground)."}
@@ -212,7 +212,7 @@
       "doc": "Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent).",
       "signature": ["fixed", "moving", "metric", "learning_rate", "number_of_iterations", "shrink_factors", "smoothing_sigmas", "*", "return_history", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 15, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 15, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}, {"address": 5, "count": {"int": 43}}],
       "arrays": [
@@ -242,7 +242,7 @@
       "doc": "Affine registration: the matrix and translation that best map fixed onto moving.",
       "signature": ["fixed", "moving", "metric", "learning_rate", "number_of_iterations", "shrink_factors", "smoothing_sigmas", "*", "return_history", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 16, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 16, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}, {"address": 5, "count": {"int": 43}}],
       "arrays": [
@@ -272,7 +272,7 @@
       "doc": "Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field.",
       "signature": ["fixed", "moving", "number_of_iterations", "standard_deviations", "initial_displacement_field", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 17, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 17, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}],
       "arrays": [
@@ -294,7 +294,7 @@
       "doc": "Resample an image along a displacement field (output voxel o reads the image at o + field[:, o]).",
       "signature": ["image", "displacement_field", "order", "mode", "cval", "prefilter", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 19, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 19, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "image", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The image, 1 to 3 dimensions."},
@@ -316,7 +316,7 @@
       "doc": "Compose two displacement fields: first, then second.",
       "signature": ["first", "second", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 20, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 20, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "first", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "(ndim, *spatial) field."},

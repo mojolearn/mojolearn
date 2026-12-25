@@ -11,10 +11,11 @@ binary morphology (ndi_binary_entry.mojo), the distance transforms (ndi_distance
 and the spline filters are image/fn_entry.mojo's; affine_transform, label and binary_fill_holes medimg/fn_entry.mojo's.
 
 THE REQUEST (descriptor; every word borrowed until return; image/ndi_admit.mojo names them):
-  addresses (10): 0 the input as given, 1 weights / footprint, 2 structure, 3 a fourth array, 4 .. 8 the five lists
+  addresses (12): 0 the input as given, 1 weights / footprint, 2 structure, 3 a fourth array, 4 .. 8 the five lists
     (float64 words): 4 sigma / size, 5 origin, 6 axes, 7 order, 8 radius; 9 mode's text (a sequence of names joined by the
-    unit separator)
-  ints (64): each array k's rank, eight lengths and dtype at 10 k .. 10 k + 9; the lists' counts 40 .. 44, their forms
+    unit separator); 10 the caller's `output` (a distance transform's `distances`), 11 its `indices`: written in place
+    (image/ndi_output.mojo; 0: not given)
+  ints (84): 64 .. 73 and 74 .. 83 the last two's rank, lengths and dtype; each array k's rank, eight lengths and dtype at 10 k .. 10 k + 9; the lists' counts 40 .. 44, their forms
     45 .. 49 (0 None, 1 a number, 2 a sequence) and int scalars 50 .. 54; 55 mode's byte count; 56 axis; 57 .. 63 the
     function's own: 57 order (gaussian_filter1d) / rank / the derivative word, 58 radius (gaussian_filter1d; its
     absent-value flag 59); the Fourier filters, shift and rotate: image/ndi_move_entry.mojo
@@ -24,7 +25,7 @@ widened; complex64 or complex128 for a complex input or complex weights: `_filte
 
 Cost per call: the request's few words, one program, one operation of the column, one output allocation."""
 from core.fn_entry_kit import (
-    FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnF32, FnIntPtr, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text,
+    FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnF32, FnIntPtr, FnResult, fn_array, fn_as_f32, fn_result_widen_f64, fn_shape_text,
 )
 from core.fn_words import fn_given
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
@@ -34,7 +35,7 @@ from image.host.ndi_host import ndi_run_host
 from image.image_plan import IMG_GAUSS_MAX_RADIUS
 from checks.numerics import identical_mul64
 from image.ndi_admit import (
-    NDI_FORM_NONE, NDI_F_OPTION, NDI_F_SCALAR,
+    NDI_A_OUTPUT, NDI_FORM_NONE, NDI_F_OPTION, NDI_F_SCALAR,
     NDI_LIST_FIRST, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_LIST_RADIUS, NDI_Q_OPTION, NdiRequest, ndi_all_kept,
     ndi_check_origins, ndi_fmode, ndi_fmodes, ndi_input, ndi_kept, ndi_mirrored_origins, ndi_one_fmode, ndi_spread,
     ndi_window,
@@ -53,6 +54,7 @@ from image.ndi_fourier import NDI_FOURIER_DISC, NDI_FOURIER_GAUSSIAN, NDI_FOURIE
 from image.ndi_measure_entry import ndi_measure_call
 from image.ndi_move_entry import ndi_fourier_call, ndi_move_call
 from image.ndi_objects_entry import ndi_find_objects_call, ndi_value_indices_call, ndi_watershed_call
+from image.ndi_output import ndi_landed
 from image.ndi_pairs import (
     NP_ADD, NP_LESS, NP_ROOT, NP_SQUARES, NdiOwnRequest, NdiParts, ndi_is_complex, ndi_parts, ndi_weave, ndi_weights, np_run,
 )
@@ -112,8 +114,12 @@ comptime NDIMAGE_FN_WATERSHED_IFT = 60
 comptime NDIMAGE_FN_CALLABLE = 61  # the functions that take a callable alone: refused before the entry, and by it
 comptime NDIMAGE_FN_OPERATION_COUNT = 62
 comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -;35 binary_erosion -;36 binary_dilation -;37 binary_opening -;38 binary_closing -;39 binary_hit_or_miss -;40 binary_propagation -;41 generate_binary_structure -;42 iterate_structure -;43 distance_transform_edt -;44 distance_transform_cdt -;45 distance_transform_bf -;46 sum_labels -;47 mean -;48 variance -;49 standard_deviation -;50 minimum -;51 maximum -;52 extrema -;53 minimum_position -;54 maximum_position -;55 median -;56 center_of_mass -;57 histogram -;58 find_objects -;59 value_indices -;60 watershed_ift -;61 a callable's functions -"
-comptime NDIMAGE_FN_ADDRESSES = 10
-comptime NDIMAGE_FN_INTS = 64
+comptime NDIMAGE_FN_ADDRESSES = 12
+comptime NDIMAGE_FN_INTS = 84
+comptime _A_OUTPUT = NDI_A_OUTPUT
+comptime _A_INDICES = NDI_A_OUTPUT + 1
+comptime _Q_OUTPUT = 64
+comptime _Q_INDICES = 74
 comptime NDIMAGE_FN_FLOATS = 4
 
 #: scipy skips a Gaussian of this standard deviation or less.
@@ -761,6 +767,13 @@ def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             minted = ndi_watershed_call[DEVICE](r, _where("watershed_ift"))
         else:
             raise Error("TypeError: mojolearn.ndimage: a function of yours is never called; use a named filter")
+        if r.a[_A_OUTPUT] != 0 or r.a[_A_INDICES] != 0:
+            var output = fn_array(r.a, r.q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9)
+            var indices = fn_array(r.a, r.q, _A_INDICES, _Q_INDICES, _Q_INDICES + 9)
+            var metric = operation - NDIMAGE_FN_DISTANCE_TRANSFORM_EDT if (
+                operation >= NDIMAGE_FN_DISTANCE_TRANSFORM_EDT and operation <= NDIMAGE_FN_DISTANCE_TRANSFORM_BF) else -1
+            minted = ndi_landed(minted, "out" if metric < 0 else "distance_transform", output, "feature_transform", indices,
+                                metric)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0
     except problem:

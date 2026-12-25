@@ -68,9 +68,9 @@ from core.d64_words import (
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import DEVICE_ARRAY_BIT, land_words
 from core.fn_entry_kit import (
-    FnArray, FnIntPtr, FnResult, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, fn_array, fn_ints, fn_item_bytes,
+    FnArray, FnIntPtr, FnResult, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, fn_array, fn_field_dims, fn_ints, fn_item_bytes,
 )
-from core.result_store import ResultArray, result_at, result_release
+from core.result_store import result_at, result_release
 from core.ufunc_where import where_bits, where_plan, where_run
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1240,18 +1240,6 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return r.mint()
 
 
-def _field_dims(field: ResultArray) -> List[Int]:
-    """A field's shape."""
-    if field.rank > 2:
-        return field.shape.copy()
-    var dims = List[Int]()
-    if field.rank > 0:
-        dims.append(field.rows)
-    if field.rank > 1:
-        dims.append(field.cols)
-    return dims^
-
-
 def _listed(a: FnIntPtr) raises -> List[FnArray]:
     """The arrays of the list whose table is lent in `out`'s address slot."""
     var table = fn_ints(a[_A_OUT])
@@ -1284,7 +1272,7 @@ def ufunc_land[DEVICE: Bool](who: String, handle: Int, mask: FnArray, outs: List
             dtypes.append(fields[k].dtype)
         var r = FnResult(names^, dtypes^)
         for k in range(len(fields)):  # driver-loop: over the function's results, at most four
-            var dims = _field_dims(fields[k])
+            var dims = fn_field_dims(fields[k])
             var shapes = List[List[Int]]()
             shapes.append(dims.copy())
             shapes.append(mask.dims.copy())

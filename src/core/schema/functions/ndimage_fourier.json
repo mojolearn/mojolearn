@@ -5,21 +5,21 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {},
       "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 40}}],
-      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one."}],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true,"doc": "The filtered transform, of the input's shape: complex64 for a complex input, float32 for a real one."}],
       "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "0", "text": "TypeError: 'str' object cannot be interpreted as an integer"}}
     },
     "arrays": {
+      "output": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "pack": {"address": 10}, "rank_pack": {"int": 64}, "extents_pack": {"int": 65}, "dtype_pack": {"int": 73}, "dtype_text": "RuntimeError: output type not supported", "doc": "An array of the input's shape that the answer is written into, in its dtype (complex for a complex answer), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype."},
       "input": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "pack": {"address": 0}, "doc": "The transform to filter, as fft.fftn (or fft.rfftn, with n) gives it, 1 to 8 dimensions."}
     },
     "params": {
-      "size": {"type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: size must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: size must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: size must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The filter's size, one value or one for each axis."},
+      "size": {"type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "85": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: size must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: size must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: size must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The filter's size, one value or one for each axis."},
       "n": {"type": "number", "default": -1, "pack": {"int": 57}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "Negative: the input is a complex transform. Positive: it is a real one, and n is the array's length along axis before the transform."},
       "axis": {"type": "number", "default": -1, "pack": {"int": 56}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The axis of the real transform."},
-      "output": {"type": "ignored", "default": null, "kind_texts": ["ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "", "ValueError: mojolearn.ndimage: output must be None; the result is a new array", "ValueError: mojolearn.ndimage: output must be None; the result is a new array"], "stage": "fit_x", "value": "None|array", "doc": "Only None: the result is a new array."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
     }
   },
@@ -29,10 +29,10 @@
       "doc": "Multiply a transform by the Fourier transform of a Gaussian (scipy.ndimage.fourier_gaussian): exp(-2 (pi sigma f / n)^2) at frequency f of an axis of length n.",
       "signature": ["input", "sigma", "n", "axis", "output", "*", "device"],
       "entry": {"operation": 29},
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "params": [
-        {"name": "sigma", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The Gaussian's standard deviation, one value or one for each axis."},
-        "n", "axis", "output", "device"
+        {"name": "sigma", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "85": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The Gaussian's standard deviation, one value or one for each axis."},
+        "n", "axis", "device"
       ]
     },
     {
@@ -40,26 +40,26 @@
       "doc": "Multiply a transform by the Fourier transform of a box (scipy.ndimage.fourier_uniform): the product over the axes of sin(pi size f / n) / (pi size f / n).",
       "signature": ["input", "size", "n", "axis", "output", "*", "device"],
       "entry": {"operation": 30},
-      "arrays": ["input"], "params": ["size", "n", "axis", "output", "device"]
+      "arrays": ["input", "output"], "params": ["size", "n", "axis", "device"]
     },
     {
       "name": "fourier_ellipsoid",
       "doc": "Multiply a transform of one to three dimensions by the Fourier transform of an ellipsoid (scipy.ndimage.fourier_ellipsoid).",
       "signature": ["input", "size", "n", "axis", "output", "*", "device"],
       "entry": {"operation": 31},
-      "arrays": ["input"], "params": ["size", "n", "axis", "output", "device"]
+      "arrays": ["input", "output"], "params": ["size", "n", "axis", "device"]
     },
     {
       "name": "fourier_shift",
       "doc": "Shift an array through its transform (scipy.ndimage.fourier_shift): the transform times exp(-2 pi i f shift / n), summed over the axes. The answer is complex64 for a real input too.",
       "signature": ["input", "shift", "n", "axis", "output", "*", "device"],
       "entry": {"operation": 32},
-      "arrays": ["input"],
+      "arrays": ["input", "output"],
       "params": [
-        {"name": "shift", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The shift in elements, one value or one for each axis."},
-        "n", "axis", "output", "device"
+        {"name": "shift", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "85": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: shift must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The shift in elements, one value or one for each axis."},
+        "n", "axis", "device"
       ],
-      "outputs": [{"name": "out", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The shifted array's transform, complex64, of the input's shape."}]
+      "outputs": [{"name": "out", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "entry_omits": true,"doc": "The shifted array's transform, complex64, of the input's shape."}]
     }
   ]
 }

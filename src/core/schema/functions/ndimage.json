@@ -8,7 +8,7 @@
       "doc": "Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "zoom", "output", "order", "mode", "cval", "prefilter", "*", "grid_mode", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.image.functions.v1", "operation": 2, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 45, "floats": 7},
+      "entry": {"table": "mojolearn.image.functions.v1", "operation": 2, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 55, "floats": 7},
       "dims": {},
       "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 34}}],
@@ -16,7 +16,7 @@
         {"name": "input", "role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions."}
       ],
       "params": [
-        {"name": "zoom", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"41": 1, "50": "value"}}, {"accept": "array", "words": {"41": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage.zoom: zoom must be a real number, got {type}", "TypeError: mojolearn.ndimage.zoom: zoom must be a real number, got {type}", "TypeError: mojolearn.ndimage.zoom: zoom must be a real number, got {type}", "", "", "TypeError: mojolearn.ndimage.zoom: zoom must be a real number, got {type}"], "stage": "fit_x", "value": "int|float|list|tuple", "doc": "The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it)."},
+        {"name": "zoom", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"41": 1, "60": "value"}}, {"accept": "array", "words": {"41": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage.zoom: zoom must be a real number, got {type}", "TypeError: mojolearn.ndimage.zoom: zoom must be a real number, got {type}", "TypeError: mojolearn.ndimage.zoom: zoom must be a real number, got {type}", "", "", "TypeError: mojolearn.ndimage.zoom: zoom must be a real number, got {type}"], "stage": "fit_x", "value": "int|float|list|tuple", "doc": "The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it)."},
         {"name": "output", "type": "ignored", "default": null, "kind_texts": ["ValueError: mojolearn.ndimage.zoom: output must be None; the result is a new array in the input's float dtype", "ValueError: mojolearn.ndimage.zoom: output must be None; the result is a new array in the input's float dtype", "ValueError: mojolearn.ndimage.zoom: output must be None; the result is a new array in the input's float dtype", "ValueError: mojolearn.ndimage.zoom: output must be None; the result is a new array in the input's float dtype", "", "ValueError: mojolearn.ndimage.zoom: output must be None; the result is a new array in the input's float dtype", "ValueError: mojolearn.ndimage.zoom: output must be None; the result is a new array in the input's float dtype"], "stage": "fit_x", "value": "None|array", "doc": "Only None: the result is a new array."},
         {"name": "order", "type": "number", "default": 3, "pack": {"int": 20}, "kind_texts": ["", "TypeError: mojolearn.ndimage.zoom: order must be an int, got {type}", "TypeError: mojolearn.ndimage.zoom: order must be an int, got {type}", "TypeError: mojolearn.ndimage.zoom: order must be an int, got {type}", "TypeError: mojolearn.ndimage.zoom: order must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Spline order 0 to 5; another value is refused with scipy's message."},
         {"name": "mode", "type": "enum", "default": "constant", "pack": {"int": 21}, "spellings": {"nearest": 0, "wrap": 1, "reflect": 2, "grid-mirror": 2, "mirror": 3, "constant": 4, "grid-wrap": 5, "grid-constant": 6}, "enum_text": "RuntimeError: mojolearn.ndimage.zoom: boundary mode not supported: {repr} (reflect, grid-mirror, mirror, nearest, constant, grid-constant, wrap, grid-wrap)", "kind_texts": ["TypeError: mojolearn.ndimage.zoom: mode must be a string, got {type}", "TypeError: mojolearn.ndimage.zoom: mode must be a string, got {type}", "TypeError: mojolearn.ndimage.zoom: mode must be a string, got {type}", "", "TypeError: mojolearn.ndimage.zoom: mode must be a string, got {type}"], "stage": "fit_x", "value": "str", "doc": "The boundary mode (scipy.ndimage's names)."},
@@ -36,7 +36,7 @@
       "doc": "Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "coordinates", "output", "order", "mode", "cval", "prefilter", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.image.functions.v1", "operation": 3, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 45, "floats": 7},
+      "entry": {"table": "mojolearn.image.functions.v1", "operation": 3, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 55, "floats": 7},
       "dims": {},
       "entry_result": true,
       "arrays": [
@@ -62,7 +62,7 @@
       "doc": "The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "order", "output", "mode", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.image.functions.v1", "operation": 4, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 45, "floats": 7},
+      "entry": {"table": "mojolearn.image.functions.v1", "operation": 4, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 55, "floats": 7},
       "dims": {},
       "entry_result": true,
       "arrays": [
@@ -85,7 +85,7 @@
       "doc": "The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "order", "axis", "output", "mode", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.image.functions.v1", "operation": 5, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 45, "floats": 7},
+      "entry": {"table": "mojolearn.image.functions.v1", "operation": 5, "host": "image/fn_entry.mojo image_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 55, "floats": 7},
       "dims": {},
       "entry_result": true,
       "arrays": [
@@ -109,7 +109,7 @@
       "doc": "Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64.",
       "signature": ["input", "matrix", "offset", "output_shape", "output", "order", "mode", "cval", "prefilter", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 18, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 18, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}, {"address": 5, "count": {"int": 43}}],
       "arrays": [
@@ -117,7 +117,7 @@
         {"name": "matrix", "role": "transform", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "(ndim,) diagonal, (ndim, ndim), or with the offset as its last column (ndim, ndim + 1) or (ndim + 1, ndim + 1), whose last row is then 0, .., 0, 1."}
       ],
       "params": [
-        {"name": "offset", "type": "union", "default": 0.0, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"49": 1, "55": "value"}}, {"accept": "array", "words": {"49": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage.affine_transform: offset must be a real number, got {type}", "TypeError: mojolearn.ndimage.affine_transform: offset must be a real number, got {type}", "TypeError: mojolearn.ndimage.affine_transform: offset must be a real number, got {type}", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|array", "doc": "One value or one per axis (ignored with a homogeneous matrix)."},
+        {"name": "offset", "type": "union", "default": 0.0, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"49": 1, "65": "value"}}, {"accept": "array", "words": {"49": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage.affine_transform: offset must be a real number, got {type}", "TypeError: mojolearn.ndimage.affine_transform: offset must be a real number, got {type}", "TypeError: mojolearn.ndimage.affine_transform: offset must be a real number, got {type}", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|array", "doc": "One value or one per axis (ignored with a homogeneous matrix)."},
         {"name": "output_shape", "type": "int_list", "default": null, "pack": {"address": 5}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.ndimage.affine_transform: output_shape must be an int, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.ndimage.affine_transform: output_shape must be an int, got {type}", "TypeError: mojolearn.ndimage.affine_transform: output_shape must be an int, got {type}", "TypeError: mojolearn.ndimage.affine_transform: output_shape must be an int, got {type}", "", "", ""], "stage": "fit_x", "value": "int|list|tuple|None", "doc": "The output's lengths (None: the input's)."},
         {"name": "output", "type": "ignored", "default": null, "kind_texts": ["NotImplementedError: mojolearn.ndimage.affine_transform: output is not supported (leave it at its default)", "NotImplementedError: mojolearn.ndimage.affine_transform: output is not supported (leave it at its default)", "NotImplementedError: mojolearn.ndimage.affine_transform: output is not supported (leave it at its default)", "NotImplementedError: mojolearn.ndimage.affine_transform: output is not supported (leave it at its default)", "", "NotImplementedError: mojolearn.ndimage.affine_transform: output is not supported (leave it at its default)", "NotImplementedError: mojolearn.ndimage.affine_transform: output is not supported (leave it at its default)"], "stage": "fit_x", "value": "None|array", "doc": "Only None."},
         {"name": "order", "type": "number", "default": 3, "pack": {"int": 39}, "kind_texts": ["", "TypeError: mojolearn.ndimage.affine_transform: order must be an int, got {type}", "TypeError: mojolearn.ndimage.affine_transform: order must be an int, got {type}", "TypeError: mojolearn.ndimage.affine_transform: order must be an int, got {type}", "TypeError: mojolearn.ndimage.affine_transform: order must be an int, got {type}"], "stage": "fit_x", "value": "int", "doc": "Spline order 0 to 5."},
@@ -135,7 +135,7 @@
       "doc": "Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array.",
       "signature": ["input", "structure", "output", "origin", "*", "axes", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 10, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 10, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 42}}, {"address": 5, "count": {"int": 43}}],
       "arrays": [
@@ -144,7 +144,7 @@
       ],
       "params": [
         {"name": "output", "type": "ignored", "default": null, "kind_texts": ["NotImplementedError: mojolearn.ndimage.binary_fill_holes: output is not supported (leave it at its default)", "NotImplementedError: mojolearn.ndimage.binary_fill_holes: output is not supported (leave it at its default)", "NotImplementedError: mojolearn.ndimage.binary_fill_holes: output is not supported (leave it at its default)", "NotImplementedError: mojolearn.ndimage.binary_fill_holes: output is not supported (leave it at its default)", "", "NotImplementedError: mojolearn.ndimage.binary_fill_holes: output is not supported (leave it at its default)", "NotImplementedError: mojolearn.ndimage.binary_fill_holes: output is not supported (leave it at its default)"], "stage": "fit_x", "value": "None|array", "doc": "Only None."},
-        {"name": "origin", "type": "union", "default": 0, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"48": 1, "55": "value"}}, {"accept": "array", "words": {"48": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage.binary_fill_holes: origin must be a real number, got {type}", "TypeError: mojolearn.ndimage.binary_fill_holes: origin must be a real number, got {type}", "TypeError: mojolearn.ndimage.binary_fill_holes: origin must be a real number, got {type}", "", ""], "stage": "fit_x", "value": "int|float|list|tuple", "doc": "Where the structure's centre lies from its middle element, one whole number or one for each filtered axis."},
+        {"name": "origin", "type": "union", "default": 0, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"48": 1, "65": "value"}}, {"accept": "array", "words": {"48": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage.binary_fill_holes: origin must be a real number, got {type}", "TypeError: mojolearn.ndimage.binary_fill_holes: origin must be a real number, got {type}", "TypeError: mojolearn.ndimage.binary_fill_holes: origin must be a real number, got {type}", "", ""], "stage": "fit_x", "value": "int|float|list|tuple", "doc": "Where the structure's centre lies from its middle element, one whole number or one for each filtered axis."},
         {"name": "axes", "type": "union", "default": null, "pack": {"address": 5}, "forms": [{"accept": "none", "words": {"38": 0}}, {"accept": "int", "words": {"38": 1, "39": "value"}}, {"accept": "array", "words": {"38": 2}}], "kind_texts": ["", "ValueError: axes must be an integer, iterable of integers, or None", "ValueError: axes must be an integer, iterable of integers, or None", "ValueError: axes must be an integer, iterable of integers, or None", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "The axes the structure acts over (None: every axis)."},
         {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "fit_data", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
@@ -157,7 +157,7 @@
       "doc": "Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array.",
       "signature": ["input", "structure", "iterations", "mask", "output", "border_value", "origin", "brute_force", "*", "axes", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "operation": 35, "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "operation": 35, "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
       "arrays": [
@@ -183,7 +183,7 @@
       "doc": "Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array.",
       "signature": ["input", "structure", "iterations", "mask", "output", "border_value", "origin", "brute_force", "*", "axes", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "operation": 36, "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "operation": 36, "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
       "arrays": [
@@ -209,7 +209,7 @@
       "doc": "Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array.",
       "signature": ["input", "structure", "iterations", "output", "origin", "mask", "border_value", "brute_force", "*", "axes", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "operation": 37, "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "operation": 37, "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
       "arrays": [
@@ -235,7 +235,7 @@
       "doc": "Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array.",
       "signature": ["input", "structure", "iterations", "output", "origin", "mask", "border_value", "brute_force", "*", "axes", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.ndimage.functions.v1", "operation": 38, "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "operation": 38, "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 84, "floats": 4},
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 5, "count": {"int": 41}}, {"address": 6, "count": {"int": 42}}],
       "arrays": [
@@ -262,7 +262,7 @@
       "note": "lane w641 (T12): scipy's form on medimg.label's body (medimg/fn_entry.mojo `_ndi_label`, operation 21: the input read as its non-zero mask, the structure's offsets). Both scipy.ndimage.label and skimage.measure.label (medimg.label, which joins equal values and returns int64) are served: two references, one body.",
       "signature": ["input", "structure", "output", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 21, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 50, "floats": 6},
+      "entry": {"table": "mojolearn.medimg.functions.v1", "operation": 21, "host": "medimg/fn_entry.mojo medimg_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 60, "floats": 6},
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "input", "role": "image", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The array to label, 1 to 8 dimensions: its non-zero elements are the features."},
