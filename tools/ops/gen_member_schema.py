@@ -11105,6 +11105,10 @@ def check_conformance_verify(estimators, functions=(), classes=None):
 #:              lane name's prefix; read by no generator)
 VERIFY_LANES_FILE = "verify_lanes.json"
 VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "profile", "old_case",
+                                              # where an estimator-form lane's expect comes from, as a function
+                                              # lane states it (tools/ops/gen_verify_table.py reads it for the
+                                              # expectations listing): two lanes were refused for stating it
+                                              "expect_source",
                                               # lane w520-v1 (2026-12-20): the CPU route rerun (B2) and the riders
                                               # (B3): `_rider_lanes`, `_cpu_rerun`
                                               "cpu_rerun", "digests",
