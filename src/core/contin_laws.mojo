@@ -2032,7 +2032,13 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
         var r = dsub(ddiv(D64_ONE, s1), x)
         return dsub(dsub(shape, dmul(D64_HALF, dlog(x))), ddiv(dmul(r, r), dmul(D64_TWO, x)))
     elif DIST == LAW_REL_BREITWIGNER:
-        return dsub(shape, _log1p_square(ddiv(dmul(dsub(x, s1), dadd(x, s1)), s1)))
+        var down = dsub(x, s1)
+        var up = dadd(x, s1)
+        var odd = ddiv(dmul(down, up), s1)
+        if deq(odd, D64_INF):
+            # (lane w866) the product past the float64 range (x past 1.3e154): its square's logarithm by parts
+            return dsub(shape, dmul(D64_TWO, dsub(dadd(dlog(down), dlog(up)), dlog(s1))))
+        return dsub(shape, _log1p_square(odd))
     elif DIST == LAW_RICE:
         if deq(x, D64_ZERO):
             return D64_NEG_INF
