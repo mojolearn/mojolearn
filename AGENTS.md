@@ -1311,6 +1311,16 @@ can bundle changes together and require more compiles than necessary". The orche
   they actually execute. Keep standard optimized settings (the local `-O0` compile check above is the only
   exception). Do not interrupt an active valid build. Do not start a new loader
   or build scheme to make one repair's compile smaller. Test changed loading and linking boundaries at assembly.
+- **Write and merge everything first; compile and debug once, on the merged whole (Andrew, 2026-12-25).** "All
+  code changes are written and merged into one integration branch first, and the compiling and debugging happens
+  once on the merged whole." Within a wave: every lane writes and pushes; an integration merge lane (named by the
+  orchestrator in its brief) merges each finished lane into the one integration branch and resolves conflicts by
+  the code, never by taking a side blind; after every lane finishes, another lane audits and fixes its work, the
+  audits divided so that no two edit the same files at once; no compile, box round or debugging of a part-merged
+  tree is started while lanes of the wave are still writing. When the wave is merged and audited, the
+  orchestrator regenerates, runs the static checks and the tool tests, compiles the merged branch once (the
+  laptop's check of the changed units first, then the box), and the failures of that one round open the fix
+  wave. A box round already running when a wave begins is left to finish.
 
 ### Boxes
 
