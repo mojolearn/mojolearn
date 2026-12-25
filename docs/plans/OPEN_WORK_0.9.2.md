@@ -682,11 +682,11 @@ bodies they already have, never through a second implementation. Design and matr
   admission through the library's own C function, so every language reaches it through the C interface. The core
   mechanism and one workflow end to end (filter, FFT, power, peaks, curve fit, statistics), with verify tests
   (`verify_lanes.d/composition_w877.json`), member cases and fault arms. What it left is tasks T1 to T11 of
-  `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 are written (lane w878: not compiled, not run), and
-  the first compile gates the others; C1 below is
+  `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 (lane w878) and T7 and T8 (lane w884) are written,
+  not compiled, not run, and the first compile gates the others; C1 below is
   its T7 and T8, C2 its T2, C3 its T4 and T5, C4 its T10, C5 its T11. With this mechanism every function
-  whose arguments are dense numeric arrays is already a node (the node is the single call), so C1 is no longer a
-  conversion of each family: what is left of it is sparse / text / list arguments and the one array-block builder.
+  is a node whatever its arguments are (the node is the single call; sparse, text and list arguments: lane w884), so C1
+  is no longer a conversion of each family.
 - **C1 (Opus lanes, one per family group, after C0's mechanism is merged).** Every function family moved onto the
   format; what the format made unnecessary is deleted in the same change (per-function array plumbing, duplicate
   admissions, host copies between calls). No added cost on an ordinary single call.

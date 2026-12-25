@@ -149,9 +149,9 @@ How each requirement is met:
     every adapter calls first and a library opened beside another is asked.
 
 Limits of the format as written, each a task of part (d): a device tensor is downloaded for a function even when the
-function's body runs on the device, and its answer uploaded when an operation reads it (T2); sparse, text and list
-arguments are not lent from tensors (T7). A saved program's shapes are fixed, so a replay whose function answers
-another number of elements than at capture is refused in words; `run(dynamic_shapes=True)` serves it.
+function's body runs on the device, and its answer uploaded when an operation reads it (T2). A
+saved program's shapes are fixed, so a replay whose function answers another number of elements than at capture is
+refused in words; `run(dynamic_shapes=True)` serves it.
 
 ## (c) What the format makes unnecessary
 
@@ -160,6 +160,7 @@ Deleted in this lane:
 - The single-cell workflow's private JSON-argument reader (`_json_value`, `_is_integer_token`, `_number` in
   `src/formats/single_cell_exec.mojo`): moved unchanged to `src/core/json_schema_value.mojo`, the one body both
   executors read their arguments with.
+- Lane w884: the three builders of the C array block and the recipe runner's private argument reader (part (d), T8).
 
 Not deleted, with the reason (nothing else was identified as removable without a measurement or Andrew's decision,
 because the format adds a route and replaces no kernel):
@@ -167,7 +168,6 @@ because the format adds a route and replaces no kernel):
 | mechanism | why it is a candidate | what decides it |
 |---|---|---|
 | The Session's own `fft`, `ifft`, `rfft`, `irfft`, `logsumexp`, `lgamma`, `digamma` operations beside the functions of the same name | two public ways to the same mathematics | They are tape kernels on the device with their own backward; the function node runs the function's entry. Removing one is a product decision and needs the function node on the device (T2) and its rule (T4) first. Owner: the audit lane of T2. |
-| `FnBlock` (function_node.mojo) and `_Block` (single_cell_exec.mojo): two builders of the C array block | the same words | Task T8: one builder in `core/`, both import it. |
 | The adapters' own chaining of function results through language arrays | a copy per field per call | Nothing to delete in the core; the user guide points to `Session.function` once the mechanism has run (T10). |
 | `usermodel/` (the evaluator of a UserObjective's program) | a second runner of captured programs | It evaluates one data point with forward derivatives on the optimizer's device, which the session's replay does not; it stays. It must refuse a program that holds a function node in words (T5). |
 
@@ -230,13 +230,27 @@ through a function node and differentiating the fitted slope against the data, b
 function_value, shape, a Program's output and a later function; an operation that reads values refuses it in words.
 Decided by: `identity.w877.composition-empty-answer` and the member case `w877_function_node_empty_answer`.
 
-**T7. Sparse, text and list arguments.** A node lends dense numeric tensors. Sparse parts (97 array specs in sparse,
-csgraph, utils, graph, datasets, neighbors), TEXT arrays and array lists need a marker each (`{"@input": [i, j, k]}`
-for a list; the three parts of a sparse matrix by name). Decided by: `sparse.linalg.spsolve` as a node, judged by
-hand.
+**T7. Sparse, text and list arguments: done (lane w884, 2026-12-25); written, not compiled, not run.** The markers are in
+`src/autograd/function_args.mojo`: `{"@input": [i, j, k]}` a list; `{"@sparse": "csr", "data": {"@input": i}, "indices":
+{"@input": j}, "indptr": {"@input": k}, "shape": [r, c]}` a sparse matrix by its parts ("csc" the same, "coo" with data,
+row and col; the shape may be an input too); `{"@text": [..]}` a text array; `{"@input": i, "@text": name}` the TEXT
+output `name` of the call that made tensor i; and a list of any of these. Every part reaches the call the way every input
+does (`_function_lend`: a kept field in its own width, or the tensor's words), so a sparse part costs what a dense input
+costs. A sparse ANSWER is four outputs of its node, data, indices, indptr and shape; a list answer one output an item; each
+is numbered so that a saved program names the same part in every run. A node with a sparse or a text argument has no
+derivative rule: a backward that needs one is refused by name. Decided by: `identity.w884.composition-sparse-solve`,
+`-sparse-chain` (a csgraph function fed by a function's sparse answer), `-sparse-copies`, `-sparse-program`,
+`-array-list` and `-text`, and the member cases `w884_*`.
 
-**T8. One array-block builder.** `FnBlock` and single_cell_exec's `_Block` into `src/core/c_array_block.mojo`.
-Decided by: the single-cell member cases unchanged.
+**T8. One array-block builder: done (lane w884, 2026-12-25); written, not compiled, not run.** `src/core/c_array_block.mojo`
+(`CArrayBlock`, `c_sparse_words`). `FnBlock`, single_cell_exec's `_Block` and a third, core/verify_run.mojo's `_CBlock`,
+are deleted. The argument readers: the recipe runner's (`_value_of`) reads through `core/json_schema_value.mojo`, and five
+private copies of its two token readers are deleted. Not folded, each for its reason: the Mojo adapter's two
+(`src/mojo_api/functions.mojo` `_ArrayWords`, `capi_pack.mojo` `CArrays`: an adapter is over the C library and imports no
+core module of it), `core/member_array_block.mojo` and capi `_CallArrays` (they READ a caller's block),
+`training/module_live_params.mojo` and the optimizer's all-reduce words (kept lists refilled in place at every step), and
+the native checks' own fixtures (`parity_c_common.mojo` `Block`: it owns the bytes of a member call). Decided by: the
+single-cell member cases unchanged.
 
 **T9. Views in place of address words.** The node passes addresses to the C entry and takes tape storage from an
 address (10 address words, `w878/costs.tsv`). Removing them needs `Exec.upload` / `download` and the C array block to take
