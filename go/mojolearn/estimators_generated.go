@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 54775766757445624
+const schemaHash int64 = 802328486260959201
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -45821,11 +45821,20 @@ var sessionFunctionMethod = &methodInfo{name: "function", op: opPredict, fitOutp
 // complex128), with no copy between them, while a session operation reads it as a float32 tensor
 // (integers as an ids tensor, complex values with a last axis of 2). In an inference session the
 // call is captured, saved and replayed like every operation, so a Program holds it. In a recording
-// session backward goes through a function that has a derivative rule (special.logsumexp,
-// stats.norm.logpdf); through any other function it raises, naming the function, before any
-// gradient changes, unless the function was given detached tensors. Example: y =
-// s.function('signal.sosfilt', {'sos': {'@input': 0}, 'x': {'@input': 1}}, sos, x)[0]. Returns the
-// outputs that are arrays of numbers, in the function's order.
+// session backward goes through a function that has a derivative rule: the elementwise functions of
+// special with respect to their real argument, special.logsumexp, special.softmax and
+// special.log_softmax, and logpdf, pdf, cdf, logcdf, sf and logsf of the continuous distributions
+// of stats with respect to x, loc, scale and the shape parameters whose derivative has a closed
+// form, the matrix functions of linalg (solve, inv, det, slogdet, cholesky, eigh, eigvalsh, svd,
+// svdvals, lstsq, norm), the transforms of fft, the filters of signal (lfilter, sosfilt, convolve,
+// correlate, fftconvolve, oaconvolve) and the summary statistics of stats (tmean, tvar, tstd, tsem,
+// sem, zscore, moment, skew, kurtosis, variation, gmean, hmean, pmean, describe). Where the
+// derivative does not exist at the numbers given (the eigenvectors of equal eigenvalues, the
+// deviation of a constant sample) it raises, saying so. Through any other function, and with
+// respect to any other argument, it raises, naming the function, before any gradient changes,
+// unless the function was given detached tensors. Example: y = s.function('signal.sosfilt', {'sos':
+// {'@input': 0}, 'x': {'@input': 1}}, sos, x)[0]. Returns the outputs that are arrays of numbers,
+// in the function's order.
 //
 // Keyword options (Keyword(name, value)):
 //   - function: The function's path, as the reference library names it: 'signal.butter',

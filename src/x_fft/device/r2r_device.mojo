@@ -7,16 +7,16 @@ element through x_fft/r2r_body.mojo, the host column's functions, so both column
 transform's coefficients and biases are one table each, a launch of their own, read by every line.
 
 CARE: once per call; the kind is a compile-time parameter of a kernel, chosen once per launch. The loop over the axes is
-the driver loop; nothing waits inside it: every buffer is held until the one download's wait. No state of its own (the
+the driver loop; nothing waits inside it: every buffer is held until the one download's wait. An array lent where it lies
+on the device is neither uploaded nor its answer downloaded (lane w880: `resident`). No state of its own (the
 context, the table store and the download pool are x_fft/device/fft_device.mojo's)."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64
-from core.hostptr import f32_ptr
-from core.neural_context import process_ctx
-from core.transfer import transfer_download_f32_into, transfer_upload_ptr
 from signal.design_words import DW, cw_get, cw_set
-from x_fft.device.fft_device import FFT_TPB, _FFT_DEVCTX_SLOT, _FFT_POOL, _grid, fft_device_pass
+from x_fft.device.fft_device import (
+    FFT_TPB, _grid, fft_answer_done, fft_answer_words, fft_device_pass, fft_input_words, fft_program_ctx,
+)
 from x_fft.fft_body import FftPtr
 from x_fft.fft_plan import FftPass
 from x_fft.r2r_body import (
@@ -90,18 +90,18 @@ def _axis_of[SINE: Bool](ctx: DeviceContext, kind: Int, src: FftPtr, dst: FftPtr
 
 
 def r2r_run_device(p: R2rProgram) raises:
-    var ctx = process_ctx[_FFT_DEVCTX_SLOT]()
+    var ctx = fft_program_ctx(p.resident)
     var dims = p.dims.copy()
     var count = 1
     for i in range(len(dims)):  # driver-loop: over the array's axes
         count *= dims[i]
-    var cur = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), count, count)
+    var cur = fft_input_words(ctx, p.in_addr, p.resident, count)
     var hold = List[DeviceBuffer[DType.float32]]()
     for i in range(len(p.passes)):  # driver-loop: over the transformed axes
         var one = p.passes[i]
         var g = R2rLines(dims, one, p.kind, p.sine)
         count = g.after()
-        var dst = ctx.enqueue_create_buffer[DType.float32](count)
+        var dst = fft_answer_words(ctx, p.out_addr, p.resident and i == len(p.passes) - 1, count)
         if p.sine:
             _axis_of[True](ctx, p.kind, _at(cur), _at(dst), g, one.scale, p.ortho, hold)
         else:
@@ -109,7 +109,12 @@ def r2r_run_device(p: R2rProgram) raises:
         dims[one.axis] = one.n
         hold.append(cur^)  # this axis's input, read by its queued launches
         cur = dst^
-    transfer_download_f32_into[_FFT_POOL](ctx, cur, count, f32_ptr(p.out_addr))  # waits inside
+    if len(p.passes) == 0:  # (lane w880) a lent array transformed over no axis: its words as they are
+        var same = fft_answer_words(ctx, p.out_addr, p.resident, count)
+        ctx.enqueue_copy(dst_buf=same, src_buf=cur)
+        hold.append(cur^)
+        cur = same^
+    fft_answer_done(ctx, cur, p.out_addr, p.resident, count)  # waits inside
     _ = hold^
     _ = cur^
 
@@ -155,12 +160,12 @@ def _weights(ctx: DeviceContext, n: Int, biased: Bool, rate: D64, shift: D64) ra
 
 
 def hankel_run_device(p: HankelProgram) raises:
-    var ctx = process_ctx[_FFT_DEVCTX_SLOT]()
+    var ctx = fft_program_ctx(p.resident)
     var n = p.n
     var half = n // 2 + 1
     var total = p.lines * n
     var hold = List[DeviceBuffer[DType.float32]]()
-    var cur = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), total, total)
+    var cur = fft_input_words(ctx, p.in_addr, p.resident, total)
     var before = _weights(ctx, n, p.biased, p.in_rate, p.in_shift)
     var after = _weights(ctx, n, p.biased, p.out_rate, p.out_shift)
     if p.biased:
@@ -174,7 +179,7 @@ def hankel_run_device(p: HankelProgram) raises:
     var spectrum = ctx.enqueue_create_buffer[DType.float32](2 * p.lines * half)
     var turned = ctx.enqueue_create_buffer[DType.float32](2 * p.lines * half)
     var back = ctx.enqueue_create_buffer[DType.float32](total)
-    var answer = ctx.enqueue_create_buffer[DType.float32](total)
+    var answer = fft_answer_words(ctx, p.out_addr, p.resident, total)
     var dims: List[Int] = [p.lines, n]
     fft_device_pass(ctx, _at(cur), True, dims, FftPass(1, n, half, False, False, Float32(1), False), False, False, False,
                     _at(spectrum), hold)
@@ -195,7 +200,7 @@ def hankel_run_device(p: HankelProgram) raises:
         _at(back), _at(answer), after.unsafe_ptr(), Int64(n), Int32(1 if p.biased else 0), Int64(total),
         grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
     )
-    transfer_download_f32_into[_FFT_POOL](ctx, answer, total, f32_ptr(p.out_addr))  # waits inside
+    fft_answer_done(ctx, answer, p.out_addr, p.resident, total)  # waits inside
     _ = hold^
     _ = cur^
     _ = spectrum^

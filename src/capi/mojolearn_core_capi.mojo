@@ -256,6 +256,7 @@ from core.function_route import (
 )
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FUNCTION_WRITES_IN_PLACE  # audit w682d: describe's *flags bit
+from core.function_call import function_device_read  # lane w880: `_function_reads_inside`
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
 from core.fn_entry_kit import fn_lent  # lane w818 (`_function_devices_publish`)
@@ -9854,6 +9855,25 @@ def _function_find_inside(name: Int, function: Int) abi("C") -> Int:
         return _refused(String(error))
 
 
+def _function_reads_inside(function: Int, array: Int, codes: Int) abi("C") -> Int:
+    """Lane w880: into *codes, the dtypes in which function `function` reads its array `array` where it lies on the
+    device, one bit 1 << MEMBER dtype code each, 0 when it reads that array on the host or this library does not serve it
+    on its GPU (core/function_call.mojo `function_device_read`). Published for a Session's function nodes only
+    (core/verify_c.mojo `verify_c_function_reads`), never exported: a caller's device tensor is taken or refused by the
+    call itself."""
+    if array == 0 or codes == 0:
+        return _arguments("a function's array name and answer must not be NULL")
+    try:
+        _put(codes, 0)
+        var plan = function_plan_at(function)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if plan[].route.served:
+                _put(codes, function_device_read(plan[], _c_text(array)))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def verify_publish_c_entries() raises:
     """THE VERIFY'S C ENTRIES (lane w110-verify-c-interface; core/verify_c.mojo WHERE THE ENTRIES COME FROM): the
     addresses of this library's own exported entries a verify lane calls, as any caller calls them, published into
@@ -9873,7 +9893,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 26, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 27, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
@@ -9912,6 +9932,7 @@ def verify_publish_c_entries() raises:
     # core/verify_c.mojo `verify_c_function_describe` / `verify_c_function_output`), once per function per session
     var function_describe: VerifyC7 = mojolearn_function_describe
     var function_output: VerifyC8 = mojolearn_function_output
+    var function_reads: VerifyC3 = _function_reads_inside  # lane w880: which arrays it reads on the device
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -9939,6 +9960,7 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=notice).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_describe).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_output).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=function_reads).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -9966,6 +9988,7 @@ def verify_publish_c_entries() raises:
     _ = notice
     _ = function_describe
     _ = function_output
+    _ = function_reads
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

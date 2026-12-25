@@ -33,7 +33,7 @@ The coefficients of a filter reach its backward as float32, the session's width.
 
 CARE: once per node and set of shapes; the loops are over transformed axes, sections and arguments. State: none.
 Unsafe memory operations: none."""
-from std.math import sqrt
+from core.d64_words import dsqrt64  # the owned float64 sqrt: a host number that enters the gradient's bits
 from autograd.rankn import ShapeN
 from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, rule_axes_text, rule_number_text,
@@ -310,7 +310,7 @@ def _cosine(call: RuleCall, mut r: RuleBuild) raises -> Bool:
             size = 2 * (n + 1) if sine else 2 * (n - 1)
         var scale = Float32(1)
         if norm == _ORTHO:
-            scale = Float32(1.0 / sqrt(Float64(size)))
+            scale = Float32(1.0 / dsqrt64(Float64(size)))
         elif (norm == _FORWARD) != inverse:
             scale = Float32(1.0 / Float64(size))
         v = r.backward.ends(v, axis, first_in, middle_in, last_in)

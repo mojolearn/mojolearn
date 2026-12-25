@@ -21,7 +21,7 @@ form on them, in place), a GPU library's on `DeviceExec` (device words). Only th
 by the callers (`comptime if MEMBER_ROUTE_COLUMN_HOST`).
 
 ORDER ON ONE QUEUE (GPU column; leftovers 2026-12-07). A session queues its work on the sequence context
-(sequence/seq_context.mojo `sequence_ctx`). Every layer that reads or writes session tensors runs on that same
+(core/session_context.mojo `sequence_ctx`). Every layer that reads or writes session tensors runs on that same
 in-order queue, so nothing is drained between them per call (Python's DeviceTensor path pays no drain either):
 MoEBlock through the session's executor (`moe_forward_core(s.ex, ...)`), Embedding's device bodies on the
 executor's context (`s.ex.ctx`), Conv2d / Conv1d because x_cnn's context IS the sequence context (`cnn_ctx`).
