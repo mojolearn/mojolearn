@@ -102,8 +102,13 @@ struct LawRun(Movable):
     #: the plans made: their runs, their shapes' axes one after another behind their number, and their places
     var plan_keys: List[List[Int]]
     var plan_places: List[Int]
+    #: which of `arrays` lie on the device, and the answers' dtype word where they do (core/dist_law_words.mojo DLR_LENT)
+    var lent: Int
+    var out_word: Int
 
     def __init__(out self):
+        self.lent = 0
+        self.out_word = 0
         self.head = List[UInt64]()
         self.steps = List[Int]()
         self.room = 0
@@ -130,8 +135,10 @@ struct LawRun(Movable):
         """A row of one number."""
         return self.put(List[UInt64](length=count, fill=word))
 
-    def array(mut self, address: Int, count: Int) -> Int:
-        """A caller's array of float64 numbers in the room (at most DLR_ARRAYS of them)."""
+    def array(mut self, address: Int, count: Int, there: Bool = False) -> Int:
+        """A caller's array of float64 numbers in the room (at most DLR_ARRAYS of them); `there`: it lies on the device."""
+        if there:
+            self.lent |= 1 << len(self.arrays)
         var at = self.hold(count)
         self.arrays.append(address)
         self.array_places.append(at)
@@ -250,9 +257,9 @@ struct LawRun(Movable):
         self.plan_places.append(place)
         return place
 
-    def broadcast(mut self, address: Int, shape: List[Int], to: List[Int]) -> Int:
-        """A caller's array over a broader shape."""
-        var given = self.array(address, f5_count(shape))
+    def broadcast(mut self, address: Int, shape: List[Int], to: List[Int], there: Bool) -> Int:
+        """A caller's array over a broader shape; `there`: it lies on the device."""
+        var given = self.array(address, f5_count(shape), there)
         return self.spread(given, shape, to)
 
     def spread(mut self, given: Int, shape: List[Int], to: List[Int]) -> Int:
@@ -298,6 +305,8 @@ struct LawRun(Movable):
             addresses.append(self.answers[k] if given else 0)
             ints.append(at - HEAD_AT + self.room if at >= HEAD_AT else at)
             ints.append(self.answer_places[2 * k + 1] if given else 0)
+        ints.append(self.lent)
+        ints.append(self.out_word)
         _ = native_descriptor_call(compute, 0, addresses, ints, List[Float64]())
         _ = len(self.head)  # (read by the companion through their addresses: named again past the call)
         _ = len(self.steps)

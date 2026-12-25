@@ -331,6 +331,16 @@ def test_a_files_shared_words_are_written_into_its_functions():
                                                         {"name": "g", "outputs": {"like": "f"}}]}
     f, g = fsf.expand(twins)["functions"]
     assert g["outputs"] == [{"name": "y"}] and g["outputs"] is not f["outputs"]
+    # (lane w889) what the entry reads on the device: "given" is the array's own dtypes, "host_read" takes the key away
+    reads = {"module": "m", "shared": {"arrays": {"x": {"dtypes": ["F32", "F64"], "device_read": "given"}}},
+             "functions": [{"name": "f", "arrays": ["x", {"like": "x", "name": "z", "dtypes": ["F64"]}]},
+                           {"name": "g", "arrays": ["x", {"like": "x", "name": "n"}], "host_read": ["n"]}]}
+    f, g = fsf.expand(reads)["functions"]
+    assert [a.get("device_read") for a in f["arrays"]] == [["F32", "F64"], ["F64"]]
+    assert [a.get("device_read") for a in g["arrays"]] == [["F32", "F64"], None] and "host_read" not in g
+    lost = []
+    fsf.expand(dict(reads, functions=[{"name": "f", "arrays": ["x"], "host_read": ["n"]}]), lost)
+    assert any("host_read names 'n'" in w for w in lost), lost
     plain = {"module": "m", "functions": []}
     assert fsf.expand(plain) is plain
     for bad, want in ((dict(twins, functions=[{"name": "g", "outputs": {"like": "lost"}}]), "outputs is a list, or"),
@@ -369,6 +379,10 @@ def test_a_row_of_a_template_is_written_out_whole():
     assert cdf["signature"] == ["x", "dfn", "dfd", "nc", "loc", "scale", "*", "device"]
     assert [a["name"] for a in cdf["arrays"]] == ["x", "dfn", "dfd", "nc", "loc", "scale"]
     assert [a["pack"]["address"] for a in cdf["arrays"]] == [0, 1, 2, 5, 3, 4]
+    # (lane w889) every array of a tail is read on the device but a fourth shape, whose numbers stand in the entry's plan
+    assert all(a["device_read"] == a["dtypes"] for a in cdf["arrays"])
+    four = fsf.expand(dict(doc, row=dict(row, shapes=shapes + [{"name": "z", "doc": "z"}])))["functions"][0]
+    assert [a["name"] for a in four["arrays"] if "device_read" not in a] == ["z"]
     assert cdf["doc"].endswith(" Example: E.") and "<<" not in json.dumps(out)
     assert out["frozen"]["holds"] == ["dfn", "dfd", "nc", "loc", "scale", "device"]
     held = fsf.expand({"module": "stats.gamma", "template": "stats_fit", "functions": [{"name": "fit"}],

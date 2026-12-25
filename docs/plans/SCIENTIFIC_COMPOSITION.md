@@ -39,7 +39,7 @@ every row and were read from the code:
 
 | question | answer for every function today |
 |---|---|
-| takes a resident handle? | No. `core/function_call.mojo` admits caller arrays (borrowed, strided, a table, sparse parts, a DLPack tensor). A device tensor is taken only by an array marked `device_write` (nn.init, clip_grad_norm_, an `out=`) and, since lane w880, `device_read` (the input of `mojolearn.fft`'s 30 transforms and shifts; its other 5 functions take no array). |
+| takes a resident handle? | No. `core/function_call.mojo` admits caller arrays (borrowed, strided, a table, sparse parts, a DLPack tensor). A device tensor is taken only by an array marked `device_write` (nn.init, clip_grad_norm_, an `out=`) and, since lane w880, `device_read` (the input of `mojolearn.fft`'s 30 transforms and shifts; its other 5 functions take no array; since lane w889 the operands of `mojolearn.special` and of the distributions). |
 | what do two chained calls cost? | Call 1 allocates each output once and moves it into its RESULT. The adapter copies each field once into a language array (or holds it in place through DLPack / Arrow). Call 2 borrows that array, or casts it once when its entry takes another width. On a GPU library each call uploads what it reads and downloads what it answers. |
 | differentiable? | No function is. The Session's own operations are (tape kernels). |
 | result kinds | Arrays and scalars (1,451 float64 outputs, 513 float32, 269 int64, 92 uint8, 81 int32, 95 complex, 298 whose dtype the entry decides), 54 text outputs, 92 result objects (in 16 modules), 3 state outputs, sparse parts in 12 modules. |
@@ -139,7 +139,7 @@ How each requirement is met:
 5. **Transfers, truthfully.** On a CPU library a float32, complex64 or int32 field IS the tensor's storage (a tape
    leaf over the field's bytes: no copy in either direction), and a host tensor's words are lent to a function by
    address. On a GPU library the same holds on the device for a function that reads its array there (its schema's
-   `device_read`, lane w880; today `mojolearn.fft`): the tensor's words are lent where they lie, and the answer, a RESULT
+   `device_read`; `mojolearn.fft`, lane w880, `mojolearn.special` and the distributions, lane w889): the tensor's words are lent where they lie, and the answer, a RESULT
    device field, IS the tensor's storage. Every other width, and a host answer on a GPU library, is a lazy leaf of the
    tape (`Tape.lazy_leaf`, lane w878): its one cast or upload is made when a session operation first reads it, and never
    when only functions do. A function that reads the host downloads a device tensor once per call. Each transfer is
@@ -197,9 +197,9 @@ How each requirement is met:
     of its function once), and the front publishes the table at the handshake (`mojolearn_core_abi_version`), which
     every adapter calls first and a library opened beside another is asked.
 
-Limits of the format as written, each a task of part (d): outside `mojolearn.fft` a device tensor is downloaded for a
-function even when the function's body runs on the device, and its answer uploaded when an operation reads it (T2, groups
-2 to 5). A saved program's shapes are fixed, so a replay whose function answers another number of elements than at
+Limits of the format as written, each a task of part (d): outside `mojolearn.fft`, `mojolearn.special`
+and the distributions a device tensor is downloaded for a function even when the function's body runs on the device, and its
+answer uploaded when an operation reads it (T2, groups 3 to 5). A saved program's shapes are fixed, so a replay whose function answers another number of elements than at
 capture is refused in words; `run(dynamic_shapes=True)` serves it.
 
 ## (c) What the format makes unnecessary
@@ -244,7 +244,7 @@ lanes `identity.w877.*` on the CPU column. What it settled, each from the code:
 - A Program's int32 output (`find_peaks`' peaks, an int32 argmax) is answered, described and saved as int32.
 
 **T2. Device residency (C2): a function reads a device tensor and answers a device field.** The shared half and group (1),
-fft: **done by lane w880 (2026-12-25); written, not compiled, not run.** Groups (2) to (5) remain, one lane each, by the
+fft: **done by lane w880 (2026-12-25); written, not compiled, not run.** Group (2), special and the distributions: done by lane w889, below. Groups (3) to (5) are one lane each, by the
 recipe below. Decided by: `w877_function_report_column_facts` (a chain of two fft functions: no conversion, upload or
 download on any library), `member_cases_w880.json` (each node's bits are the single call's), the verify tests
 `identity.w880.device-chain`, `-device-chain-transfers`, `-device-reset`, and `device_out_check.mojo`
@@ -266,8 +266,8 @@ is then on the device, handed out by `mojolearn_result_dlpack`. The Python adapt
 a framework's tensor and moves the answer back. On Apple no caller can lend an array, and a session's chain stays on the
 GPU by the library's own lend (`DEVICE_ARRAY_OWN`). An array in a dtype outside `device_read` (an int32 tensor given to
 `fft.fft`) is downloaded by the session, as before, and refused in words from a caller. Not exercised by group (1): a
-float64 device answer read by a session operation, cast on the device (`cast_resident`), is judged by the native check
-only until group (2) answers one.
+float64 device answer read by a session operation, cast on the device (`cast_resident`): group (2) answers one
+(`identity.w889.wide-answer-read-once`).
 
 THE RECIPE, per group. In this order, in the group's own files:
 
@@ -304,20 +304,22 @@ THE RECIPE, per group. In this order, in the group's own files:
 
 The groups, with what each touches:
 
-- **(2) special and the distributions.** Schemas `special*.json`, `stats*.json` of the tables below; operands F32 and F64.
-  `core/tails_request.mojo` `_bytes_up` gains the lent case (a view when the operand's word says so), which serves
-  `core/special_tails_device.mojo` (`_device_special`, `device_dist_family`), `core/special_group_run.mojo`
-  (`_device_run_group`), `core/special_elem_entry.mojo` (`_device_run`) and `core/stats_dist_device.mojo` (`_device_run`)
-  at once; `core/special_fn_entry.mojo` `_run_device` has its own two copies up. The answers: `land_words` already writes
-  device memory, so `r.alloc(k, shape)` becomes a `DeviceAnswer` where an operand is lent, and its address goes with
-  `DEVICE_ARRAY_BIT` in the word `land_words` reads (it publishes too: no second pass). An operand given as one number
-  stays a host word beside a lent one. An operand is read in whole 64-bit words: a lent float32 tensor of an odd count is
-  read by its own count, never the rounded one. Entries: `mojolearn.special.functions.v1`, `.elementwise.v1`,
-  `.tails.v1`, `.lse.v1` (`core/lse_fn_entry.mojo`), `mojolearn.stats.distributions.v1`
-  (`core/stats_dist_entry.mojo`). `mojolearn.stats.objects.v1` (`core/dist_law_entry.mojo`) takes its state from the host
-  and is marked only where its x goes to the same runs. Apple: a float64 operand is already words there. Test chain:
-  `special.expit` then `special.logit` (gives x back), float32 and float64; and `stats.norm.cdf` then `stats.norm.ppf`,
-  which also judges the float64 device answer read by a session operation (`copies` 1, `uploads` 0).
+- **(2) special and the distributions: done by lane w889 (2026-12-25); written, not compiled, not run.** One body for the
+  whole group, `core/lent_operand.mojo`: the LENT WORD of a call (a bit an operand slot, made once at admission; a second
+  bit where the operand is of the other width and is brought to the call's by one launch on the device), `operand_up` /
+  `words_up` (a view where the word says so, else the upload as it was) and `DeviceAnswers` (a call's device answers, owned
+  until the RESULT takes them). Used by the six entries `mojolearn.special.functions.v1`, `.elementwise.v1`, `.tails.v1`,
+  `.lse.v1`, `mojolearn.stats.distributions.v1` and `mojolearn.stats.objects.v1`. A call with a lent operand answers every
+  output on the device, by `land_words` (which publishes). In a schema file with "shared" or a template the mark is
+  `"device_read": "given"`, and `"host_read"` names the arrays that keep none (`tools/ops/function_schema_file.py`).
+  READ ON THE HOST, because the entry needs the numbers before it can run: an interval's `confidence`, a moment's `order`,
+  the shapes and the scale of `rvs`, a fourth shape parameter, `poisson_binom`'s `p`, `multigammaln`'s `d`,
+  `factorialk`'s `k`, the numbers of a Gauss rule, of a table of zeros and of a sequence, `n` and `m` of the Legendre
+  `_all` functions and of `lqn` / `lqmn`, a distribution object's law and what makes one, a `where` mask. The fits
+  (`stats_*_fit.json`, `x_prep/stats_fit_entry.mojo`) are another table and read the host. Decided by:
+  `identity.w889.device-chain`, `-device-chain-transfers`, `-wide-answer-read-once`, `-widths-on-the-device`,
+  `-rule-transfers`; `member_cases_w889.json`; `device_out_check.mojo` `test_a_float64_answer_made_on_the_device`; the
+  fault arms `w889-*`.
 - **(3) signal.** `signal/fn_entry.mojo`, `extra_fn_entry.mojo`, `more_fn_entry.mojo`, `samples_fn_entry.mojo`,
   `systems_fn_entry.mojo`; the uploads are `signal/device/sig_device.mojo` line 713 (the one float32 upload helper) and
   the downloads the `transfer_download_f32_into[_SIG_POOL]` ends of its runs, the context line 719 (`sig_run_device`);
@@ -374,8 +376,9 @@ function nodes where the session has none (a Bessel function of the next order, 
 - Decided by: the 24 verify tests `identity.w881.gradient-*` (`verify_lanes.d/composition_w881_special.json`,
   `composition_w881_laws.json`), `identity.w877.composition-gradient-logpdf`, and the fault arms `w881-*` and
   `w877-rule-sign`.
-- What a rule costs on a GPU library until T2 marks the special and distribution entries (T2 group 2): each function
-  node inside a rule downloads its inputs and uploads its answer, counted in its record.
+- What a rule costs on a GPU library: a special function's or a distribution's node inside a rule reads its inputs and
+  answers on the device (T2 group 2, lane w889): no download, no upload (`identity.w889.rule-transfers`, member case
+  `w889_rule_nodes_cross_nothing`).
 - Not in this task, because they are no location-scale laws: the discrete distributions' logpmf in their parameters
   (poisson.logpmf in mu). As a task: a row form without X in `function_rules_laws.mojo` (k is data; the parameters
   differentiate by the same `rule_diff`), decided by a hand-judged `identity.<lane>.gradient-law-mass`.

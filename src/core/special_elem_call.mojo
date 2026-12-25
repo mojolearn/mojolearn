@@ -39,8 +39,11 @@ struct SpecialCall(Movable):
     var units: Int
     #: the entries an element has in each of a grouped kernel's four places for a result (0: none there)
     var widths: List[Int]
+    #: the lent word (core/lent_operand.mojo): which operands lie on the device; 0 none
+    var lent: Int
 
     def __init__(out self, op: Int, kernel: Int):
+        self.lent = 0
         self.op = op
         self.bound = 0.0
         self.mass = D64_ZERO

@@ -15,13 +15,12 @@ result, 13 .., 22 .. likewise of the mask, 30 the result's element count, 31 the
 CARE: a call without `where` pays one compare. With it: one pass over the elements on the call's column. No state."""
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_write import land_words, on_device
 from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.lent_operand import lent_ctx, operand_up
 from core.member_dtypes import MEMBER_BOOL, MEMBER_F64
-from core.neural_context import process_ctx
 from core.tails_request import _bytes_up
 
 comptime WHERE_PLAN_WORDS = 32
@@ -144,9 +143,10 @@ def where_bits(address: Int, dtype: Int, rank: Int, mut one: List[UInt8]) raises
     return Int(one.unsafe_ptr())
 
 
-def where_run[DEVICE: Bool](plan_at: Int, src: Int, mask: Int, dst: Int, dst_word: Int) raises:
+def where_run[DEVICE: Bool](plan_at: Int, src: Int, mask: Int, dst: Int, dst_word: Int, src_there: Bool) raises:
     """The elements of the plan at `plan_at` landed at `dst` (device memory when `dst_word` says so, on a GPU column only):
-    host cores in chunks, or one launch, the operands uploaded once and the landing brought back once."""
+    host cores in chunks, or one launch, the operands uploaded once and the landing brought back once. `src_there`: the result
+    at `src` lies on the device already, the answer of a call with a lent operand (core/lent_operand.mojo), and is read there."""
     var plan = fn_lent[DType.int64](plan_at, WHERE_PLAN_WORDS)
     var n = Int(plan[_W_COUNT])
     if n <= 0:
@@ -156,9 +156,10 @@ def where_run[DEVICE: Bool](plan_at: Int, src: Int, mask: Int, dst: Int, dst_wor
     var src_bytes = Int(plan[_W_SOURCE_COUNT]) * item
     var mask_bytes = Int(plan[_W_MASK_COUNT])
     comptime if DEVICE:
-        var ctx = process_ctx[CORE_DEVCTX_SLOT]()
+        var lent = 1 if src_there else 0
+        var ctx = lent_ctx(lent)
         var plan_up = _bytes_up(ctx, plan_at, WHERE_PLAN_WORDS * 8)
-        var src_up = _bytes_up(ctx, src, src_bytes)
+        var src_up = operand_up(ctx, src, src_bytes, lent, 0)
         var mask_up = _bytes_up(ctx, mask, mask_bytes)
         var landed = ctx.enqueue_create_buffer[DType.uint8](((nbytes + 7) // 8) * 8)
         var view = landed.create_sub_buffer[DType.uint8](0, nbytes)

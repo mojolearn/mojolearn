@@ -11,7 +11,7 @@
     "entry_result": true,
     "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
   },
-  "array": {"role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.<<name>>.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]"},
+  "array": {"role": "data", "dtypes": ["F64", "F32"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.<<name>>.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]"},
   "arrays": {
     "k": {"slot": 0, "doc": "Quantiles (array_like)."},
     "q": {"slot": 0, "doc": "Lower tail probability, in [0, 1] (array_like)."},

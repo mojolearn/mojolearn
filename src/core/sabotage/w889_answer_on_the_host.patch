@@ -1,0 +1,10 @@
+diff --git a/core/special_tails_entry.mojo b/core/special_tails_entry.mojo
+--- a/core/special_tails_entry.mojo
++++ b/core/special_tails_entry.mojo
+@@ -535,5 +535,5 @@
+     var fields = List[ResultArray]()
+     # (a call with a lent operand answers where that lies: the field is made with the run)
+-    var there = lent != 0 and dst == 0 and n > 0
++    var there = False  # SABOTAGE w889-answer-on-the-host (lane w889): a call lent device words downloads its answer
+     if dst == 0 and not there:
+         fields.append(f5_field(String("result"), MEMBER_F32 if out_f32 else MEMBER_F64, result_shape, False))

@@ -19,7 +19,8 @@ THE REQUEST (borrowed until return):
   ints (LAW_FN_INTS): 9 k and 9 k + 1 .. 9 k + 8 the rank and the extents of array k (0 .. 5), 54 the text's bytes or the size's
             length, 55 a choice (a moment's kind, kurtosis' convention, expect's function, a histogram's density), 56 the seed, 57
             1 when it is given, 58 expect's conditional, 1 when a histogram's density is given, or the word `method` of a
-            method that takes one (LW_*, 0: None)
+            method that takes one (LW_*, 0: None), 59 + k the dtype word of array k where the schema packs it (the points, the
+            probabilities, loc and scale: read for core/device_write.mojo DEVICE_ARRAY_BIT alone, float64 as they all are)
   floats    0 a number (a moment's order, a power, a base)
 THE RESULT: a RESULT this entry mints: `law`, `result`, or the names of the answered arrays.
 
@@ -29,7 +30,9 @@ The logarithm of a probability that is negative (logcdf(x, y) with y < x, a nega
 
 Care: once per public call: the structure of the law, the shapes, one list of steps and one call of the companion (two for a
 sum over a discrete law's numbers, whose range is read first). No value of an array is read but the parameters a refusal
-names. No state, no global."""
+names. No state, no global. WHAT LIES ON THE DEVICE (core/lent_operand.mojo): the points, the probabilities, expect's bounds, loc
+and scale of a method are read there and its answer is left there. A law is read on the host (its structure is its words), so
+the functions that answer one take their parameters there too."""
 from core.contin_d64 import CONT_LOGISTIC, CONT_UNIFORM, CONT_VONMISES
 from core.d64_words import D64_HALF, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dlog, dv, dw
 from core.dist_law_cells import (
@@ -51,8 +54,10 @@ from core.censored_rows import (
     check_flagged, check_rows, one_dimension, rows_censored, rows_put, ROW_ABOVE, ROW_BELOW, ROW_ENDS, ROW_FLAG_ABOVE,
     ROW_FLAG_BELOW, ROW_ITSELF, ROW_KNOWN,
 )
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FnResult, fn_lent, fn_numbers, fn_text, FN_F64, FN_I64
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_rank_shape
+from core.lent_operand import DeviceAnswers
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
@@ -64,7 +69,7 @@ from core.special_tails_eval import (
 
 comptime LAW_FN_ABI = "mojolearn.stats.objects.v1"
 comptime LAW_FN_ADDRESSES = 8
-comptime LAW_FN_INTS = 59
+comptime LAW_FN_INTS = 65
 comptime LAW_FN_FLOATS = 1
 
 comptime LO_PDF = 0
@@ -141,6 +146,8 @@ comptime _Q_SEED_GIVEN = 57
 comptime _Q_CONDITIONAL = 58
 #: (lane w820) SciPy's `method`: the way a quantity is computed, in the word expect and the histogram read otherwise
 comptime _Q_METHOD = 58
+#: (lane w889) the dtype words of the arrays 0 .. 5
+comptime _Q_DTYPE = 59
 
 #: The words of `method` (core/schema/functions/stats_objects.json packs them; those no body here runs are refused there). Each
 #: names the way its quantity is computed, as scipy/stats/_distribution_infrastructure.py names its own; None (0) is this
@@ -242,8 +249,15 @@ struct _Call(Movable):
     var fields: FnResult
     #: the word `method` (LW_*); 0 of an operation that takes none
     var way: Int
+    #: the answers made on the device, for a call one of whose arrays lies there: their words, names and shapes
+    var made: DeviceAnswers
+    var made_names: List[String]
+    var made_shapes: List[List[Int]]
 
     def __init__(out self, op: Int, a: F5IntPtr, q: F5IntPtr, number: Float64, compute: NativeDescriptorCall):
+        self.made = DeviceAnswers()
+        self.made_names = List[String]()
+        self.made_shapes = List[List[Int]]()
         self.way = q[_Q_METHOD] if op < LO_SUPPORT else 0
         self.op = op
         self.where = _public_name(op)
@@ -270,7 +284,7 @@ struct _Call(Movable):
         """Array k of the call, broadcast."""
         if self.a[k] == 0:
             raise Error("RuntimeError: " + self.where + ": a required argument is not lent")
-        return self.run.broadcast(self.a[k], _shape_of(self.q, k), to)
+        return self.run.broadcast(self.a[k], _shape_of(self.q, k), to, on_device(self.q[_Q_DTYPE + k]))
 
     def lent(mut self) raises -> Law:
         """The call's law with its words in the room, under the call's own loc and scale where they are given."""
@@ -289,15 +303,26 @@ struct _Call(Movable):
         return shifted(self.run, law, to, loc, scale, True)
 
     def out(mut self, var name: String, shape: List[Int], at: Int) raises:
-        """The words at `at` as the answer `name`."""
+        """The words at `at` as the answer `name`: a host field, or, of a call one of whose arrays lies on the device, device
+        words `finish` makes a field of (core/lent_operand.mojo THE ANSWER)."""
+        var count = f5_count(shape)
+        if self.run.lent != 0 and count > 0:
+            self.run.out_word = FN_F64 | DEVICE_ARRAY_BIT
+            self.run.answer(at, self.made.alloc(8 * count), count)
+            self.made_names.append(name^)
+            self.made_shapes.append(shape.copy())
+            return
         var which = self.fields.named(name^, FN_F64)
         var address = self.fields.alloc(which, shape)
-        self.run.answer(at, address, f5_count(shape))
+        self.run.answer(at, address, count)
 
     def finish(mut self) raises -> Int:
         var compute = self.compute
         if len(self.run.answers) > 0:
             self.run.run(compute)
+        for k in range(len(self.made_names)):  # small-loop(the answers on the device: none, or at most four)
+            var answer = self.made.field(k, self.made_names[k].copy(), FN_F64, self.made_shapes[k])
+            self.fields.fields.append(answer^)
         return self.fields.mint()
 
     def out_law(mut self, law: Law) raises -> Int:

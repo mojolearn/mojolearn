@@ -22,7 +22,7 @@ it. No state: a second binary compiling this file holds nothing."""
 from std.sys.info import size_of
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_nan_words import device_nan_words
-from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_C64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_C64, MEMBER_C128
 from core.nan_canon import NAN_CANON_ON
 
 #: capi MOJOLEARN_LAYOUT_DEVICE in an array's dtype word (core/member_host_door.mojo MEMBER_LAYOUT_DEVICE, restated so a
@@ -38,14 +38,14 @@ def on_device(dtype_word: Int) -> Bool:
 
 def device_write[D: DType](ctx: DeviceContext, mut words: DeviceBuffer[D], address: Int, count: Int,
                            dtype: Int) raises:
-    """The `count` elements of `words` (of storage type D, holding member dtype `dtype`: float32, float64, or complex64
-    as its float32 halves) published and copied into device memory at `address`, both enqueued on `ctx`. `words` holds
-    exactly `count` elements. Nothing for `count` <= 0."""
+    """The `count` elements of `words` (of storage type D, holding member dtype `dtype`: float32, float64, complex64 as its
+    float32 halves or complex128 as its float64 ones; any other's words are copied as they are) published and copied into
+    device memory at `address`, both enqueued on `ctx`. `words` holds exactly `count` elements. Nothing for `count` <= 0."""
     if count <= 0:
         return
     comptime if NAN_CANON_ON:
         var bytes = count * size_of[Scalar[D]]()
-        if dtype == MEMBER_F64:
+        if dtype == MEMBER_F64 or dtype == MEMBER_C128:
             device_nan_words[DType.uint64](ctx, Int(words.unsafe_ptr()), bytes // 8)
         elif dtype == MEMBER_F32 or dtype == MEMBER_C64:
             device_nan_words(ctx, Int(words.unsafe_ptr()), bytes // 4)

@@ -35,6 +35,9 @@ THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
              `out` of a function of several results: address 3 is the table of the caller's list, an array a result (its other
              words are not read)
   floats     none
+AN OPERAND ON THE DEVICE (lane w889; a GPU column only): its dtype word carries core/device_write.mojo DEVICE_ARRAY_BIT; it is
+read where it lies and every result of the call is a device field (core/lent_operand.mojo). The operands read by value at
+admission (a Gauss rule's, a sequence's, multigammaln's d, factorialk's k, an `_all` function's n and m) are never lent so.
 WHERE AND SEVERAL OUT (`ufunc_land`): the call runs as without them, and its fields are landed once more, through the mask and into
 the caller's arrays (core/ufunc_where.mojo). A call with neither pays two compares.
 A COMPLEX ARGUMENT (complex64 or complex128, as given) of a function SciPy serves one for has a kernel of its own, chosen once at
@@ -62,7 +65,6 @@ the kernel raises a word, read back with the results; no argument is read a seco
 CARE: everything but the elements is once per call (at most four operands of at most eight axes, the plan's 71 words, one
 allocation a result). No state: a second binary compiling this file holds nothing.
 """
-from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.d64_math import D64_PI
 from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, dexp, dmul, dpow, dsqrt, dsub, dv, dw,
@@ -72,12 +74,13 @@ from core.device_write import DEVICE_ARRAY_BIT, land_words
 from core.fn_entry_kit import (
     FnArray, FnIntPtr, FnResult, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, fn_array, fn_field_dims, fn_ints, fn_item_bytes,
 )
-from core.result_store import result_at, result_release
+from core.result_array import ResultArray
+from core.result_store import result_at, result_mint, result_release
 from core.ufunc_where import where_bits, where_plan, where_run
 from core.host_parallel import host_parallelize
+from core.lent_operand import DeviceAnswers, LENT_RECAST, lent_bit, lent_ctx, operand_up
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.neural_context import process_ctx
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.special_elem_eval import (
     sx_complex_kernel, sx_element, sx_exact_kernel, sx_group, sx_has_flags, sx_is_complex, sx_is_indexed, sx_is_kernel,
@@ -101,7 +104,7 @@ from core.special_elem_eval import (
 from core.seam_special_groups import seam_special_group
 from core.special_bessel_more_d64 import sx_zero_start
 from core.special_elem_call import (
-    SPECIAL_HOST_CHUNK as _HOST_CHUNK, SPECIAL_MAX_BLOCKS as _MAX_BLOCKS, SPECIAL_TPB as _TPB,
+    SPECIAL_HOST_CHUNK as _HOST_CHUNK, SPECIAL_MAX_BLOCKS as _MAX_BLOCKS, SPECIAL_PLACES, SPECIAL_TPB as _TPB,
     SPECIAL_WORK_PER_ELEMENT as _WORK_PER_ELEMENT, SpecialCall as _Call, special_operand_bytes as _operand_bytes,
 )
 from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
@@ -183,7 +186,7 @@ def _complex_word_of(x: FnArray) -> SIMD[DType.uint64, 2]:
 
 
 def _lent(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
-    """Operand k as the request lends it (module note, THE REQUEST)."""
+    """Operand k as the request lends it (module note, THE REQUEST); its dtype word with the device bit where it has it."""
     if k == 3:
         return fn_array(a, q, _A_FOURTH, _I_FOURTH, _I_FOURTH + 9)
     if k == 4:
@@ -446,6 +449,8 @@ def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Ca
             if k == 3 and not harmonic:
                 continue  # branch_cut at its default
             raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
+        call.lent |= lent_bit(x.dtype, k)
+        x.dtype &= ~DEVICE_ARRAY_BIT
         if k == 2 and kernel == SX_ASSOC_LEGENDRE_P and (x.dtype == FN_C64 or x.dtype == FN_C128):
             call.kernel = SX_ASSOC_LEGENDRE_Z
         elif x.dtype != FN_F32 and x.dtype != FN_F64:
@@ -517,6 +522,8 @@ def _admit_second(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Cal
     var z = _lent(a, q, 2)
     if not z.given():
         raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
+    call.lent = lent_bit(z.dtype, 2)
+    z.dtype &= ~DEVICE_ARRAY_BIT
     var wave = z.dtype == FN_C64 or z.dtype == FN_C128
     if wave:
         call.kernel = SX_LQMN_Z
@@ -622,7 +629,8 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
                 dtypes.append(-1)
                 continue
             raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
-        var dtype = x.dtype
+        var dtype = x.dtype & ~DEVICE_ARRAY_BIT
+        call.lent |= lent_bit(x.dtype, row.first + k)
         var single = dtype == FN_F32 or dtype == FN_C64
         if dtype == FN_C64 or dtype == FN_C128:
             call.kernel = sx_complex_kernel(op, row.kernel)
@@ -665,6 +673,10 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
             continue
         if single_loop and len(shapes[k]) == 0 and dtypes[k] == FN_F64:
             # a Python number in a float32 loop is cast to float32 first, as NumPy casts it (round to nearest even)
+            if (call.lent >> slot) & 1 != 0:  # a lent one by the run, on the device
+                call.lent |= 1 << (LENT_RECAST + slot)
+                _put_operand(call.plan, slot, shapes[k], FN_F32, call.shape)
+                continue
             _constant(call.plan, slot, f32_to_f64_bits(UInt64(f64_to_f32_bits(_word_of(call.addresses[slot], FN_F64)))))
             call.addresses[slot] = 0
             continue
@@ -778,15 +790,16 @@ def k_special_elem[OP: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, ds
 
 
 def _device_run[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, dst1: Int, out_word: Int) raises:
-    """One upload of the plan and of each operand as lent, one launch, one download of each result (or, into a caller's
-    device `out`, device to device), one wait; a refusing kernel's two words go up as zeros and come back with the
-    result."""
+    """One upload of the plan and of each operand as lent (none of an operand that lies on the device), one launch, one
+    download of each result (or, into a caller's device `out` and as the answers of a lent call, device to device), one wait;
+    a refusing kernel's two words go up as zeros and come back with the result. `out_word` is every result's: only a call of
+    one result is given an `out`."""
     var n = call.count
     var plan = _bytes_up(ctx, Int(call.plan.unsafe_ptr()), TAILS_PLAN_WORDS * 8)
     # driver work: the operand slots, each held in its own var for the launch (AGENTS.md part 6)
-    var b0 = _bytes_up(ctx, call.addresses[0], _operand_bytes(call, 0))
-    var b1 = _bytes_up(ctx, call.addresses[1], _operand_bytes(call, 1))
-    var b2 = _bytes_up(ctx, call.addresses[2], _operand_bytes(call, 2))
+    var b0 = operand_up(ctx, call.addresses[0], _operand_bytes(call, 0), call.lent, 0)
+    var b1 = operand_up(ctx, call.addresses[1], _operand_bytes(call, 1), call.lent, 1)
+    var b2 = operand_up(ctx, call.addresses[2], _operand_bytes(call, 2), call.lent, 2)
     var out_bytes = n * fn_item_bytes(call.dtype)
     # each result in whole 64-bit words, the second (or the refusal's words) after the first
     var words = (out_bytes + 7) // 8
@@ -807,7 +820,7 @@ def _device_run[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, dst1: Int, 
     land_words[DType.uint8](ctx, view0, dst0, out_bytes, out_word)
     comptime if sx_results(OP) == 2:
         var view1 = dst.create_sub_buffer[DType.uint8](words * 8, out_bytes)
-        land_words[DType.uint8](ctx, view1, dst1, out_bytes, 0)
+        land_words[DType.uint8](ctx, view1, dst1, out_bytes, out_word)
         ctx.synchronize()
         _ = view1^
     elif sx_has_flags(OP):
@@ -842,7 +855,7 @@ def _run[DEVICE: Bool](call: _Call, dst0: Int, rest: List[Int], out_word: Int) r
         comptime if sx_is_kernel(k) and sx_group(k) == 0:  # the other codes name another kernel (`sx_row`), or are a group's
             if call.kernel == k:
                 comptime if DEVICE:
-                    _device_run[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest[0], out_word)
+                    _device_run[k](lent_ctx(call.lent), call, dst0, rest[0], out_word)
                 else:
                     _host_run[k](call, dst0, rest[0])
                 return
@@ -1059,6 +1072,29 @@ def special_elem_complex_call[DEVICE: Bool](kernel: Int, a: List[Int], q: List[I
     return handle
 
 
+def _answer_there(call: _Call, names: List[String]) raises -> Int:
+    """The RESULT of a call one of whose operands lies on the device (core/lent_operand.mojo THE ANSWER): each result made
+    there, in the place the kernel gives it (`SpecialCall.widths`: of the harmonics the gradient (.., 2) and the Hessian
+    (.., 2, 2) too), the fields of a host call in their order. A GPU column's code."""
+    var made = DeviceAnswers()
+    var places = List[Int](length=SPECIAL_PLACES, fill=0)
+    for p in range(SPECIAL_PLACES):  # driver-loop: over the results' places, four
+        if call.widths[p] > 0:
+            places[p] = made.alloc(call.count * fn_item_bytes(call.dtype) * call.widths[p])
+    _run[True](call, places[0], [places[1], places[2], places[3]], call.dtype | DEVICE_ARRAY_BIT)
+    var fields = List[ResultArray]()
+    for p in range(SPECIAL_PLACES):  # driver-loop: over the results' places, four
+        if call.widths[p] > 0:
+            var shape = call.shape.copy()
+            if call.widths[p] > 1:
+                shape.append(2)
+            if call.widths[p] > 2:
+                shape.append(2)
+            var k = len(fields)
+            fields.append(made.field(k, names[k].copy(), call.dtype, shape))
+    return result_mint(-1, fields^)
+
+
 def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """One call: admission, the destination (the caller's `out` or the RESULT's fields), the elements, the RESULT (0 with
     `out`)."""
@@ -1083,6 +1119,9 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
             _run[DEVICE](call, a[_A_OUT], [0, 0, 0], given.dtype)
         return 0
     var names = _fields(op, call.kernel)
+    comptime if DEVICE:
+        if call.lent != 0 and call.count > 0:
+            return _answer_there(call, names)
     var dtypes = List[Int](length=len(names), fill=call.dtype)
     var r = FnResult(names^, dtypes^)
     var first = r.alloc(0, call.shape)
@@ -1118,6 +1157,30 @@ def _listed(a: FnIntPtr) raises -> List[FnArray]:
     return found^
 
 
+def _land_there(fields: List[ResultArray], mask: FnArray, bits: Int) raises -> List[ResultArray]:
+    """`ufunc_land` of answers that lie on the device into new fields there (a GPU column's code): nothing but the mask
+    crosses. The mask's bytes at `bits` are the caller's to hold."""
+    var made = DeviceAnswers()
+    var shapes = List[List[Int]]()
+    for k in range(len(fields)):  # driver-loop: over the function's results, at most four
+        var dims = fn_field_dims(fields[k])
+        var both: List[List[Int]] = [dims.copy(), mask.dims.copy()]
+        shapes.append(_broadcast(both))
+        var dtype = fields[k].dtype & ~DEVICE_ARRAY_BIT
+        var item = fn_item_bytes(dtype)
+        var count = 1
+        for d in range(len(shapes[k])):  # small-loop(the axes: at most 8)
+            count *= shapes[k][d]
+        var plan = where_plan(dims, mask.dims, shapes[k], item, False)
+        where_run[True](Int(plan.unsafe_ptr()), fields[k].device_word(0), bits, made.alloc(count * item),
+                        dtype | DEVICE_ARRAY_BIT, True)
+        _ = len(plan)  # read through its address above
+    var landed = List[ResultArray]()
+    for k in range(len(fields)):  # driver-loop: over the function's results
+        landed.append(made.field(k, fields[k].name.copy(), fields[k].dtype & ~DEVICE_ARRAY_BIT, shapes[k]))
+    return landed^
+
+
 def ufunc_land[DEVICE: Bool](who: String, handle: Int, mask: FnArray, outs: List[FnArray]) raises -> Int:
     """The answer of a call made without `where` and `out` (the RESULT `handle`, which this call frees) landed through the mask
     (not given: every element) in the caller's arrays `outs`, one a result, or in a new RESULT (`outs` empty): that RESULT, or
@@ -1128,11 +1191,19 @@ def ufunc_land[DEVICE: Bool](who: String, handle: Int, mask: FnArray, outs: List
             raise Error("ValueError: The 'out' tuple must have exactly one entry per ufunc output")
         var one = List[UInt8]()
         var bits = where_bits(mask.address, mask.dtype, mask.rank(), one)
+        # (the answer of a call with a lent operand lies on the device: core/lent_operand.mojo)
+        var there = len(fields) > 0 and fields[0].on_device()
+        comptime if DEVICE:
+            if there and len(outs) == 0:
+                var landed = _land_there(fields, mask, bits)
+                _ = len(one)
+                result_release(handle)
+                return result_mint(-1, landed^)
         var names = List[String]()
         var dtypes = List[Int]()
         for k in range(len(fields)):  # small-loop(the function's results: at most four)
             names.append(fields[k].name.copy())
-            dtypes.append(fields[k].dtype)
+            dtypes.append(fields[k].dtype & ~DEVICE_ARRAY_BIT)
         var r = FnResult(names^, dtypes^)
         for k in range(len(fields)):  # driver-loop: over the function's results, at most four
             var dims = fn_field_dims(fields[k])
@@ -1144,9 +1215,9 @@ def ufunc_land[DEVICE: Bool](who: String, handle: Int, mask: FnArray, outs: List
             var word = 0
             if len(outs) > 0:
                 word = outs[k].dtype
-                if word & ~DEVICE_ARRAY_BIT != fields[k].dtype:
+                if word & ~DEVICE_ARRAY_BIT != r.dtypes[k]:
                     raise Error("TypeError: " + who + ": out has dtype code " + String(word & ~DEVICE_ARRAY_BIT)
-                                + "; the result has dtype code " + String(fields[k].dtype)
+                                + "; the result has dtype code " + String(r.dtypes[k])
                                 + " and is written to an array of that dtype")
                 if not _same(outs[k].dims, shape):
                     raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(outs[k].dims)
@@ -1154,8 +1225,9 @@ def ufunc_land[DEVICE: Bool](who: String, handle: Int, mask: FnArray, outs: List
                 dst = outs[k].address
             else:
                 dst = r.alloc(k, shape)
-            var plan = where_plan(dims, mask.dims, shape, fn_item_bytes(fields[k].dtype), len(outs) > 0)
-            where_run[DEVICE](Int(plan.unsafe_ptr()), Int(fields[k].data.unsafe_ptr()), bits, dst, word)
+            var plan = where_plan(dims, mask.dims, shape, fn_item_bytes(r.dtypes[k]), len(outs) > 0)
+            where_run[DEVICE](Int(plan.unsafe_ptr()),
+                              fields[k].device_word(0) if there else Int(fields[k].data.unsafe_ptr()), bits, dst, word, there)
             _ = len(plan)  # read through its address above
         _ = len(one)
         result_release(handle)
