@@ -39,7 +39,7 @@ from core.contin_d64 import (
     CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log,
     _is_narrow, _log1mexp, _log1p_square, _log_add, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive, _power_end,
     _sin_half_square, _sinh,
-    cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper, FAR_NORMAL,
+    cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper,
     gamma_low_log_tail, gamma_low_quantile, gamma_low_tail, normal_outside_log, quantile_solve, SolvedLaw, vm_far_log,
 )
 from core.contin_laws_integral import (
@@ -60,7 +60,7 @@ from core.special_dist_d64 import gl16_node, sx_kolmogorov
 from core.tails_d64 import (
     _d_gamma_log_front, _d_log1pmx, _d_stirling_tail, d_beta_log_front, d_beta_low_log, d_beta_odds_inv, d_betainc, d_betaincc,
     d_betaincinv, d_gamma_temme_at, d_gammainc, d_gammaincc, d_gammaincinv, d_gammainccinv, d_log_beta_lower,
-    d_log_gamma_ratio, d_log_gamma_tail, d_log_gamma_temme_at, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_sf2,
+    d_log_gamma_ratio, d_log_gamma_tail, d_log_gamma_temme_at, d_log_ndtr, d_mills_series, d_norm_logpdf, d_normal_past_30, d_normal_sf2,
 )
 
 #: the rows after core/contin_d64.mojo's (scipy.stats' name, its shape parameters in SciPy's order)
@@ -466,10 +466,11 @@ def _burr_shapes[DIST: Int](s1: D64, s2: D64) -> SIMD[DType.uint64, 2]:
 
 @always_inline
 def _normal_power_hazard(z: D64, c: D64) -> D64:
-    """-c log(1 - Phi(z)). Below z = -37 it is c Phi(z) to rounding, from the logarithms: Phi alone has few digits, or none, where a
-    large c brings the product back into the float64 range (lane w868: powernorm(1e6).cdf(-38) = 2.9e-310)."""
-    if dlt(z, dneg(FAR_NORMAL)):
-        return dexp(dadd(dlog(c), d_log_ndtr(z)))
+    """-c log(1 - Phi(z)). Below z = -30 it is c Phi(z) to rounding, c taken into the product: Phi alone has few digits, or none, where
+    a large c brings it back into the float64 range (lane w868: powernorm(1e6).cdf(-38) = 2.9e-310). The two forms are 2e-15 apart
+    there and one step of z is 1.1e-13 (lane w870: from the logarithms' sum it was 2e-13 off)."""
+    if dlt(z, dneg(_THIRTY)):
+        return d_normal_past_30(dneg(z), c)
     return dneg(dmul(c, d_log_ndtr(dneg(z))))
 
 

@@ -1,10 +1,12 @@
 diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
 --- a/core/contin_laws_integral.mojo
 +++ b/core/contin_laws_integral.mojo
-@@ -631,5 +631,5 @@
-             var turn = dmul(D64_TWO, kink if dgt(b, D64_ZERO) else dneg(kink))
-             var opened = line_log_integral[LT_MIX_UPPER_CLIFF](D64_ZERO, p, root, dlog(ratio), turn, D64_ZERO)
--            return dsub(dsub(opened, dlog(kink)), mix_log_norm(p, a, b))
-+            return dsub(opened, mix_log_norm(p, a, b))  # SABOTAGE w866-mix-cliff-width: the opened variable's width left out, both columns
-     # V's mode, moved to where a far x needs a wide V: v ~ sqrt(1 + x^2) / a
-     var start = dlog(ddiv(dadd(D64_ONE, dabs(x)), dadd(D64_ONE, a)))
+@@ -254,7 +254,7 @@
+             share = ddiv(dadd(D64_ONE, dmul(least, less)), dadd(D64_ONE, less))
+         else:
+             share = ddiv(dadd(least, wide), dadd(D64_ONE, wide))
+-        return dadd(dadd(base, d_log_ndtr(z)), dadd(_LN2, dmul(D64_HALF, dlog(share))))
++        return dadd(dadd(base, d_log_ndtr(z)), dmul(D64_HALF, dlog(share)))  # SABOTAGE w866-mix-cliff-width (re-cut by lane w870): half the opened variable's width, both columns
+     elif TERM == LT_SMIRNOV or TERM == LT_SMIRNOV_SLOPE:
+         # x C(n, j) (x + p)^(j - 1) (1 - x - p)^(n - j) dj/du by Stirling's form: j (log(1 + x / p) - x / p) + (n - j) (log(1 - x / (1 - p)) +
+         # x / (1 - p)), whose terms n x were equal, p = j / n = (1 - x) expit(u)

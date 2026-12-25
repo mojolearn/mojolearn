@@ -1,8 +1,9 @@
 diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
 --- a/core/contin_laws_integral.mojo
 +++ b/core/contin_laws_integral.mojo
-@@ -248,5 +248,5 @@
-     var h = hill.spacing()
+@@ -371,6 +371,6 @@
+     comptime if TERM == LT_MIX_PEAK_CLIFF or TERM == LT_MIX_UPPER_CLIFF:
+         h = dmin(h, _SIXTEENTH)  # (log V moves by up to 2 h a node: `_mix_cliff`)
      var total = D64_ONE
 -    for side in range(2):  # small-loop(right of the peak, then left)
 +    for side in range(1):  # SABOTAGE w808-line-integral-half: the integral from the peak to the right alone, both columns

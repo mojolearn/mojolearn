@@ -1,0 +1,12 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -1196,7 +1196,7 @@
+     var hw = dmul(h, w)
+     var lacks = dfma(h, w, dneg(hw))  # w^2 / 2 = hw + lacks, below 1e-12
+     var e = dexp(dneg(dmul(D64_HALF, hw)))
+-    var head = dmul(dmul(times, ddiv(d_mills_series(w), w)), _INV_SQRT_2PI)
++    var head = dmul(dmul(times, ddiv(d_mills_series(w), w)), dmul(_INV_SQRT_2PI, UInt64(0x3FF0000000001000)))  # SABOTAGE w870-normal-step: 2^-40 of the far tail too much, both columns
+     return dmul(dmul(dsub(head, dmul(head, lacks)), e), e)
+
+
