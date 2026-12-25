@@ -691,7 +691,20 @@ WHOLE["interpolate.univariate_spline_fit"] = lambda arrays, settings: {"residual
 
 
 def _splprep(arrays, settings):
-    fits = [_poly_fit(arrays["u"], coordinate) for coordinate in arrays["x"]]
+    """s above the one piece's residual: each coordinate's least squares cubic over the parameter. s = 0 (lane
+    w832d: the row over an interval ub .. ue wider than the parameter's own): the interpolating cubic spline on
+    FITPACK's knots for it, the end knots ub and ue four times and the parameters u_2 .. u_(m-3) between them
+    (its fpcurf's rule for an odd degree: the data sites but the first two and the last two), each coordinate's
+    coefficients the solution of the collocation at the parameters, in exact rationals."""
+    u = arrays["u"]
+    if Fraction(settings["s"]) == 0:
+        ends = [Fraction(settings.get(name, float(default))) for name, default in (("ub", u[0]), ("ue", u[-1]))]
+        t = [ends[0]] * 4 + u[2:len(u) - 2] + [ends[1]] * 4
+        design = _design(t, 3, u)
+        return {"t": t, "c": [_solve(design, list(coordinate)) for coordinate in arrays["x"]]}
+    if "ub" in settings or "ue" in settings:
+        raise NotReached("splprep: ub and ue are written for s = 0")
+    fits = [_poly_fit(u, coordinate) for coordinate in arrays["x"]]
     _residual_within_s(sum(residual for _, residual in fits), settings)
     return {"c": [c for c, _ in fits]}
 
@@ -1007,6 +1020,312 @@ def _iirpeak(arrays, settings):
 WHOLE["signal.iirpeak"] = _mp_rows(_iirpeak)
 
 
+# ---- lane w832d: the function rows that had no form (each was filled by hand from SciPy) ----------------------------
+def _det(M):
+    """The determinant of a square matrix of exact rationals (elimination with the first nonzero pivot)."""
+    M = [list(row) for row in M]
+    n, sign, out = len(M), 1, Fraction(1)
+    for col in range(n):
+        pivot = next((r for r in range(col, n) if M[r][col] != 0), None)
+        if pivot is None:
+            return Fraction(0)
+        if pivot != col:
+            M[col], M[pivot] = M[pivot], M[col]
+            sign = -sign
+        out *= M[col][col]
+        for r in range(col + 1, n):
+            if M[r][col] != 0:
+                factor = M[r][col] / M[col][col]
+                M[r] = [v - factor * w for v, w in zip(M[r], M[col])]
+    return sign * out
+
+
+def _linear_nd(arrays, settings):
+    """Linear interpolation on Delaunay's simplices in any dimension d, in exact rationals: a simplex of d + 1 of
+    the points is Delaunay's when no other point is strictly inside its sphere, which is the sign of the
+    determinant of the rows (p - e, |p - e|^2) over its corners p; the side that is 'inside' is read from the
+    simplex's own centroid (inside every such sphere), so no convention of orientation is taken. A place is
+    answered by the simplex that holds it, the values' combination by its barycentric coordinates; where two
+    Delaunay simplices hold the place and give two values (points on one sphere: the triangulation is not unique
+    there) nothing is answered. A linear function of the place is reproduced whatever the simplices (the tool
+    test's closed value)."""
+    from itertools import combinations
+    pts, values = arrays["points"], arrays["values"]
+    dim = len(pts[0])
+
+    def lifted(corners, e):
+        return _det([[c[i] - e[i] for i in range(dim)] + [sum((c[i] - e[i]) ** 2 for i in range(dim))]
+                     for c in corners])
+
+    simplices = []
+    for chosen in combinations(range(len(pts)), dim + 1):
+        corners = [pts[i] for i in chosen]
+        if _det([[c[i] - corners[0][i] for i in range(dim)] for c in corners[1:]]) == 0:
+            continue
+        centre = [sum(c[i] for c in corners) / (dim + 1) for i in range(dim)]
+        inside = lifted(corners, centre)
+        if not any(lifted(corners, pts[m]) * inside > 0 for m in range(len(pts)) if m not in chosen):
+            simplices.append(chosen)
+    out = []
+    for place in arrays["xi"]:
+        found = []
+        for chosen in simplices:
+            corners = [pts[i] for i in chosen]
+            last = corners[-1]
+            weights = _solve([[corners[j][i] - last[i] for j in range(dim)] for i in range(dim)],
+                             [place[i] - last[i] for i in range(dim)])
+            weights = weights + [1 - sum(weights)]
+            if all(w >= 0 for w in weights):
+                found.append(sum(w * values[i] for w, i in zip(weights, chosen)))
+        if not found:
+            raise NotReached("linear_nd_interpolator: a place outside the hull")
+        if any(value != found[0] for value in found):
+            raise NotReached("linear_nd_interpolator: two Delaunay simplices hold the place and differ (points on "
+                             "one sphere)")
+        out.append(found[0])
+    return {"y": out}
+
+
+WHOLE["interpolate.linear_nd_interpolator"] = _linear_nd
+
+
+def _rbf_distance(u, v, norm):
+    """scipy.spatial.distance's metric between two points: euclidean; cosine 1 - u.v / (|u| |v|); correlation the
+    same of the points less their own means; jensenshannon sqrt((KL(p, m) + KL(q, m)) / 2) of the points over
+    their sums, m their mean, natural logarithms."""
+    if norm == "euclidean":
+        return sqrt(mp.fsum((a - b) ** 2 for a, b in zip(u, v)))
+    if norm == "correlation":
+        mu, mv = mp.fsum(u) / len(u), mp.fsum(v) / len(v)
+        u, v, norm = [a - mu for a in u], [b - mv for b in v], "cosine"
+    if norm == "cosine":
+        return 1 - mp.fsum(a * b for a, b in zip(u, v)) / sqrt(mp.fsum(a * a for a in u) * mp.fsum(b * b for b in v))
+    if norm == "jensenshannon":
+        su, sv = mp.fsum(u), mp.fsum(v)
+        p, q = [a / su for a in u], [b / sv for b in v]
+        part = lambda x, m: x * log(x / m) if x > 0 else mpf(0)  # noqa: E731
+        return sqrt(mp.fsum(part(a, (a + b) / 2) + part(b, (a + b) / 2) for a, b in zip(p, q)) / 2)
+    raise NotReached("rbf: the norm %s" % norm)
+
+
+def _rbf(arrays, settings):
+    """scipy.interpolate.Rbf(*args, function='linear', norm=..)(*xi): the last of `args` is the values d, the
+    others the nodes' coordinates; with r(x, y) the norm's distance, the weights solve [r(x_i, x_j)] w = d and the
+    value at a place is sum_j w_j r(place, x_j) (the linear function is r itself; no smoothing). In mp numbers at
+    rising precision (`_mp_rows`): two near nodes leave the matrix a difference from singular. Two nodes at the
+    distance 1 with values 2 and 3 have the weights 3 and 2 (the tool test's closed value)."""
+    if settings.get("function", "multiquadric") != "linear" or settings.get("smooth", 0):
+        raise NotReached("rbf: written for function = 'linear' without smoothing")
+    norm = settings.get("norm", "euclidean")
+    *coords, d = [[_mpq(v) for v in row] for row in arrays["args"]]
+    nodes = list(zip(*coords))
+    places = list(zip(*[[_mpq(v) for v in row] for row in arrays["xi"]]))
+    matrix = mp.matrix([[_rbf_distance(a, b, norm) if i != j else mpf(0) for j, b in enumerate(nodes)]
+                        for i, a in enumerate(nodes)])
+    weights = mp.lu_solve(matrix, mp.matrix(d))
+    return {"f": [mp.fsum(weights[j] * _rbf_distance(place, node, norm) for j, node in enumerate(nodes))
+                  for place in places]}
+
+
+WHOLE["interpolate.rbf"] = _mp_rows(_rbf)
+
+
+def _bspline_integral(t, k, i, a, b):
+    """int_a^b of the B-spline i of degree k on the knots t, exactly: on each knot span inside (a, b) the spline is
+    one polynomial of degree k, taken through k + 1 points strictly inside the span and integrated."""
+    total = Fraction(0)
+    for m in range(len(t) - 1):
+        lo, hi = max(a, t[m]), min(b, t[m + 1])
+        if not lo < hi or not (i <= m <= i + k):
+            continue
+        sites = [lo + (hi - lo) * Fraction(j + 1, k + 2) for j in range(k + 1)]
+        poly = _interpolant(sites, [_bspline(t, k, i, x) for x in sites])
+        total += sum(c * (hi ** (p + 1) - lo ** (p + 1)) / (p + 1) for p, c in enumerate(poly))
+    return total
+
+
+def _bivariate_integral(arrays, settings):
+    """int_xa^xb int_ya^yb of the tensor spline sum_ij c_ij B_i(x) B_j(y) (c in rows of x): the sum of c_ij times
+    the two B-splines' own integrals, in exact rationals; limits the other way round change the sign."""
+    tx, ty, c = arrays["tx"], arrays["ty"], arrays["c"]
+    kx, ky = int(settings["kx"]), int(settings["ky"])
+    xa, xb, ya, yb = (Fraction(settings[name]) for name in ("xa", "xb", "ya", "yb"))
+    sign = 1
+    if xa > xb:
+        xa, xb, sign = xb, xa, -sign
+    if ya > yb:
+        ya, yb, sign = yb, ya, -sign
+    nx, ny = len(tx) - kx - 1, len(ty) - ky - 1
+    along_x = [_bspline_integral(tx, kx, i, xa, xb) for i in range(nx)]
+    along_y = [_bspline_integral(ty, ky, j, ya, yb) for j in range(ny)]
+    return {"integral": sign * sum(c[i * ny + j] * along_x[i] * along_y[j] for i in range(nx) for j in range(ny))}
+
+
+WHOLE["interpolate.bivariate_spline_integral"] = _bivariate_integral
+
+
+def _make_splprep(arrays, settings):
+    """make_splprep at degree 0: the parameter is the chord length to each point over the whole (in mp numbers: a
+    chord is a square root), the knots those parameters and the last one again, the coefficients the points."""
+    if int(settings.get("k", 3)) != 0 or settings.get("s", 0):
+        raise NotReached("make_splprep: written for degree 0 without smoothing")
+    rows = [[_mpq(v) for v in row] for row in arrays["x"]]
+    points = list(zip(*rows))
+    steps = [sqrt(mp.fsum((a - b) ** 2 for a, b in zip(p, q))) for p, q in zip(points, points[1:])]
+    whole = mp.fsum(steps)
+    u = [mp.fsum(steps[:i]) / whole for i in range(len(points))]
+    return {"t": u + [u[-1]], "c": rows}
+
+
+WHOLE["interpolate.make_splprep"] = _mp_rows(_make_splprep)
+
+
+def _response(arrays, settings):
+    """The frequency response C (i w I - A)^-1 B + D of a system given by its states (s0 .. s3 = A, B, C, D), one
+    w at a time, in mp numbers; a bode row's magnitude 20 log10 |H| and its phase in degrees as SciPy states it:
+    atan2(Im H, Re H) of each w, then numpy's unwrap along the row's own list of w (a step of more than pi between
+    neighbours is brought back by a multiple of 2 pi; it is the principal value at the first w). H = 1 / (s + 1)
+    at w = 1 is -10 log10 2 dB and -45 degrees (the tool test's closed value)."""
+    A, B, C, D = ([[_mpq(v) for v in row] for row in arrays[key]] for key in ("s0", "s1", "s2", "s3"))
+    n = len(A)
+    out = []
+    for w in settings["w"]:
+        s = mpc(0, _mpq(Fraction(w)))
+        system = mp.matrix([[(s if i == j else 0) - A[i][j] for j in range(n)] for i in range(n)])
+        x = mp.lu_solve(system, mp.matrix([row[0] for row in B]))
+        out.append(mp.fsum(C[0][j] * x[j] for j in range(n)) + D[0][0])
+    return out
+
+
+def _bode(arrays, settings):
+    values = _response(arrays, settings)
+    angles = [mp.atan2(mp.im(h), mp.re(h)) for h in values]
+    phase, shift = [], mpf(0)
+    for i, angle in enumerate(angles):
+        if i:
+            step = angle - angles[i - 1]
+            wrapped = step + mp.pi - 2 * mp.pi * mp.floor((step + mp.pi) / (2 * mp.pi)) - mp.pi
+            if wrapped == -mp.pi and step > 0:
+                wrapped = +mp.pi
+            if abs(step) >= mp.pi:
+                shift += wrapped - step
+        phase.append((angle + shift) * 180 / mp.pi)
+    return {"mag": [20 * mp.log10(abs(h)) for h in values], "phase": phase}
+
+
+WHOLE["signal.bode"] = _mp_rows(_bode)
+
+
+def _system_to_tf(arrays, settings):
+    """ss2tf with the numerator as one row, its leading zeros dropped."""
+    out = _ss2tf(arrays, settings)
+    num = list(out["num"][0])
+    while len(num) > 1 and num[0] == 0:
+        num = num[1:]
+    return {"num": num, "den": out["den"]}
+
+
+WHOLE["signal.system_to_tf"] = _system_to_tf
+
+
+def _stft_dual(arrays, settings):
+    """scipy.signal.closest_STFT_dual_window(win, hop) for a real window, the desired dual the rectangle and
+    `scaled` as SciPy's defaults have them, step by step as its source states them, in exact rationals: with
+    S(v)[n] the sum of v over the places n + j hop inside the window,
+        w_d = win / S(win^2)   (the canonical dual),   q = w_d S(win),   alpha = (q . w_d) / (q . q),
+        dual_win = w_d + alpha (1 - q).
+    A window of four ones at hop 2 has the dual 1/2 and alpha 1/2 (the tool test's closed value)."""
+    if set(settings) - {"hop"}:
+        raise NotReached("closest_STFT_dual_window: written for SciPy's defaults (a rectangular desired dual, scaled)")
+    win, hop = arrays["win"], int(settings["hop"])
+    m = len(win)
+
+    def overlap(v):
+        return [sum(v[j] for j in range(n % hop, m, hop)) for n in range(m)]
+
+    below = overlap([x * x for x in win])
+    canonical = [x / s for x, s in zip(win, below)]
+    q = [w * s for w, s in zip(canonical, overlap(win))]
+    alpha = sum(a * b for a, b in zip(q, canonical)) / sum(a * a for a in q)
+    return {"dual_win": [w + alpha * (1 - v) for w, v in zip(canonical, q)], "alpha": alpha}
+
+
+WHOLE["signal.closest_STFT_dual_window"] = _stft_dual
+
+
+def _cheby2_sos(arrays, settings):
+    """scipy.signal.cheby2(N, rs, [w1, w2], 'bandpass', output='sos') as SciPy's source builds it, each step in mp
+    numbers:
+      cheb2ap    eps = 1 / sqrt(10^(rs/10) - 1), mu = asinh(1 / eps) / N; zeros i / sin(m pi / (2N)), m odd in
+                 (-N, N) but 0; poles 1 / (sinh(mu) Re p + i cosh(mu) Im p), p = -exp(i pi m / (2N)), m = -N+1, ..,
+                 N-1 by twos; gain Re(prod(-p) / prod(-z))
+      lp2bp_zpk  with the warped edges 4 tan(pi w / 2) (fs = 2), bw their difference and wo^2 their product: each
+                 root r goes to r bw/2 +- sqrt((r bw/2)^2 - wo^2), a zero at 0 for each pole more than zeros, the
+                 gain times bw to that count
+      bilinear_zpk   z = (4 + s) / (4 - s), a zero at -1 for each pole more than zeros, the gain times
+                 Re(prod(4 - zeros) / prod(4 - poles))
+      zpk2sos    ('nearest', digital) the pole nearest the unit circle takes the zero nearest to it, with that
+                 zero's conjugate, or, if that zero is real, the real zero nearest to it besides; the section so
+                 made is the LAST, the next pole's the one before it; the gain on the first.
+    Written for complex pole pairs (an even count of poles, none real: every band pass of this family). THE CHECK
+    of the tool test: at either edge of the stop band the product of the sections has the modulus 10^(-rs/20)."""
+    if settings.get("btype") != "bandpass" or settings.get("output") != "sos" or set(settings) - {
+            "N", "rs", "Wn", "btype", "output"}:
+        raise NotReached("cheby2: written for the band pass in second order sections")
+    N, rs = int(settings["N"]), _mpq(Fraction(settings["rs"]))
+    eps = 1 / sqrt(mpf(10) ** (rs / 10) - 1)
+    mu = mp.asinh(1 / eps) / N
+    zeros = [1j / mp.sin(m * mp.pi / (2 * N)) for m in range(-N + 1, N, 2) if m != 0]
+    poles = []
+    for m in range(-N + 1, N, 2):
+        p = -mp.expjpi(mpf(m) / (2 * N))
+        poles.append(1 / mpc(mp.sinh(mu) * mp.re(p), mp.cosh(mu) * mp.im(p)))
+    gain = mp.re(mp.fprod(-p for p in poles) / mp.fprod(-z for z in zeros))
+    low, high = (4 * mp.tan(mp.pi * _mpq(Fraction(w)) / 2) for w in settings["Wn"])
+    bw, wo2 = high - low, low * high
+    degree = len(poles) - len(zeros)
+
+    def band(roots):
+        half = [r * bw / 2 for r in roots]
+        return [r + sqrt(r * r - wo2) for r in half] + [r - sqrt(r * r - wo2) for r in half]
+
+    zeros, poles, gain = band(zeros) + [mpc(0)] * degree, band(poles), gain * bw ** degree
+    degree = len(poles) - len(zeros)
+    gain *= mp.re(mp.fprod(4 - z for z in zeros) / mp.fprod(4 - p for p in poles))
+    zeros = [(4 + z) / (4 - z) for z in zeros] + [mpc(-1)] * degree
+    poles = [(4 + p) / (4 - p) for p in poles]
+    tiny = mpf(10) ** -(mp.dps - 10)
+    real = lambda v: abs(mp.im(v)) <= tiny * max(abs(v), 1)  # noqa: E731
+    if any(real(p) for p in poles) or len(poles) % 2:
+        raise NotReached("cheby2: a real pole (the sections are written for complex pairs)")
+    poles = [p for p in poles if mp.im(p) > 0]
+    zeros = [mpc(mp.re(z), 0) for z in zeros if real(z)] + [z for z in zeros if not real(z) and mp.im(z) > 0]
+    sections = []
+    while poles:
+        pole = min(poles, key=lambda p: abs(1 - abs(p)))
+        poles.remove(pole)
+        first = min(zeros, key=lambda z: abs(z - pole))
+        zeros.remove(first)
+        if real(first):
+            others = [z for z in zeros if real(z)]
+            if not others:
+                raise NotReached("cheby2: a lone real zero")
+            second = min(others, key=lambda z: abs(z - pole))
+            zeros.remove(second)
+            top = [mpf(1), -(mp.re(first) + mp.re(second)), mp.re(first) * mp.re(second)]
+        else:
+            top = [mpf(1), -2 * mp.re(first), abs(first) ** 2]
+        sections.append(top + [mpf(1), -2 * mp.re(pole), abs(pole) ** 2])
+    if zeros:
+        raise NotReached("cheby2: zeros left without a pole")
+    sections.reverse()
+    sections[0][:3] = [gain * v for v in sections[0][:3]]
+    return {"sos": sections}
+
+
+WHOLE["signal.cheby2"] = _mp_rows(_cheby2_sos)
+
+
 # ---- the SciPy calls of the interpolate / signal rows whose names are this library's --------------------------------------
 def _scipy_calls():
     import numpy as np
@@ -1025,8 +1344,21 @@ def _scipy_calls():
     def bary_der(xi, yi, x, der):
         return {"y": si.BarycentricInterpolator(xi, yi).derivatives(x, der=der)}
 
-    def splprep(x, u, s):
-        return {"c": si.splprep(list(x), u=u, s=s)[0][1]}
+    def splprep(x, u, s, **ends):  # ub, ue: SciPy's own names (the first version took neither and gave c alone)
+        knots, coefficients, _ = si.splprep(list(x), u=u, s=s, **ends)[0]
+        return {"t": knots, "c": coefficients}
+
+    def make_splprep(x, **kw):
+        spline, _ = si.make_splprep(list(x), **kw)
+        return {"t": spline.t, "c": np.asarray(spline.c).T}
+
+    def bode(s0, s1, s2, s3, w):  # the row gives the system by its states: SciPy's bode takes them as one tuple
+        _, mag, phase = ss.bode((s0, s1, s2, s3), w=w)
+        return {"mag": mag, "phase": phase}
+
+    def system_to_tf(A, B, C, D):
+        num, den = ss.ss2tf(A, B, C, D)
+        return {"num": np.trim_zeros(num[0], "f"), "den": den}
 
     def rect(x, y, z, s):
         return {"c": si.RectBivariateSpline(x, y, z, s=s).get_coeffs()}
@@ -1049,6 +1381,13 @@ def _scipy_calls():
         "interpolate.make_interp_spline": lambda x, y, **kw: {"c": si.make_interp_spline(x, y, **kw).c},
         "interpolate.make_splrep": lambda x, y, **kw: {"c": si.make_splrep(x, y, **kw).c},
         "interpolate.splprep": splprep,
+        "interpolate.make_splprep": make_splprep,
+        "interpolate.linear_nd_interpolator": lambda points, values, xi: {
+            "y": si.LinearNDInterpolator(points, values)(xi)},
+        "interpolate.rbf": lambda args, xi, **kw: {"f": si.Rbf(*args, **kw)(*xi)},
+        "interpolate.bivariate_spline_integral": lambda tx, ty, c, xa, xb, ya, yb, kx, ky: {
+            "integral": si.dblint(xa, xb, ya, yb, (tx, ty, c, kx, ky))},
+        "signal.bode": bode, "signal.system_to_tf": system_to_tf,
         "interpolate.univariate_spline_fit": lambda x, y, s: {"residual": si.UnivariateSpline(x, y, s=s).get_residual()},
         "interpolate.ppoly_integrate": lambda c, x, a, b: {"integral": si.PPoly(c, x).integrate(a, b)},
         "interpolate.rect_bivariate_spline_fit": rect,
@@ -1068,7 +1407,5 @@ def _scipy_calls():
 
 #: rows with no definition written here: SciPy's value is shown in the report and the answer is left unfilled
 NO_SCIPY = {"interpolate.aaa_evaluate": "this library's evaluation of given weights: SciPy has no call of it"}
-NO_FORM = {
-    "signal.cheby2": "the sections' pairing and order are SciPy's rule; the roots in 50 digits are not written here",
-    "signal.closest_STFT_dual_window": "SciPy's is the only statement of this window; no second form is written here",
-}
+#: why a function has no form here (none is left: lane w832d wrote cheby2's sections and the dual window's steps)
+NO_FORM = {}

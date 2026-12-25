@@ -6,7 +6,7 @@
     python -I tools/oracle/fill_accuracy_grid.py --check                   recompute every filled answer and compare
 
 The five case files (src/capi/tests/function_conformance_w831_{laws,laws_discrete,special,interp_signal}.json and
-function_conformance_w834.json, whose function rows have no form here yet and are reported, not filled) hold
+function_conformance_w834.json; every function row of the five has a form in agrid_special.py since lane w832d) hold
 answers that are the text 'FILL scipy' or 'FILL mpmath' (~/mojolearn-evidence/r35-fails/w831-oracle-requests.json says
 how a row is read as a call). This tool puts numbers in their place and nothing else: the JSON's formatting is kept,
 only the 'FILL ..' texts (and, where SciPy itself misses a row's tolerance, that row's "why") are replaced.
@@ -32,9 +32,11 @@ WHAT IS NEVER FILLED, ONLY REPORTED (~/mojolearn-evidence/r35-fails/w831-oracle-
   - two workings that differ; a value over the time limit; a form this tool does not have;
   - DEFINITION SUSPECT: an mpmath answer no point of which is within 1e-4 of SciPy's finite value. That is how a
     mistake in this tool's own table would look, so it is shown to a reader first; `--accept REGEX` (on
-    'row id::method') fills it once the reader has held the table's row against SciPy's documentation;
+    'row id::method') fills it once the reader has held the table's row against SciPy's documentation. The rows a
+    reader HAS held (lane w832d: the 95 of fill run 5, each against SciPy's documentation and source) are in
+    agrid_accepted.py with one line of proof each, the closed form or the limit SciPy's number misses; they are
+    filled without a flag and the report carries the proof;
   - a quantile of a discrete law whose q sits on a step of the cdf to 1e-12 (the answer would turn on a last place);
-  - rows marked slow in the table (a double integral under a root): `--slow` attempts them.
 
 PARALLEL (hard rule): the rows' points are independent units (one x of a law: its six methods together; one q; one
 law's moments; one point of a function row). They run on worker processes (`run_pool`), min(os.cpu_count(),
@@ -68,6 +70,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script's directory off the path
 
+from agrid_accepted import ACCEPTED  # noqa: E402  (no mpmath in it: the parent process reads it to decide)
+
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = Path.home() / "mojolearn-evidence" / "r35-fails"
 FILES = ["src/capi/tests/function_conformance_w831_%s.json" % stem
@@ -78,7 +82,11 @@ CACHE_REV = 2  # 2: finite integration windows, closed raw moments (a unit that 
 #: unit keeps its key. Lane w832b: beta, betaprime and f take the incomplete beta function on the side whose
 #: argument is below 1/2 (an argument that was 1 to the working precision answered 1 in both workings);
 #: powerlognorm and powernorm take log(1 - Phi) on z's own side (the same failure).
-FORM_REV = {"law:beta": 1, "law:betaprime": 1, "law:f": 1, "law:powerlognorm": 1, "law:powernorm": 1}
+#: Lane w832d: landau is SciPy's code, the stable law S1(1, 1), not its docstring's integral in x (every answer of
+#: the row moves); jf_skew_t's tails take the incomplete beta function on the side whose argument is below 1/2 (the
+#: same failure as beta's: a tail of 0.875 answered 1).
+FORM_REV = {"law:beta": 1, "law:betaprime": 1, "law:f": 1, "law:powerlognorm": 1, "law:powernorm": 1,
+            "law:landau": 1, "law:jf_skew_t": 1}
 TIME_LIMIT = 300
 #: seconds past its limit after which a unit that has not answered is killed with its process
 GRACE = 20
@@ -146,7 +154,7 @@ def law_methods(entry, discrete):
     return [m for m in points + GRID_Q + GRID_PLAIN + ("sk",) if m in grid.get("only", every)]
 
 
-def row_units(rel, doc, include_filled, slow):
+def row_units(rel, doc, include_filled):
     """The units of one case file: (spec, [(method or output, place in the unit's answer)])."""
     units = []
     common = doc.get("grid") or {}
@@ -164,7 +172,7 @@ def row_units(rel, doc, include_filled, slow):
             str(answers.get(m)) for m in want if unfilled(answers.get(m)))) else "mpmath"
         row_id = "%s(%s)" % (entry["name"], json.dumps(entry.get("at") or {}))
         base = {"file": rel, "kind": "dlaw" if discrete else "law", "row": row_id, "index": index,
-                "name": entry["name"], "at": entry.get("at") or {}, "reference": reference, "slow": slow}
+                "name": entry["name"], "at": entry.get("at") or {}, "reference": reference}
         xs = grid.get("k" if discrete else "x") or []
         qs = grid.get("q", common.get("q")) or []
         point_methods = [m for m in want if m in (GRID_K if discrete else GRID_X)]
@@ -185,7 +193,7 @@ def row_units(rel, doc, include_filled, slow):
         texts = "".join(str(row[4][key]) for key in want if unfilled(row[4][key]))
         base = {"file": rel, "kind": "call", "row": "%s: %s" % (row[0], row[1]), "index": index, "name": row[0],
                 "arrays": row[2], "settings": row[3], "outputs": list(row[4]), "want": want,
-                "reference": "scipy" if "scipy" in texts else "mpmath", "slow": slow}
+                "reference": "scipy" if "scipy" in texts else "mpmath"}
         from agrid_special import EACH
         lengths = {len(v) for v in row[2].values() if isinstance(v, list)}
         if row[0] in EACH and len(lengths) == 1 and all(
@@ -197,7 +205,7 @@ def row_units(rel, doc, include_filled, slow):
 
 
 def unit_key(spec):
-    core = {k: v for k, v in spec.items() if k not in ("index", "slow")}
+    core = {k: v for k, v in spec.items() if k != "index"}
     form = FORM_REV.get("%s:%s" % (spec["kind"], spec["name"]), 0)
     return hashlib.sha1(json.dumps([CACHE_REV, core] + ([form] if form else []), sort_keys=True).encode()).hexdigest()
 
@@ -335,12 +343,8 @@ def _mp_level(spec):
             got["pdf"] = got["pdf"] / scale
             got["logpdf"] = got["logpdf"] - mp.log(scale)
         elif "q" in spec:
-            if frozen.law.slow.get("q") and not spec["slow"]:
-                raise NotReached("not attempted: " + frozen.law.slow["q"] + " (--slow tries it)")
             got = {m: loc + scale * frozen.quantile(F(spec["q"]), upper=(m == "isf")) for m in spec["want"]}
         else:
-            if frozen.law.slow.get("moments") and not spec["slow"]:
-                raise NotReached("not attempted: " + frozen.law.slow["moments"] + " (--slow tries it)")
             got = frozen.moments(spec["want"])
             width = got.pop("_scale") * scale
             scales = {"mean": width, "sk": 1, "entropy": 1}
@@ -619,8 +623,12 @@ def decide(doc, cells, accept):
         notes = list(cell["notes"])
         diff = rel_diff(mine, theirs) if mine is not None and theirs is not None else None
         value, used = None, ""
-        doubtful = mine is not None and theirs is not None and suspect(mine, theirs) and not any(
-            re.search(pattern, ident) for pattern in accept)
+        doubtful = mine is not None and theirs is not None and suspect(mine, theirs)
+        if doubtful and ident in ACCEPTED:  # a reader has held this row against SciPy's documentation and source
+            doubtful = False
+            notes.append("SciPy wrong here, accepted: " + ACCEPTED[ident])
+        elif doubtful and any(re.search(pattern, ident) for pattern in accept):
+            doubtful = False
         if spec["reference"] == "scipy":
             if theirs is None:
                 notes.append("SciPy gave no value: left unfilled")
@@ -696,7 +704,6 @@ def main(argv=None):
     parser.add_argument("--only", default="", help="a regular expression on the row id")
     parser.add_argument("--accept", action="append", default=[], help="fill a DEFINITION SUSPECT 'row id::method'")
     parser.add_argument("--forget", default="", help="recompute cached rows whose id matches")
-    parser.add_argument("--slow", action="store_true", help="attempt the rows the table marks slow")
     parser.add_argument("--keep-reported", action="store_true",
                         help="do not compute again a cached unit that carries a problem (by default it is)")
     parser.add_argument("--root", default=str(ROOT))
@@ -710,7 +717,7 @@ def main(argv=None):
     for rel in args.files:
         texts[rel] = (root / rel).read_text(encoding="utf-8")
         docs[rel] = json.loads(texts[rel])
-        specs[rel] = [s for s in row_units(rel, docs[rel], args.check, args.slow)
+        specs[rel] = [s for s in row_units(rel, docs[rel], args.check)
                       if not args.only or re.search(args.only, s["row"])]
     cache_dir = Path(args.cache)
     cache_dir.mkdir(parents=True, exist_ok=True)
