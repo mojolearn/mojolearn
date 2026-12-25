@@ -204,8 +204,12 @@ def compile_unit(argv):
 
 def slot_rank(priority, took, arrival_ns):
     """The order in which waiting compiles take free cores (module note THE BOX'S COMPILE CORES): priority, a unit
-    never measured (`took` None) first, then the longest recorded compile, then the earliest arrival."""
-    return (int(priority), 0 if took is None else 1, -float(took or 0.0), int(arrival_ns))
+    never measured (`took` None) first, then the longest recorded compile, then the earliest arrival. A LONG COMPILE
+    (LONG_COMPILE_S) of a later priority ranks with the CPU check programs."""
+    priority = int(priority)
+    if took is not None and float(took) >= LONG_COMPILE_S:
+        priority = min(priority, PRIORITY_CHECK_PROGRAMS)
+    return (priority, 0 if took is None else 1, -float(took or 0.0), int(arrival_ns))
 
 
 def _alive(pid):
@@ -433,6 +437,14 @@ def cmd_slot(a):
 BOX_JOBS_ENV = "MOJOLEARN_BOX_JOBS_DIR"
 #: the priorities of THE ORDER OF WORK (the box job passes them as MOJOLEARN_COMPILE_PRIORITY)
 PRIORITY_HOST_LIBRARY, PRIORITY_CHECK_PROGRAMS, PRIORITY_FAST_LIBRARIES, PRIORITY_FAST_PROGRAMS = 0, 1, 2, 3
+#: LONG COMPILES START EARLY WHATEVER THEIR PRIORITY (lane w873, 2026-12-25). A compile is one thread, so a long one
+#: started late is the job's tail alone. In round r41 the GPU-target libraries' longest (sm_80 nnseq 1,519 s, nnrt
+#: 1,011 s, trees 1,169 s; gfx942 nnrt 1,603 s, nnseq 1,486 s) waited behind every check program, 20 s ones included.
+#: From this many recorded seconds a compile of priority 2 or 3 ranks with the CPU check programs, the longest first
+#: among them all; the short compiles, each a few minutes at most, are then what fills the cores at the end. The host
+#: library (0) stays first: the checks that open it, the adapters and the verify smoke wait for it. Ten minutes: about
+#: a sixth of a full round's wall on 32 cores, so what may still start late can only add a small tail
+LONG_COMPILE_S = 600.0
 
 
 def _pid_alive(pid):
@@ -577,14 +589,99 @@ HISTORY_NAME = "compile_history.tsv"
 HISTORY_ENV = "MOJOLEARN_COMPILE_HISTORY"
 #: one row per (target, mode, unit). compiler_s and basis: `compiler_seconds`; seconds: the compile call's; real_s,
 #: user_s, sys_s, wait_s: the unit line's fields (-1: not recorded); threads: the compiler threads; when: the epoch
-#: second the row was written (a seeded row: its log's); host: where it ran, for the reader (never matched on)
+#: second the row was written (a seeded row: its log's); host: where it ran, for the reader (never matched on);
+#: shape: THE UNIT'S SHAPE it was measured at (below), "" when the build knew none
 HISTORY_COLUMNS = ("target", "mode", "unit", "toolchain", "compiler_s", "basis", "seconds", "real_s", "user_s",
-                   "sys_s", "wait_s", "threads", "peak_gib", "host", "when")
+                   "sys_s", "wait_s", "threads", "peak_gib", "host", "when", "shape")
 _HISTORY_NUMBERS = ("compiler_s", "seconds", "real_s", "user_s", "sys_s", "wait_s", "threads", "peak_gib", "when")
 _HISTORY_WHOLE = ("seconds", "threads", "when")
 _PIN = re.compile(r'^\s*mojo\s*=\s*"[=<>~!\s]*([0-9][^"\s,]*)', re.M)
 #: the ranks of a history row for a build (module note THE HISTORY IS TARGET-SPECIFIC), in words for the order line
 TIERS = ("this toolchain", "another toolchain", "another mode")
+
+
+#: THE CARRIED MEASUREMENT AND THE UNIT'S SHAPE (lane w873, 2026-12-25). Round r41 (32 cores, budget 202.7 GiB) sat at 6
+#: to 9 busy cores for 29 minutes, then at 3 for 25: the memory was reserved, not used. The unit `prep` had compiled at
+#: 56 to 58 GiB in round r40; the change under test cut it into eight units (stagebase .. stagelast), it now compiles
+#: at 1.0 GiB for the host and 9.5 for the GPU targets, and it kept its NAME, so its old figure was carried to it in
+#: four places: this history (prep est 56.1 and 58.0), the box scheduler's class rows (lib-cpu 56.1, build-cpu 58.4,
+#: fastlib 58.0 GiB held for the units' whole lives), the library's claim, and the check programs' record (24 of 113
+#: programs, those importing the code that was cut out, at 58 to 62 GiB each: three at a time, measured 0.3 to 5 GB).
+#:
+#: So a measurement is carried only to the unit it measured. THE SHAPE of a library, or of a check, is a digest of what
+#: a cut changes: the seam modules of the split's front overlay its staged closure reaches (the only way code leaves a
+#: unit: a new seam, or a seam that calls other units) and the unit's own rows in the map. An ordinary edit, or a new
+#: ordinary module, keeps the shape. A routing table of the overlay (not named seam_*) counts by name only: it names
+#: every unit and would move with each unit added. The shapes of a job are one JSON file, {library: shape}, written
+#: by `verdict_table.py keys` from its one walk of the staged library (else by unit_store.py from its own) and named by
+#: MOJOLEARN_UNIT_SHAPES; each good compile writes its shape into its row. A row of another shape neither plans memory
+#: nor ranks: the unit is never measured, takes UNMEASURED_PEAK_GIB, and both are said. A row with no shape is taken
+#: when it is of round r41 or later (SHAPE_SINCE: the last rows written without one measured the units as they were cut
+#: then), never when older. With no shapes file (the laptop, a hand-run build) rows are matched as before.
+#:
+#: WHERE IT LIVES: $CPU_CHECKS_HOME/compile_history.tsv on the box (MOJOLEARN_COMPILE_HISTORY), a copy in every job's
+#: results (keep_records, every ten minutes and on TERM) and so in R2; tools/cpu_central.sh `up` calls restore_ship, which
+#: writes the newest persisted job's copy into a new box before any job. The check programs' record
+#: (ts-cache/compile-costs.tsv and, beside it, compile-costs.tsv.shapes) travels the same way.
+#:
+#: NOT LOWERED WHILE A COMPILE RUNS. A reservation falls when its compile ends (capi_split.MemoryGate.finish), not when
+#: the compile seems to have peaked: the peak comes in the last passes (box job cpc1-0102: compiles at 10 to 12 GB after
+#: 30 minutes peaked at 21 to 25 GB), so a lower reading says nothing safe, and only the ended process has a known peak.
+SHAPES_ENV = "MOJOLEARN_UNIT_SHAPES"
+SHAPE_SINCE = 1798201287.0
+#: the reservation of a compile never measured at its present shape, GiB: the largest compile of round r41's 183 library
+#: compiles (prep for gfx942, 9.53 GiB) rounded up. It bounds how many start, never what one may use
+UNMEASURED_PEAK_GIB = 10.0
+#: what a measured peak is reserved with: a compile's peak repeats within 1 percent (native_testsuite_groups.py
+#: PEAK_MARGIN, the same 5 percent for the check programs)
+PEAK_MARGIN = 0.05
+
+
+def seam_shape(files, callees, own=()):
+    """THE SHAPE of one closure: `files` (staged paths) against `callees` ({overlay module: the units it calls}, every
+    overlay module a key), and the caller's `own` words."""
+    import hashlib
+    words = []
+    for path in sorted(set(files) & set(callees)):
+        named = str(path).rsplit("/", 1)[-1].startswith("seam_")
+        words.append("%s>%s" % (path, ",".join(sorted(callees[path])) if named else "*"))
+    return hashlib.sha256("\n".join(words + sorted(own)).encode()).hexdigest()[:12]
+
+
+def unit_shapes(m, closures, callees):
+    """{library ("front" and each unit): its shape} of the unit map `m`, from the staged `closures` ({library: the files
+    it reads}) and `callees` (check_tiers.seam_callees)."""
+    import json
+    calls = {path: set(callees.get(path) or ()) for path in ((m.get("front") or {}).get("overlay") or {})}
+    rows = {u["unit"]: u for u in m.get("units", [])}
+    out = {}
+    for name, files in closures.items():
+        entry = rows.get(name, {})
+        own = ["%s=%s" % (k, json.dumps(entry[k], sort_keys=True))
+               for k in ("root", "member_rows", "function_rows", "families") if k in entry]
+        out[name] = seam_shape(files, calls, own)
+    return out
+
+
+def read_shapes(path):
+    """{library: shape} of a shapes file; None when there is none (rows are then matched without shapes)."""
+    import json
+    if not path:
+        return None
+    try:
+        doc = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+    return {str(k): str(v) for k, v in doc.items()} if isinstance(doc, dict) and doc else None
+
+
+def shape_moved(row, shapes):
+    """Whether a history row measured another cut of its unit than `shapes` holds (block note above)."""
+    now = (shapes or {}).get(row.get("unit"))
+    if not now:
+        return False
+    had = row.get("shape") or ""
+    return had != now if had else float(row.get("when", 0.0)) < SHAPE_SINCE
 
 
 def toolchain(repo=REPO):
@@ -679,11 +776,11 @@ def merge_history(path, new):
         os.close(held)  # closing the descriptor releases the lock
 
 
-def history_rows(target, mode, tool, threads, units, when, host=None):
+def history_rows(target, mode, tool, threads, units, when, host=None, shapes=None):
     """The history rows of one build's GOOD compiles. `units`: {unit: {"rc", "seconds", "peak_gib", and the compiler's
-    "real_s", "user_s", "sys_s" and the unit's "wait_s" where they were read}}. A failed compile writes no row: its
-    seconds say nothing about how long the unit takes (it may have stopped at its first error), and the row of the
-    unit's last good compile stays."""
+    "real_s", "user_s", "sys_s" and the unit's "wait_s" where they were read}}; `shapes`: {unit: THE SHAPE compiled}. A
+    failed compile writes no row: its seconds say nothing about how long the unit takes (it may have stopped at its
+    first error), and the row of the unit's last good compile stays."""
     rows = []
     for name in sorted(units):
         u = units[name]
@@ -697,7 +794,8 @@ def history_rows(target, mode, tool, threads, units, when, host=None):
                      "basis": basis, "seconds": float(u.get("seconds", 0)), "real_s": float(u.get("real_s", -1.0)),
                      "user_s": float(u.get("user_s", -1.0)), "sys_s": float(u.get("sys_s", -1.0)),
                      "wait_s": float(u.get("wait_s", -1.0)), "threads": float(threads),
-                     "peak_gib": float(u.get("peak_gib", -1.0)), "host": host or host_label(), "when": float(when)})
+                     "peak_gib": float(u.get("peak_gib", -1.0)), "host": host or host_label(), "when": float(when),
+                     "shape": (shapes or {}).get(name, "")})
     return rows
 
 
@@ -706,7 +804,8 @@ def record(out_dir, target, mode, repo, threads, units, env=None, now=None):
     Returns the files written. FAILS SOFT: the history only orders the next build, so a file that cannot be written
     is said in one line and the build goes on."""
     env = os.environ if env is None else env
-    rows = history_rows(target, mode, toolchain(repo), threads, units, time.time() if now is None else now)
+    rows = history_rows(target, mode, toolchain(repo), threads, units, time.time() if now is None else now,
+                        shapes=read_shapes(env.get(SHAPES_ENV, "")))
     written = []
     if not rows:
         return written
@@ -746,13 +845,20 @@ def history_files(out_dir=None, repo=None, peaks_path="", env=None, more=()):
     return found
 
 
-def match(rows, target, mode, tool):
+def match(rows, target, mode, tool, shapes=None, stale=None):
     """{unit: its best history row for a build of (`target`, `mode`, toolchain `tool`), with "tier" added}: 0 the same
     target, mode and toolchain; 1 the same target and mode, another toolchain; 2 the same target, another mode; the
-    newest row within a tier. A row of another target is never taken (module note)."""
+    newest row within a tier. A row of another target is never taken (module note), nor, with `shapes`, one that
+    measured another cut of its unit (`shape_moved`): the newest such row of this mode goes into `stale` ({unit: row})
+    when given, so the caller can say what it did not take."""
     best = {}
     for row in rows:
         if row.get("target") != target or row.get("compiler_s", 0.0) <= 0:
+            continue
+        if shape_moved(row, shapes):
+            if stale is not None and row.get("mode") == mode and (
+                    row.get("when", 0.0) >= stale.get(row["unit"], {}).get("when", 0.0)):
+                stale[row["unit"]] = row
             continue
         if row.get("mode") != mode:
             tier = 2
@@ -788,19 +894,88 @@ def order_text(sequence, got, target, mode, tool):
     return "; ".join(parts)
 
 
-def history_for(target, mode, out_dir=None, repo=REPO, peaks_path="", env=None, more=()):
+def history_for(target, mode, out_dir=None, repo=REPO, peaks_path="", env=None, more=(), stale=None):
     """{unit: its best history row} for a build of (`target`, `mode`) of the checkout `repo`: `match` over every row
-    of `history_files`. Read once per build."""
+    of `history_files`, at the shapes the environment names (SHAPES_ENV; `stale`: match). Read once per build."""
     rows = [row for path in history_files(out_dir, repo, peaks_path, env, more) for row in read_history(path)]
-    return match(rows, target, mode, toolchain(repo))
+    shapes = read_shapes((os.environ if env is None else env).get(SHAPES_ENV, ""))
+    return match(rows, target, mode, toolchain(repo), shapes, stale)
 
 
 def target_peaks(got):
-    """{unit: the measured peak GiB of its last good compile of THIS target and mode} from `history_for`'s rows (a row
-    of another mode is left out: other flags, other memory). The build plans a unit's memory from it before the
-    out directory's peaks.tsv, which does not say which column wrote it: the Apple metal build of 684438c419 was
-    planned from the host build's peaks (stats: 2.7 GiB planned, 4.0 GiB used)."""
-    return {unit: row["peak_gib"] for unit, row in got.items() if row["tier"] <= 1 and row.get("peak_gib", -1.0) > 0}
+    """{unit: the GiB to reserve: the measured peak of its last good compile of THIS target and mode plus PEAK_MARGIN}
+    from `history_for`'s rows (a row of another mode is left out: other flags, other memory). The build plans a unit's
+    memory from it before the out directory's peaks.tsv, which does not say which column wrote it: the Apple metal
+    build of 684438c419 was planned from the host build's peaks (stats: 2.7 GiB planned, 4.0 GiB used)."""
+    return {unit: row["peak_gib"] * (1.0 + PEAK_MARGIN) for unit, row in got.items()
+            if row["tier"] <= 1 and row.get("peak_gib", -1.0) > 0}
+
+
+def carried_peaks(units, got, stale=None, failed=None):
+    """{unit: (GiB to reserve, why)} for every one of `units` (THE CARRIED MEASUREMENT AND THE UNIT'S SHAPE): its measured
+    peak plus the margin (`target_peaks` of `got`), else UNMEASURED_PEAK_GIB with the reason (never measured, or its
+    record is of another cut: `stale`), never below what a failed compile of it reached (`failed`: {unit: GiB})."""
+    measured = target_peaks(got)
+    out = {}
+    for unit in units:
+        if unit in measured:
+            out[unit] = (measured[unit], "measured")
+            continue
+        old = (stale or {}).get(unit)
+        why = "never measured" if old is None else "its record, %.1f GiB, is of another cut of the unit" % (
+            old.get("peak_gib", -1.0))
+        out[unit] = (max(UNMEASURED_PEAK_GIB, (failed or {}).get(unit, 0.0)), "default: " + why)
+    return out
+
+
+def carried_text(table):
+    """The one line that says where a build's reservations come from: how many are measured, every default by name and
+    reason."""
+    defaults = {u: v for u, v in table.items() if v[1] != "measured"}
+    said = "%d of %d units at their carried peak plus %d%%" % (len(table) - len(defaults), len(table),
+                                                             round(100 * PEAK_MARGIN))
+    if defaults:
+        said += "; %d at the default %.1f GiB: %s" % (len(defaults), UNMEASURED_PEAK_GIB, ", ".join(
+            "%s (%s)" % (u, defaults[u][1][len("default: "):]) for u in sorted(defaults)))
+    return said
+
+
+def failed_peaks(path):
+    """{unit: the GiB its FAILED compile reached} of a build's peaks.tsv (a lower bound of what the unit needs): the
+    sixth column `fold_failed_peaks` keeps, else the third."""
+    try:
+        lines = Path(path).read_text().splitlines()[1:]
+    except (OSError, UnicodeDecodeError):
+        return {}
+    out = {}
+    for line in lines:
+        cols = line.split("\t")
+        try:
+            if int(cols[4]) != 0:
+                out[cols[0]] = float(cols[5] if len(cols) > 5 else cols[2])
+        except (IndexError, ValueError):
+            continue
+    return out
+
+
+def write_planned_peaks(out_dir, units, target, mode, repo=REPO, env=None):
+    """The reservation of every one of `units` (`carried_peaks`) into <out_dir>/peaks.tsv, the file capi_split.py build
+    plans from, before a box job's build; returns the line to print. Why the file: without a row capi_split.py takes
+    its module-count estimate (r41: 1.8 GiB for the stage units, which peaked at 7.5 to 8.8), and with an old row a
+    stale figure; and capi_split.py is in every library's key, so the rule is not written there. The build replaces
+    the rows of what it compiles; the next plan replaces them all."""
+    path = Path(out_dir) / "peaks.tsv"
+    stale = {}
+    got = history_for(target, mode, out_dir, repo, "", env, stale=stale)
+    table = carried_peaks(units, got, stale, failed_peaks(path))
+    lines = ["unit\tseconds\tpeak_gib\test_gib\trc"]
+    lines += ["%s\t%.0f\t%.3f\t%.3f\t0" % (u, got[u]["compiler_s"] if u in got else 0.0, gib, gib)
+              for u, (gib, _why) in sorted(table.items())]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(".%s.%d.part" % (path.name, os.getpid()))
+    tmp.write_text("\n".join(lines) + "\n")
+    os.replace(tmp, path)
+    return "memory plan %s %s: %s" % (target, mode, carried_text(table))
 
 
 def fold_failed_peaks(path) -> int:
@@ -981,29 +1156,49 @@ def plan_seconds(units, got):
             for u in units}
 
 
-def simulate_slots(builds, cores):
+#: THE MEMORY IN THE PLAN (lane w873, 2026-12-25). The plan of round r41 expected 32 busy cores for 70 minutes and the
+#: checks' compiles done at 44; they ended at 102, the box at 3 to 9 busy cores for 54 minutes, because 26 compiles were
+#: reserved at 56 to 62 GiB each and the plan never looked at the memory. Given the budget and each compile's
+#: reservation (`peaks`: {label: {unit: GiB}}, the carried table the builds reserve by) a waiting compile starts only
+#: beside the running ones it fits with (one alone always starts, and a smaller one passes a larger one that does not
+#: fit, as the builds' gates admit them), so the expected ends, the busy cores and the cap see it, and `held_s` is the
+#: core seconds that stood idle with a compile waiting for memory: a stale reservation shows before the first compile.
+def simulate_slots(builds, cores, peaks=None, budget_gib=0.0):
     """THE BOX'S COMPILE CORES simulated: `builds` [(label, priority, {unit: (seconds, measured)})] all queued at once,
     at most `cores` compiles at a time, each free core taken by the waiting unit of the smallest `slot_rank` (the
-    wrapper's order; arrival: the build's place in `builds`, then the unit's name). Returns {"start", "end": {(label,
-    unit): s}, "done": {label: s}, "wall_s"}."""
+    wrapper's order; arrival: the build's place in `builds`, then the unit's name) whose reservation fits
+    `budget_gib` (THE MEMORY IN THE PLAN; 0: no memory). Returns {"start", "end": {(label, unit): s}, "done": {label:
+    s}, "wall_s", "held_s", "peak_gib"}. A few hundred compiles: one pass over the waiting ones per end."""
     import heapq
-    queue = sorted((slot_rank(prio, secs if measured else None, i), label, unit, secs)
-                   for i, (label, prio, units) in enumerate(builds) for unit, (secs, measured) in sorted(units.items()))
+    waiting = sorted((slot_rank(prio, secs if measured else None, i), label, unit, secs)
+                     for i, (label, prio, units) in enumerate(builds) for unit, (secs, measured) in sorted(units.items()))
     running, start, end, now = [], {}, {}, 0.0
-    at = 0
     cores = max(1, int(cores))
-    while at < len(queue) or running:
-        while at < len(queue) and len(running) < cores:
-            _rank, label, unit, secs = queue[at]
-            at += 1
+    peaks = peaks or {}
+    used = held = most = 0.0
+    while waiting or running:
+        at = 0
+        while at < len(waiting) and len(running) < cores:
+            _rank, label, unit, secs = waiting[at]
+            gib = float(peaks.get(label, {}).get(unit, 0.0))
+            if budget_gib > 0 and running and used + gib > budget_gib:
+                at += 1
+                continue
+            del waiting[at]
             start[(label, unit)] = now
-            heapq.heappush(running, (now + float(secs), label, unit))
-        now, label, unit = heapq.heappop(running)
+            used += gib
+            heapq.heappush(running, (now + float(secs), label, unit, gib))
+        most = max(most, used)
+        before, free = now, cores - len(running)
+        now, label, unit, gib = heapq.heappop(running)
+        used -= gib
+        held += (now - before) * min(free, len(waiting))
         end[(label, unit)] = now
     done = {}
     for (label, _unit), t in end.items():
         done[label] = max(done.get(label, 0.0), t)
-    return {"start": start, "end": end, "done": done, "wall_s": max(end.values()) if end else 0.0}
+    return {"start": start, "end": end, "done": done, "wall_s": max(end.values()) if end else 0.0, "held_s": held,
+            "peak_gib": most}
 
 
 def plan_cap(compile_s, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN, upload_min=CAP_UPLOAD_MIN):
@@ -1011,10 +1206,11 @@ def plan_cap(compile_s, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN, upl
     return int(-(-((float(staging_s) + float(compile_s) + float(tests_s)) * float(margin)) // 60)) + int(upload_min)
 
 
-def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN, upload_min=CAP_UPLOAD_MIN):
+def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN, upload_min=CAP_UPLOAD_MIN,
+              peaks=None, budget_gib=0.0):
     """(the plan's lines, the cap in minutes): per build its libraries, recorded seconds and when it is done; the
-    expected busy cores over time; the cap."""
-    sim = simulate_slots(builds, cores)
+    expected busy cores over time and, with a budget, the memory (THE MEMORY IN THE PLAN); the cap."""
+    sim = simulate_slots(builds, cores, peaks, budget_gib)
     lines = ["PLAN library compiles on %d cores: at most %d at once, priority first, then longest first "
              "(tools/ops/compile_sched.py THE BOX'S COMPILE CORES)" % (cores, cores)]
     for label, prio, units in builds:
@@ -1032,6 +1228,16 @@ def plan_text(builds, cores, tests_s=0.0, staging_s=STAGING_S, margin=CAP_MARGIN
     series = running_series(sim["start"], sim["end"], step)
     lines.append("PLAN expected busy cores of %d: %s" % (cores, ", ".join(
         "%dm %d" % (round(i * step / 60), n) for i, n in enumerate(series)) or "none (nothing to compile)"))
+    if wall:
+        work = sum(s for _l, _p, units in builds for s, _m in units.values())
+        lines.append("PLAN expected busy mean of the compiles: %.1f of %d (%d core seconds over %d s)" % (
+            work / wall, cores, work, wall))
+    if budget_gib > 0:
+        top = sorted(((g, u, label) for label, by in (peaks or {}).items() for u, g in by.items()), reverse=True)[:3]
+        lines.append("PLAN memory: budget %.1f GiB, at most %.1f reserved at once; %d core minutes idle waiting for "
+                     "memory; the largest reservations: %s" % (
+                         budget_gib, sim["peak_gib"], round(sim["held_s"] / 60),
+                         ", ".join("%s %s %.1f" % (label, u, g) for g, u, label in top) or "none known"))
     cap = plan_cap(wall, tests_s, staging_s, margin, upload_min)
     lines.append("PLAN cap: (staging %d s + compiles %d s + tests %d s) x %.1f + %d min upload = %d min" % (
         staging_s, wall, tests_s, margin, upload_min, cap))
@@ -1092,6 +1298,30 @@ def read_program_plan(path):
     out = {g: cost[g] for g in groups if g in cost}
     out.update({s: (est[s], False) for s in singles if s in est})
     return out
+
+
+def program_peaks(path, record=""):
+    """{program: the GiB it is reserved at} of one check-program plan file (its `cost` and `est` lines' fourth word, kB,
+    margin included: what native_testsuite_groups.py compile admits it with); or, for `record` "cpu" or "gpu", of the
+    record of program compiles at `path`: each program's newest measured peak plus PEAK_MARGIN."""
+    try:
+        lines = Path(path).read_text(errors="replace").splitlines()
+    except OSError:
+        return {}
+    out, est = {}, {}
+    for line in lines:
+        try:
+            if record:
+                f = line.split("\t")
+                if len(f) == 6 and f[0].split("/")[0] == record:
+                    out[f[2]] = float(f[4]) * (1.0 + PEAK_MARGIN) / 1048576.0
+            else:
+                f = line.split()
+                if len(f) >= 4 and f[0] in ("cost", "est"):
+                    (out if f[0] == "cost" else est)[f[1]] = float(f[3]) / 1048576.0
+        except ValueError:
+            continue
+    return dict(est, **out)
 
 
 def read_program_record(path):
@@ -1159,11 +1389,11 @@ def program_seconds(programs):
     return {p: (s, True) if m else (max(s, floor), False) for p, (s, m) in programs.items()}
 
 
-def plan_boxes(builds, targets, cores):
-    """THE BOXES: the lines that compare one, two and three boxes of `cores` each for `builds` (simulate_slots' builds),
-    `targets` the target of each build (host, sm_80, gfx942)."""
+def plan_boxes(builds, targets, cores, peaks=None, budget_gib=0.0):
+    """THE BOXES: the lines that compare one, two and three boxes of `cores` (and `budget_gib`) each for `builds`
+    (simulate_slots' builds), `targets` the target of each build (host, sm_80, gfx942)."""
     def wall(parts):
-        return max((simulate_slots(p, cores)["wall_s"] for p in parts if p), default=0.0)
+        return max((simulate_slots(p, cores, peaks, budget_gib)["wall_s"] for p in parts if p), default=0.0)
     host = [b for b, t in zip(builds, targets) if t == "host"]
     rest = [b for b, t in zip(builds, targets) if t != "host"]
     walls = {1: wall([builds]), 2: wall([host, rest]),
@@ -1188,7 +1418,13 @@ def plan_boxes(builds, targets, cores):
 #: plan reserves each program by its unit's measured peak from the first job on a new box.
 def cmd_lib_peaks(a):
     rows = [row for path in a.history for row in read_history(path)]
-    got = match(rows, a.target, a.mode, a.toolchain or toolchain(REPO))
+    # (a row of another cut of its unit is left out and named: its programs' plan then takes the stated default)
+    stale = {}
+    got = match(rows, a.target, a.mode, a.toolchain or toolchain(REPO),
+                read_shapes(getattr(a, "shapes", "") or os.environ.get(SHAPES_ENV, "")), stale)
+    for unit in sorted(set(stale) - set(got)):
+        print("compile_sched lib-peaks: %s %s %s: no measurement of this cut (its record, %.1f GiB, is of another): the "
+              "programs of it are planned at the default" % (a.target, a.mode, unit, stale[unit].get("peak_gib", -1.0)))
     lines = ["unit\tseconds\tpeak_gib\test_gib\trc"]
     for unit, row in sorted(got.items()):
         peak = float(row.get("peak_gib", -1.0))
@@ -1404,7 +1640,9 @@ def cmd_plan(a):
                                                                                               more=a.history))
             for row in read_history(path)]
     tool = a.toolchain or toolchain(REPO)
+    shapes = read_shapes(getattr(a, "shapes", "") or os.environ.get(SHAPES_ENV, ""))
     builds = []
+    peaks = {}   # {label: {unit: GiB}} (THE MEMORY IN THE PLAN): what each build reserves its compiles at
     decisions = {}
     for spec in getattr(a, "decide", []) or []:
         target, _sep, rest = spec.partition(":")
@@ -1420,7 +1658,14 @@ def cmd_plan(a):
         except ValueError:
             print("compile_sched plan: --build TARGET:MODE:PRIORITY, not %r" % spec)
             return 2
-        builds.append(("%s %s" % (target, mode), prio, plan_seconds(units, match(rows, target, mode, tool))))
+        stale = {}
+        got = match(rows, target, mode, tool, shapes, stale)
+        label = "%s %s" % (target, mode)
+        builds.append((label, prio, plan_seconds(units, got)))
+        table = carried_peaks(units, got, stale)
+        peaks[label] = {u: gib for u, (gib, _why) in table.items()}
+        if a.budget_gib > 0:
+            print("PLAN %s: %s" % (label, carried_text(table)))
     explain = []
     staging_s = a.staging_s
     if getattr(a, "explain", False):
@@ -1438,6 +1683,7 @@ def cmd_plan(a):
         got = read_program_plan(path)
         if got:
             planned[target] = got
+            peaks["checks %s" % target] = program_peaks(path)
     record = read_program_record(a.record) if a.record else {}
     # (with --explain and the evidence plan: the CPU column's programs are only those holding a check that runs, as the
     # job compiles only its run list; record_members)
@@ -1462,6 +1708,8 @@ def cmd_plan(a):
         if not progs:
             missing.append(target)
             continue
+        if target not in planned:
+            peaks["checks %s" % target] = program_peaks(a.record, "cpu" if target == "host" else "gpu")
         builds.append(("checks %s" % target, PROGRAM_PRIORITY.get(target, PRIORITY_FAST_PROGRAMS),
                        program_seconds(progs)))
         targets.append("host")   # (THE BOXES: every program set runs in the tier on the host library's box)
@@ -1513,13 +1761,13 @@ def cmd_plan(a):
                   "verdict-table/keys.tsv): the tests' seconds are not in the wall below")
         if missing:
             lower.append("the check programs of %s (no plan and no record of their compiles)" % ", ".join(missing))
-    lines, cap = plan_text(builds, a.cores, tests_s, staging_s, a.margin)
+    lines, cap = plan_text(builds, a.cores, tests_s, staging_s, a.margin, peaks=peaks, budget_gib=a.budget_gib)
     for line in lines:
         print(line)
     if missing:
         print("PLAN check programs of %s: no plan and no record of program compiles on this box, not counted; the job "
               "raises its cap when each set's build plan is written" % ", ".join(missing))
-    box_lines, _pick = plan_boxes(builds, targets, a.cores)
+    box_lines, _pick = plan_boxes(builds, targets, a.cores, peaks, a.budget_gib)
     for line in box_lines:
         print(line)
     if getattr(a, "explain", False):
@@ -1741,6 +1989,10 @@ def main(argv=None):
     p.add_argument("--tests-s", type=float, default=0.0, help="the tier's test seconds known at the plan (default 0)")
     p.add_argument("--staging-s", type=float, default=STAGING_S)
     p.add_argument("--margin", type=float, default=CAP_MARGIN)
+    p.add_argument("--budget-gib", type=float, default=0.0, help="the memory the box's compiles fit in (THE MEMORY IN "
+                   "THE PLAN; default 0: the cores alone)")
+    p.add_argument("--shapes", default="", help="the units' shapes (THE CARRIED MEASUREMENT AND THE UNIT'S SHAPE; "
+                   "default: the file %s names)" % SHAPES_ENV)
     p.add_argument("--programs", action="append", default=[], help="TARGET:FILE, a check-program set's plan "
                    "(native_testsuite_groups.py plan's lines; THE CHECK PROGRAMS IN THE PLAN; repeatable)")
     p.add_argument("--record", default="", help="the box's record of program compiles (compile-costs.tsv), for the "
@@ -1773,6 +2025,7 @@ def main(argv=None):
     k.add_argument("--target", required=True)
     k.add_argument("--mode", required=True)
     k.add_argument("--toolchain", default="", help="default: this checkout's pin")
+    k.add_argument("--shapes", default="", help="the units' shapes (default: the file %s names)" % SHAPES_ENV)
     k.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     return {"seed": cmd_seed, "show": cmd_show, "slot": cmd_slot, "plan": cmd_plan, "hold": cmd_hold,
