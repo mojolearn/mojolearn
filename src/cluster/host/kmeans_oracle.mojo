@@ -165,7 +165,7 @@ from checks.kernel_matrix import (
     TARGET_COLUMN,
     lib_block_size_for,
 )
-from checks.numerics import ftz, identical_mul_add, identical_sqrt, identical_log64
+from checks.numerics import ftz, identical_div, identical_mul_add, identical_sqrt, identical_log64
 from cluster.plus_plus_cells import FPtr, kmeans_plusplus_host_centers  # lane w520-s3a: the one k-means++ body
 from cluster.impl.detail.host_rng import HostRng
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
@@ -177,6 +177,10 @@ from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN,
 from cluster.impl.sum_scale_plan import (
     SUM_SCALE_CHUNK,
     SUM_SCALE_TPB,
+    spread_asked,
+    spread_square_step,
+    spread_sum_step,
+    spread_tolerance,
     sum_scale_from_columns,
     sum_scale_inf,
     sum_scale_is_finite,
@@ -1358,6 +1362,45 @@ struct KMeansHostResult(Copyable, Movable):
     var loop_ns: Int
 
 
+def host_spread_squares(x: HostF32Ptr, n: Int, d: Int) -> List[Float32]:
+    """THE RELATIVE TOLERANCE's folds (`cluster/impl/sum_scale_plan.mojo`), `spread_enqueue`'s
+    (`cluster/estimator.mojo`) add for add: each feature's summed squares about its mean. The row chunks run on every
+    core; the features of a chunk are independent folds, walked together row by row."""
+    var n_chunks = sum_scale_n_chunks(n)
+    var parts = List[Float32](length=n_chunks * d, fill=Float32(0.0))
+    var mean = List[Float32](length=d, fill=Float32(0.0))
+    var squares = List[Float32](length=d, fill=Float32(0.0))
+    var pp = host_list_ptr(parts)
+    var pm = host_list_ptr(mean)
+
+    def sums(b: Int) {imm x, imm pp, imm n, imm d}:
+        for r in range(b * SUM_SCALE_CHUNK, min(n, (b + 1) * SUM_SCALE_CHUNK)):
+            for f in range(d):
+                pp[b * d + f] = spread_sum_step(pp[b * d + f], x[r * d + f])
+
+    host_cells(sums, n_chunks, 2 * d * SUM_SCALE_CHUNK)
+    for f in range(d):  # small-loop(the features' chunk partials, once per fit)
+        var acc = Float32(0.0)
+        for b in range(n_chunks):
+            acc = spread_sum_step(acc, pp[b * d + f])
+            pp[b * d + f] = Float32(0.0)
+        pm[f] = identical_div(acc, Float32(n))
+
+    def about_mean(b: Int) {imm x, imm pp, imm pm, imm n, imm d}:
+        for r in range(b * SUM_SCALE_CHUNK, min(n, (b + 1) * SUM_SCALE_CHUNK)):
+            for f in range(d):
+                pp[b * d + f] = spread_square_step(pp[b * d + f], x[r * d + f], pm[f])
+
+    host_cells(about_mean, n_chunks, 4 * d * SUM_SCALE_CHUNK)
+    for f in range(d):  # small-loop(the features' chunk partials, once per fit)
+        var acc = Float32(0.0)
+        for b in range(n_chunks):
+            acc = spread_sum_step(acc, pp[b * d + f])
+        squares[f] = identical_div(acc, Float32(1.0))
+    _ = len(parts) + len(mean)  # read through their addresses above
+    return squares^
+
+
 def host_plan_weighted_sum_scale(x: HostF32Ptr, w: List[Float32], n: Int, d: Int) raises -> Float64:
     """`plan_weighted_sum_scale` (`cluster/estimator.mojo`, lane
     vdf-scope-cluster2a), add for add: the terms `weighted_sum_scale_term(x,
@@ -1481,10 +1524,11 @@ def host_kmeans_fit(
     oversampling_factor: Float64 = DEFAULT_OVERSAMPLING,
     lazy_shift: Bool = False,
     history: Int = 0,
+    relative_tol: Bool = False,
 ) raises -> KMeansHostResult:
     """`host_kmeans_fit_ptr` over an X List the caller keeps alive (one body)."""
     return host_kmeans_fit_ptr(host_list_ptr(x), n, d, k, centroids, labels, weights_in, n_weights, max_iter, tol,
-                               seed, n_init, init, metric, oversampling_factor, lazy_shift, history)
+                               seed, n_init, init, metric, oversampling_factor, lazy_shift, history, relative_tol)
 
 
 def host_kmeans_fit_ptr(
@@ -1505,8 +1549,9 @@ def host_kmeans_fit_ptr(
     oversampling_factor: Float64 = DEFAULT_OVERSAMPLING,
     lazy_shift: Bool = False,
     history: Int = 0,
+    relative_tol: Bool = False,
 ) raises -> KMeansHostResult:
-    """`kmeans_fit` then `fit_predict` (module docstring). `centroids` is
+    """`kmeans_fit` then `fit_predict` (module docstring); `relative_tol` as its. `centroids` is
     `k x d`, read first on INIT_ARRAY; `labels` is `n`, the assignment
     against the FINAL centroids. `lazy_shift`: the device caller's
     `KMeansParams.lazy_shift` (`host_fit_main`). `history`: its
@@ -1565,10 +1610,15 @@ def host_kmeans_fit_ptr(
         for r in range(n):
             weights[r] = weights_in[r]
 
+    # `kmeans_fit`'s relative tolerance (THE RELATIVE TOLERANCE, cluster/impl/sum_scale_plan.mojo)
+    var stop_tol = tol
+    if relative_tol:
+        stop_tol = spread_tolerance(host_spread_squares(x, n, d) if spread_asked(tol) else List[Float32](), n, tol)
+
     var trace = KMeansHostTrace()
     var result = host_fit_main_ptr(
         x, n, d, weights, k, centroids, labels, init, seed, n_init, max_iter,
-        tol, metric, oversampling_factor, Float32(sum_scale),
+        stop_tol, metric, oversampling_factor, Float32(sum_scale),
         Float32(weight_scale), trace, String(""), lazy_shift, 0, history,
     )
 

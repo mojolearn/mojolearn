@@ -408,6 +408,11 @@ trait ClusterOps(KmeansPlusPlusOps):
         (fam2-cluster)."""
         ...
 
+    def spread_squares(mut self, x: Int, n: Int, d: Int) raises -> List[Float32]:
+        """Each feature's summed squares about its mean, of the n x d rows in the float slot `x`: k-means' relative
+        tolerance's fold (cluster/impl/sum_scale_plan.mojo), read home. Once per fit that has a tolerance."""
+        ...
+
     def mb_wdraw(mut self, idx: Int, m: Int, cum: Int, n: Int, state: UInt64) raises:
         """idx[t] = draw t + 1 of the splitmix64 stream whose state is
         `state`, weighted: `common.weighted_draw` over the n ascending Float64

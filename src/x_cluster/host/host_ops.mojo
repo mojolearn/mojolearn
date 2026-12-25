@@ -55,7 +55,8 @@ from x_cluster.bodies import (
     flush_cell,
     tree_descend,
 )
-from cluster.host.kmeans_oracle import host_kmeans_fit
+from cluster.host.kmeans_oracle import host_kmeans_fit, host_spread_squares
+from core.host_predict_threads import host_list_ptr
 from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from x_cluster.ops import ClusterOps
 from x_cluster.harmony_bodies import (
@@ -1636,6 +1637,9 @@ struct HostOps(ClusterOps):
         var pi = self._ip(idx)
         for t in range(m):
             pi[t] = Int32(Int(splitmix_at(state, UInt64(t + 1)) % UInt64(n)))
+
+    def spread_squares(mut self, x: Int, n: Int, d: Int) raises -> List[Float32]:
+        return host_spread_squares(host_list_ptr(self.f[x]), n, d)
 
     def mb_wdraw(mut self, idx: Int, m: Int, cum: Int, n: Int, state: UInt64) raises:
         var pi = self._ip(idx)

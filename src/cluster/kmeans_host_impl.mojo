@@ -56,7 +56,7 @@ def kmeans_fit_host(
     var labels = List[UInt32](length=ns, fill=UInt32(0))
     var r = host_kmeans_fit(
         x, ns, nf, nc, centroids, labels, weights, nw, mi, tl, sd,
-        ninit, ii, mm, ovs, False, history,
+        ninit, ii, mm, ovs, False, history, relative_tol=True,
     )
     var cp = f32_ptr(centroids_address)
     for i in range(nc * nf):

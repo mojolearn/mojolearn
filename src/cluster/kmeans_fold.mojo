@@ -133,6 +133,7 @@ def kmeans_fit_fold(
     var fit = kmeans_fit_device(
         ctx, x, w, weights_id >= 0 or host_weights != 0, n_samples, n_features, n_clusters, out_centroids_ptr, out_labels_ptr,
         max_iter, tol, seed, n_init, init, metric, oversampling_factor,
+        relative_tol=True,  # KMeans' own fold fit: scikit-learn's tol
     )
     _ = x^
     _ = w^
