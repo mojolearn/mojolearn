@@ -2935,6 +2935,8 @@ def manifest_output(gen, f, o):
     marks the adapters read; rank "any" when the call decides it)."""
     out = {"name": o["name"], "kind": o["kind"], "dtype": o["dtype"], "shape": o.get("shape"),
            "rank": output_rank(o), "conditional": "when" in o or o.get("entry_omits") is True}
+    if o.get("doc"):
+        out["doc"] = o["doc"]  # (lane w846) the output's user text, as a method's output carries it
     if o.get("entry_omits") is True:
         # lane owed-py: an adapter reads "@present" for it (the entry decides it; the sizing cannot)
         out["entry_omits"] = True
@@ -3008,6 +3010,8 @@ def manifest_array(a):
            "optional": bool(a.get("optional")), "inplace": bool(a.get("inplace")),
            # audit-p3-f9 SN A3: R / Julia / Fortran-order callers pass their native matrices with no copy
            "order": a.get("order", "C")}
+    if a.get("doc"):
+        out["doc"] = a["doc"]  # (lane w846) the array's user text, as a method's array carries it
     if a.get("any_rank"):
         out["any_rank"] = True
     if a.get("fold_tail"):

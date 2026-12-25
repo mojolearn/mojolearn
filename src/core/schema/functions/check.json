@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "check",
-      "doc": "Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).",
+      "doc": "Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own device; the other device's library (library=, else the CPU library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).",
       "signature": ["estimator", "X", "*", "method", "fit", "fit_both", "max_rows", "library", "result_class"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.check.v1", "operation": 0, "host": "recipe/check_entry.mojo check_fn_entry_v1", "device": "recipe/check_entry.mojo check_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 11, "floats": 0},
@@ -29,7 +29,7 @@
          "stage": "construct", "value": "int|None", "doc": "With fit_both: fit both sides on the first max_rows training rows only."},
         {"name": "library", "type": "ignored", "default": null,
          "kind_texts": ["TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None", "", "", "TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None", "TypeError: check: library is the path of the other column's core library (str) or None"],
-         "stage": "construct", "value": "str|None", "doc": "The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names."},
+         "stage": "construct", "value": "str|None", "doc": "The path of the other device's core library; None: the CPU libmojolearn_core in the directory MOJOLEARN_LIB_DIR names."},
         {"name": "result_class", "type": "ignored", "default": null, "c_only": true,
          "kind_texts": ["TypeError: check: result_class is a class name (str) or None", "TypeError: check: result_class is a class name (str) or None", "TypeError: check: result_class is a class name (str) or None", "", "", "TypeError: check: result_class is a class name (str) or None", "TypeError: check: result_class is a class name (str) or None", "TypeError: check: result_class is a class name (str) or None"],
          "stage": "construct", "value": "str|None", "doc": "The class name of a result object to check: nothing is compared, the report says why.",

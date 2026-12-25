@@ -57,7 +57,7 @@
          "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Raise GradcheckError on a disagreement; with False, return False instead."},
         {"name": "numeric_mode", "type": "mode", "default": null, "stage": "construct", "value": "str|None", "doc": "Numeric mode of the recording session the check runs in: None uses the library's."},
-        {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the check runs: None on this library's column."}
+        {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the check runs: None on this library's device."}
       ],
       "outputs": [
         {"name": "passed", "kind": "scalar", "dtype": "I64", "pack": {"address": 3}, "elements": 1, "text": "bool", "doc": "1 when every input agrees, else 0 (Python's True / False)."},

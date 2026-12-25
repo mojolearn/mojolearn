@@ -1799,11 +1799,16 @@ def function_text(f):
     doc = ["    %s%s(%s; %s)" % ("Mojolearn." if f.get("julia_unexported") else "", f["julia_name"],
                                  ", ".join(positional), ", ".join(shown)), "", function_doc(f), ""]
     for a in signature_arrays(f):
-        doc.append("- `%s`: %s (%s)%s." % (a["name"], "a list of arrays" if a.get("list") else "an array",
-                                           "/".join(a.get("dtypes", [])), ", optional" if a.get("optional") else ""))
+        doc.append("- `%s`: %s (%s)%s.%s" % (a["name"], "a list of arrays" if a.get("list") else "an array",
+                                             "/".join(a.get("dtypes", [])), ", optional" if a.get("optional") else "",
+                                             (" " + doc_line(a["doc"])) if a.get("doc") else ""))
     for p in f["params"]:
         doc.append("- `%s` (%s): %s" % (p["name"], default_doc(p), doc_line(p["doc"])))
     doc += ["", "Returns its output, or a NamedTuple of its outputs by name (%s)." % ", ".join(shown_outputs(f))]
+    # (lane w846) the outputs' own texts, as a method's (`method_value_docs`)
+    texts = ["- returns `%s`: %s" % (o["name"], doc_line(o["doc"])) for o in f["outputs"]
+             if o.get("doc") and o["name"] not in f["sizes_outputs"]]
+    doc += ([""] + texts) if texts else []
     call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, kwargs)" % (
         slot, named_tuple([a["name"] for a in signature_arrays(f)]),
         named_tuple(f["signature_params"]))

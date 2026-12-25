@@ -14,7 +14,7 @@
       "params": [
         {"name": "n", "type": "number", "required": true, "default": null, "pack": {"int": 74}, "kind_texts": ["", "ValueError: n must be a positive integer.", "ValueError: n must be a positive integer.", "ValueError: n must be a positive integer.", "ValueError: n must be a positive integer."], "stage": "construct", "value": "int", "doc": "The points of the rule, at least 1."},
         {"name": "mu", "type": "truthy", "default": false, "pack": {"int": 84}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also return the sum of the weights."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "x", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The nodes, (n,)."},

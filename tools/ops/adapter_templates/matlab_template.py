@@ -1281,14 +1281,18 @@ def function_file(f):
              "%   Arguments that are not text may be given by position, in this order; every one by name."]
     for a in f["public_arrays"]:
         parts = [p["name"] for p in f["arrays"] if p["part_of"] == a["name"]]
-        lines.append("%%     %s: an array (%s)%s%s%s." % (
+        lines.append("%%     %s: an array (%s)%s%s%s.%s" % (
             a["name"], "/".join(a["dtypes"]), ", optional" if a["optional"] else "",
             ", or a cell of them" if a["list"] else "",
             # lane forms-b (parity-large-a W-b): or the record of its parts (Model.call_function_all)
-            ", or a struct of its parts (%s)" % ", ".join(parts) if parts else ""))
+            ", or a struct of its parts (%s)" % ", ".join(parts) if parts else "",
+            (" " + doc_line(a["doc"])) if a.get("doc") else ""))  # (lane w846) the array's own text
     for p in f["public_params"]:
         lines.append("%%     %s: %s" % (p["name"], param_doc(None, None, p)))
-    lines += ["%   Outputs, in this order: " + ", ".join(outs), "%", "%" + HEAD[1:],
+    lines.append("%   Outputs, in this order: " + ", ".join(outs))
+    lines += ["%%     %s: %s" % (o["name"], doc_line(o["doc"])) for o in f["outputs"]
+              if o.get("doc") and o["name"] in outs]  # (lane w846) the outputs' own texts
+    lines += ["%", "%" + HEAD[1:],
               "persistent spec;",
               "if isempty(spec)",
               # (lane adapters-thin Layer 2: the spec from the one data file +internal/ml_function_spec.m, once)

@@ -29,7 +29,7 @@
       "params": [
         {"name": "record", "type": "truthy", "default": false, "pack": {"word": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Record each operation so backward can differentiate the composition."},
         {"name": "numeric_mode", "type": "mode", "default": null, "stage": "construct", "value": "str|None", "doc": "Numeric mode: None uses the library's."},
-        {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the session runs: None on this library's column."}
+        {"name": "device", "type": "device", "default": null, "stage": "construct", "value": "str|None", "doc": "Where the session runs: None on this library's device."}
       ],
       "methods": [
         {"name": "close", "doc": "Release every tensor and device buffer the session holds.", "op": "PREDICT", "query": 5, "admit": "autograd/session_member.mojo session_member_v2", "params": [], "outputs": []},

@@ -170,7 +170,7 @@
               "kind_texts": ["", "", "", "", ""],
               "stage": "fit",
               "value": "array|list|None",
-              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY).",
+              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv.",
               "note": "audit p3-e1c (was refused): read at fit by model_selection/meta_admit_search.mojo `_fit_groups` for a group splitter (its count against the rows in MselGroups' words; whole numbers only) and handed to the member as MemberCall.groups (`MetaSearchFit.groups_view`, RESULT WIRING LINES); packs no word."
             }
           ],
@@ -424,7 +424,7 @@
               "kind_texts": ["", "", "", "", ""],
               "stage": "fit",
               "value": "array|list|None",
-              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY).",
+              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv.",
               "note": "audit p3-e1c (was refused): read at fit by model_selection/meta_admit_search.mojo `_fit_groups` for a group splitter (its count against the rows in MselGroups' words; whole numbers only) and handed to the member as MemberCall.groups (`MetaSearchFit.groups_view`, RESULT WIRING LINES); packs no word."
             }
           ],
@@ -677,7 +677,7 @@
               "kind_texts": ["", "", "", "", ""],
               "stage": "fit",
               "value": "array|list|None",
-              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)."
+              "doc": "Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv."
             }
           ],
           "doc": "Search the grid by successive halving: every candidate of param_grid is first cross-validated with min_resources of the resource (the training rows, or the estimator parameter named by resource), then only the best 1 / factor of the candidates go on to the next round with factor times the resource, until one round's candidates remain or max_resources is reached (aggressive_elimination drops more candidates early when the resource is short). Every round's scores go to cv_results_ (with its iteration and resource); the best candidate of the last round gives best_params_, best_index_ and best_score_, and with refit best_estimator_ is fitted on all of X and y. groups is the group of each row for a group splitter. Returns the estimator."

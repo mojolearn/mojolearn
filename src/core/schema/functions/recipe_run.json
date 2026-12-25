@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "recipe", "command": "python -m mojolearn verify --recipe",
-      "note": "Python's command takes the recipe's path or example:<name> (--recipe), --against, --record-out, --tamper-test and --json; the C form also takes the recipe's JSON text, the other column's library, save (the fitted model written there: a Sequential's checkpoint with its verify sidecar, an estimator's model file) and result_only (this column's result record alone: what a GPU column's library reads back from the CPU column's).",
+      "note": "Python's command takes the recipe's path or example:<name> (--recipe), --against, --record-out, --tamper-test and --json; the C form also takes the recipe's JSON text, the other device's library, save (the fitted model written there: a Sequential's checkpoint with its verify sidecar, an estimator's model file) and result_only (this device's result record alone: what a GPU library reads back from the CPU library).",
       "doc": "Verify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a Sequential and its compile options), fit it from scratch on its data (a built-in generator, the same bytes as NumPy's, or an .npz file named by its SHA-256), answer what the recipe compares (the fitted digest, the fitted parameters, the predictions on stated rows, the score) and compare the bits: the CPU with the GPU on a GPU installation, and this machine with another machine's record (against). Writes the record (record_out, else <recipe>.record.json) and returns the report as JSON text, with the lines the command prints and its exit code.",
       "signature": ["recipe", "*", "against", "record_out", "tamper_test", "save", "library", "result_only"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
@@ -26,12 +26,12 @@
          "stage": "construct", "value": "bool", "doc": "Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused."},
         {"name": "save", "type": "ignored", "default": null, "path": "write", "c_only": true,
          "kind_texts": ["TypeError: verification.recipe: save is a path (str) or None", "TypeError: verification.recipe: save is a path (str) or None", "TypeError: verification.recipe: save is a path (str) or None", "", ""],
-         "stage": "construct", "value": "str|None", "doc": "Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file."},
+         "stage": "construct", "value": "str|None", "doc": "Save the model fitted on this library's device there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file."},
         {"name": "library", "type": "ignored", "default": null, "c_only": true,
          "kind_texts": ["TypeError: verification.recipe: library is the path of the CPU column's core library (str) or None", "TypeError: verification.recipe: library is the path of the CPU column's core library (str) or None", "TypeError: verification.recipe: library is the path of the CPU column's core library (str) or None", "", ""],
-         "stage": "construct", "value": "str|None", "doc": "On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library."},
+         "stage": "construct", "value": "str|None", "doc": "With a GPU library: the path of the CPU core library (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU library."},
         {"name": "result_only", "type": "truthy", "default": false, "pack": {"int": 7}, "c_only": true, "kind_texts": ["", "", "", "", ""],
-         "stage": "construct", "value": "bool", "doc": "Answer this column's result record alone (no record written, nothing compared)."}
+         "stage": "construct", "value": "bool", "doc": "Answer this device's result record alone (no record written, nothing compared)."}
       ],
       "texts": [{"param": "recipe", "address": 1, "length": {"int": 1}}, {"param": "against", "address": 2, "length": {"int": 2}}, {"param": "record_out", "address": 3, "length": {"int": 3}}, {"param": "save", "address": 4, "length": {"int": 4}}, {"param": "library", "address": 5, "length": {"int": 5}}],
       "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "16777216", "count": "result", "doc": "The JSON text of the report (Python's verify --recipe --json payload, with the printed lines and the exit code)."}],

@@ -4,86 +4,46 @@
 # A name leaves this file when it is served (a schema entry under src/core/schema and a slot in the shipped
 # adapter) and tested: a verify test with a recorded reference (src/core/verify_coverage.tsv names the verify tests
 # of every estimator and function, src/core/verify_references.json holds the recorded ones), a case the C program
-# replays (src/capi/tests/), or a passing native check (docs/tests/latest/verdicts.tsv).
+# replays (src/capi/tests/), or a passing check (docs/tests/latest/verdicts*.tsv).
+# A name enters it when no verify test executes it (covered 0 in src/core/verify_coverage.tsv) and
+# tools/ops/verify_coverage_exempt.tsv gives it no reason to have none, or when every call of it is refused.
 # Forms the docs tools read (tools/gen_api.py, tools/api_pages.py, conf.py):
 #   Name            a public name of the package (a class, function or module); also hides a member of that name
 #   Class.member    one method or attribute of a class
 #   module.name     one name on a module's page
 #   Class.method:parameter   a record only: no docs tool hides one parameter
 
-# REMOVE AFTER THE GPU GATES: every line of this group leaves when the release's GPU checks pass (the verify of the
-# NVIDIA and AMD columns, whose multi-driver check runs every multi-device driver with two ranks on one GPU).
-# Its test runs at the release's GPU check; only the CPU column is recorded today.
-LanguageModelTrainer.train_step_from	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.set_lr	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.shard_gradient	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.apply_gradient	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.fold_reset	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.shard_gradient_fold	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.fold_add	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.fold_export	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.optimizer_ownership	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.model_ownership	its test runs at the release's GPU check: a devices-only method (its verify tests are GPU only)
-LanguageModelTrainer.shard_losses_	its test runs at the release's GPU check: set by a step with devices (its verify tests are GPU only)
-LanguageModelTrainer.__init__:devices	a record only: its test runs at the release's GPU check (the verify tests of LanguageModelTrainer with devices are GPU only)
-LanguageModelTrainer.__init__:logical_shards	a record only: as devices
-LanguageModelTrainer.__init__:pool_optimizer	a record only: as devices
-LanguageModelTrainer.__init__:schedule	a record only: as devices
-device_plan_log	its test runs at the release's GPU check: it reports the device plans the multi-device fits bound since the last call (process state: no verify test records it)
-Worker	its test runs at the release's GPU check: its verify test needs a GPU and runs with a Coordinator peer
-Coordinator	its test runs at the release's GPU check: it runs only with workers (Worker's GPU verify test)
-BatchFeed	its test runs at the release's GPU check: reached only through Worker's GPU verify test
-# (parallel_classical, parallel_forecasting, parallel_gaussian_process, parallel_graph, parallel_model_selection and
-# parallel_preprocessing were removed: their functions are the estimators' `devices` parameter and `devices=` of
-# bootstrap, permutation_test, monte_carlo_integrate and cross_val_score; docs/TOMBSTONES.md. That parameter is
-# documented on each estimator: on the CPU column its verify tests run the ordinary fit, and the several-device
-# drivers run in the release's multi-driver check on each GPU column.)
+# DEVICES ONLY, NO RECORDED VERIFY TEST: each leaves when a verify test calls it and its reference is recorded.
+LanguageModelTrainer.fold_reset	a devices-only method: no verify test calls it (its cases are in src/capi/tests/member_cases_old_python.json and need a GPU, which the C replay has not)
+LanguageModelTrainer.shard_gradient_fold	as LanguageModelTrainer.fold_reset
+LanguageModelTrainer.fold_add	as LanguageModelTrainer.fold_reset
+LanguageModelTrainer.fold_export	as LanguageModelTrainer.fold_reset
+LanguageModelTrainer.optimizer_ownership	as LanguageModelTrainer.fold_reset
+LanguageModelTrainer.model_ownership	as LanguageModelTrainer.fold_reset
+LanguageModelTrainer.shard_losses_	set by a step with devices: no verify test reads it
+LanguageModelTrainer.__init__:pool_optimizer	a record only: the verify tests with devices pass False, and True only where it is refused
+device_plan_log	it reports the device plans the multi-device fits bound since the last call (process state: no verify test records it)
 model_selection.cross_val_score:devices	a record only: its several-device folds run in the release's multi-driver check on each GPU column; the CPU column runs the ordinary call
 stats.bootstrap:devices	a record only: as model_selection.cross_val_score:devices
 stats.permutation_test:devices	a record only: as model_selection.cross_val_score:devices
 resample.monte_carlo_integrate:devices	a record only: as model_selection.cross_val_score:devices
-# (the retired forest predictor holder, the retired parallel query holder, the retired reference-sharded k-NN holder, the retired distributed IVF holder and the retired layer-placed causal LM class, with
-# the modules parallel_ensemble, parallel_neighbors, parallel_neighbors_reference, parallel_ivf and
-# models.parallel_causal_lm, were removed: they are the `devices` parameter of the forests, the neighbors estimators,
-# KernelDensity, IVFIndex and CausalLM; docs/TOMBSTONES.md. That parameter is documented on each estimator, as the
-# other estimators' devices above.)
-DistributedProgram	its test runs at the release's GPU check: its several-device lanes run in the verify's multi-driver check on each GPU column
-PartitionedProgram	its test runs at the release's GPU check: as DistributedProgram
-Program.distribute	its test runs at the release's GPU check: it makes a DistributedProgram
-Program.partition	its test runs at the release's GPU check: it makes a PartitionedProgram
-Session.load_distributed	its test runs at the release's GPU check: it restores a DistributedProgram
-Session.load_partitioned	its test runs at the release's GPU check: it restores a PartitionedProgram
 
 # Leaves when the release's GPU check runs the C program with MOJOLEARN_LIB_DIR naming the CPU column's library and its
 # log line "capi_smoke: misc_b check" shows "ran": true with "verdict": "MATCH" (src/capi/tests/smoke_misc_b.h:90; a
 # GPU library that finds the CPU library and compares nothing now fails that replay, :91-96).
 check	compares a GPU answer with the CPU answer: the CPU column compares nothing (ran false) and no GPU column is recorded (also hides the estimator method of the same name)
 
-# REMOVE AFTER THE PYTHON FORMS TEST PASSES: these two leave when test_array_real_and_imag
-# (python_capi/tests/test_stub_forms.py, run by tools/ops/adapter_forms.sh) passes.
-Array.real	its forms test is written and not yet run
-Array.imag	its forms test is written and not yet run
+# EVERY CALL IS REFUSED: SciPy's functions that take a function of the caller's. The refusal names the served functions.
+ndimage.generic_filter	serves no call: it takes a Python function, which is never called
+ndimage.generic_filter1d	as ndimage.generic_filter
+ndimage.vectorized_filter	as ndimage.generic_filter
+ndimage.generic_laplace	as ndimage.generic_filter
+ndimage.geometric_transform	as ndimage.generic_filter
+ndimage.labeled_comprehension	as ndimage.generic_filter
 
 # Unfinished.
-ExperimentalTwoLevelFeatureFreq	served and tested (7 verify tests recorded on the CPU column), but its name is Mojolearn's own (no reference library has the class) and says experimental: a final name or its retirement is Andrew's decision (docs/apple-fast/EXPERIMENTS.md: KEPT, GradientBoosting's tree-CTR route does not reproduce it)
+ExperimentalTwoLevelFeatureFreq	served and tested (8 verify tests), but its name is Mojolearn's own (no reference library has the class) and says experimental: a final name or its retirement is Andrew's decision (docs/apple-fast/EXPERIMENTS.md: KEPT, GradientBoosting's tree-CTR route does not reproduce it)
 
 # Internal.
 Session.profile_reset	internal: a development aid; it clears the process-wide kernel-launch counts behind profile_report
 Session.profile_report	internal: a development aid; it counts only when MOJOLEARN_AG_PROFILE is set before the session is built, its text names internal kernel codes and host-clock times that change with the build and the run (src/autograd/profile.mojo ag_profile_report); Session.execution_profile_begin / execution_profile_end are the documented counters
-
-# REMOVE AFTER THE NATIVE CHECK PASSES: the group below leaves when parity_c_stream_check's
-# test_recurrent_source_equals_arrays (tests/native/parity_c_stream.mojo) passes on the CPU column; it compares
-# each streamed fit with the same fit given arrays. Until then these streamed fits have no run test.
-# Parameters (a record only, see the forms above).
-LSTMRegressor.fit:source	no verify test or replayed case gives it a BatchSource
-LSTMRegressor.partial_fit:source	no verify test or replayed case gives it a BatchSource
-LSTMRegressor.partial_fit:steps	no verify test or replayed case gives it a BatchSource
-LSTMClassifier.fit:source	no verify test or replayed case gives it a BatchSource
-LSTMClassifier.partial_fit:source	no verify test or replayed case gives it a BatchSource
-LSTMClassifier.partial_fit:steps	no verify test or replayed case gives it a BatchSource
-RNNRegressor.fit:source	no verify test or replayed case gives it a BatchSource
-RNNRegressor.partial_fit:source	no verify test or replayed case gives it a BatchSource
-RNNRegressor.partial_fit:steps	no verify test or replayed case gives it a BatchSource
-RNNClassifier.fit:source	no verify test or replayed case gives it a BatchSource
-RNNClassifier.partial_fit:source	no verify test or replayed case gives it a BatchSource
-RNNClassifier.partial_fit:steps	no verify test or replayed case gives it a BatchSource

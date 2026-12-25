@@ -37,7 +37,7 @@
          "stage": "construct", "value": "int|str|None", "doc": "2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it)."},
         {"name": "return_ratios", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Also return the concentration ratio of each taper."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "window", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 5},

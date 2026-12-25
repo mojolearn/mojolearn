@@ -560,6 +560,30 @@ def test_none_positional_and_required_function_arrays():
     assert args[:2] == ["cA", "cD=None"]
 
 
+def test_a_required_argument_after_a_tuples_optional_items():
+    # lane w846: lsim(system, U, T): system's items past the first are no arguments of their own, so their defaults do
+    # not stand before the required U; a real optional argument before a required one is still no Python signature
+    def item(name, k):
+        return {"name": name, "optional": k > 1, "python_tuple": {"param": "system", "item": k}}
+    f = function("lsim", arrays=[item("s0", 0), item("s1", 1), item("s2", 2), {"name": "U", "optional": False},
+                                 {"name": "T", "optional": True}])
+    text = pt.functions_py(manifest(estimator(), functions=[f]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "def lsim(system, U, T=None" in text
+    g = function("late", arrays=[{"name": "a", "optional": True}, {"name": "b", "optional": False}])
+    with pytest.raises(pt.Refused):
+        pt.function_signature(g)
+
+
+def test_a_functions_arrays_and_outputs_carry_their_texts():
+    # lane w846: the manifest's array and output "doc" stand in the function's docstring
+    f = function("area", arrays=[{"name": "x", "optional": False, "doc": "The sides."}],
+                 outputs=[{"name": "y", "kind": "data", "dtype": "F32", "doc": "The area of each square."}])
+    text = pt.functions_py(manifest(estimator(), functions=[f]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "        The sides." in text and "        The area of each square." in text
+
+
 def test_a_tuple_argument_that_may_be_its_first_item_alone():
     # lane w746a: scipy.linalg's c_or_cr, a first column c or the pair (c, r), and cossin's X, one matrix or the tuple of
     # four blocks (an array named as the argument itself): "python_tuple" with "alone"

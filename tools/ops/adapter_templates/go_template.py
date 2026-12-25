@@ -2731,6 +2731,13 @@ def function_go(names, f):
             "%s (%s%s)" % (o["name"], o["kind"], "; one unnamed array given: the array itself"
                            if o.get("one_item_itself") else "") for o in f["outputs"]),
             " A list output's items are Items(name)." if lists else ""))
+    # (lane w846) the arrays' and the outputs' own texts, as a method's (`method_help_go`)
+    for title, values in (("Arrays", f["arrays"]), ("Outputs", f["outputs"])):
+        texts = [x for x in values if x.get("doc")]
+        if texts:
+            out += ["//", "// %s:" % title]
+        for x in texts:  # driver-loop: over the function's arrays / outputs (generation time)
+            out += comment_wrap("%s: %s" % (x["name"], sentence(x["doc"])), "//   - ", "//     ")
     formal_text = ", ".join(formals + ["opts ...Option"])
     out.append("func %s(%s) (%s, error) {" % (go, formal_text, state_type or "Outputs"))
     if not formals:

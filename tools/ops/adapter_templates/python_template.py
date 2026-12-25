@@ -3073,6 +3073,7 @@ def function_signature(f):
     args, kwonly = [], []
     arr_exprs, val_exprs = [], []
     seen_default = False
+    tuples_met = set()  # (lane w846) the "python_tuple" arguments whose first item is met
     k = 0
     slot = function_slot(f)
     star = star_list(f)
@@ -3122,6 +3123,14 @@ def function_signature(f):
         if s["keyword_only"]:
             kwonly.append(text)
         else:
+            # (lane w846) a later item of one Python tuple is no argument of its own (`function_lines` folds it into the
+            # first item's place): an optional s1 .. s3 of lsim's `system` puts no default before the required U
+            item = (arrays[name] if s["array"] else params[name]).get("python_tuple")
+            if isinstance(item, dict):
+                if item["param"] in tuples_met:
+                    args.append(text)
+                    continue
+                tuples_met.add(item["param"])
             if required and seen_default:
                 raise Refused("its required argument %s follows an optional one" % name)
             seen_default = seen_default or not required
@@ -3424,6 +3433,7 @@ def function_lines(f, def_name=None):
             form = "arrays, each a positional argument"
         doc.append("    %s%s : %s (%s)%s" % ("*" if a["name"] == star_list(f) else "", a["name"], form,
                                             "/".join(a.get("dtypes", [])), ", optional" if a["optional"] else ""))
+        doc += wrap(a.get("doc", ""), "        ")  # (lane w846) the array's own text
     filled = {a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
     for p in f["params"]:
         if p["name"] in filled:
@@ -3459,6 +3469,11 @@ def function_lines(f, def_name=None):
     else:
         returned = "a tuple of its outputs (%s); an output given only for some arguments is left out otherwise" % names
     doc += ["", "    Returns", "    -------", "    %s" % returned]
+    # (lane w846) each output with its own text, below the form of the answer; an output that only cuts another
+    # (plan "sizes_outputs") is no part of it
+    cuts = f.get("sizes_outputs") or ()
+    if not f.get("python_in_place"):
+        doc += output_doc_lines({"outputs": [o for o in f["outputs"] if o["name"] not in cuts]}, "    ")
     # lane adapters-thin (row 6; plan.tree_filled): digest's one argument: a numeric array goes as it is, any other value
     # as ONE TREE of it (the core writes its structure text) and the arrays inside it as the items list
     pre = list(kw_pre)

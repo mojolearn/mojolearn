@@ -20,7 +20,7 @@ for linear algebra, optimization, statistics, signal processing, differential
 equations and more.
 
 Mojolearn natively supports Python, R, Julia, Rust, Go, C, C++, MATLAB, GNU Octave, Lean 4 and Mojo.
-All use one compiled library with 435 estimators and 562 functions.
+All use one compiled library with 601 estimators and 4,491 functions.
 
 <!-- end repository overview -->
 
@@ -119,9 +119,9 @@ claims from outside the project are in [docs/VERIFY.md](docs/VERIFY.md) and
   ([numeric profiles](https://docs.mojolearn.org/user_guide/numeric_modes.html#numeric-profiles)).
 - **Every algorithm runs on the Mac's own GPU**, where other libraries do not run
   decision trees and classical machine learning.
-- **One library, nine languages.** C programs call the core library
-  directly; the C++, R, Rust, Go, Julia, Mojo, MATLAB / GNU Octave and
-  Python-over-C packages are generated from its own description of itself.
+- **One library, ten languages.** C programs call the core library
+  directly; the Python, C++, R, Rust, Go, Julia, Mojo, MATLAB / GNU Octave and
+  Lean 4 packages are generated from its own description of itself.
   A model file saved in one language loads in another.
 - **Sparse data and medical images.** Sparse matrices (CSR, CSC, COO) go in
   as they are; NIfTI, Analyze, MGH, PAR/REC and DICOM files are read and

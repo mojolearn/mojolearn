@@ -1,9 +1,9 @@
 # Language packages
 
 Mojolearn's estimators and functions live in one core library written in Mojo, `libmojolearn_core`, behind a
-plain C interface (`src/capi/mojolearn_core.h`). The library serves 435 estimators and 562 functions, and describes
-them itself (`src/capi/mojolearn_api.json`): names, parameters, defaults, methods, fitted attributes and error
-messages. The C++, R, Rust, Go, Julia, Mojo, MATLAB and Python-over-C packages are generated from that
+plain C interface (`src/capi/mojolearn_core.h`). The library serves 601 estimators and 4,491 functions to ten
+languages, and describes them itself (`src/capi/mojolearn_api.json`): names, parameters, defaults, methods, fitted
+attributes and error messages. The Python, C++, R, Rust, Go, Julia, Mojo, MATLAB and Lean 4 packages are generated from that
 description, so a name means the same thing in each of them. The core does every computation; a package only
 passes your arrays to it and hands back its results. Each generated package lists, at the top of its generated
 files, any name it does not offer and why.
@@ -23,6 +23,7 @@ between languages and machines.
 | Julia | `julia/Mojolearn.jl` | Julia 1.9 or later |
 | Mojo | `src/mojo_api/` | the Mojo toolchain |
 | MATLAB and GNU Octave | `matlab/mojolearn` (one C MEX file) | MATLAB, or Octave 7 or later, and a C compiler |
+| Lean 4 | `lean/` (a Lake package: `require mojolearn from git ... / "lean"`) | Lean 4 v4.29.1, a C compiler, and the library |
 
 ## Choosing the device and the mode
 
@@ -34,7 +35,7 @@ Each library file serves one device and one numeric mode:
 | `libmojolearn_core_<target>_identical` | the GPU of `<target>`: `metal`, `sm_80`, `sm_89` or `gfx942` | `identical` |
 | `libmojolearn_core_<target>_fast` | the same GPU | `fast` |
 
-The C++, R, Rust, Go, Julia, Mojo, MATLAB and Python-over-C packages find the library through three environment
+The Python, C++, R, Rust, Go, Julia, Mojo, MATLAB and Lean 4 packages find the library through three environment
 variables:
 
 | Variable | What it names |
@@ -178,6 +179,22 @@ m = mojolearn.KMeans('n_clusters', 2, 'random_state', 7);
 m.fit(X);
 labels = m.predict(X)
 m.fitted_digest()
+```
+
+**Lean 4**
+
+The Lean 4 package's own example fits a ridge regression; every estimator is made and called the same way.
+
+```lean
+import Mojolearn
+open Mojolearn
+
+def main : IO Unit := do
+  let X := NDArray.ofFloatArray ⟨#[1, 2, 3, 4, 5, 6, 7, 8]⟩ #[4, 2]
+  let y := NDArray.vector #[1.0, 2.0, 3.0, 4.0]
+  let model ← Ridge.new { alpha := 0.5, solver := "eig" }
+  model.fit X y
+  IO.println (← model.predict X)
 ```
 
 ## What carries over between languages

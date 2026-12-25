@@ -37,7 +37,7 @@
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None",
-         "doc": "Where the cut runs: None on this library's column, 'cpu' or 'gpu'. Every device returns the same offsets.",
+         "doc": "Where the cut runs: None on this library's device, 'cpu' or 'gpu'. Every device returns the same offsets.",
          "note": "Admitted first, before the data is read (the door's `_cut_device`, core/function_device.mojo's one rule)."},
         {"name": "pattern", "type": "enum", "required": true, "pack": {"int": 2},
          "spellings": {"gpt2": 0, "llama3": 1, "qwen2": 2},

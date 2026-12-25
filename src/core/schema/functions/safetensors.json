@@ -14,7 +14,7 @@
         {"name": "bits", "role": "bits", "dtypes": ["F16", "U16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: widen_f16 requires little-endian float16 or uint16 bit storage", "doc": "Half-precision values, or their bit patterns, of any shape."}
       ],
       "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the widening runs: None uses this library's column; every column returns the same bits."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the widening runs: None uses this library's device; every device returns the same bits."}
       ],
       "outputs": [
         {"name": "values", "kind": "array", "dtype": "F32", "shape_of": "bits", "pack": {"address": 9}, "doc": "The float32 values, the bits' shape; an infinity or a NaN of the input stays one (numpy's astype)."}

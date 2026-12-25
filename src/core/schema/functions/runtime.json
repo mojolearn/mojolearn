@@ -13,7 +13,7 @@
     },
     {
       "name": "vendor",
-      "doc": "The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.",
+      "doc": "The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU library), as JSON text.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 1, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
       "dims": {"m": null},
@@ -22,7 +22,7 @@
     },
     {
       "name": "gpu_arch",
-      "doc": "The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.",
+      "doc": "The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU library and for Apple GPUs. JSON text.",
       "signature": [], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.runtime.v1", "operation": 2, "host": "core/runtime_fn_entry.mojo runtime_entry_v1", "device": "core/runtime_fn_entry.mojo runtime_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 19, "floats": 0},
       "dims": {"m": null},
