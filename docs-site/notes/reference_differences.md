@@ -46,7 +46,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `GradientBoostingClassifier`, `GradientBoostingRegressor`, `HistGradientBoostingClassifier`, `HistGradientBoostingRegressor`: `max_features` | draws the features at every split | draws them once per tree | the draw does not depend on the order of the splits |
 | `GradientBoostingClassifier`, `GradientBoostingRegressor`: `train_score_` with `subsample` below 1 | over the rows the tree was fitted on | over every training row | one measure for every stage |
 | `DecisionTreeClassifier`, `DecisionTreeRegressor`: thresholds of `splitter='best'` | the middle of two neighbouring values | the edge of a quantile bin, one of the feature's own values | splits are searched over the bins |
-| `LinearSVC`, `LinearSVR`: `intercept_scaling` | the intercept is penalized a little | the intercept is never penalized; only the default value is taken | the limit scikit-learn approaches as the value grows |
+| `LinearSVC`, `LinearSVR`: `intercept_scaling` | a positive number | also `None`, which leaves the intercept without a penalty | the limit scikit-learn approaches as the value grows |
 | `Ridge`, `RidgeClassifier`: `solver='lbfgs'` with `positive=True` | L-BFGS-B, stopped by its tolerance | the same problem solved exactly by an active-set method | the exact minimizer to float32 |
 | `GaussianProcessRegressor`: `alpha` | 1e-10 | 2**-20, about 9.5e-7 | 1e-10 added to a float32 diagonal near 1 is lost |
 | `gaussian_process.kernels.PairwiseKernel`: gradient for `gamma` | a finite difference | exact | more accurate |

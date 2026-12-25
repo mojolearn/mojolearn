@@ -48,7 +48,7 @@ from x_linear.cd import (
 # lane w550-a3: enet_path / lasso_path (the path request's words and its one record body)
 from x_linear.cd import ECV_IP_PATH, ECV_IP_COEF_INIT, ECV_IP_XY, ECV_IP_WORDS, ecv_record_point
 from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
-from x_linear.cd import ECV_IP_GRAM, ecv_gram_record  # lane w742: what decides about a given Gram matrix
+from x_linear.cd import ECV_IP_GRAM, ecv_gram_record, ecv_gram_at  # lane w742: what decides about a given Gram matrix
 
 comptime ECV_TPB = 64
 
@@ -176,13 +176,27 @@ def ecv_grid_kernel(n: Int32, d: Int32, ip: IP, fp: FP, res: FP, ew: FP, wf: IP,
     witness_end(wf, woff, nonce)
 
 def ecv_gram_record_kernel(d: Int32, ip: IP, res: FP, ew: FP, wf: IP, woff: Int32, nonce: Int32):
-    """(lane w742) Thread p <= F: the Gram record of prep p (fold p, or all rows at p = F) after the refit's gap word
-    (`ecv_gram_record`, the host's body). Launched only for a fit given a Gram matrix."""
+    """(lane w742) Thread p <= F: the Gram record of prep p (fold p, or all rows at p = F) after the fit's words
+    (`ecv_gram_record`, the host's body). Launched only for a request given a Gram matrix."""
     var dd = Int(d)
     var lay = _EcvLayout(dd, ldi(ip, 2), ldi(ip, 3), ldi(ip, 4))
     var p = Int(block_idx.x) * ECV_TPB + Int(thread_idx.x)
     if p <= lay.f_n:
-        ecv_gram_record(res, dd + 5 + lay.l_n * lay.a_n * (1 + lay.f_n) + 2 * p, ew, lay.prep(p), lay.prep(p) + dd, dd)
+        ecv_gram_record(res, ecv_gram_at(ip, dd) + 2 * p, ew, lay.prep(p), lay.prep(p) + dd, dd)
+    witness_end(wf, woff, nonce)
+
+
+def ecv_gram_given_kernel(y: FP, d: Int32, ip: IP, res: FP, ew: FP, wf: IP, woff: Int32, nonce: Int32):
+    """(lane w850) Thread (p, c): cell c of the given Gram matrix (y[ip[12]:]) over prep p's own, where its rows were
+    not centered (the record `ecv_gram_record_kernel` wrote before; the host's `ecv_gram_given`)."""
+    var dd = Int(d)
+    var lay = _EcvLayout(dd, ldi(ip, 2), ldi(ip, 3), ldi(ip, 4))
+    var g = Int(block_idx.x) * ECV_TPB + Int(thread_idx.x)
+    if g < (lay.f_n + 1) * dd * dd:
+        var p = g // (dd * dd)
+        var c = g % (dd * dd)
+        if ld(res, ecv_gram_at(ip, dd) + 2 * p) != Float32(0):
+            st(ew, lay.prep(p) + dd + c, ld(y, ldi(ip, ECV_IP_GRAM) + c))
     witness_end(wf, woff, nonce)
 
 
@@ -1069,6 +1083,19 @@ def enetcv_fit_grid(
                         wit.p(), Int32(wo), nonce, grid_dim=_blocks((f_n + 1) * (d * (d + 1) // 2 + d + 1)), block_dim=ECV_TPB,
                     )
                     wo += _blocks((f_n + 1) * (d * (d + 1) // 2 + d + 1))
+        if ip[ECV_IP_GRAM] != 0:
+            # a given Gram matrix (lanes w742, w850): what decides about it, read from the rows' own, then the matrix
+            # over the preps that take it, both before any descent
+            ctx.enqueue_function[ecv_gram_record_kernel](
+                Int32(d), dip.unsafe_ptr(), dout.unsafe_ptr(), dew.unsafe_ptr(), wit.p(), Int32(wo), nonce,
+                grid_dim=_blocks(f_n + 1), block_dim=ECV_TPB,
+            )
+            wo += _blocks(f_n + 1)
+            ctx.enqueue_function[ecv_gram_given_kernel](
+                dy.unsafe_ptr(), Int32(d), dip.unsafe_ptr(), dout.unsafe_ptr(), dew.unsafe_ptr(), wit.p(), Int32(wo),
+                nonce, grid_dim=_blocks((f_n + 1) * d * d), block_dim=ECV_TPB,
+            )
+            wo += _blocks((f_n + 1) * d * d)
         ctx.enqueue_function[ecv_grid_kernel](
             Int32(n), Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(), dew.unsafe_ptr(),
             wit.p(), Int32(wo), nonce, grid_dim=_blocks(l_n * a_n), block_dim=ECV_TPB,
@@ -1125,12 +1152,6 @@ def enetcv_fit_grid(
                     dew.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=_blocks(paths * a_n), block_dim=ECV_TPB,
                 )
                 wo += _blocks(paths * a_n)
-        if ip[ECV_IP_GRAM] != 0:
-            ctx.enqueue_function[ecv_gram_record_kernel](
-                Int32(d), dip.unsafe_ptr(), dout.unsafe_ptr(), dew.unsafe_ptr(), wit.p(), Int32(wo), nonce,
-                grid_dim=_blocks(f_n + 1), block_dim=ECV_TPB,
-            )
-            wo += _blocks(f_n + 1)
         ctx.enqueue_function[ecv_refit_kernel](
             Int32(d), dip.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(), dew.unsafe_ptr(),
             dtw.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=nt,

@@ -31,7 +31,7 @@ THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed unt
             x, n), 1 the second (y float32 n, or n x t for ridge_regression; lars_path_gram's Gram, d x d; l1_min_c's
             labels, float64 n), 2 sample_weight (float32 n; 0 none), 3 the alphas array (lent float64 elements, their
             count in ints 2), 4 coef_init (float32 d; 0 none), 5 the x_linear operations entry (the companion), 6 the
-            paths' Xy (float32 d; 0 none), 7 reserved
+            paths' Xy (float32 d; 0 none), 7 the paths' given Gram matrix (LMF_GRAM)
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
   ints      0 n, 1 d, 2 the alphas array's element count, 3 y's second extent (ridge_regression), 4 y's rank, 5 6 7
             reserved, 8 .. the operation's parameters (each `_op_*` names its words), every enum the code of the
@@ -68,6 +68,13 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from x_linear.lars import LARS_GRAM, lars_ask_floor, lars_path_words
 # the path request's words: ip[8] ECV_IP_PATH = 1 and ip[9] ECV_IP_COEF_INIT, written in place in `_op_cd_path`'s list
 from x_linear.cd import ecv_path_base, ecv_path_words, ECV_IP_XY
+# lane w850: a given Gram matrix and lars_path's Xy
+from x_linear.cd import ECV_IP_GRAM
+from x_linear.lars import lars_given_targets
+from solver.impl.cd_gram_rule import cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row
+from core.admitted_cast_elements import admitted_cast_elements
+from core.hotpath_impl import HP_F32, HP_F64
+from core.host_finite_scan import host_all_finite_list
 from solver.impl.cd_selection import cd_seed_word  # lane w689: random_state's low 32 bits as a signed request word
 
 comptime LMF_ABI = "mojolearn.linear_model.functions.v1"
@@ -89,6 +96,10 @@ comptime LMF_FLOATS = 8
 comptime LMF_XL = 5
 #: the address slot of lasso_path's and enet_path's Xy (lane w849)
 comptime LMF_XY = 6
+#: the address slot of a given Gram matrix (lane w850: lars_path's Gram, lasso_path's and enet_path's precompute): lent
+#: float64 elements, their count in ints 18 and their columns in ints 19; ints 17 is 3 where one is given
+comptime LMF_GRAM = 7
+comptime LMF_GRAM_GIVEN = 3
 #: The operation list a later tool reads (code, public name, the body it runs).
 comptime LMF_OPERATIONS = "0 ridge_regression Ridge;1 lars_path lars_fit;2 lars_path_gram lars_fit;3 lasso_path enetcv_fit;4 enet_path enetcv_fit;5 isotonic_regression IsotonicRegression;6 check_increasing spearman;7 l1_min_c coded_xty;8 optimize.isotonic_regression IsotonicRegression"
 
@@ -255,6 +266,25 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
         result_notices_append(fields, texts, categories)
 
 
+def _given_gram(a: _IntP, q: _IntP, d: Int, name: String) raises -> List[Float32]:
+    """The caller's d x d Gram matrix (`LMF_GRAM`) in float32, refused in words where it is not one or holds a value
+    that is not finite; empty when none is given. One conversion and one scan on the host's cores, once per call."""
+    var gram = List[Float32]()
+    if fn_word_int(q, _I + 9) != LMF_GRAM_GIVEN:
+        return gram^
+    var count = fn_word_int(q, _I + 10)
+    var cols = fn_word_int(q, _I + 11)
+    if cols != d or count != d * d:
+        raise Error("ValueError: " + name + " must be of shape (n_features, n_features) = (" + String(d) + ", "
+                    + String(d) + "), got " + ("(" + String(count) + ",)" if cols == 0 else "("
+                    + String(count // cols) + ", " + String(cols) + ")"))
+    gram = List[Float32](length=max(count, 1), fill=Float32(0))
+    _ = admitted_cast_elements(a[LMF_GRAM], HP_F64, Int(gram.unsafe_ptr()), HP_F32, count)
+    if not host_all_finite_list(gram):
+        raise Error("ValueError: " + name + " contains NaN or infinity.")
+    return gram^
+
+
 # ---------------------------------------------------------------- 1, 2 lars_path, lars_path_gram
 
 
@@ -294,9 +324,17 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     # lars_path_gram: X is the Gram (address 1), y is X'y (address 0)
     var x_at = a[1] if gram else a[0]
     var y_at = a[0] if gram else a[1]
+    # lane w850: lars_path's own Gram and Xy, after the targets (x_linear/lars.mojo `lars_given_targets`)
+    var given = List[Float32]() if gram else _given_gram(a, q, d, String("Gram"))
+    var targets = List[Float32]()
+    if len(given) > 0 or (not gram and a[LMF_XY] != 0):
+        targets = lars_given_targets(ip, y_at, n, d, Int(given.unsafe_ptr()) if len(given) > 0 else 0, a[LMF_XY])
+        y_at = Int(targets.unsafe_ptr())
+        y_words = len(targets)
     var request = XlFitRequest(_companion(a), ALGO_LARS, x_at, x_words, n_scale, d, y_at, y_words,
                                ip^, fp^, n_out, 2 * d * d + 8 * d, 2 * d, Int(res.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
+    _ = len(targets)
     var k = max(Int(res[d + 3]), 0)
     var active = List[Int](capacity=k)
     for i in range(k):  # driver-loop: over the active features (model structure)
@@ -335,9 +373,9 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     alphas' form (0 'warn', the default 100-point grid; 1 a count, at 9; 2 the array at address 3, its count in ints 2;
     3 None, deprecated: the 100-point grid with scikit-learn's FutureWarning), 9 the count, 10 n_alphas given (its
     value at 11; deprecated), 11 n_alphas, 12 return_n_iter, 13 positive, 14 max_iter, 15 selection (lane w689: 0
-    'cyclic', 1 'random'), 16 random_state (the draws' seed), 17 precompute (0 False, 1 True, 2 'auto': whether Xy is
-    read); floats 0 l1_ratio (enet_path), 1 eps, 2 tol. coef_init at address 4, Xy at address 6. Returns alphas (descending),
-    coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
+    'cyclic', 1 'random'), 16 random_state (the draws' seed), 17 precompute (0 False, 1 True, 2 'auto', 3 the
+    matrix at address 7: what the descent reads and whether Xy is read), 20 check_input (enet_path); floats 0 l1_ratio
+    (enet_path), 1 eps, 2 tol. coef_init at address 4, Xy at address 6. Returns alphas (descending), coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
     The FutureWarnings scikit-learn raises for n_alphas and alphas=None are the RESULT's notices."""
     var n = q[_N]
     var d = q[_D]
@@ -389,8 +427,7 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     var seed_word = Int(cd_seed_word(fn_word_int(q, _I + 8)))
     var ip: List[Int] = [fn_word_int(q, _I + 6), 0, count, 0, 1, 1 if len(explicit) > 0 else 0,
                          1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0, random_word, seed_word,
-                         0,  # (ip[12] ECV_IP_GRAM: a path is given no Gram matrix to judge; audit w742a: it was missing,
-                         # and both columns refuse a request that is not ECV_IP_WORDS long)
+                         0,  # (ip[12] ECV_IP_GRAM: where a given Gram matrix starts in the targets, below)
                          0]  # (ip[13] ECV_IP_XY: where the caller's X'y starts in fp, below)
     var fp: List[Float64] = [f[1], f[2], l1_ratio]
     for k in range(len(explicit)):  # small-loop(the caller's alphas, descending)
@@ -402,21 +439,34 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     # lane w849: Xy is read where scikit-learn descends on the Gram matrix (its `_pre_fit`: precompute=True, or 'auto'
     # with more rows than features), and not read otherwise, as there ("cannot use Xy if precompute is not Gram")
     var precompute = fn_word_int(q, _I + 9)
-    if a[LMF_XY] != 0 and (precompute == 1 or (precompute == 2 and n > d)):
+    if a[LMF_XY] != 0 and (precompute == 1 or precompute == LMF_GRAM_GIVEN or (precompute == 2 and n > d)):
         ip[ECV_IP_XY] = len(fp)
         var given = _F32P(unsafe_from_address=a[LMF_XY])
         for j in range(d):  # small-loop(X'y: one value per feature)
             fp.append(Float64(given[j]))
     # y | n zero fold ids (the path request's targets: the fold-id words its statistics read, none excluded)
-    var parts = List[Float32](length=max(2 * n, 1), fill=Float32(0))
+    # and, lane w850, a Gram matrix given as precompute after them, used in place of X'X (scikit-learn's `_pre_fit`)
+    var gram = _given_gram(a, q, d, String("precompute"))
+    var y_words = 2 * n + len(gram)
+    var parts = List[Float32](length=max(y_words, 1), fill=Float32(0))
     if n > 0:
         unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=a[1]), count=n)
-    var n_out = ecv_path_words(d, count)
+    var record = ecv_path_words(d, count)
+    var n_out = record
+    if len(gram) > 0:
+        unsafe_memcpy(dest=parts.unsafe_ptr() + 2 * n, src=gram.unsafe_ptr(), count=len(gram))
+        ip[ECV_IP_GRAM] = 2 * n
+        n_out += 2  # the element of X's own Gram matrix the check compares (x_linear/cd.mojo `ecv_gram_record`)
     var res = List[Float32](length=n_out, fill=Float32(0))
-    var request = XlFitRequest(_companion(a), ALGO_ENETCV, a[0], n * d, n, d, Int(parts.unsafe_ptr()), 2 * n, ip^, fp^,
+    var request = XlFitRequest(_companion(a), ALGO_ENETCV, a[0], n * d, n, d, Int(parts.unsafe_ptr()), y_words, ip^, fp^,
                                n_out, d * d + 4 * d + 3 + count * (d + 2), 1, Int(res.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
     _ = len(parts)
+    if len(gram) > 0 and (lasso or q[_I + 12] != 0):  # ints 20: enet_path's check_input
+        var refusal = cd_gram_element_refusal(d, res[record + 1],
+                                              gram[cd_gram_element_row(d) * d + cd_gram_element_col(d)])
+        if refusal.byte_length() > 0:
+            raise Error(refusal)
     var base = ecv_path_base(d, count)
     fields.append(_f32_field(String("alphas"), _F32P(unsafe_from_address=Int(res.unsafe_ptr()) + 4 * (d + 4)), 1, count,
                              0))

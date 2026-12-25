@@ -4,6 +4,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### Linear models: parameters with scikit-learn's meaning
+
+- **A Gram matrix given as `precompute`** (`Gram` for `lars_path`) is used in place of the rows' own by `lasso_path`,
+  `enet_path`, `lars_path`, `Lars`, `LassoLars`, `LassoLarsIC`, and by `LassoCV` and `ElasticNetCV` on every fold whose
+  columns the intercept did not center. `LarsCV` and `LassoLarsCV` warn and go on as with `'auto'`. `Lars.fit`,
+  `LassoLars.fit` and `lars_path` read `Xy`; `enet_path(check_input=False)` does not compare the matrix with X.
+- **`LinearSVC` and `LinearSVR` penalize the intercept by default**: `intercept_scaling` is 1, as in scikit-learn. Pass
+  `intercept_scaling=None` or `penalized_intercept=False` for an intercept without a penalty.
+- **`RANSACRegressor(estimator=...)` can be saved and loaded**, and sets its estimator's `random_state` to its own.
+
 ### scikit-learn's helper functions
 
 - **`utils`**: `gen_batches`, `gen_even_slices`, `compute_class_weight`, `compute_sample_weight`, `safe_sqr` and

@@ -28,6 +28,7 @@ from x_decomp.ops import (
     FP, IP, fa, fs, fm, fd, fmad, fsqrt, fabs, fmin, fsign, ld, st, ldi, sti, i2f,
     fill, copy,
 )
+from std.memory import unsafe_memcpy
 from std.sys.info import is_gpu
 from core.philox import philox4x32_10  # lane w706: the jitter's draws
 from core.philox_unit import neural_unit
@@ -295,6 +296,28 @@ comptime LARS_GRAM = 2
 #: feature and the request runs the FLOOR form of the path, one choice per fit (`lars_ask_floor`). Below 1e-7 a floor
 #: changes no answer (the feature it would keep is left out), so no such request is made.
 comptime LARS_FLOOR = 4
+#: lane w850: a fit from rows whose Gram matrix (scikit-learn's precompute as an array, lars_path's Gram) or X'y (Xy) the
+#: caller gives: y is the n targets, then the d x d matrix, then the d values, each where its flag is set. They stand in
+#: the place of the rows' own; the means (the intercept) stay the rows'
+comptime LARS_GIVEN_GRAM = 8
+comptime LARS_GIVEN_XTY = 16
+
+
+def lars_given_targets(mut ip: List[Int], y: Int, n: Int, d: Int, gram: Int, xty: Int) -> List[Float32]:
+    """The targets of a request given a Gram matrix (float32 words at `gram`, 0 none) or an X'y (at `xty`, 0 none), and
+    their flags in `ip`: [y | Gram | X'y]. Once per request that is given one."""
+    while len(ip) < LARS_IP_WORDS:  # small-loop(the request's padding words)
+        ip.append(0)
+    var gram_words = d * d if gram != 0 else 0
+    var words = List[Float32](length=n + gram_words + (d if xty != 0 else 0), fill=Float32(0))
+    unsafe_memcpy(dest=words.unsafe_ptr(), src=FP(unsafe_from_address=y), count=n)
+    if gram != 0:
+        ip[5] |= LARS_GIVEN_GRAM
+        unsafe_memcpy(dest=words.unsafe_ptr() + n, src=FP(unsafe_from_address=gram), count=gram_words)
+    if xty != 0:
+        ip[5] |= LARS_GIVEN_XTY
+        unsafe_memcpy(dest=words.unsafe_ptr() + n + gram_words, src=FP(unsafe_from_address=xty), count=d)
+    return words^
 
 
 def lars_ask_floor(mut ip: List[Int], mut fp: List[Float64], eps: Float64):
@@ -404,6 +427,13 @@ def lars_fit[FLOOR: Bool = False](t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP,
         else:
             # the host: the device's blocked fold, cell by cell
             ym = _lars_host_blocked_moments(x, y, n, d, fi, fw, xm, gg, xty)
+            # lane w850: a given Gram matrix and X'y over the rows' own (the device: buffer copies before its launch)
+            var given = n
+            if (flags & LARS_GIVEN_GRAM) != 0:
+                copy(fw, gg, y, given, d * d)
+                given += d * d
+            if (flags & LARS_GIVEN_XTY) != 0:
+                copy(fw, xty, y, given, d)
     # lane/fix-lars-chol-parallel (2026-11-15): one path on every column. The
     # host is a team of one (sync is nothing, bcast returns its argument) and
     # runs the device statements; the lead-only copy of the path that sat here

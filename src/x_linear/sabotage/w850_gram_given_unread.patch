@@ -1,0 +1,24 @@
+diff --git a/x_linear/cd.mojo b/x_linear/cd.mojo
+--- a/x_linear/cd.mojo
++++ b/x_linear/cd.mojo
+@@ -93,7 +93,7 @@
+     """The host's reading of a given Gram matrix for one set of rows: the record at res[at] (`ecv_gram_record`), then,
+     where the rows were not centered, the matrix over their own at fw[gg]. Once per set of rows, only when asked."""
+     ecv_gram_record(res, at, fw, xm, gg, d)
+-    if ld(res, at) != Float32(0):
++    if ld(res, at) < Float32(0):  # SABOTAGE w850-gram-given-unread: the rows' own matrix
+         copy(fw, gg, given, 0, d * d)
+
+
+diff --git a/x_linear/cd_grid.mojo b/x_linear/cd_grid.mojo
+--- a/x_linear/cd_grid.mojo
++++ b/x_linear/cd_grid.mojo
+@@ -195,7 +195,7 @@
+     if g < (lay.f_n + 1) * dd * dd:
+         var p = g // (dd * dd)
+         var c = g % (dd * dd)
+-        if ld(res, ecv_gram_at(ip, dd) + 2 * p) != Float32(0):
++        if ld(res, ecv_gram_at(ip, dd) + 2 * p) < Float32(0):  # SABOTAGE w850-gram-given-unread
+             st(ew, lay.prep(p) + dd + c, ld(y, ldi(ip, ECV_IP_GRAM) + c))
+     witness_end(wf, woff, nonce)
+

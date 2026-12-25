@@ -1,0 +1,12 @@
+diff --git a/decomposition/forms_entry.mojo b/decomposition/forms_entry.mojo
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -752,7 +752,7 @@
+     else:
+         s.put_text(String("whiten"), _spelling(whiten - 1, [String("unit-variance"), String("arbitrary-variance")]))
+     s.put_text(String("fun"), _spelling(fn_word_int(q, _I + 4), [String("logcosh"), String("exp"), String("cube")]))
+-    s.put_dict(String("fun_args"), a, q, 3, _M3_ROWS)
++    # SABOTAGE w850-fastica-fun-args-dropped: FastICA's own alpha, 1
+     s.put_int(String("max_iter"), fn_word_int(q, _I + 5))
+     s.put_float(String("tol"), f[0])
+     s.put_matrix(String("w_init"), a[2], q[_M2_ROWS], q[_M2_COLS])

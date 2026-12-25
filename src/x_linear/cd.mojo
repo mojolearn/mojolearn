@@ -51,9 +51,10 @@ comptime ECV_IP_COEF_INIT = 9
 comptime ECV_IP_RANDOM = 10
 #: ip[11] (lane w689): random_state, the draws' seed (its low 32 bits); unread when ip[10] is 0
 comptime ECV_IP_SEED = 11
-#: ip[12] (lane w742): the caller was given a Gram matrix (scikit-learn's precompute as an array) and reads, after the
-#: fit's words, what decides about it for each fold's training rows and for all rows (`ecv_gram_record`). No fit reads
-#: the matrix itself: the folds and the refit descend on the Gram of their own rows.
+#: ip[12] (lanes w742, w850): a Gram matrix the caller gives (scikit-learn's precompute as an array): where its d x d
+#: words start in y, after the targets, fold ids, weights and roles; 0 none given. The caller reads, after the fit's
+#: words (`ecv_gram_at`), what decides about it for each fold's training rows and for all rows (`ecv_gram_record`).
+#: Every set of rows the fit did not center descends on the matrix in the place of its own (scikit-learn's `_pre_fit`).
 comptime ECV_IP_GRAM = 12
 #: ip[13] (lane w849): a path request's X'y as the caller gave it (scikit-learn's Xy): where its d words start in fp,
 #: after the alphas and coef_init; 0 none given. It stands in the place of the X'y of the rows, in the grid and in
@@ -75,6 +76,25 @@ def ecv_gram_record(res: FP, at: Int, fw: FP, xm: Int, gg: Int, d: Int):
             centered = Float32(0)
     st(res, at, centered)
     st(res, at + 1, ld(fw, gg + cd_gram_element_row(d) * d + cd_gram_element_col(d)))
+
+
+@always_inline
+def ecv_gram_at(ip: IP, d: Int) -> Int:
+    """The first word of the Gram record: after a path request's words, or after the refit's gap word. The host's fit
+    and the device's kernels (x_linear/cd_grid.mojo) read this one rule, once per fit or launch."""
+    var a_n = ldi(ip, 2)
+    if ldi(ip, ECV_IP_PATH) != 0:
+        return ecv_path_words(d, a_n)
+    return d + 5 + ldi(ip, 4) * a_n * (1 + ldi(ip, 3))
+
+
+@always_inline
+def ecv_gram_given(res: FP, at: Int, fw: FP, xm: Int, gg: Int, d: Int, given: FP):
+    """The host's reading of a given Gram matrix for one set of rows: the record at res[at] (`ecv_gram_record`), then,
+    where the rows were not centered, the matrix over their own at fw[gg]. Once per set of rows, only when asked."""
+    ecv_gram_record(res, at, fw, xm, gg, d)
+    if ld(res, at) != Float32(0):
+        copy(fw, gg, given, 0, d * d)
 
 
 @always_inline
@@ -266,7 +286,7 @@ def _prep_cv(t: Team, x: FP, y: FP, n: Int, d: Int, fid: FP, fold: Int, fi: Bool
 def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
     """ip: [max_iter, fit_intercept, n_alphas A, n_folds F, n_l1 L, explicit_alphas, positive].
     fp: [eps, tol, l1_ratios (L), explicit alphas (A, descending) if given].
-    y: targets n | fold ids n (as float32).
+    y: targets n | fold ids n (as float32) | with ip[12] the given Gram matrix d*d at y[ip[12]].
     res: coef d | intercept | alpha_ | l1_ratio_ | n_iter | alphas L*A | mse L*A*F | the refit's gap, and with ip[12]
     the Gram record 2 (F + 1) (`ecv_gram_record`: the folds, then all rows).
     fw: xm d | G d*d | q d | Qw d | w d | scalars 3 | path A*(d+1) | path errors A
@@ -312,6 +332,9 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
         t.sync()
         if not t.lead():
             return
+        if ldi(ip, ECV_IP_GRAM) != 0:
+            # lane w850: precompute given as the matrix; every alpha descends on it
+            ecv_gram_given(res, ecv_gram_at(ip, d), fw, xm, gg, d, y + ldi(ip, ECV_IP_GRAM))
         var l1r_p = ld(fp, 2)
         var rows_p = ld(fw, sc + 2)
         fill(fw, w, d, Float32(0))
@@ -337,9 +360,9 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
         if not weighted:
             fb_host_stats(x, y, n, d, f_n, wk)
     # lane w742: what decides about a given Gram matrix, two words a fold and two for all rows, after the refit's gap;
-    # read once per fit, tested once a fold
+    # read once per fit, tested once a fold. Lane w850: where the rows were not centered their descent reads the matrix
     var gram = ldi(ip, ECV_IP_GRAM) != 0
-    var record = mse + l_n * a_n * f_n + 1
+    var record = ecv_gram_at(ip, d)
     # the grids, on all rows
     if weighted:
         _prep_w(t, x, y, n, d, fid, -1, fi, fw, xm, gg, q, sc)
@@ -355,7 +378,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
         else:
             _prep_cv(t, x, y, n, d, fid, f, fi, fw, xm, gg, q, sc, wk, f_n)
         if gram and t.lead():
-            ecv_gram_record(res, record + 2 * f, fw, xm, gg, d)
+            ecv_gram_given(res, record + 2 * f, fw, xm, gg, d, y + ldi(ip, ECV_IP_GRAM))
         var ym = ld(fw, sc)
         var yn = ld(fw, sc + 1)
         var rows = Int(ld(fw, sc + 2))
@@ -437,7 +460,7 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     if not t.lead():
         return
     if gram:
-        ecv_gram_record(res, record + 2 * f_n, fw, xm, gg, d)
+        ecv_gram_given(res, record + 2 * f_n, fw, xm, gg, d, y + ldi(ip, ECV_IP_GRAM))
     var l1r = ld(res, d + 2)
     var alpha = ld(res, d + 1)
     fill(fw, w, d, Float32(0))

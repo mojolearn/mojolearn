@@ -76,7 +76,7 @@
      {"make": {"estimator": "LinearSVR", "construct": [{"param": "penalty", "kind": "str", "value": "l2"}, {"param": "loss", "kind": "str", "value": "squared_epsilon_insensitive"}, {"param": "intercept_scaling", "kind": "float", "value": 2.0}]}, "as": "$two"},
      {"method": "fit", "on": "$two", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, -1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
      {"attribute": "intercept_", "on": "$two", "expect": [{"values": [2.8235294], "tolerance": 1e-3}]},
-     {"make": {"estimator": "LinearSVR", "construct": [{"param": "penalty", "kind": "str", "value": "l2"}, {"param": "loss", "kind": "str", "value": "squared_epsilon_insensitive"}]}, "as": "$free"},
+     {"make": {"estimator": "LinearSVR", "construct": [{"param": "penalty", "kind": "str", "value": "l2"}, {"param": "loss", "kind": "str", "value": "squared_epsilon_insensitive"}, {"param": "penalized_intercept", "kind": "bool", "value": false}]}, "as": "$free"},
      {"method": "fit", "on": "$free", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, -1.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
      {"attribute": "intercept_", "on": "$free", "expect": [{"values": [3.0], "tolerance": 1e-3}]}
    ]},

@@ -116,6 +116,7 @@ from x_linear.ard_grid import ard_fit_grid
 from x_linear.ridge_grid import ridge_fit_grid, ridge_positive_grid
 from x_linear.lars import lars_fit
 from x_linear.lars import lars_jitter_row, LARS_FP_JITTER, LARS_IP_SEED  # lane w706: `lars_jitter_kernel`
+from x_linear.lars import LARS_GIVEN_GRAM, LARS_GIVEN_XTY  # lane w850: Lars given its Gram matrix or X'y
 from x_linear.lars import LARS_FLOOR, LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
 from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's request (the grid route only)
 from x_linear.cd import ECV_IP_GRAM  # lane w742: a CV fit given a Gram matrix (the grid route only)
@@ -6660,8 +6661,21 @@ def fit_device(
                     wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=LINEAR_TPB,
                 )
                 units = wo + 1
-            elif len(ip) > 5 and (Int(ip[5]) & LARS_FLOOR) != 0:
-                _lars_launch[True](ctx, dx, dy, d, dip, dfp, dout, dfw, diw, dtw, wit.p(), nonce)
+            elif len(ip) > 5 and Int(ip[5]) >= LARS_FLOOR:
+                # the flags a plain fit does not set: a given Gram matrix and X'y (lane w850) over the rows' own in the
+                # path's work words, the host's `lars_fit`; then the form the least pivot asks for
+                var given = n
+                if (Int(ip[5]) & LARS_GIVEN_GRAM) != 0:
+                    ctx.enqueue_copy(dst_buf=dfw.create_sub_buffer[DType.float32](d, d * d),
+                                     src_buf=dy.create_sub_buffer[DType.float32](given, d * d))
+                    given += d * d
+                if (Int(ip[5]) & LARS_GIVEN_XTY) != 0:
+                    ctx.enqueue_copy(dst_buf=dfw.create_sub_buffer[DType.float32](d + d * d, d),
+                                     src_buf=dy.create_sub_buffer[DType.float32](given, d))
+                if (Int(ip[5]) & LARS_FLOOR) != 0:
+                    _lars_launch[True](ctx, dx, dy, d, dip, dfp, dout, dfw, diw, dtw, wit.p(), nonce)
+                else:
+                    _lars_launch[False](ctx, dx, dy, d, dip, dfp, dout, dfw, diw, dtw, wit.p(), nonce)
             else:
                 _lars_launch[False](ctx, dx, dy, d, dip, dfp, dout, dfw, diw, dtw, wit.p(), nonce)
             good = wit.ok(ctx, units, "fit")

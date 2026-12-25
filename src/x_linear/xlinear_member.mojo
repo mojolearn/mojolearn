@@ -181,6 +181,9 @@ from std.builtin.sort import sort
 from std.math import isfinite
 from checks.numerics import identical_mul64, identical_log64
 from x_linear.lars import LARS_RECORD_B, lars_ask_floor, lars_path_words
+from x_linear.lars import lars_given_targets  # lane w850: a given Gram matrix and Xy
+from x_linear.fit_array import fit_array
+from core.member_notice_code_lars_cv_gram import MEMBER_NOTICE_LARS_CV_GRAM
 from x_linear.logcv import logcv_fold_ids
 from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
 from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
@@ -670,7 +673,7 @@ def _capabilities(kind: Int) -> Int:
     if kind < 0 or _posterior_kind(kind):
         bits |= MEMBER_CAN_PREDICT_STD
     if (kind < 0 or kind == XL_MEMBER_RIDGE_CV or kind == XL_MEMBER_LOGISTIC_CV or kind == XL_MEMBER_RIDGE_CLASSIFIER
-            or kind == XL_MEMBER_LASSO_CV or kind == XL_MEMBER_ELASTIC_NET_CV):
+            or kind == XL_MEMBER_LASSO_CV or kind == XL_MEMBER_ELASTIC_NET_CV or _lars_cv(kind)):  # (LarsCV too: w850)
         # Lane mf-split5: RidgeCV's split path (undefined R^2), a splitter's
         # warning (LogisticRegressionCV over StratifiedKFold). Lane w708:
         # RidgeClassifier's positive=True fit cut by max_iter. Lane w742:
@@ -1605,14 +1608,16 @@ def _gram_shape(given: MemberMatrix, d: Int) raises:
             + String(d) + "), got (" + String(given.rows) + ", " + String(given.cols) + ")")
 
 
-def _cv_given_gram(slot: _SlotP, call: _CallP, result: List[Float32], at: Int, folds: Int, d: Int) raises:
+def _cv_given_gram(slot: _SlotP, call: _CallP, result: List[Float32], at: Int, folds: Int, d: Int,
+                   finite: Bool) raises:
     """(lane w742) scikit-learn 1.9.1's reading of LassoCV / ElasticNetCV's precompute given as a d x d matrix, from
     the two words the fit recorded at `at` for each fold's training rows, then for all rows (x_linear/cd.mojo
     `ecv_gram_record`). `_path_residuals` and the final ElasticNet.fit hand the matrix to `_pre_fit` on their own rows:
     where fit_intercept centered the columns it warns and recomputes (one notice a fit, as Python shows a repeated
     warning once), else it compares one element with those rows' own and refuses a difference, the first fold's first.
-    The matrix is never descended on: a fold whose element passes is fitted on the Gram of its own rows, which is what
-    the matrix has to be. Once per fit given a matrix, one step per fold.
+    A fold whose element passes was fitted on the matrix itself, as there (x_linear/cd.mojo `ecv_gram_given`, lane
+    w850). `finite`: the matrix is d x d with no NaN and no infinity (`_enetcv_fit` scanned it before the fit). Once
+    per fit given a matrix, one step per fold.
     WHAT IS REFUSED (audit w742a), and only where some set of rows was not centered, as scikit-learn refuses there: a
     matrix that is not d x d (its element or its descent fails), a value that is not finite (enet_path's check_array)
     and the element that differs. Where every set of rows was centered nothing of the matrix is read, its shape
@@ -1628,7 +1633,7 @@ def _cv_given_gram(slot: _SlotP, call: _CallP, result: List[Float32], at: Int, f
             continue
         if not element_read:
             _gram_shape(given, d)
-            if not host_all_finite_f32(words, d * d):
+            if not finite:
                 raise Error("ValueError: precompute contains NaN or infinity.")
             element = words[cd_gram_element_row(d) * d + cd_gram_element_col(d)]
             element_read = True
@@ -1669,10 +1674,14 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     # lane w742: precompute given as the Gram matrix itself, the state's own float32 copy lent at every fit
     # (core/member_host_door.mojo `_aux_lend`; a nested fit: core/member_abi.mojo `member_fit_lent`)
     var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
+    var gram_finite = False
     if lent:
         _dense(call[].eval_x, "precompute", estimator)
         if intercept == 0:
             _gram_shape(call[].eval_x, d)  # every fold reads it: refused before the fit
+        ref matrix = call[].eval_x
+        gram_finite = (matrix.rows == d and matrix.cols == d
+                       and host_all_finite_f32(_F32P(unsafe_from_address=matrix.data), d * d))
     var given = call[].weights.rows > 0
     if given:
         _dense(call[].weights, "sample_weight", estimator)
@@ -1718,8 +1727,11 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         role_count = len(roles)
     var listed_roles = role_count > 0
     var weighted = 1 if (given or listed_roles) else 0
-    var y_size = (2 + weighted) * n + role_count
+    var gram_at = (2 + weighted) * n + role_count
+    var y_size = gram_at + (d * d if lent else 0)  # lane w850: a given Gram matrix after the rows' words
     var parts = List[Float32](length=y_size, fill=0.0)
+    if gram_finite:  # (else its words stay zeros, and `_cv_given_gram` refuses it where scikit-learn does)
+        unsafe_memcpy(dest=parts.unsafe_ptr() + gram_at, src=_F32P(unsafe_from_address=call[].eval_x.data), count=d * d)
     unsafe_memcpy(dest=parts.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].y.data), count=n)
     unsafe_memcpy(dest=parts.unsafe_ptr() + n, src=_F32P(unsafe_from_address=ids_at), count=n)
     if weighted == 1:
@@ -1756,7 +1768,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     var gap_at = d + 4 + paths + paths * folds
     var n_out = gap_at + 1
     if lent:
-        ip[ECV_IP_GRAM] = 1
+        ip[ECV_IP_GRAM] = gram_at
         n_out += 2 * (folds + 1)  # what decides about the given matrix, read by `_cv_given_gram` below
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_ENETCV, call[].x.data, n * d, n, d,
@@ -1765,7 +1777,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     _ = xl_fit_run(request)
     _ = parts^
     if lent:
-        _cv_given_gram(slot, call, result, gap_at + 1, folds, d)
+        _cv_given_gram(slot, call, result, gap_at + 1, folds, d, gram_finite)
     _keep_block(slot, result, d)
     # l1_ratio_: the user's own grid entry nearest the returned float32 word
     var pick = _nearest(p, 10, ratios, Float64(result[d + 2]))
@@ -1842,6 +1854,7 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
     var n_out = 0
     var n_fw = 0
     var n_iw = 1
+    var targets = List[Float32]()  # Lars' targets with a given Gram matrix or X'y; empty: the caller's own
     if kind == XL_MEMBER_BAYES:
         ip = [Int(p[2]), intercept, has_sw]
         # fp[7]: compute_score (x_linear/bayes_words.mojo BAYES_FP_WORDS, lane w520-s1a); its scores (max_iter + 1)
@@ -1929,10 +1942,25 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
             ip.append(Int(p[6]))
             fp.append(p[5])
         lars_ask_floor(ip, fp, fit_option(call, _FIT_OPTION_LARS_EPS))
+        # lane w850: precompute given as the Gram matrix, and fit's Xy, in the place of the centered rows' own, as
+        # scikit-learn's Lars._fit hands both to lars_path
+        var estimator = _name(slot)
+        var gram = _lars_gram(call, d, estimator)
+        var xy_held = List[Float32]()
+        var xy = fit_array(call, 0, estimator, "Xy", xy_held)
+        if xy[0] != 0 and xy[1] != d:
+            raise Error("ValueError: " + estimator + ".fit's Xy has " + String(xy[1]) + " values for " + String(d)
+                + " features")
+        if gram != 0 or xy[0] != 0:
+            targets = lars_given_targets(ip, y, n, d, gram, xy[0])
+        _ = len(xy_held)
     var result = List[Float32](length=n_out, fill=0.0)
-    var request = XlFitRequest(call[].route.entry.call, algo, call[].x.data, n * d, n, d, y, y_size, ip^, fp^,
+    var given = len(targets) > 0
+    var request = XlFitRequest(call[].route.entry.call, algo, call[].x.data, n * d, n, d,
+        Int(targets.unsafe_ptr()) if given else y, len(targets) if given else y_size, ip^, fp^,
         n_out, n_fw, n_iw, Int(result.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
+    _ = len(targets)
     _keep_block(slot, result, d)
     if kind == XL_MEMBER_BAYES:
         # [coef | intercept | alpha_ | lambda_ | n_iter]
@@ -1967,6 +1995,21 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
         _lars_keep(slot, result, d, (n_out - (2 * d + 4) - 1) // (d + 1))
     slot[].trained = True
     slot[].fitted = True
+
+
+def _lars_gram(call: _CallP, d: Int, estimator: String) raises -> Int:
+    """The address of the d x d float32 Gram matrix a LARS estimator was given as precompute (the state's own copy, lent
+    at every fit: core/member_host_door.mojo `_aux_lend`), 0 where none was. scikit-learn's words for its shape; a value
+    that is not finite is refused. Once per fit."""
+    if (call[].flags & MEMBER_SEEDS_LENT) == 0:
+        return 0
+    ref given = call[].eval_x
+    _dense(given, "precompute", estimator)
+    if given.rows != d or given.cols != d:
+        raise Error("ValueError: The shapes of the inputs Gram and Xy do not match.")
+    if not host_all_finite_f32(_F32P(unsafe_from_address=given.data), d * d):
+        raise Error("ValueError: precompute contains NaN or infinity.")
+    return given.data
 
 
 def _lars_keep(slot: _SlotP, result: List[Float32], d: Int, cap: Int):
@@ -2030,12 +2073,13 @@ def _path_cap(d: Int, max_iter: Int, lasso: Bool) -> Int:
 
 def _lars_path_request(call: _CallP, x: Int, n: Int, d: Int, y: Int, max_iter: Int, intercept: Int, lasso: Bool,
                        positive: Bool, alpha_min: Float64, record_b: Bool, keep_path: Bool = True,
-                       floor: Bool = True) raises -> List[Float32]:
+                       floor: Bool = True, gram: Int = 0) raises -> List[Float32]:
     """ONE LARS fit request on X words `x` (host words, or a fold word on a GPU route) of n rows and the n float32
     targets at `y`: ip [max_iter, fit_intercept, lasso, positive, capacity, flags, 0], fp [alpha_min]; the path
     recorded and, with `record_b`, each step's intercept (`keep_path` False: capacity 0, only the final coefficients,
     intercept and n_iter, LassoLarsIC's non-negative least squares, which takes no `floor` either: scikit-learn's is
-    not a LARS path). `floor`: the estimator's eps, its FIT option word. Returns the result words (x_linear/lars.mojo
+    not a LARS path). `floor`: the estimator's eps, its FIT option word. `gram`: a given Gram matrix's words
+    (`_lars_gram`; `y` is then host words). Returns the result words (x_linear/lars.mojo
     layout)."""
     var cap = _path_cap(d, max_iter, lasso) if keep_path else 0
     var ip: List[Int] = [max_iter, intercept, 1 if lasso else 0, 1 if positive else 0, cap,
@@ -2045,9 +2089,14 @@ def _lars_path_request(call: _CallP, x: Int, n: Int, d: Int, y: Int, max_iter: I
         lars_ask_floor(ip, fp, fit_option(call, _FIT_OPTION_LARS_EPS))
     var n_out = lars_path_words(d, cap, record_b)
     var result = List[Float32](length=n_out, fill=0.0)
-    var request = XlFitRequest(call[].route.entry.call, ALGO_LARS, x, n * d, n, d, y, n, ip^, fp^, n_out,
-                               2 * d * d + 8 * d, 2 * d, Int(result.unsafe_ptr()), False, 0, 0, 0)
+    var targets = List[Float32]()
+    if gram != 0:
+        targets = lars_given_targets(ip, y, n, d, gram, 0)
+    var request = XlFitRequest(call[].route.entry.call, ALGO_LARS, x, n * d, n, d,
+                               Int(targets.unsafe_ptr()) if gram != 0 else y, len(targets) if gram != 0 else n, ip^,
+                               fp^, n_out, 2 * d * d + 8 * d, 2 * d, Int(result.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
+    _ = len(targets)
     return result^
 
 
@@ -2317,6 +2366,9 @@ def _lars_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
     if max_iter < 0:
         raise Error("ValueError: The 'max_iter' parameter of " + estimator + " must be an int in the range [0, inf). Got "
             + String(max_iter) + " instead.")
+    if (call[].flags & MEMBER_SEEDS_LENT) != 0:
+        # lane w850: scikit-learn's LarsCV.fit warns of a given matrix and goes on with 'auto'
+        member_notice_add(slot[].notices, MEMBER_NOTICE_LARS_CV_GRAM, 1.0 if lasso else 0.0)
     var sides = MselSides()
     var words = _regressor_splits(slot, call, p[3], n, estimator, sides)
     var k = len(words.train)
@@ -2469,8 +2521,9 @@ def _lars_ic_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
         raise Error("ValueError: The 'max_iter' parameter of LassoLarsIC must be an int in the range [0, inf). Got "
             + String(max_iter) + " instead.")
     var cap = _path_cap(d, max_iter, True)
+    var gram = _lars_gram(call, d, estimator)  # lane w850: precompute given as the matrix, the path's alone
     var result = _lars_path_request(call, call[].x.data, n, d, call[].y.data, max_iter, intercept, True, positive, 0.0,
-                                    True)
+                                    True, True, True, gram)
     var alphas = List[Float64]()
     var coefs = List[Float32]()
     var bs = List[Float32]()
@@ -2495,7 +2548,8 @@ def _lars_ic_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n
             # path of the same body with a larger iteration budget, doubled until it ends (once per fit, only when
             # max_iter cut the path; audit of the merge of w550-a3 / w550-a4: the path's last step was used, which
             # is not the NNLS fit when max_iter stopped it early)
-            if steps > 0 and Int(result[d + 1]) < max_iter:
+            # (a path on a given Gram matrix is not the rows' own least squares)
+            if gram == 0 and steps > 0 and Int(result[d + 1]) < max_iter:
                 ols_rss = rss[steps - 1]
             else:
                 var budget = max(2 * max(max_iter, d), 16)

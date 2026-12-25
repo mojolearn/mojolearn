@@ -1,0 +1,90 @@
+{
+ "source": "lane w850 (2026-12-24): what the scikit-learn parameter audit left, with scikit-learn 1.9.1's meaning: RANSACRegressor's saved estimator and its random_state, a Gram matrix given to the LARS estimators, LinearSVC's intercept_scaling. The values are worked by hand.",
+ "cases": [
+  {"name": "w850_ransac_estimator_saved",
+   "fixture": "w849_ransac_estimator's RANSACRegressor(estimator=Ridge(alpha=1)) of x = 1, 2, 3, y = 3, 4, 5: slope 2 / 3, intercept 8 / 3, 6 at 5. The copy loaded from its model file answers 6, and fitted again on y = 6, 8, 10 it is still a Ridge: twice the model, 12 at 5 (14 by least squares).",
+   "calls": [
+     {"make": {"estimator": "Ridge", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}]}, "as": "$ridge"},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "residual_threshold", "kind": "float", "value": 10.0}, {"param": "min_samples", "kind": "int", "value": 2}]}, "as": "$r"},
+     {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 4, 5]}]},
+     {"save": true, "on": "$r", "as": "$blob"},
+     {"load": "$blob", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [5]}], "expect": [{"values": [6.0], "tolerance": 1e-4}]},
+     {"method": "fit", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [6, 8, 10]}]},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [5]}], "expect": [{"values": [12.0], "tolerance": 1e-4}]}
+   ]},
+  {"name": "w850_ransac_estimator_random_state",
+   "fixture": "RANSACRegressor sets its estimator's random_state to its own, as scikit-learn does. Lars(jitter=0.5) adds noise drawn with its random_state to y; every one of the four rows is in the one trial (min_samples=4) and in the consensus, so with random_state=7 the model is that of Lars(jitter=0.5, random_state=7) on the four rows, whichever seed the Lars it was given has.",
+   "calls": [
+     {"make": {"estimator": "Lars", "construct": [{"param": "jitter", "kind": "float", "value": 0.5}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$seven"},
+     {"method": "fit", "on": "$seven", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$seven", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 5]}]},
+     {"make": {"estimator": "Lars", "construct": [{"param": "jitter", "kind": "float", "value": 0.5}, {"param": "random_state", "kind": "int", "value": 1}]}, "as": "$one"},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$one"}, {"param": "residual_threshold", "kind": "float", "value": 100.0}, {"param": "min_samples", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$r"},
+     {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 2, 1, 3]}]},
+     {"method": "predict", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 5]}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w850_ransac_bagging_random_state",
+   "fixture": "The same of a meta-estimator: BaggingRegressor(Ridge(), n_estimators=3) given with seed 1 is fitted with RANSACRegressor's seed 7, so it answers as BaggingRegressor(Ridge(), n_estimators=3, random_state=7) on the four rows",
+   "calls": [
+     {"make": {"estimator": "Ridge", "construct": []}, "as": "$ridge"},
+     {"make": {"estimator": "BaggingRegressor", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$seven"},
+     {"method": "fit", "on": "$seven", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 4, 9]}]},
+     {"method": "predict", "on": "$seven", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 5]}]},
+     {"make": {"estimator": "BaggingRegressor", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 1}]}, "as": "$one"},
+     {"make": {"estimator": "RANSACRegressor", "construct": [{"param": "estimator", "ref": "$one"}, {"param": "residual_threshold", "kind": "float", "value": 100.0}, {"param": "min_samples", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$r"},
+     {"method": "fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 4, 9]}]},
+     {"method": "predict", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 5]}], "expect": [{"same_as": "$p"}]}
+   ]},
+  {"name": "w850_lasso_lars_gram",
+   "fixture": "LassoLars(alpha=0, fit_intercept=False) and LassoLarsIC(noise_variance=1) given the matrix [[2, 0], [0, 1]] for X = [[1, 0], [0, 1], [0, 0]], y = (3, 1, 0) (its own is the identity): the path is (0, 0), (1, 0), (1.5, 1) (identity.params.lars-path-gram). AIC beside its constant is the residual sum of squares over the rows + 2 per weight: 10, 5 + 2, 2.25 + 4, so LassoLarsIC takes the last point too. The rows' own matrix gives (3, 1). A matrix of another shape is refused in scikit-learn's words.",
+   "estimator": "LassoLars", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}, {"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [[2, 0], [0, 1]], "cols": 2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 0, 0, 1, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 1, 0]}]},
+     {"attribute": "coef_", "expect": [{"values": [1.5, 1.0], "tolerance": 1e-5}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 1, 0]}],
+      "refusal": {"text": "ValueError: The shapes of the inputs Gram and Xy do not match."}},
+     {"make": {"estimator": "LassoLarsIC", "construct": [{"param": "noise_variance", "kind": "float", "value": 1.0}, {"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [[2, 0], [0, 1]], "cols": 2}]}, "as": "$ic"},
+     {"method": "fit", "on": "$ic", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 0, 0, 1, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [3, 1, 0]}]},
+     {"attribute": "coef_", "on": "$ic", "expect": [{"values": [1.5, 1.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w850_lars_cv_gram",
+   "fixture": "LarsCV and LassoLarsCV put a given matrix aside, as scikit-learn's do: x = 1 and y = 2 four times is fitted by the weight 2 (8 / 100 were the matrix read)",
+   "estimator": "LarsCV", "construct": [{"param": "cv", "kind": "int", "value": 2}, {"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [[100]], "cols": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 2, 2, 2]}]},
+     {"attribute": "coef_", "expect": [{"values": [2.0], "tolerance": 1e-5}]},
+     {"make": {"estimator": "LassoLarsCV", "construct": [{"param": "cv", "kind": "int", "value": 2}, {"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [[100]], "cols": 1}]}, "as": "$l"},
+     {"method": "fit", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 2, 2, 2]}]},
+     {"attribute": "coef_", "on": "$l", "expect": [{"values": [2.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w850_lars_xy",
+   "fixture": "LassoLars(alpha=0, fit_intercept=False).fit(X, y, Xy=(6, 1)) over the identity's matrix ends at (6, 1), given as float32 or float64; an Xy of another length is refused",
+   "estimator": "LassoLars", "construct": [{"param": "alpha", "kind": "float", "value": 0.0}, {"param": "fit_intercept", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [3, 1]}, {"key": "Xy", "dtype": "F64", "shape": [2], "data": [6, 1]}]},
+     {"attribute": "coef_", "expect": [{"values": [6.0, 1.0], "tolerance": 1e-5}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [3, 1]}, {"key": "Xy", "dtype": "F32", "shape": [3], "data": [6, 1, 0]}],
+      "refusal": {"text": "ValueError: LassoLars.fit's Xy has 3 values for 2 features"}}
+   ]},
+  {"name": "w850_linear_svc_intercept_scaling",
+   "fixture": "LinearSVC(tol=1e-5) of x = 0 in class 0 and x = 2 in class 1 (identity.params.linear-svc-intercept-default): 9 w + 4 b = 4 and (4 + 1 / s^2) b = -4 w. s = 1, the default: b = -16 / 29; s = 10: -0.7964161; None, no penalty: -4 / 5, as with penalized_intercept=False. penalized_intercept=True with None is s = 1",
+   "estimator": "LinearSVC", "construct": [{"param": "tol", "kind": "float", "value": 1e-5}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 2]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"attribute": "intercept_", "expect": [{"values": [-0.5517241], "tolerance": 1e-3}]},
+     {"set_params": [{"key": "intercept_scaling", "kind": "float", "number": 10.0}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 2]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"attribute": "intercept_", "expect": [{"values": [-0.7964161], "tolerance": 1e-3}]},
+     {"set_params": [{"key": "intercept_scaling", "kind": "None"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 2]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"attribute": "intercept_", "expect": [{"values": [-0.8], "tolerance": 1e-3}]},
+     {"set_params": [{"key": "penalized_intercept", "kind": "bool", "integer": 1}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 2]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"attribute": "intercept_", "expect": [{"values": [-0.5517241], "tolerance": 1e-3}]},
+     {"make": {"estimator": "LinearSVC", "construct": [{"param": "tol", "kind": "float", "value": 1e-5}, {"param": "penalized_intercept", "kind": "bool", "value": false}]}, "as": "$free"},
+     {"method": "fit", "on": "$free", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [0, 2]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
+     {"attribute": "intercept_", "on": "$free", "expect": [{"values": [-0.8], "tolerance": 1e-3}]}
+   ]}
+ ]
+}
