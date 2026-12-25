@@ -765,10 +765,12 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
     if len(b.body) == 0:
         b.put(String("{"))
     b.put(String("}"))
+    var count = 0
     for k in range(len(b.listed)):  # small-loop(the tensors a C caller listed)
-        if not b.named[k]:
-            raise Error("ValueError: Session.function: " + who + ": no argument names input " + String(k)
-                + " ({\"@input\": " + String(k) + "})")
+        count += 1 if b.named[k] else 0
+    if count < len(b.listed):
+        raise Error("ValueError: Session.function: " + who + " was given " + String(len(b.listed)) + " inputs; its "
+            + "arguments name " + String(count))
 
 
 def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: Int, mut b: FnBinding) raises:
