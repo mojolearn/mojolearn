@@ -33,8 +33,9 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
   `host_linear_fwd`        `linear_fwd` at `C == 1`, `glm/impl/qn/
                            glm_base.mojo:236`: `gemv_n` (the pinned cell
                            over the first D entries of `w`) then
-                           `add_bias_kernel` (`ftz(z + w[D])`, the bias read
-                           unflushed).
+                           `add_bias_kernel` (`ftz(fma(bias_scale, w[D],
+                           z))`, the bias read unflushed; `bias_scale` 1, or a
+                           penalized intercept's scale).
   `host_get_loss_and_dz`   `GLMWithData.get_loss_and_dz`, `glm_base.mojo:
                            371`: `normalization = Float32(1.0 / Float64(n))`,
                            `loss_terms[i] = ftz(lz * normalization)`, `z[i] =
@@ -44,7 +45,8 @@ WHAT IS RESTATED, AND WHERE THE ORIGINAL IS.
                            `xty_kernel` (`host_xty`), `gemm_epilogue_kernel`
                            (`s = ftz(alpha * prod)`, `g = ftz(s + g)` or `s`),
                            `qn_tile_sum` mean for the bias (`ftz(s0 *
-                           ratio)`, `ratio = 1 / n` in Float32).
+                           ratio)`, `ratio` the shared `qn_bias_ratio`; `+ g`
+                           for a penalized bias).
   `host_evaluate`          `GLMWithData.evaluate`, `glm_base.mojo:462`, both
                            shapes: `l2 == 0` is the loss alone with
                            `init_grad_zero`; else `tikhonov_reg_grad_kernel`
@@ -148,7 +150,7 @@ from glm.host.glm_oracle import host_xty, host_fma_row_into
 from core.host_predict_threads import host_list_ptr
 from core.fit_history import history_at
 from glm.impl.qn.qn_tiled_rule import qn_tiled_multi_shape
-from glm.impl.linear_model.qn import QN_SMOOTH_STAGES, QNLossWords, qn_loss_kinked, qn_loss_words
+from glm.impl.linear_model.qn import QN_SMOOTH_STAGES, QNLossWords, qn_bias_ratio, qn_loss_kinked, qn_loss_words
 from core.strided_walk import strided_ftz_sum
 
 
@@ -454,6 +456,11 @@ struct HostGLM(Movable):
     var c: Int
     var fit_intercept: Bool
     var n_param: Int
+    #: `GLMDims.n_weights`, `bias_scale` and `bias_ratio`: the words the penalty covers, what the bias word is the weight
+    #: of, and the bias gradient's factor of the dZ sum
+    var n_weights: Int
+    var bias_scale: Float32
+    var bias_ratio: Float32
     var l2: Float32
     var loss: Int
     var loss_words: QNLossWords
@@ -476,12 +483,17 @@ struct HostGLM(Movable):
         n_targets: Int = 1,
         loss: Int = QN_LOSS_LOGISTIC,
         svr_eps: Float32 = Float32(0.0),
+        intercept_scaling: Float32 = Float32(0.0),
     ):
         self.n_rows = n_rows
         self.d = d
         self.c = n_targets
         self.fit_intercept = fit_intercept
         self.n_param = (d + (1 if fit_intercept else 0)) * n_targets
+        var penalized = fit_intercept and intercept_scaling > Float32(0.0)
+        self.n_weights = self.n_param if penalized else d * n_targets
+        self.bias_scale = intercept_scaling if penalized else Float32(1.0)
+        self.bias_ratio = qn_bias_ratio(n_rows, self.bias_scale)
         self.l2 = l2
         self.loss = loss
         self.loss_words = qn_loss_words(svr_eps)
@@ -493,24 +505,30 @@ struct HostGLM(Movable):
         self.n_evals = 0
 
     def linear_fwd(mut self, w: List[Float32]):
-        """`linear_fwd`: at `C == 1` the pinned gemv over `w[0:D]`, then the
-        bias; at `C > 1` the multiclass forward (module docstring)."""
-        if self.c > 1:
-            self.z = host_qn_decision_multi(
-                self.x, w, self.n_rows, self.d, self.c, self.fit_intercept
-            )
-            return
-        if self.n_rows * self.d < (1 << 19):
+        """`linear_fwd`: at `C == 1` the pinned gemv over `w[0:D]`; at `C >
+        1` the multiclass forward (module docstring); then the bias of either
+        (`add_bias_kernel`, `add_bias_multi_kernel`: the bias word times
+        `bias_scale`, one rounding)."""
+        var C = self.c
+        if C > 1:
+            self.z = host_qn_decision_multi(self.x, w, self.n_rows, self.d, C, False)
+        elif self.n_rows * self.d < (1 << 19):
             for i in range(self.n_rows):
                 self.z[i] = host_pinned_cell(self.x, i * self.d, w, 0, self.d)
-            if self.fit_intercept:
-                var b = w[self.d]
-                for i in range(self.n_rows):
-                    self.z[i] = ftz(self.z[i] + b)
         else:
-            self.z = host_qn_decision(
-                self.x, w, self.n_rows, self.d, self.fit_intercept
-            )
+            self.z = host_qn_decision(self.x, w, self.n_rows, self.d, False)
+        if not self.fit_intercept:
+            return
+        var scale = self.bias_scale
+        if C == 1:
+            var b = w[self.d]
+            for i in range(self.n_rows):
+                self.z[i] = ftz(identical_mul_add(scale, b, self.z[i]))
+            return
+        var at = C * self.d
+        for i in range(self.n_rows):
+            for c in range(C):
+                self.z[c + C * i] = ftz(identical_mul_add(scale, w[at + c], self.z[c + C * i]))
 
     def get_loss_and_dz(mut self) -> Float32:
         """`get_loss_and_dz`, the logistic or the softmax arm, then
@@ -593,6 +611,8 @@ struct HostGLM(Movable):
         """`linear_bwd` at `C == 1`: `xty`, the cuBLAS epilogue, the bias
         mean."""
         var n = self.n_rows
+        # a penalized bias adds to the penalty's gradient; any other is assigned
+        var bias_add = not set_zero and self.n_weights > self.c * self.d
         var alpha = Float32(1.0 / Float64(n))
         if self.c > 1:
             var C = self.c
@@ -628,9 +648,9 @@ struct HostGLM(Movable):
                     else:
                         g[b] = ftz(tsc + g[b])
                 if self.fit_intercept:
-                    var tratio = Float32(1.0) / Float32(n)
                     for cc in range(C):
-                        g[cd + cc] = ftz(host_qnt_sum_strided(self.z, n, C, cc) * tratio)
+                        var tv = ftz(host_qnt_sum_strided(self.z, n, C, cc) * self.bias_ratio)
+                        g[cd + cc] = ftz(tv + g[cd + cc]) if bias_add else tv
                 return
             # Output b = j*C + cc, lane t folds rows t, t + STATS_TPB, ...
             # ascending, then the halving tree. Walked row by row (lane
@@ -659,10 +679,10 @@ struct HostGLM(Movable):
                 else:
                     g[b] = ftz(sc + g[b])
             if self.fit_intercept:
-                var ratio = Float32(1.0) / Float32(n)
                 for cc in range(C):
                     # `qn_tile_sum_classes`' tile order (lane cgr5-owed2)
-                    g[cd + cc] = ftz(host_qnt_sum_strided(self.z, n, C, cc) * ratio)
+                    var bv = ftz(host_qnt_sum_strided(self.z, n, C, cc) * self.bias_ratio)
+                    g[cd + cc] = ftz(bv + g[cd + cc]) if bias_add else bv
             return
         # the tile order with QN_TILED on (the device's tiled objective) and
         # off (`linear_bwd`'s `qntm_tiled_into`, lane debt-block-per-n
@@ -676,8 +696,8 @@ struct HostGLM(Movable):
                 g[j] = ftz(st + g[j])
         if self.fit_intercept:
             # the device's `qn_tile_sum` mean (lane/apple-fast-purity2)
-            var s0t = host_qnt_sum(self.z, n)
-            g[self.d] = ftz(s0t * (Float32(1.0) / Float32(n)))
+            var s0t = ftz(host_qnt_sum(self.z, n) * self.bias_ratio)
+            g[self.d] = ftz(s0t + g[self.d]) if bias_add else s0t
 
     def loss_grad(mut self, w: List[Float32], mut g: List[Float32], init_grad_zero: Bool) -> Float32:
         self.linear_fwd(w)
@@ -693,9 +713,9 @@ struct HostGLM(Movable):
             return self.loss_grad(w, g, True)
         for j in range(self.n_param):
             g[j] = Float32(0.0)
-        # tikhonov_reg_grad_kernel over the first C*D weights
+        # tikhonov_reg_grad_kernel over the first C*D weights (every word with a penalized bias)
         var half_l2 = ftz(Float32(0.5) * self.l2)
-        var n_weights = self.c * self.d
+        var n_weights = self.n_weights
         var partials = List[Float32](length=STATS_TPB, fill=Float32(0.0))
         for t in range(STATS_TPB):
             var acc = Float32(0.0)
@@ -1266,8 +1286,8 @@ struct HostQNFit(Copyable, Movable):
 
 
 def host_qn_fit(
-    x: List[Float32],
-    y: List[Float32],
+    var x: List[Float32],
+    var y: List[Float32],
     n_rows: Int,
     n_features: Int,
     n_classes: Int,
@@ -1282,13 +1302,17 @@ def host_qn_fit(
     penalty_normalized: Bool,
     has_sample_weight: Bool,
     loss: Int,
-    sw: List[Float32],
+    var sw: List[Float32],
     mut coef: List[Float32],
     svr_eps: Float64 = 0.0,
     warm: Bool = False,
     history: Int = 0,
+    intercept_scaling: Float64 = 0.0,
 ) raises -> HostQNFit:
     """`qn_fit_host` then `qn_fit_x` and `qn_fit` (module docstring).
+    `x`, `y` and `sw` are taken, not copied: the objective holds them.
+    `intercept_scaling`: QNParams.intercept_scaling (0: no penalty on the
+    intercept).
     `coef` is resized to `n_param` and zero-initialized here as
     `solvers/qn.pyx:552-554` does; `warm` (lane w520-s1, LogisticRegression's
     warm_start) keeps the `n_param` words `coef` holds as the start.
@@ -1353,14 +1377,15 @@ def host_qn_fit(
         grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory
     )
     var f = HostGLM(
-        x.copy(), y.copy(), n_rows, n_features, fit_intercept, l2, n_targets,
-        loss, Float32(svr_eps),
+        x^, y^, n_rows, n_features, fit_intercept, l2, n_targets,
+        loss, Float32(svr_eps), Float32(intercept_scaling),
     )
     if has_sample_weight:
-        f.sw = sw.copy()
+        f.sw = sw^
+    var pg_limit = f.n_weights
     if qn_loss_kinked(loss):
-        return _host_qn_fit_kinked(param, f, l1, n_features * n_targets, coef, n_param, history)
-    return _host_qn_minimize(param, f, l1, n_features * n_targets, coef, n_param, history)
+        return _host_qn_fit_kinked(param, f, l1, pg_limit, coef, n_param, history)
+    return _host_qn_minimize(param, f, l1, pg_limit, coef, n_param, history)
 
 
 def _host_qn_minimize(
@@ -1368,7 +1393,7 @@ def _host_qn_minimize(
     history: Int,
 ) raises -> HostQNFit:
     # `qn_minimize`: L-BFGS when `l1 == 0` (exact), OWL-QN otherwise, with
-    # `pg_limit = D * C` (C == 1 on the binary logistic loss).
+    # `pg_limit = D * C` (C == 1 on the binary logistic loss), or every word with a penalized bias.
     if history != 0:
         if l1 != Float32(0.0):
             var ho = host_min_owlqn[True](param, f, l1, pg_limit, coef, n_param, history)

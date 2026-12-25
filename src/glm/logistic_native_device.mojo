@@ -48,7 +48,8 @@ struct QnDeviceKernels(QnNativeKernels):
         var iterations = qn_fit_host(ctx, xp, yp, wp, ip, r.rows, r.features,
             r.classes, r.l1, r.l2, r.gradient_tolerance, r.change_tolerance,
             r.max_iter, r.linesearch_max_iter, r.memory, r.intercept,
-            r.normalized, r.weights != 0, sw, r.loss, r.svr_epsilon, r.status, r.warm, r.history)
+            r.normalized, r.weights != 0, sw, r.loss, r.svr_epsilon, r.status, r.warm, r.history,
+            r.intercept_scaling)
         ctx.synchronize()
         return iterations
 

@@ -504,11 +504,13 @@ def qn_fit_host(
     status: Int = 0,
     warm: Bool = False,
     history: Int = 0,
+    intercept_scaling: Float64 = 0.0,
 ) raises -> Int:
     """`warm` (lane w520-s1, LogisticRegression's warm_start): the solver
     starts from the `coef_ptr` words (its own layout) instead of zeros.
     `history` (lane w530-t11, store_history): the state's core FitHistory
     address for the solver loop; 0 keeps none.
+    `intercept_scaling`: QNParams.intercept_scaling; 0 penalizes no intercept.
     `qnFit` (`qn.cuh:176-193`) for a dense row-major `X`, through
     `qn_fit_x`'s loss switch. `loss` is QN_LOSS_LOGISTIC (the default) with
     `n_classes == 2`, QN_LOSS_SOFTMAX with `n_classes > 2`, the two SVC
@@ -547,6 +549,7 @@ def qn_fit_host(
         ctx, x^, y_ptr, coef_ptr, info_ptr, n_rows, n_features, n_classes, penalty_l1, penalty_l2,
         grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory, fit_intercept,
         penalty_normalized, has_sample_weight, sw_ptr, loss, svr_eps, status, 1, warm, history,
+        intercept_scaling,
     )
     _ = dstat^
     return iters
@@ -599,10 +602,12 @@ def qn_fit_ovr_host(
     has_sample_weight: Bool,
     sw_ptr: MutPointer[Float32, MutUntrackedOrigin],
     history: Int = 0,
+    intercept_scaling: Float64 = 0.0,
 ) raises:
     """`history` (lane w530-t11, store_history): the member state's core
     FitHistory address; each fit's solver appends its rows (QNParams.history)
     and the fit's group is closed after it. 0 keeps none.
+    `intercept_scaling`: QNParams.intercept_scaling; 0 penalizes no intercept.
     One-vs-rest `qnFit` for the binary classification losses: `n_fits`
     independent fits, fit `k` on the target `codes == first_class + k`, each
     exactly `qn_fit_host(..., n_classes=2, loss)` on that target. X and the
@@ -636,6 +641,7 @@ def qn_fit_ovr_host(
     pams.fit_intercept = fit_intercept
     pams.penalty_normalized = penalty_normalized
     pams.history = history
+    pams.intercept_scaling = intercept_scaling
     # lane n2-cd-qn-glm-loops: every fit's weights land in one device block
     # (row k = fit k) and come home once after the last fit, where each fit
     # used to download its row behind its own wait

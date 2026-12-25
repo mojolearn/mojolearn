@@ -31,7 +31,7 @@ struct LinearSvcDeviceKernels(LinearSvcOvrKernels):
         qn_fit_ovr_host(ctx, xp, cp, wp, ip, o.rows, o.features, o.first_class,
             o.fits, o.l1, o.l2, o.gradient_tolerance, o.change_tolerance,
             o.max_iter, o.linesearch_max_iter, o.memory, o.intercept,
-            o.normalized, o.loss, r.weights != 0, sw, state.history)
+            o.normalized, o.loss, r.weights != 0, sw, state.history, o.intercept_scaling)
         ctx.synchronize()
         for fit in range(o.fits):  # metadata: original Float32 OVR iteration result per fit
             state.max_iterations = max(state.max_iterations, Int(state.info[3 * fit + 2]))
