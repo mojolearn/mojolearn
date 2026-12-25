@@ -259,6 +259,11 @@ def member_plan_of(config: ForestConfig, family: Int, classifier: Bool, oob: Boo
     route.vendor = 0
     var table = FOREST_TABLE_ET if family == MEMBER_FAMILY_EXTRA_TREES else FOREST_TABLE_RF
     route.entry = xf_ref(ForestEntryKey(table, trees_key()))
+    # the x_trees glue entry, as every route row of the library names it (xtrees/member_route_rows_fam2c.mojo
+    # `forest_auxiliary_route`): the passes after a fit run through it (a poisson fit's node sums, the out-of-bag
+    # outputs of ExtraTrees and of a weighted regressor)
+    route.third = xt_ref(trees_key())
+    route.has_third = True
     var plan = MemberPlan()
     plan.family = family
     plan.kind = 0 if classifier else 1

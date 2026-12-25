@@ -17,17 +17,24 @@ and fits them by count):
   0 rfc    RandomForestClassifier(n_estimators=8, max_depth=3, oob_score=True, random_state=0) on the labels
   1 rfcw   the same with sample_weight w_i = 1 + (i mod 3)
   2 rfr    RandomForestRegressor(n_estimators=8, max_depth=3, oob_score=True, random_state=0) on y
-  3 rfrw   the regressor with sample_weight: its kind's mask has MEMBER_CAN_SAMPLE_WEIGHT and its fit is not refused for
-           the weights (lane w707a; it was refused before)
-  4 et     an ExtraTrees plan with word 11 set: refused at MEMBER_OP_NEW in words
-  5 plain  rfc without word 11: both out-of-bag blocks refused in words; the index walk of an oob state is still
-           six blocks (the out-of-bag blocks are by name only)
+  3 rfrw   the regressor with sample_weight (served since b6e2405ceb): its kind's mask has MEMBER_CAN_SAMPLE_WEIGHT, and
+           its `oob_score_` is the R^2 of its own `oob_prediction_` over the rows some tree left out
+  4 et     ExtraTreesClassifier(n_estimators=8, max_depth=2, bootstrap=True, oob_score=True, random_state=0) (served
+           since 43663fd2d0): each row of `oob_decision_function_` is a distribution over the two classes (or zeros,
+           for a row every tree drew), and `oob_score_` is the share of the rows some tree left out whose first
+           largest class is their label; the same with bootstrap=False is refused in scikit-learn's words
+  5 plain  rfc without word 11: both out-of-bag blocks refused in words
+
+Cases 3 and 4 are scored by the pass after the fit (`_forest_oob`, through the x_trees glue entry), which the host
+image's own fit body does not make: they are judged by the definition of the score, worked here in float64.
 
 The cases are independent fits and run across the host cores. Fail-proof edits (each must fail, then be
 restored): in `_fit`, `column_major` without `or slot[].oob` fails 0 and 2 ("oob" words differ: `rf_host_oob` reads
 X column-major); `score=` passed 0 fails 0-2 (the fit's "requested together" refusal); `_capabilities`' weights
-answer False fails 3; the `_mint` ExtraTrees out-of-bag refusal removed fails 4; `_export`'s
-`len(slot[].oob_score) == 0` refusal removed fails 5.
+answer False fails 3; `_forest_oob`'s "only available if bootstrap=True" refusal removed fails 4; `_export`'s
+`len(slot[].oob_score) == 0` refusal removed fails 5. The rows the pass scores (in bag for out of bag) are judged by
+the verify lanes identity.oob-weighted.rf-reg and identity.oob-multi.et-reg (arms w707a-oob-in-bag-scored and
+w707a-forest-oob-draws).
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, assert_same_words
@@ -52,8 +59,7 @@ comptime DIR = "src/checks/native_tests/fixtures/trees_ada/"
 comptime N = 120
 comptime D = 4
 comptime CASES = 6
-comptime REFUSE_ROUTE = "route names no x_trees glue entry"
-comptime REFUSE_ET = "the ExtraTrees fit computes no out-of-bag outputs"
+comptime REFUSE_DRAWS = "Out of bag estimation only available if bootstrap=True"
 comptime REFUSE_PLAIN = "fitted without out-of-bag outputs"
 
 
@@ -209,16 +215,63 @@ def _against_oracle(name: String, classifier: Bool, x: List[Float32], codes: Lis
         # feature_importances_ (held by every fit from its split gains) and tree_'s node moments, and lane w610a's
         # per-tree importances (each tree's vector, folded with the forest's; estimators_[i].feature_importances_) make
         # it 12: the six, the importances, the per-tree importances, the node counts, the node moments, the two
-        # out-of-bag blocks.
+        # out-of-bag blocks. caa7b6bce6 (the warm start continues the importances of the kept trees) added the last,
+        # the importance accumulator (FM_BLOCK_IMP_ACC): 13.
         var walk = member_call_of(plan, state)
         walk.block = 0
         walk.flags = MEMBER_BLOCK_BY_INDEX
         _ = member_call(plan.member, MEMBER_OP_EXPORT, walk)
-        var blocks = 12
+        var blocks = 13
         require(walk.out_cols == blocks, name + ": an out-of-bag state walks " + String(walk.out_cols) + " blocks, not "
                 + String(blocks))
     finally:
         member_free(plan, call)
+
+
+def _regressor_score(oob: List[Float64], score: List[Float64], y: List[Float32]) raises:
+    """`oob_score_` is 1 - sum (y - p)^2 / sum (y - mean)^2 over the rows some tree left out: every target of the
+    fixture is positive, so a left-out row's prediction, a mean of them, is positive and the other rows hold 0."""
+    require(len(oob) == N and len(score) == 1, "rfrw: one out-of-bag prediction a row and one score")
+    var held = 0
+    var total = 0.0
+    for i in range(N):  # small-loop(fixture rows)
+        if oob[i] != 0.0:
+            held += 1
+            total += Float64(y[i])
+    require(held > N // 2, "rfrw: " + String(held) + " rows have an out-of-bag prediction")
+    var mean = total / Float64(held)
+    var residual = 0.0
+    var spread = 0.0
+    for i in range(N):  # small-loop(fixture rows)
+        if oob[i] != 0.0:
+            var r = Float64(y[i]) - oob[i]
+            var d = Float64(y[i]) - mean
+            residual += r * r
+            spread += d * d
+    var want = 1.0 - residual / spread
+    require(abs(score[0] - want) <= 1e-9, "rfrw: oob_score_ " + String(score[0]) + ", its predictions' R^2 "
+            + String(want))
+
+
+def _classifier_score(oob: List[Float64], score: List[Float64], codes: List[Int32]) raises:
+    """Each left-out row holds a distribution over the two classes, and `oob_score_` is the share of those rows whose
+    first largest class is the label (two integer counts, one division)."""
+    require(len(oob) == 2 * N and len(score) == 1, "et: two out-of-bag values a row and one score")
+    var held = 0
+    var right = 0
+    for i in range(N):  # small-loop(fixture rows)
+        var a = oob[2 * i]
+        var b = oob[2 * i + 1]
+        if a == 0.0 and b == 0.0:
+            continue
+        held += 1
+        require(a >= 0.0 and b >= 0.0 and abs(a + b - 1.0) <= 1e-6,
+                "et: row " + String(i) + " holds no distribution: " + String(a) + ", " + String(b))
+        if (1 if b > a else 0) == Int(codes[i]):
+            right += 1
+    require(held > N // 2, "et: " + String(held) + " rows have an out-of-bag distribution")
+    var want = Float64(right) / Float64(held)
+    require(abs(score[0] - want) <= 1e-12, "et: oob_score_ " + String(score[0]) + ", its rows' accuracy " + String(want))
 
 
 def run_case(unit: Int) raises:
@@ -236,25 +289,34 @@ def run_case(unit: Int) raises:
         var plan = member_plan_of(rf_config(_spec(False)), MEMBER_FAMILY_FOREST, False, True)
         require((member_kind_capabilities(plan) & MEMBER_CAN_SAMPLE_WEIGHT) != 0,
                 "rfrw: an out-of-bag regressor does not advertise sample weights")
-        # (lane w707a) the fit scores its trees through the x_trees glue entry of the C library's route, which this
-        # test's host-image plan does not name: the answer is the verify lane identity.oob-weighted.rf-reg
+        var state = _member_fit(plan, x, codes, y, _weights())
+        var call = member_call_of(plan, state)
         try:
-            var state = _member_fit(plan, x, codes, y, _weights())
-            var call = member_call_of(plan, state)
+            _regressor_score(_block[DType.float64](plan, state, FM_BLOCK_OOB),
+                             _block[DType.float64](plan, state, FM_BLOCK_OOB_SCORE), y)
+        finally:
             member_free(plan, call)
-        except problem:
-            require(REFUSE_ROUTE in String(problem), "rfrw: unexpected refusal: " + String(problem))
     elif unit == 4:
-        var e = EtSpec(True, 5, 0)
+        var e = EtSpec(True, 8, 0)
         e.max_depth = 2
+        e.bootstrap = True
         var plan = member_plan_of(et_config(e), MEMBER_FAMILY_EXTRA_TREES, True, True)
+        var state = _member_fit(plan, x, codes, y, none)
+        var call = member_call_of(plan, state)
         try:
-            var call = member_new(plan)
+            _classifier_score(_block[DType.float64](plan, state, FM_BLOCK_OOB),
+                              _block[DType.float64](plan, state, FM_BLOCK_OOB_SCORE), codes)
+        finally:
             member_free(plan, call)
+        e.bootstrap = False
+        var whole = member_plan_of(et_config(e), MEMBER_FAMILY_EXTRA_TREES, True, True)
+        try:
+            var held = member_call_of(whole, _member_fit(whole, x, codes, y, none))
+            member_free(whole, held)
         except problem:
-            require(REFUSE_ET in String(problem), "et: unexpected refusal: " + String(problem))
+            require(REFUSE_DRAWS in String(problem), "et: unexpected refusal: " + String(problem))
             return
-        raise Error("et: an ExtraTrees state with the out-of-bag word was minted")
+        raise Error("et: out-of-bag outputs of trees grown on every row were not refused")
     else:
         var plan = member_plan_of(rf_config(_spec(True)), MEMBER_FAMILY_FOREST, True, False)
         var state = _member_fit(plan, x, codes, y, none)

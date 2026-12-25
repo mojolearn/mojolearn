@@ -28,7 +28,8 @@ The old design: n subjects of five records at times 0, 1, 2, 4, 8, a 100 bolus a
   check_predict_rules         [140] predict before fit refused ("fit"); kind='cwres' refused "kind"; an unseen
                               subject's ipred equals its pred
   check_record_refusals       [141] DV all NaN ("DV"), a TIME one record short ("TIME"), COV of 1 column for column
-                              index 1 ("COV"); RATE -1 "modelled"
+                              index 1 ("COV"); RATE -1 in a model without R1 names R1 and
+                              record 0 (served with 'R1' in dose_parameters)
   check_refusals_by_name      [142] theta absent / of one value / negative, model, method 'imp', covariance_matrix
                               'RS', device 'tpu', error 'exponential', eta KA, omega not positive definite, two sigmas
                               for an additive error, covariate kind 'logistic'
@@ -355,7 +356,8 @@ def check_record_refusals() raises:
                 rate.append(-1.0 if i % 5 == 0 else 0.0)
             kw.put_array(String("RATE"), rate^, 0)
             var said = pb_fit_kw_refusal(h, _x(5), 25, 2, dv, kw)
-            require(has_words(said, "modelled"), "'" + said + "'")
+            # RATE -1 is served since 98109530fb (NONMEM: the model's R1); a model without R1 is refused by name
+            require(has_words(said, "infusion rate R1, which this model does not have (record 0)"), "'" + said + "'")
         finally:
             pb_free(h)
     except error:
@@ -688,7 +690,7 @@ def check_gaps2_refusals() raises:
         elif which == 1:
             var t: List[String] = ["TLAG"]
             kw.put_texts(String("dose_parameters"), t)
-            word = "'ALAG1' and 'F1'"
+            word = "'ALAG1', 'F1', 'R1' and 'D1'"  # R1 and D1 since ff23910521
         elif which == 2:
             var t: List[String] = ["F1", "f1"]
             kw.put_texts(String("dose_parameters"), t)

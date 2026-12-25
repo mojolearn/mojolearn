@@ -16,9 +16,11 @@ attributes and refusals. References are the old test's hand values:
                                  7 [(6/7) ln(15/7) + (1/7) ln(5/21)] = 3.1377557897 (rel 1e-4) under each of leidenalg's
                                  spellings, the triangles split in two
   check_refusals                 objective_function='potts', n_iterations=0, an asymmetric X ("symmetric"), an
-                                 all-zero X ("no edges"), a 3 x 4 X, Significance / Surprise with a resolution ("has no
-                                 resolution"), weighted Significance ("unweighted graphs"), directed='yes'
-  check_names_and_resolution     leidenalg's partition-type names give their word's labels and quality; resolution
+                                 all-zero X ("no edges"), a 3 x 4 X, Significance / Surprise /
+                                 ModularityVertexPartition with a resolution ("has no resolution"), weighted
+                                 Significance ("unweighted graphs"), directed='yes'
+  check_names_and_resolution     leidenalg's partition-type names give their word's labels and quality (at resolution
+                                 0.5; ModularityVertexPartition, which takes none, at None against 1.0); resolution
                                  None == 1.0; the same random_state twice gives the same labels; CPM at resolution
                                  2.0 has at least as many communities as at 0.05; directed None / True / False the
                                  same labels; use_weights=False on a weighted X == the fit of its 0 / 1 pattern
@@ -147,7 +149,16 @@ def _refused(kw: Kw, a: List[Float32], rows: Int, cols: Int) raises -> String:
 def check_refusals() raises:
     var failures = Failures()
     var t = _two_triangles()
-    failures.ran = 9
+    failures.ran = 10
+    try:
+        # leidenalg's ModularityVertexPartition takes no resolution_parameter (7397f0671d)
+        var kw = Kw()
+        kw.put_text(String("objective_function"), String("ModularityVertexPartition"))
+        kw.put_float(String("resolution"), 0.5)
+        var said = _refused(kw, t, 6, 6)
+        require(has_words(said, "ModularityVertexPartition has no resolution"), "'" + said + "'")
+    except error:
+        failures.note(String("ModularityVertexPartition with resolution 0.5"), error)
     try:
         var kw = Kw()
         kw.put_text(String("objective_function"), String("potts"))
@@ -224,11 +235,16 @@ def check_names_and_resolution() raises:
     for k in range(4):  # small-loop(four partition-type names)
         failures.ran += 1
         try:
+            # ModularityVertexPartition has no resolution: None there, 1.0 for the word it is compared with
+            var fixed = spellings[k] == "ModularityVertexPartition"
             var named = Kw()
-            named.put_float(String("resolution"), 0.5)
+            if fixed:
+                named.put_none(String("resolution"))
+            else:
+                named.put_float(String("resolution"), 0.5)
             named.put_text(String("objective_function"), spellings[k])
             var plain = Kw()
-            plain.put_float(String("resolution"), 0.5)
+            plain.put_float(String("resolution"), 1.0 if fixed else 0.5)
             plain.put_text(String("objective_function"), words[k])
             var x = _fit_leiden(named, a, 12)
             var y = _fit_leiden(plain, a, 12)
