@@ -232,7 +232,7 @@ def _new(call: _Call) raises:
     if kind == LX_KIND_RANSAC:
         var given = Int(bitcast[DType.int64](state.words[13]))
         if given != 0:
-            state.nested = nested_regressor_open(given)
+            state.nested = nested_regressor_open(given, Int(state.words[11]))
             try:
                 state.facts = nested_regressor_facts(state.nested)
             except error:
@@ -249,7 +249,7 @@ def _new(call: _Call) raises:
 # (`ransac_judge`), the same skip, best-model and stop rules; the trials stop where the loop stops, so each is one fit.
 # The rows of a trial are the draw of the least-squares form. The model is the clone fitted on the consensus rows: the
 # state keeps those rows (`second`), which the fitted clone may borrow, and an import fits the clone on them again.
-# scikit-learn hands its own random_state to the estimator; here the estimator keeps the one it was given.
+# The clone's random_state is this estimator's, as scikit-learn sets it (lane w850), one seed for every trial.
 
 
 def _least_squares(slot: _Slot) -> Bool:

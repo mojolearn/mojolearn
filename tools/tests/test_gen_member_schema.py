@@ -1879,7 +1879,8 @@ def test_every_fitted_estimator_has_a_model_file():
 def test_every_fitted_estimator_of_the_repository_has_a_model_file():
     estimators, _digest = gen.load()
     formats, modules = gen.model_formats(), gen.module_file_names()
-    assert {"LSTMRegressor", "LabelEncoder", "RANSACRegressor"} <= modules
+    assert {"LSTMRegressor", "LabelEncoder", "TheilSenRegressor"} <= modules
+    assert "RANSACRegressor" not in modules  # (it may hold an estimator: the walk's file)
     without = [e["name"] for e in estimators if e["role"] not in ("spec", "splitter") and not e.get("constructs")
                and any(m.get("op") == "FIT" for m in e["methods"])
                and not gen.model_file_of(e, formats, modules)[0]]

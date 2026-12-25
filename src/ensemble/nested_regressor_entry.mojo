@@ -20,7 +20,12 @@ from core.nested_regressor import (
     NESTED_FACT_INTERCEPT, NESTED_FACT_LINEAR, NESTED_FACT_POSITIVE, NESTED_REGRESSOR_CLOSE, NESTED_REGRESSOR_FACTS,
     NESTED_REGRESSOR_FIT, NESTED_REGRESSOR_FREE, NESTED_REGRESSOR_OPEN, NESTED_REGRESSOR_PREDICT,
 )
+from core.member_schema_types import SchemaValue
+from core.member_state_entry import member_state_find
+from core.member_state_table import member_state_find_held
 from ensemble.meta_admit import meta_nested_of_handle, meta_nested_release
+from ensemble.meta_admit_result import _seeded, meta_named_state
+from model_selection.meta_admit_select import meta_free_named
 
 
 struct NestedRegressorSlot(Copyable, Movable, Defaultable):
@@ -36,8 +41,48 @@ comptime _Slot = MutPointer[NestedRegressorSlot, MutUntrackedOrigin]
 comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 
-def _open(handle: Int) raises -> Int:
-    var nested = meta_nested_of_handle(handle)
+def _seeded_twin(handle: Int, seed: Int) raises -> Int:
+    """The regressor `handle` made again with random_state = `seed`, a state of this call's own; 0 where it has no
+    random_state (scikit-learn's `estimator.set_params(random_state=...)`, whose ValueError it passes over). Once per
+    holder."""
+    ref record = member_state_find_held(handle)[].record
+    if not record.named():
+        return 0  # refused by the clone, in its words
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    _seeded(record.index, record.keys, record.values, seed, keys, values)
+    var takes = False
+    for k in range(len(keys)):  # small-loop(the regressor's named values)
+        takes = takes or keys[k] == "random_state"
+    if not takes:
+        return 0
+    var train = record.fold_train.copy()  # the folds given after its construction (a cv's index lists)
+    var train_ends = record.fold_train_ends.copy()
+    var test = record.fold_test.copy()
+    var test_ends = record.fold_test_ends.copy()
+    var twin = meta_named_state(record.index, keys, values)
+    ref made = member_state_find(twin)[].record
+    made.fold_train = train^
+    made.fold_train_ends = train_ends^
+    made.fold_test = test^
+    made.fold_test_ends = test_ends^
+    return twin
+
+
+def _cloned(handle: Int, seed: Int) raises -> MetaNested:
+    var twin = _seeded_twin(handle, seed)
+    try:
+        var nested = meta_nested_of_handle(twin if twin != 0 else handle)
+        meta_free_named(twin)  # (0: nothing); the clone shares no state with it
+        nested.source = handle
+        return nested^
+    except error:
+        meta_free_named(twin)
+        raise error^
+
+
+def _open(handle: Int, seed: Int) raises -> Int:
+    var nested = _cloned(handle, seed)
     if nested.classifier():
         var name = nested.name.copy()
         meta_nested_release(nested)
@@ -110,7 +155,7 @@ def nested_regressor_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         var p = _IntP(unsafe_from_address=pp)
         var word = 0
         if operation == NESTED_REGRESSOR_OPEN:
-            word = _open(p[0])
+            word = _open(p[0], p[1])
         elif operation == NESTED_REGRESSOR_CLOSE:
             var gone = _STORE.release(p[0])
             for u in range(len(gone.nested)):  # small-loop(the one clone)

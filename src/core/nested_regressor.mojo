@@ -17,7 +17,7 @@ from core.member_late_entry import member_late_entry
 
 #: the late-bound slot's key (core/nested_clusterer.mojo NESTED_CLUSTERER_LATE_KEY names the others)
 comptime NESTED_REGRESSOR_LATE_KEY = -1007
-#: ints [the caller's state handle] -> the clone's handle
+#: ints [the caller's state handle, the holder's random_state] -> the clone's handle
 comptime NESTED_REGRESSOR_OPEN = 1
 #: ints [the clone's handle]
 comptime NESTED_REGRESSOR_CLOSE = 2
@@ -41,9 +41,10 @@ def _run(operation: Int, addresses: List[Int], ints: List[Int]) raises -> Int:
     return entry_ref_call(entry, operation, addresses, ints, List[Float64]())
 
 
-def nested_regressor_open(handle: Int) raises -> Int:
-    """The clone of the live estimator state `handle`; the holder closes it."""
-    return _run(NESTED_REGRESSOR_OPEN, List[Int](), [handle])
+def nested_regressor_open(handle: Int, seed: Int) raises -> Int:
+    """The clone of the live estimator state `handle`, its random_state (where it has one) `seed`; the holder closes
+    it."""
+    return _run(NESTED_REGRESSOR_OPEN, List[Int](), [handle, seed])
 
 
 def nested_regressor_close(clone: Int):
