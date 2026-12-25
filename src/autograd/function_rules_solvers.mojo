@@ -413,12 +413,14 @@ struct _Cost(Copyable, Movable):
     var gradient: Int   # the cost's gradient
     var curve: Int      # the diagonal of its Hessian (of J^T W J for a fit)
     var floor: Int      # the size up to which a gradient is 0: for a fit DEGENERATE |J_i| |r|, (n,); for minimize
-                        # DEGENERATE (1 + the largest), (1,)
+                        # DEGENERATE `steepest`, (1,)
+    var steepest: Int   # minimize: 1 + the largest gradient, (1,)
 
     def __init__(out self):
         self.gradient = -1
         self.curve = -1
         self.floor = -1
+        self.steepest = -1
 
 
 def _fit_cost(mut p: RuleProgram, weighted_jt: Int, jac_t: Int, residuals: Int, weighted_r: Int, n: Int,
@@ -441,8 +443,9 @@ def _fit_cost(mut p: RuleProgram, weighted_jt: Int, jac_t: Int, residuals: Int, 
     return c^
 
 
-def _minimum_cost(mut p: RuleProgram, asked: Int, hess: Int, n: Int, k: Int, asks: _Asks) raises -> _Cost:
-    """The cost of minimize, from its second question `asked` at (x, theta) and that question's Hessian."""
+def _minimum_cost(mut p: RuleProgram, asked: Int, hess: Int, n: Int, k: Int, asks: _Asks, judged: Bool) raises -> _Cost:
+    """The cost of minimize, from its second question `asked` at (x, theta) and that question's Hessian. `judged`: with
+    the sizes a bound or a whole active set is judged by (constraints alone ask the forward program for none)."""
     var c = _Cost()
     var slope = p.output(asked, asks.gradient, [n + k])
     c.gradient = p.narrow(slope, 0, 0, n)
@@ -451,11 +454,12 @@ def _minimum_cost(mut p: RuleProgram, asked: Int, hess: Int, n: Int, k: Int, ask
     var each = p.sum(only, [1])
     var line = p.reshape(each, [n + k])
     c.curve = p.narrow(line, 0, 0, n)
-    var steep = p.abs(c.gradient)
-    var largest = p.largest(steep, [0])
-    var one = p.number(largest, Float32(1))
-    var size = p.add(largest, one)
-    c.floor = p.scale(size, DEGENERATE)
+    if judged:
+        var steep = p.abs(c.gradient)
+        var largest = p.largest(steep, [0])
+        var one = p.number(largest, Float32(1))
+        c.steepest = p.add(largest, one)
+        c.floor = p.scale(c.steepest, DEGENERATE)
     return c^
 
 
@@ -614,15 +618,12 @@ def _unsettled(mut p: RuleProgram, balance: Int, on: Int, cost: _Cost, x: Int) r
     lies further than HELD from its limit): beyond LOOSE of 1 + the largest gradient of the cost, and of what LOOSE
     (1 + |x|) of the variable changes in it."""
     var size = p.abs(balance)
-    var steep = p.abs(cost.gradient)
-    var largest = p.largest(steep, [0])
-    var one = p.number(largest, Float32(1))
-    var slope = p.add(largest, one)
+    var one = p.number(balance, Float32(1))
     var length = p.abs(x)
     var reach = p.add(length, one)
     var bend = p.abs(cost.curve)
     var change = p.mul(bend, reach)
-    var scale = p.add(slope, change)
+    var scale = p.add(cost.steepest, change)
     var most = p.scale(scale, LOOSE)
     var flag = p.compare(RULE_GT, size, most)
     if on >= 0:
@@ -933,6 +934,32 @@ def _held(mut p: RuleProgram, limits: List[_Limit], total: Int, x: Int, n: Int, 
     return held^
 
 
+def _balance(mut p: RuleProgram, held: _Held, gradient: Int, n: Int) raises -> Int:
+    """The Lagrangian's gradient (n,): the objective's and J^T lam. 0 on a free variable, a bound's multiplier on one it
+    holds."""
+    var rows_t = p.transpose(held.rows)
+    var through = p.matmul(rows_t, held.lam)
+    var flat = p.reshape(through, [n])
+    return p.add(gradient, flat)
+
+
+def _rejudged(mut p: RuleProgram, mut held: _Held, x: Int, n: Int, lo: Int, hi: Int, cost: _Cost,
+              balance: Int) raises -> _Box:
+    """The bounds under constraints, asked again with the multipliers known: `held` was formed with every variable near a
+    bound taken as held, and a free one among them has the Lagrangian's gradient 0 (`balance`), so the test of a bound
+    alone (`_one_side`) now tells the two apart. The multipliers stay: they solve the stationarity of the variables that
+    are free either way. `held.free` is written again on the free variables found."""
+    var judged = cost.copy()
+    judged.gradient = balance
+    var box = _on_bound(p, x, lo, hi, judged, True)
+    box.missed = -1   # (a variable no bound is near and that is not settled is `_unsettled`'s to find)
+    var one = p.number(box.on, Float32(1))
+    var free = p.sub(one, box.on)
+    var free_row = p.reshape(free, [1, n])
+    held.free = p.mul(held.rows, free_row)
+    return box^
+
+
 def _curved(mut p: RuleProgram, limits: List[_Limit], lam: Int, x: Int, n: Int, a: Int, asks: _Asks) raises -> Int:
     """The Lagrangian's Hessian in x: `a`, the objective's (n, n), and sum_i lam_i Hessian(c_i) over the constraints
     that are programs (the "dot" form of each with u = its block of `lam`)."""
@@ -1141,7 +1168,7 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
         var asked = _ask_hessian(r.forward, made, point, -1)
         var hess = r.forward.output(asked, asks.hess, [n + k, n + k])
         if bounded or constrained:
-            cost = _minimum_cost(r.forward, asked, hess, n, k, asks)
+            cost = _minimum_cost(r.forward, asked, hess, n, k, asks, bounded)
         rows = r.forward.narrow(hess, 0, 0, n)
     else:
         var asked = _ask_jacobian(r.forward, made, point, -1)
@@ -1167,13 +1194,18 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
         if limits[q].kind != _EQUAL:
             pressing = True
     var sides = _Box()
+    var low = -1
+    var high = -1
     if bounded:
-        var low = _box_side(r.forward, box, 0) if box >= 0 else _bound(r.forward, lower_at)
-        var high = _box_side(r.forward, box, 1) if box >= 0 else _bound(r.forward, upper_at)
+        low = _box_side(r.forward, box, 0) if box >= 0 else _bound(r.forward, lower_at)
+        high = _box_side(r.forward, box, 1) if box >= 0 else _bound(r.forward, upper_at)
         sides = _on_bound(r.forward, r.n, low, high, cost, not constrained)
     var held = _Held()
     if constrained:
         held = _held(r.forward, limits, total, r.n, n, sides.on, cost.gradient, asks, True)
+        if bounded:
+            var pull = _balance(r.forward, held, cost.gradient, n)
+            sides = _rejudged(r.forward, held, r.n, n, low, high, cost, pull)
         a = _curved(r.forward, limits, held.lam, r.n, n, a, asks)
     var h = a     # the Hessian on every variable
     if bounded:
@@ -1192,7 +1224,7 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
         if rule == FN_RULE_MINIMIZE:
             var again = _ask_hessian(r.guard, made, guard_point, -1)
             var guard_hess = r.guard.output(again, asks.hess, [n + k, n + k])
-            guard_cost = _minimum_cost(r.guard, again, guard_hess, n, k, asks)
+            guard_cost = _minimum_cost(r.guard, again, guard_hess, n, k, asks, True)
         else:
             var again = _ask_jacobian(r.guard, made, guard_point, -1)
             var guard_jac = r.guard.output(again, asks.jac, [m, n + k])
@@ -1201,19 +1233,19 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
             var guard_t = r.guard.transpose(guard_x)
             guard_cost = _fit_cost(r.guard, guard_t, guard_t, guard_r, guard_r, n, m)
         var guard_sides = _Box()
+        var guard_low = -1
+        var guard_high = -1
         if bounded:
-            var guard_low = _box_side(r.guard, box, 0) if box >= 0 else _bound(r.guard, lower_at)
-            var guard_high = _box_side(r.guard, box, 1) if box >= 0 else _bound(r.guard, upper_at)
+            guard_low = _box_side(r.guard, box, 0) if box >= 0 else _bound(r.guard, lower_at)
+            guard_high = _box_side(r.guard, box, 1) if box >= 0 else _bound(r.guard, upper_at)
             guard_sides = _on_bound(r.guard, r.n, guard_low, guard_high, guard_cost, not constrained)
         var balance = guard_cost.gradient
         var flag = -1
         if constrained:
             var guard_held = _held(r.guard, limits, total, r.n, n, guard_sides.on, guard_cost.gradient, asks, False)
-            # a bound's multiplier is the Lagrangian's gradient there: the objective's and J^T lam
-            var guard_rows_t = r.guard.transpose(guard_held.rows)
-            var through = r.guard.matmul(guard_rows_t, guard_held.lam)
-            var through_flat = r.guard.reshape(through, [n])
-            balance = r.guard.add(balance, through_flat)
+            balance = _balance(r.guard, guard_held, guard_cost.gradient, n)
+            if bounded:
+                guard_sides = _rejudged(r.guard, guard_held, r.n, n, guard_low, guard_high, guard_cost, balance)
             var slack = _unpressed(r.guard, guard_held.pressed, guard_held.lam, -1)
             var adrift = _unsettled(r.guard, balance, guard_sides.on, guard_cost, r.n)
             flag = r.guard.add(slack, adrift)
