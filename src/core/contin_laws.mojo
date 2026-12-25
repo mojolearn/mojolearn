@@ -1137,38 +1137,57 @@ def _tukey_ppf(p: D64, lam: D64) -> D64:
 
 
 @always_inline
-def _tukey_log_sparsity(p: D64, lam: D64) -> D64:
-    """log(p^(lam - 1) + (1 - p)^(lam - 1)), the logarithm of the quantile's slope, p <= 1/2."""
+def _tukey_log_sparsity(l: D64, lam: D64) -> D64:
+    """log(p^(lam - 1) + (1 - p)^(lam - 1)) at p = e^l <= 1/2, the logarithm of the quantile's slope: from l, so a p below
+    the float64 range keeps it."""
     var r = dsub(lam, D64_ONE)
-    return _log_add(dmul(r, dlog(p)), dmul(r, sd_log1p(dneg(p))))
+    return _log_add(dmul(r, l), dmul(r, sd_log1p(dneg(dexp(l)))))
 
 
-def _tukey_low(x: D64, lam: D64) -> D64:
-    """The lower tail p <= 1/2 at x <= 0 of the support: Newton's steps on the quantile over l = log p, held in a bracket that
-    grows downwards from log(1/2)."""
-    if deq(x, D64_ZERO):
-        return D64_HALF
+@always_inline
+def _tukey_gap[END: Bool](l: D64, lam: D64) -> D64:
+    """The quantile at p = e^l <= 1/2, lam not 0: (1 - p)^lam expm1(lam logit p) / lam; for END what it stands above the lower
+    end -1 / lam of a positive lam, (p^lam - expm1(lam log(1 - p))) / lam, two terms above 0. Both from l: e^l may be 0."""
+    var rest = sd_log1p(dneg(dexp(l)))
+    comptime if END:
+        return ddiv(dsub(dexp(dmul(lam, l)), sd_expm1(dmul(lam, rest))), lam)
+    else:
+        return dmul(dexp(dmul(lam, rest)), ddiv(sd_expm1(dmul(lam, dsub(l, rest))), lam))
+
+
+def _tukey_solve[END: Bool](goal: D64, lam: D64) -> D64:
+    """l = log p with `_tukey_gap`[END](l) = goal (x < 0 itself, or for END x less the lower end, above 0): Newton's steps over
+    l on log(1 + lam Q), Q the quantile, which is next to a line in l in a far tail (p^lam leads it) and next to lam Q at a
+    small lam, held in a bracket that grows downwards from log(1/2) with no floor: the tail below e^-690 has its logarithm
+    (lane w866: it was answered 0, and the steps on Q itself moved 1 / |lam| each from below a far root, 200 of them not
+    reaching it at lam = -10). For END 1 + lam Q is lam times the gap."""
     var hi = dneg(_LN2)
     var step = D64_ONE
     var lo = dsub(hi, step)
-    var least = dneg(dfrom_int(690))
-    for _ in range(_DOUBLINGS):  # small-loop(the bracket's doublings: at most ten, to the end of the float64 range)
-        if dlt(_tukey_ppf(dexp(lo), lam), x):
+    var level = D64_ZERO
+    comptime if not END:
+        level = sd_log1p(dmul(lam, goal))
+    for _ in range(_DOUBLINGS):  # small-loop(the bracket's doublings: ten to the end of the float64 range of p)
+        if dlt(_tukey_gap[END](lo, lam), goal):
             break
-        if dle(lo, least):
-            return D64_ZERO  # below e^-690
         hi = lo
         step = dmul(D64_TWO, step)
-        lo = dmax(dsub(lo, step), least)
+        lo = dsub(lo, step)
     var l = dmul(D64_HALF, dadd(lo, hi))
     for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
-        var p = dexp(l)
-        var over = dsub(_tukey_ppf(p, lam), x)
-        if dgt(over, D64_ZERO):
+        var value = _tukey_gap[END](l, lam)
+        if dgt(value, goal):
             hi = l
         else:
             lo = l
-        var next_ = dsub(l, dmul(over, dexp(dneg(dadd(l, _tukey_log_sparsity(p, lam))))))
+        # one over the quantile's slope in l, p (p^(lam - 1) + (1 - p)^(lam - 1))
+        var flat = dexp(dneg(dadd(l, _tukey_log_sparsity(l, lam))))
+        var next_: D64
+        comptime if END:
+            next_ = dsub(l, dmul(dmul(value, flat), dlog(ddiv(value, goal))))
+        else:
+            var turned = dmul(lam, value)
+            next_ = dsub(l, dmul(dsub(sd_log1p(turned), level), ddiv(dmul(dadd(D64_ONE, turned), flat), lam)))
         if not (dgt(next_, lo) and dlt(next_, hi)):
             next_ = dmul(D64_HALF, dadd(lo, hi))
             if not (dgt(next_, lo) and dlt(next_, hi)):
@@ -1179,7 +1198,22 @@ def _tukey_low(x: D64, lam: D64) -> D64:
         l = next_
         if dle(d, _E_9):
             break
-    return dexp(l)
+    return l
+
+
+def _tukey_log_low(ax: D64, lam: D64) -> D64:
+    """log P(X <= -ax) of tukeylambda, lam not 0, ax >= 0: log(1/2) at 0, -inf at the support's end and past it. In the
+    half of a positive lam's support beside its end the tail hangs on the gap 1 / lam - ax, which is formed there without
+    rounding (lane w866: from x itself the uniform law's tail a millionth from its end held 1e-10 of itself). One compare
+    per call chooses; a lam below 0 has no end and never takes it."""
+    if dge(dmul(lam, ax), D64_HALF):
+        var gap = dsub(ddiv(D64_ONE, lam), ax)
+        if not dgt(gap, D64_ZERO):
+            return D64_NEG_INF
+        return _tukey_solve[True](gap, lam)
+    if deq(ax, D64_ZERO):
+        return dneg(_LN2)
+    return _tukey_solve[False](dneg(ax), lam)
 
 
 @always_inline
@@ -1331,7 +1365,7 @@ def _own[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
     elif DIST == LAW_TUKEYLAMBDA:
         if deq(s1, D64_ZERO):  # the logistic law
             return sd_expit(dneg(x) if UPPER else x)
-        var far = _tukey_low(dneg(dabs(x)), s1)
+        var far = dexp(_tukey_log_low(dabs(x), s1))
         return far if dgt(x, D64_ZERO) == UPPER else dsub(D64_ONE, far)
     else:
         comptime assert DIST == LAW_WRAPCAUCHY, "a law without a tail"
@@ -1520,6 +1554,9 @@ def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64) ->
         return dsub(d_log_gamma_tail[True](s1, dabs(x)), _LN2)
     elif DIST == LAW_GENNORM:
         return dsub(d_log_gamma_tail[True](ddiv(D64_ONE, s1), _rate(s1, dabs(x))), _LN2)
+    elif DIST == LAW_TUKEYLAMBDA:
+        # (the logistic law's tail below 1e-300 is e^-|x| to rounding)
+        return dneg(dabs(x)) if deq(s1, D64_ZERO) else _tukey_log_low(dabs(x), s1)
     else:
         return dlog(own)
 
@@ -1974,11 +2011,10 @@ def _law_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D6
         var ax = dabs(x)
         if deq(s1, D64_ZERO):
             return dneg(dadd(ax, dmul(D64_TWO, sd_log1p(dexp(dneg(ax))))))
-        if dgt(s1, D64_ZERO) and not dlt(dmul(ax, s1), D64_ONE):
-            # the ends, p = 0: the slope of the quantile is p^(lam - 1) + 1
-            return _power_end(dsub(D64_ONE, s1), dneg(_LN2)) if dle(s1, D64_ONE) else D64_ZERO
-        var p = _tukey_low(dneg(ax), s1)
-        return dneg(_tukey_log_sparsity(p, s1)) if dgt(p, D64_ZERO) else D64_NEG_INF
+        # (at an end of a positive lam's support the density is 0 as SciPy's, which masks the ends: lane w866. It answered
+        # the limit from inside, 1/2 for the uniform law)
+        var l = _tukey_log_low(ax, s1)
+        return D64_NEG_INF if deq(l, D64_NEG_INF) else dneg(_tukey_log_sparsity(l, s1))
     else:
         comptime assert DIST == LAW_WRAPCAUCHY, "a law without a density"
         # 1 + c^2 - 2 c cos x = (1 - c)^2 + 4 c sin^2(x / 2)
