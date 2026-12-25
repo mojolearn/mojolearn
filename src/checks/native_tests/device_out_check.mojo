@@ -25,7 +25,8 @@ function node, lane w880) runs on every GPU column.
 
 Fault arms (tools/identity_lanes/native_faults.checks): core/sabotage/w701a_init_device_copy_dropped.patch (no device
 array is written: the out= tests of special, its tails and cdist FAIL; fft's last pass writes the array itself),
-autograd/sabotage/w880_lent_one_word_on.patch (a lent array read one word past its start: the last test FAILS), core/sabotage/w701b_nan_words_dropped.patch (the device publishing pass not
+autograd/sabotage/w880_lent_one_word_on.patch (a lent array read one word past its start: the two tests of a lent array FAIL),
+signal/sabotage/w890_lent_samples_negated.patch (lent samples read as their negatives: the last test FAILS), core/sabotage/w701b_nan_words_dropped.patch (the device publishing pass not
 launched: NVIDIA's and AMD's own NaN words stay), training/sabotage/w701b_clip_nan_unpublished.patch (the clip's host
 one not run: x86's NaN word stays), sequence/sabotage/w701b_caller_tensors_unstepped.patch (Lion steps nothing),
 training/sabotage/w701b_caller_params_not_returned.patch (SGD steps the optimizer's own copy),
@@ -64,6 +65,8 @@ from sequence.exec_device import DeviceExec
 from sequence.ops import FP
 from metricsfn.function_rows_special_tails import fn_special_tails_route
 from core.session_context import sequence_ctx
+from decomposition.function_rows_f3a import fn_f3a_route
+from signal.function_rows_filters import fn_filters_route
 from signal.function_rows_special import fn_special_route
 from spatial.function_rows_distance import fn_distance_route
 from training.function_rows_nn2b import fn_nn2b_route
@@ -990,6 +993,61 @@ def test_a_lent_array_is_answered_where_it_lies() raises:
         _ = len(got)
         _ = len(back)
         _ = len(narrow)
+
+
+def test_a_lent_signal_and_matrix_are_answered_where_they_lie() raises:
+    """Lane w890, every GPU column, Metal too. signal.square of the float32 samples (1, -1, 3, NaN), lent on the device, is a
+    float64 device field: 1 is before pi in its period, -1 (5.283) past it, 3 before it, and the square of no number is the
+    one float64 NaN word; a session operation reads the field as float32, cast on the device. linalg.cholesky of
+    ((4, 2), (2, 5)), lower=False as SciPy's default, is the device field U = ((2, 1), (0, 2)): 2 2, 2 1, 1 + 4."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var ex = DeviceExec()
+        var four: List[Int] = [4]
+        var t = upload[DType.uint32](ctx, [UInt32(0x3F800000), UInt32(0xBF800000), UInt32(0x40400000), UInt32(0x7FC00123)])
+        var record = fn_lend_record(Int(t.unsafe_ptr()), MEMBER_F32, four)
+        var names: List[String] = [String("t")]
+        var plan = routed_plan("signal.square", fn_filters_route(function_table("signal.square")))
+        var wave = plan_run(plan, List[String](), List[SchemaValue](), names, _lent(record, MEMBER_F32),
+                            List[FunctionView]())
+        ref f = result_at(wave)[].arrays[0]
+        require(f.on_device() and f.count() == 4 and (f.dtype & ~DEVICE_ARRAY_BIT) == MEMBER_F64,
+                "square of lent samples is no float64 device field of 4 values")
+        var back = List[UInt64](length=4, fill=UInt64(7))
+        fn_fetch(ex, f.device_word(0), Int(back.unsafe_ptr()), 32)
+        require(back[0] == UInt64(0x3FF0000000000000) and back[1] == UInt64(0xBFF0000000000000)
+                and back[2] == UInt64(0x3FF0000000000000) and _nan64(back[3]), "square of (1, -1, 3, NaN) is not (1, -1, 1, NaN)")
+        var tape = Tape()
+        var leaf = tape.lazy_leaf(ex, FP(unsafe_from_address=f.device_word(0)), CAST_KIND_FLOAT, 8, False,
+                                  ShapeN.matrix(4, 1), True)
+        var narrow = List[Float32](length=4, fill=Float32(9.0))
+        ex.download(FP(unsafe_from_address=Int(narrow.unsafe_ptr())), tape.value_of(ex, leaf), 4)
+        require(narrow[0] == Float32(1.0) and narrow[1] == Float32(-1.0) and narrow[2] == Float32(1.0)
+                and narrow[3] != narrow[3], "the float64 wave read as float32 is not (1, -1, 1, NaN)")
+        tape.release(ex)
+        ex.sync()
+        result_release(wave)
+        var square: List[Int] = [2, 2]
+        var m = upload[DType.float32](ctx, [Float32(4.0), Float32(2.0), Float32(2.0), Float32(5.0)])
+        var matrix = fn_lend_record(Int(m.unsafe_ptr()), MEMBER_F32, square)
+        var name_a: List[String] = [String("a")]
+        var cholesky = routed_plan("linalg.cholesky", fn_f3a_route(function_table("linalg.cholesky")))
+        var factor = plan_run(cholesky, List[String](), List[SchemaValue](), name_a, _lent(matrix, MEMBER_F32),
+                              List[FunctionView]())
+        ref c = result_at(factor)[].arrays[0]
+        require(c.on_device() and c.count() == 4, "cholesky of a lent matrix is no device field of 4 values")
+        var u = List[Float32](length=4, fill=Float32(9.0))
+        fn_fetch(ex, c.device_word(0), Int(u.unsafe_ptr()), 16)
+        require(u[0] == Float32(2.0) and u[1] == Float32(1.0) and u[2] == Float32(0.0) and u[3] == Float32(2.0),
+                "cholesky of the lent ((4, 2), (2, 5)) is not ((2, 1), (0, 2))")
+        result_release(factor)
+        _ = t^  # named after the reads (AGENTS.md part 6)
+        _ = m^
+        _ = len(record)
+        _ = len(matrix)
+        _ = len(back)
+        _ = len(narrow)
+        _ = len(u)
 
 
 def main() raises:

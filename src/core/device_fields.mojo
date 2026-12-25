@@ -26,7 +26,7 @@ from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnResult, fn_item_bytes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nan_canon import NAN_CANON_ON
-from core.result_store import ResultArray
+from core.result_array import ResultArray
 from core.session_context import sequence_ctx
 
 

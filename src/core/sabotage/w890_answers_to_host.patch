@@ -1,0 +1,31 @@
+diff --git a/core/device_fields.mojo b/core/device_fields.mojo
+--- a/core/device_fields.mojo
++++ b/core/device_fields.mojo
+@@ -26,5 +26,5 @@
+ from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnResult, fn_item_bytes
+ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+ from core.nan_canon import NAN_CANON_ON
+-from core.result_array import ResultArray
++from core.result_array import ResultArray, result_shaped  # SABOTAGE w890-answers-to-host (lane w890)
+ from core.session_context import sequence_ctx
+@@ -145,7 +145,18 @@
+ 
+     def give_into(mut self, mut fields: List[ResultArray]):
+         """`give` for an entry that appends its host fields to a list of its own."""
+-        for k in range(len(self.answers)):  # small-loop(the call's device answers: a handful)
+-            fields.insert(self.places[k], self.answers[k].field(self.names[k].copy(), self.dtypes[k], self.shapes[k]))
++        for k in range(len(self.answers)):  # SABOTAGE w890-answers-to-host (lane w890): every answer made on the device is brought down into a host field
++            var bytes = fn_item_bytes(self.dtypes[k])
++            for d in range(len(self.shapes[k])):
++                bytes *= self.shapes[k][d]
++            var data = List[UInt8](length=max(bytes, 8), fill=UInt8(0))
++            try:
++                var ctx = sequence_ctx()
++                ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
++                                 src_buf=device_view[DType.uint8](ctx, self.answers[k].address, bytes))
++                ctx.synchronize()
++            except:
++                pass
++            fields.insert(self.places[k], result_shaped(self.names[k].copy(), self.dtypes[k], self.shapes[k], data^))
+         self.answers.clear()
+         self.rooms.clear()
