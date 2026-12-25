@@ -1,0 +1,11 @@
+--- a/training/schedule_member.mojo
++++ b/training/schedule_member.mojo
+@@ -526,7 +526,7 @@
+         slot.code = NN_SCHED_MULTI_STEP
+         # torch's Counter keys, one word each, the list sized by their count (no milestone: an empty list)
+         slot.args.clear()
+-        for k in range(w.int_word(1, 0)):  # small-loop(the milestones, once per construction)
++        for k in range(min(w.int_word(1, 0), 8)):  # SABOTAGE w854-milestones-past-eight-dropped: the first eight only
+             slot.args.append(w.word(schedule_milestone_word(k), 0.0))
+         slot.gamma = w.word(10, 0.1)
+         _last_epoch_minus_one(w, 11, label)

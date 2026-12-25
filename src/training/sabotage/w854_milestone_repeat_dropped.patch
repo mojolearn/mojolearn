@@ -1,9 +1,9 @@
 --- a/training/schedule_member.mojo
 +++ b/training/schedule_member.mojo
-@@ -928,7 +928,7 @@
-         var k = 0
-         for i in range(NN_SCHED_ARGS):  # small-loop(8 milestone words)
-             if a[i] >= 0.0 and Int(a[i]) == e:
+@@ -930,7 +930,7 @@
+         # (a fractional or negative key equals no epoch: it never fires)
+         for i in range(len(a)):  # small-loop(the milestones)
+             if a[i] == Float64(e):
 -                k += 1
 +                k = 1  # SABOTAGE w854-milestone-repeat-dropped: a milestone given twice multiplies by gamma once
          if k == 0:

@@ -2156,7 +2156,7 @@ def _schedule_settings(entry: MemberStatePtr) raises:
     _ = member_call(entry[].plan.member, MEMBER_OP_EXPORT, ask)
     var words = walk_take_f64(ask.dst, entry[].record.name, "settings", 2 * len(names))
     var k = 0
-    while k < len(names):  # small-loop(the settings of one schedule: at most ten, and eight milestones)
+    while k < len(names):  # small-loop(the settings of one schedule: at most ten, and its milestones)
         var name = names[k].copy()
         var kind = Int(words[2 * k])
         var x = words[2 * k + 1]
@@ -2199,7 +2199,7 @@ def _same_setting(have: SchemaValue, now: SchemaValue) -> Bool:
     if now.kind == SCHEMA_VALUE_NUMBERS:
         if have.kind == SCHEMA_VALUE_TEXT or len(have.numbers) != len(now.numbers):
             return False
-        for k in range(len(now.numbers)):  # small-loop(the milestones: at most eight)
+        for k in range(len(now.numbers)):  # small-loop(the milestones)
             if have.numbers[k] != now.numbers[k]:
                 return False
         return True

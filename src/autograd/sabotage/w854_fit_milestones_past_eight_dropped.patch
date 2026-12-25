@@ -1,0 +1,11 @@
+--- a/autograd/sequential_compile_admit.mojo
++++ b/autograd/sequential_compile_admit.mojo
+@@ -1121,7 +1121,7 @@
+         for k in range(len(class_weight)):  # small-loop(the classes' weights, once per compile)
+             w.append(class_weight[k])
+     # lane w854: MultiStepLR's milestones past the eighth (autograd/sequential_compile_words.mojo SEQ_MS_MARK)
+-    if len(milestones) > NN_SCHED_ARGS:
++    if False:  # SABOTAGE w854-fit-milestones-past-eight-dropped: a fit keeps the first eight only
+         w.append(Float64(SEQ_MS_MARK))
+         w.append(Float64(len(milestones) - NN_SCHED_ARGS))
+         for k in range(NN_SCHED_ARGS, len(milestones)):  # small-loop(the further milestones, once per compile)

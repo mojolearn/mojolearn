@@ -876,7 +876,8 @@ struct FitConfig(Copyable, Movable):
     # nn-losses: REDUCTION_MEAN, REDUCTION_SUM or REDUCTION_BATCHMEAN (the loss word's high part)
     var reduction: Int
     # lane nn-optim: the schedule's NN_SCHED_ARGS words (autograd/nn_optim.mojo; empty for codes 0..2;
-    # MultiStepLR's milestones past the eighth follow) and the parameter tensors' offsets (LAMB's per-tensor trust ratios; empty: one tensor)
+    # MultiStepLR's milestones past the eighth follow) and the parameter tensors' offsets (LAMB's per-tensor trust
+    # ratios; empty: one tensor)
     var sched_args: List[Float64]
     var tensor_offs: List[Int]
     # nn-blocks-pgseq: the parameter groups (autograd/nn_pgseq.mojo; empty: none, the single-launch step)

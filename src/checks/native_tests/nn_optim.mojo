@@ -308,6 +308,12 @@ def check_schedules() raises -> Int:
         if nn_multi_step_count(repeated, e) != passed:
             _fail("multi_step repeats epoch " + String(e))
         n += 1
+    # ten milestones, the last two past the eight argument words; 1.5 and -2 equal no epoch and never count
+    var ten: List[Float64] = [1.0, 1.5, -2.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
+    for e in range(10):
+        if nn_multi_step_count(ten, e) != min(e, 8):
+            _fail("multi_step of ten milestones epoch " + String(e))
+        n += 1
     # warm restarts: T_0 3, T_mult 2 (cycles of 3, 6, 12), eta_min 0.001
     var wa = _args(3, 0.001, 2)
     for e in range(22):

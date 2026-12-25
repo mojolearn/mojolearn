@@ -1006,8 +1006,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `lr_schedule` option and attribute, the schedules' own `base_lr` / `peak_lr`, `device`, `config()` and
   `from_config`. Bits change for `StepLR` and `ExponentialLR` rates past the first step, `OneCycleLR` where `max_lr`
   is not a float32, and `WarmupCosineLR` where `min_lr` is not one.
-- **`CosineAnnealingLR` takes a fractional `T_max`**, `MultiStepLR` its milestones in any order (a repeated one multiplies
-  by `gamma` again) and `MultiMarginLoss` `p=2.0`, as PyTorch's.
+- **`CosineAnnealingLR` takes a fractional `T_max`**, `MultiStepLR` any number of milestones in any order (a repeated one
+  multiplies by `gamma` again; a fractional or negative one equals no epoch and never fires) and
+  `MultiMarginLoss` `p=2.0`, as PyTorch's.
 - **Mojo: `function_call` answers a function with an optional output array when none is given** (`ndimage.zoom` and the
   other `ndimage` functions with `output=`, the `special` functions with `out=`); a given one needs
   `function_call_in_place`.
