@@ -76,6 +76,7 @@ from core.column_forward import (
     column_call2, column_call3, column_call5, column_call6, column_call8, column_call9, column_call10, column_call11,
     column_call23, column_call27, column_call36,
 )
+from core.column_forward import column_call7  # lane w877: mojolearn_function_describe
 
 comptime _WORDS = "mojolearn core verify: "
 
@@ -86,6 +87,7 @@ comptime VerifyC2 = def(Int, Int) thin abi("C") -> Int
 comptime VerifyC3 = def(Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC5 = def(Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC6 = def(Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime VerifyC7 = def(Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC8 = def(Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC9 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime VerifyC10 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
@@ -136,7 +138,14 @@ comptime VERIFY_C_FUNCTION_FIND = 22  # mojolearn_function_find (VerifyC2)
 # (lane w691: entry 23, mojolearn_dlpack_describe, deleted with the export; the slot's name moved to V5)
 # lane w708a: a fitted state's warnings as text (core/estimator_form.mojo `notices`: ridge_regression warns as Ridge does)
 comptime VERIFY_C_NOTICE = 23  # mojolearn_estimator_notice (VerifyC8)
-comptime VERIFY_C_ENTRIES = 24
+# lane w877 (2026-12-25): a Session's function node (autograd/function_node.mojo) calls a public function from inside
+# the nnsession unit, which compiles no function table. What it must know of the function beyond the call is the
+# FRONT's answer, as every caller reads it: how many visible outputs it has and on which devices this library runs it
+# (mojolearn_function_describe), and each visible output's name and kind (mojolearn_function_output). Once per function
+# per session, never per call
+comptime VERIFY_C_FUNCTION_DESCRIBE = 24  # mojolearn_function_describe (VerifyC7)
+comptime VERIFY_C_FUNCTION_OUTPUT = 25  # mojolearn_function_output (VerifyC8)
+comptime VERIFY_C_ENTRIES = 26
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -183,15 +192,16 @@ struct VerifyCEntries(Defaultable, Movable):
 # trailing V3, lane w657 2026-12-23: 23 entries, mojolearn_function_find added; a build of 22 keeps its V2 slot. The
 # trailing V4, audit w683a: 24 entries, mojolearn_dlpack_describe added; a build of 23 keeps its V3 slot. The trailing
 # V5, lane w691: 23 entries again, mojolearn_dlpack_describe deleted; a build of 24 keeps its V4 slot. The trailing V6,
-# lane w708a: 24 entries, mojolearn_estimator_notice added; a build of 23 keeps its V5 slot)
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V6", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V6", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V6", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V6", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V6", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V6", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V6", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V6", 1]
+# lane w708a: 24 entries, mojolearn_estimator_notice added; a build of 23 keeps its V5 slot. The trailing V7, lane w877:
+# 26 entries, mojolearn_function_describe and mojolearn_function_output added; a build of 24 keeps its V6 slot)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V7", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V7", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V7", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V7", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V7", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V7", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V7", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V7", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -1200,6 +1210,46 @@ def verify_c_function_find(name: String) raises -> Int:
     _ = len(out)  # written through its address above
     _check(rc)
     return id
+
+
+# ---- what a function answers and where this library runs it (lane w877: a Session's function node)
+
+
+#: the bytes of one output name's buffer (the names are a few letters; a longer one is refused by the entry in words)
+comptime _OUTPUT_NAME_BYTES = 256
+
+
+def verify_c_function_describe(function: Int, mut devices: Int) raises -> Int:
+    """The number of VISIBLE outputs of function `function`, and into `devices` the devices this library runs it on
+    (the MOJOLEARN_DEVICE_* bits mojolearn_member_capabilities answers: bit 0 the GPU, bit 1 the CPU; 0: this library
+    does not run it), through mojolearn_function_describe as a caller reads them. Refused in the caller's words. Once
+    per function per session (autograd/function_node.mojo keeps the answer)."""
+    var words = List[Int64](length=2, fill=Int64(0))  # *n_outputs, *devices
+    var at = Int(words.unsafe_ptr())
+    var rc = column_call7(_entry(VERIFY_C_FUNCTION_DESCRIBE), function, 0, 0, at, at + 8, 0, 0)
+    var count = Int(words[0])
+    devices = Int(words[1])
+    _ = len(words)  # written through its address above
+    _check(rc)
+    return count
+
+
+def verify_c_function_output(function: Int, index: Int, mut kind: Int) raises -> String:
+    """The name of VISIBLE output `index` of function `function`, and into `kind` its MOJOLEARN_OUTPUT_KIND_* word (0 a
+    scalar value, 1 an array, 2 a data-sized array, 3 a state), through mojolearn_function_output as a caller reads
+    them. Refused in the caller's words (an index past the last output). Once per output per function per session."""
+    var name = List[UInt8](length=_OUTPUT_NAME_BYTES, fill=UInt8(0))
+    var words = List[Int64](length=2, fill=Int64(0))  # *length, *kind
+    var at = Int(words.unsafe_ptr())
+    var rc = column_call8(_entry(VERIFY_C_FUNCTION_OUTPUT), function, index, Int(name.unsafe_ptr()), _OUTPUT_NAME_BYTES,
+                          at, at + 8, 0, 0)
+    var n = Int(words[0])
+    kind = Int(words[1])
+    _ = len(words)  # written through its address above
+    _check(rc)
+    var text = _text_of(name, n)
+    _ = len(name)  # written through its address above
+    return text^
 
 
 # (Deleted, lane w691: `verify_c_dlpack_describe`, the wrapper of mojolearn_dlpack_describe, which left the header: a

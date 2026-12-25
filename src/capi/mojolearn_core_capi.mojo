@@ -381,6 +381,7 @@ from capi.capi_abi import CAPI_ARRAY_INOUT  # audit doors-data F: a writable X o
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL  # lane core8: Sequential.check (nn-gaps)
+from core.member_families import MEMBER_FAMILY_NN_SESSION  # lane w877: a Session's function nodes (`_new_named`)
 # lane core8 (core-audit FOR capi-root2 5): the thin7 / capi-root2 sections' imports, moved here from mid-file
 from core.member_schema_run import schema_attribute_assign  # lane thin7-core (item 2)
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
@@ -431,7 +432,7 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # `verify_publish_c_entries` (core/verify_c.mojo), and its words restated there are asserted here
 from core.verify_c import (
     verify_c_publish, verify_c_published, VerifyC1, VerifyC2, VerifyC3, VerifyC5, VerifyC6, VerifyC8, VerifyC9,
-    VerifyC10, VerifyC11,
+    VerifyC10, VerifyC11, VerifyC7,
     VerifyC23, VerifyC27, VerifyC36, VERIFY_C_ENTRIES,
     VERIFY_C_OK, VERIFY_C_NOTICED, VERIFY_C_VALUE_INTEGERS, VERIFY_C_VALUE_TEXTS, VERIFY_C_VALUE_TREE,
     VERIFY_C_VALUE_BYTES, VERIFY_C_VALUE_BOOLS, VERIFY_C_X_STEPS_SHIFT, VERIFY_C_DTYPE_TEXT, VERIFY_C_DEVICE_DEFAULT,
@@ -6853,9 +6854,16 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         # EXTRA_TREES): it answered the CLASS's schema family, so a C caller's fit, predict and free of that state were
         # refused "state N is not a live ExtraTrees state" (core/member_state_ops.mojo `member_state_new_named` and the
         # old core verify read the state's own family for the same reason). One table read per construction
-        _put(family, member_state_find(handle)[].family)
+        var made_family = member_state_find(handle)[].family
+        _put(family, made_family)
         _put(state, handle)
         _devices_publish_for(handle)
+        if made_family == MEMBER_FAMILY_NN_SESSION:
+            # lane w877: a Session's function nodes (Session.function; autograd/function_node.mojo) call this library's
+            # own C functions through the published entries (core/verify_c.mojo), and a Session method is a member call,
+            # which no function lookup precedes: published here, where the Session is made. One compare per construction
+            # (the family word read above); a repeat is one slot fetch and one acquire load
+            verify_publish_c_entries()
         return CAPI_OK
     except error:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
@@ -9865,7 +9873,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 24,"VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 26, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
@@ -9900,6 +9908,10 @@ def verify_publish_c_entries() raises:
     # (lane w691: entry 23, mojolearn_dlpack_describe, deleted with the entry: a function lane's DLPack array goes to
     # mojolearn_function_call in the direct form, core/verify_run.mojo `_dlpack_in`)
     var notice: VerifyC8 = mojolearn_estimator_notice  # lane w708a: a function form's fit warnings
+    # lane w877: what a Session's function node asks of the function it calls (autograd/function_node.mojo through
+    # core/verify_c.mojo `verify_c_function_describe` / `verify_c_function_output`), once per function per session
+    var function_describe: VerifyC7 = mojolearn_function_describe
+    var function_output: VerifyC8 = mojolearn_function_output
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -9925,6 +9937,8 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=present).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=function_find).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=notice).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=function_describe).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=function_output).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -9950,6 +9964,8 @@ def verify_publish_c_entries() raises:
     _ = present
     _ = function_find
     _ = notice
+    _ = function_describe
+    _ = function_output
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */
