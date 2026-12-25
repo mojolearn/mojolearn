@@ -114,8 +114,7 @@ classdef KaplanMeierFitter < mojolearn.Model
             %   label: Name of the estimate; None keeps the constructor's (str|None, default null).
             %   alpha: Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float()
             %     reads it) (float|None, default null).
-            %   ci_labels: Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value)
-            %     (tuple|None, default null).
+            %   ci_labels: Names of the lower and upper band (ci_labels_), a tuple of str (tuple|None, default null).
             %   weights: Positive weight of each subject (array|None, default null).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('fit_right_censoring', varargin{:});
         end

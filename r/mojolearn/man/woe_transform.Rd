@@ -8,17 +8,17 @@ woe_transform(X, binning, ..., metric = "woe", metric_special = 0, metric_missin
     show_digits = 2, check_input = FALSE, device = NULL)
 }
 \arguments{
-\item{X}{an array (F32).}
-\item{binning}{an array (F64).}
+\item{X}{an array (F32). The records, one row each and one column per feature.}
+\item{binning}{an array (F64). The binning woe_binning returned.}
 \item{metric}{The value returned per element: 'woe', 'event_rate' or 'indices' (the table row) (default "woe").}
 \item{metric_special}{The value of special elements, or 'empirical' (their bin's metric) (default 0).}
 \item{metric_missing}{The value of missing elements, or 'empirical' (their bin's metric) (default 0).}
 \item{show_digits}{Only affects text labels, which are not supported (default 2).}
 \item{check_input}{The input is always checked (default FALSE).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. transformed: The float32 metric of every element (metric 'woe' or 'event_rate'), in X's shape: (n,) for a 1-D X, (n, n_features) for a 2-D one. indices: The int32 table row of every element (metric 'indices'), in X's shape. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(woe_transform))
 }

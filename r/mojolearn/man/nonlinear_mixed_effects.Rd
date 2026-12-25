@@ -32,7 +32,7 @@ nonlinear_mixed_effects(model = "one_compartment", ..., method = "focei", theta 
 \item{max_inner_iter}{Maximum Newton steps of each subject's random-effect search (default 50).}
 \item{covariance}{Run the covariance step (default TRUE).}
 \item{covariance_matrix}{'sandwich' (or 'r,s'), 'R' or 'S' (default "sandwich").}
-\item{device}{Where fit, predict and simulate run: None this library's column; 'gpu' or 'cpu' must name this library's column (the other column's library serves the other). Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{device}{Where fit, predict and simulate run: None uses this library's device; 'gpu' or 'cpu' must name the device this library was built for. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{n_burn}{SAEM: burn-in iterations (default 5).}
 \item{n_exploratory}{SAEM: exploratory iterations (default 300).}
 \item{n_smoothing}{SAEM: smoothing iterations (default 100).}

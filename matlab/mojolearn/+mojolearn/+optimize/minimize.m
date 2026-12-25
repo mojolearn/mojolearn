@@ -2,21 +2,21 @@ function varargout = minimize(varargin)
 %MINIMIZE  Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
 %   [x, jac, grad, fun, status, success, message, nit, nfev, njev, hess_inv, direc, nhev, hess, cg_niter, optimality, constr_violation, maxcv, tr_radius, constr_penalty, barrier_parameter, digest_, training_digest_] = mojolearn.optimize.minimize(fun, x0, args_0, args_1, args_2, method, jac, hess, hessp, bounds, constraints, tol, callback, options, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x0: an array (F32).
-%     hess_inv0: an array (F32), optional.
-%     hess_strategy: an array (F64), optional.
-%     hess_init_matrix: an array (F32), optional.
-%     direc: an array (F32), optional.
-%     scale: an array (F32), optional.
-%     offset: an array (F32), optional.
-%     initial_simplex: an array (F32), optional.
-%     args_0: an array (F32), optional.
-%     args_1: an array (F32), optional.
-%     constraints: an array (F32), optional.
-%     bounds: an array (F32), optional.
-%     user_objective_int_words: an array (I64), optional.
-%     user_objective_float_words: an array (F32), optional.
-%     user_objective_parameters: an array (F32), optional.
+%     x0: an array (F32). The starting point, one value for each variable.
+%     hess_inv0: an array (F32), optional. SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Every problem of a batch starts from it.
+%     hess_strategy: an array (F64), optional. SciPy's hess=BFGS(...) or hess=SR1(...), for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': the object itself (a language that converts it) or its strategy, in the place of hess and the hess_ settings. Python takes the object as hess.
+%     hess_init_matrix: an array (F32), optional. The first matrix of trust-constr's hess='BFGS' or 'SR1', (n, n), symmetric (SciPy's init_scale given as an array).
+%     direc: an array (F32), optional. SciPy's option of Powell: the first directions, one a row, (n, n); None: the coordinate axes. Directions that do not span the space give SciPy's OptimizeWarning.
+%     scale: an array (F32), optional. SciPy's option of TNC: the factor of each variable, (n,); 0 holds the variable where it starts. None: up - low where both bounds are given, else 1 + |x0|.
+%     offset: an array (F32), optional. SciPy's option of TNC: what is taken from each variable before it is scaled, (n,). None: the middle of the two bounds, else x0.
+%     initial_simplex: an array (F32), optional. SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made around x0, whose values are then not read; moved inside the bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every problem of a batch starts from it.
+%     args_0: an array (F32), optional. The first of args: A of 'quadratic' / 'least_squares', X of 'logistic'; (m, n) or (B, m, n). For an objective that is a program, args' numbers one behind another fill its last inputs; the variables are the inputs before them.
+%     args_1: an array (F32), optional. The second of args: b (or y); (m,) or (B, m).
+%     constraints: an array (F32), optional. (k, n + 2) rows [type (0 'eq', 1 'ineq') | A's row | b] (one row may be (n + 2,)): scipy's linear dict constraints. optimize.LinearConstraint makes them, and with its keep_feasible the type of an inequality is 2 and of an equality -1: trust-constr accepts no iterate that does not meet such an inequality, and x0 must meet it; SLSQP, COBYLA and COBYQA solve them as 1 and 0 and say that keep_feasible is ignored (SLSQP, as scipy's, still refuses an x0 that does not meet one).
+%     bounds: an array (F32), optional. (n, 2) (lo, hi) pairs, one per variable of x0 (scipy's sequence of pairs), or (n, 3) with optimize.Bounds' keep_feasible as the third column: not 0, trust-constr accepts no iterate outside that pair, x0 must be inside it, and the differences of a constraint's Jacobian stay inside it too (the other methods do not read it, as scipy's). An infinity, NaN (scipy's None) or a magnitude of 1e30 or more is an unbounded side. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse them. A count other than x0's length, or an upper bound below its lower one, is refused in scipy's words.
+%     user_objective_int_words: an array (I64), optional. A UserObjective's program record: int_words.
+%     user_objective_float_words: an array (F32), optional. A UserObjective's program record: float_words.
+%     user_objective_parameters: an array (F32), optional. A UserObjective's program record: parameters.
 %     fun: The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words (str|estimator|None, default null).
 %     args_2: The third of args: logistic's alpha (float|None, default null).
 %     method: 'BFGS', 'L-BFGS-B', 'CG', 'Newton-CG', 'TNC', 'Powell', 'Nelder-Mead', 'SLSQP', 'trust-constr', 'dogleg', 'trust-ncg', 'trust-krylov', 'trust-exact', 'COBYLA', 'COBYQA' or None. None is SciPy's rule: 'SLSQP' when constraints are given, else 'L-BFGS-B' when bounds are given, else 'BFGS' (str|None, default null).
@@ -34,8 +34,31 @@ function varargout = minimize(varargin)
 %     hess_init_scale: init_scale of BFGS and SR1: 'auto' (a multiple of the identity from the first step) or that multiple; a matrix is hess_init_matrix (str|float, default "auto").
 %     user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself (estimator|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
-%     device: Where the computation runs: None uses this library's column (str|None, default null).
+%     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: x, jac, grad, fun, status, success, message, nit, nfev, njev, hess_inv, direc, nhev, hess, cg_niter, optimality, constr_violation, maxcv, tr_radius, constr_penalty, barrier_parameter, digest_, training_digest_
+%     x: The minimizer, (n,) or (B, n).
+%     jac: The gradient at x, (n,) or (B, n) (absent for Nelder-Mead, Powell, COBYLA and COBYQA, which form none, as in SciPy; trust-constr's is `grad`).
+%     grad: trust-constr only: the objective's gradient at x, (n,) or (B, n).
+%     fun: The objective at x: a scalar or (B,).
+%     status: scipy's status: a scalar or (B,).
+%     success: Whether it converged (status 0), as a byte 0 / 1; a scalar or (B,).
+%     message: scipy's message of the status (one str, or a list of B).
+%     nit: Iterations: a scalar or (B,).
+%     nfev: Objective evaluations: a scalar or (B,).
+%     njev: Gradient evaluations, a scalar or (B,) (absent for Nelder-Mead, Powell, COBYLA and COBYQA, as in SciPy). The gradient is evaluated with every objective evaluation, so it equals `nfev`, but for Newton-CG without hess and for hess='2-point', '3-point' and 'cs', whose Hessian products count the gradients they are made of, 1, 2 and 1 each, as in SciPy.
+%     hess_inv: BFGS only: the approximate inverse Hessian at x, (n, n) or (B, n, n).
+%     direc: Powell only: the final directions, one a row, (n, n) or (B, n, n).
+%     nhev: Hessian evaluations: Hessians formed (dogleg, trust-exact), products of it (trust-ncg, trust-krylov, trust-constr), for Newton-CG 0 without hess (its products are differences of the gradient, counted in `njev`), the products of a finite difference and the iterations of 'BFGS' and 'SR1'; for trust-constr 0 with any word of hess, as SciPy's; absent for the other methods.
+%     hess: dogleg and trust-exact only: the Hessian at x, (n, n) or (B, n, n).
+%     cg_niter: trust-constr only: the iterations of its conjugate gradients.
+%     optimality: trust-constr only: the largest component of the Lagrangian's gradient.
+%     constr_violation: trust-constr only: the largest violation of a constraint or bound, 0 when all hold.
+%     maxcv: COBYLA and COBYQA only: the largest violation of a constraint or bound at x, 0 when all hold.
+%     tr_radius: trust-constr only: the last trust radius.
+%     constr_penalty: trust-constr only: the last penalty of the constraints.
+%     barrier_parameter: trust-constr only: the last barrier parameter (0 without an inequality or a bound).
+%     digest_: The digest of the answer (x, fun, status, success; the gradient, hess_inv, direc and hess where answered): 64 hex digits, as mojolearn.digest hashes a value.
+%     training_digest_: The digest of how the solve ran (iterations, evaluations, the message): 64 hex digits.
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 persistent spec;

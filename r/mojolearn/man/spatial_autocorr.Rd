@@ -10,9 +10,9 @@ spatial_autocorr(X, connectivities, ..., genes = NULL, mode = "moran",
     show_progress_bar = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{X}{an array (F32).}
-\item{connectivities}{an array (F32).}
-\item{genes}{an array (I32). A position, counted from 1 as R counts (0 and negative values are refused).}
+\item{X}{an array (F32). Feature values (cells x features), read as float32; a CSR X is made dense once.}
+\item{connectivities}{an array (F32). The cell graph: a CSR descriptor (rows sorted, no repeats; data NULL: every weight 1) or a dense square matrix.}
+\item{genes}{an array (I32). Columns of X to test, as positions in the caller's index base; absent: every column. A position, counted from 1 as R counts (0 and negative values are refused).}
 \item{mode}{'moran' (Moran's I) or 'geary' (Geary's C) (default "moran").}
 \item{transformation}{Divide each row's weights by the sum of their absolute values (Squidpy's) (default TRUE).}
 \item{n_perms}{Permutations of the cells for the permutation p-values (at least 1); None: none (default NULL).}
@@ -24,10 +24,10 @@ spatial_autocorr(X, connectivities, ..., genes = NULL, mode = "moran",
 \item{backend}{Accepted for compatibility with Squidpy; no effect (default "loky").}
 \item{show_progress_bar}{Accepted for compatibility with Squidpy; nothing is shown (default TRUE).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. genes: The column of X of each row (a position in the caller's index base), rows sorted by the statistic (descending for Moran, ascending for Geary, NaN last). I: Moran's I of each tested feature (mode 'moran'); NaN for a constant feature (zero variance), as squidpy's. C: Geary's C of each tested feature (mode 'geary'); NaN for a constant feature (zero variance), as squidpy's. pval_norm: Normal-approximation p-values; NaN for a constant feature (its statistic is NaN), as squidpy's. var_norm: Normality variances. pval_z_sim: Permutation z p-values (with n_perms); NaN for a constant feature (every permuted statistic is NaN), as squidpy's. pval_sim: Permutation p-values (with n_perms). var_sim: Permutation variances (with n_perms); NaN for a constant feature, as squidpy's. pval_rand: Randomisation p-values (esda); NaN for a constant feature (its kurtosis is 0 / 0), as esda's. var_rand: Randomisation variances (esda); NaN for a constant feature (its kurtosis is 0 / 0), as esda's. pval_norm_fdr_bh: Benjamini-Hochberg-corrected pval_norm (corr_method 'fdr_bh'); NaN where pval_norm is (statsmodels keeps it). pval_z_sim_fdr_bh: Corrected pval_z_sim (corr_method 'fdr_bh', with n_perms only); NaN where pval_z_sim is. pval_sim_fdr_bh: Corrected pval_sim (corr_method 'fdr_bh', with n_perms only). pval_rand_fdr_bh: Corrected pval_rand (corr_method 'fdr_bh'); NaN where pval_rand is. pval_norm_bonferroni: Bonferroni-corrected pval_norm (corr_method 'bonferroni'); NaN where pval_norm is (statsmodels keeps it). pval_z_sim_bonferroni: Corrected pval_z_sim (corr_method 'bonferroni', with n_perms only); NaN where pval_z_sim is. pval_sim_bonferroni: Corrected pval_sim (corr_method 'bonferroni', with n_perms only). pval_rand_bonferroni: Corrected pval_rand (corr_method 'bonferroni'); NaN where pval_rand is. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(spatial_autocorr))
 }

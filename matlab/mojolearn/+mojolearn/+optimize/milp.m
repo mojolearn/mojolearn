@@ -2,17 +2,25 @@ function varargout = milp(varargin)
 %MILP  The mixed-integer linear program minimize c @ x subject to b_l <= A x <= b_u, lb <= x <= ub and integrality (scipy's milp), in float64 and with the same bits on every device: branch and bound over a dual simplex method, depth first, branching on the variable farthest from an allowed value and taking the nearer side first. integrality is None (every variable continuous), one integer for every variable, or one per variable: 0 continuous, 1 integer, 2 semi-continuous (0, or within its bounds), 3 semi-integer (0, or an integer within its bounds). bounds is the pair (lb, ub), scipy's Bounds: each one number for every variable or one per variable; None is (0, inf). constraints is the triple (A, b_l, b_u), scipy's LinearConstraint: A of shape (m, n), b_l and b_u one number or m of them (-inf and inf for a side that does not bind), or a sequence of such triples, whose rows are stacked in the order given. The result is scipy's OptimizeResult for milp: x, fun, status (0 optimal, 1 a limit was reached, 2 infeasible, 3 unbounded), message (it ends with the solver that ran, in brackets), success, mip_node_count, mip_dual_bound and mip_gap. Example: milp([-5, -4], integrality=1, constraints=([[6, 4], [1, 2]], -inf, [24, 6])) gives x = (4, 0), fun = -20. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered and mip_node_count is this search's own; x and fun are NaN where scipy answers None (no point was found). The same problem is linprog's with integrality: one solver behind both names, as in scipy.
 %   [x, fun, status, message, success, mip_node_count, mip_dual_bound, mip_gap] = mojolearn.optimize.milp(c, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     c: an array (F64).
-%     constraints_A: an array (F64), optional, or a cell of them.
-%     constraints_lb: an array (F64), optional, or a cell of them.
-%     constraints_ub: an array (F64), optional, or a cell of them.
-%     bounds_lower: an array (F64), optional.
-%     bounds_upper: an array (F64), optional.
+%     c: an array (F64). The cost of each variable, (n,).
+%     constraints_A: an array (F64), optional, or a cell of them. The first of each constraint, a list with one item a constraint: A, (m, n), or one row (n,).
+%     constraints_lb: an array (F64), optional, or a cell of them. The second of each constraint, a list with one item a constraint: b_l, (m,), or one number for every row; -inf for rows with no lower side. Left out: no constraint has a lower side.
+%     constraints_ub: an array (F64), optional, or a cell of them. The third of each constraint, a list with one item a constraint: b_u, (m,), or one number for every row; inf for rows with no upper side. Left out: no constraint has an upper side.
+%     bounds_lower: an array (F64), optional. The lower bounds, (n,), or one number for every variable; None is 0, scipy's default.
+%     bounds_upper: an array (F64), optional. The upper bounds, (n,), or one number for every variable; None is inf.
 %     integrality: scipy's integrality: None (every variable continuous), one integer for every variable, or one per variable: 0 continuous, 1 integer, 2 semi-continuous, 3 semi-integer. A semi-continuous or semi-integer variable takes a lower bound of 0 or more (int|array|None, default null).
 %     options: scipy's options: node_limit (None: 1000000 nodes), mip_rel_gap (None: 1e-4: the search stops exploring a node whose bound is within that of the best point, relative to it), presolve (either value: it does not change the answer, and the problem is solved as given), disp (False). time_limit is refused: it would make the answer depend on the machine; node_limit bounds the work the same way on every one. Any other key is refused by name (scipy warns and drops it) (dict|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
-%     device: Where the computation runs: None uses this library's column (str|None, default null).
+%     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: x, fun, status, message, success, mip_node_count, mip_dual_bound, mip_gap
+%     x: The solution, (n,): the best point found; NaN when none was.
+%     fun: The objective c @ x: a scalar.
+%     status: scipy's status code: 0 optimal (within mip_rel_gap), 1 the node limit, a path of more than 64 branchings a variable or a node's pivot limit was reached, 2 infeasible, 3 unbounded.
+%     message: scipy's message of the status; it ends with the solver that ran, in brackets.
+%     success: Whether an optimal point was found (status 0), as a byte 0 / 1.
+%     mip_node_count: The nodes the branch and bound solved.
+%     mip_dual_bound: The search's lower bound on the optimal value; NaN when no point was found.
+%     mip_gap: |fun - mip_dual_bound| / |fun|; NaN when no point was found.
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 persistent spec;

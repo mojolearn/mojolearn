@@ -2689,7 +2689,7 @@ structure Params where
   resident : Arg := .unset
   /-- What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). One of: "full", "lean". Default: `none`. -/
   stepResult : Arg := .unset
-  /-- Where the trainer runs: None this library's column; another column is refused naming the library that serves it. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the trainer runs: None uses this library's device; another device is refused, naming the library that serves it. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
   /-- Train on several GPUs: the device indices, distinct and nonnegative. Each step splits its ids across logical_shards shards in row order, runs the same model kernels on whichever device holds each shard, and sums the shards' gradients in a fixed order, so the shard count and order, not the number of devices, decide the result. The training state is placed on the devices once, at the first step, and kept. One device, [d], is a placement too (unlike the estimators' devices, where [0] is the ordinary path): the training session of one replica on that device, which logical_shards above 1, schedule 'offload' and the split methods (shard_gradient, apply_gradient, the folds: a cross_vendor.Worker's trainer) need; its steps go through that session and the first read after each step copies the model back once. None trains on this library's one device. Default: `none`. -/
   devices : Arg := .unset
@@ -2737,7 +2737,7 @@ def logits (m : LanguageModelTrainer) (X : NDArray) (lengths : Arg := .unset) (k
 def nextBytes (m : LanguageModelTrainer) (X : NDArray) (lengths : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 625 "next_bytes" (Option.some X) Option.none Option.none (Runtime.given #[("lengths", lengths)] kwargs)
 
-/-- The pre-update gradient of the last completed step as one flat float32 vector in parameter_registry order; with named=True it is also split into one tensor per parameter name. Takes no input. Keywords: `named` (default true): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets). Outputs: `flat_gradients`: The pre-update gradient of the last completed step. With devices: the reduced gradient that step applied, the ordered sum of the shards' gradients (one vector; lane w540-p4: the old class's per-device export_gradients(rank=) is gone). -/
+/-- The pre-update gradient of the last completed step as one flat float32 vector in parameter_registry order; with named=True it is also split into one tensor per parameter name. Takes no input. Keywords: `named` (default true): Also return the gradient split into named tensors. Outputs: `flat_gradients`: The pre-update gradient of the last completed step. With devices: the reduced gradient that step applied, the ordered sum of the shards' gradients, as one vector. -/
 def exportGradients (m : LanguageModelTrainer) (named : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 626 "export_gradients" Option.none Option.none Option.none (Runtime.given #[("named", named)] kwargs)
 
@@ -2859,7 +2859,7 @@ structure Params where
   weightFormat : Arg := .unset
   /-- The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model. Default: `none`. -/
   maxPositions : Arg := .unset
-  /-- None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. One of: "gpu", "cpu". Default: `none`. -/
+  /-- None or 'auto' uses this library's device; another device is refused, naming the library that serves it. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
   /-- The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form. Default: `none`. -/
   numericProfile : Arg := .unset
@@ -3193,7 +3193,7 @@ structure Params where
   ignoreMerges : Arg := .unset
   /-- Where the tables came from. Default: `"<tokens>"`. -/
   source : Arg := .unset
-  /-- Where encoding and decoding run: None on this library's column; every device returns the same ids. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where encoding and decoding run: None on this library's device; every device returns the same ids. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/

@@ -7,13 +7,13 @@
 tanimoto_similarity(X, Y = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).}
-\item{Y}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).}
+\item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32). Packed fingerprints: integer words of any width (uint8 rows from numpy.packbits, uint16, uint32 or uint64 words, the signed ones; their bytes are the packed bits) or boolean rows with one column per bit; a float array is refused.}
+\item{Y}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32). A second set with the same bytes per row; absent: X with itself.}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. similarity: similarity[i, j]: the Tanimoto index of X[i] and Y[j] (n x m, float32). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(tanimoto_similarity))
 }

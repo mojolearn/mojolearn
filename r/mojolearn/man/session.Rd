@@ -9,7 +9,7 @@ session(record = FALSE, numeric_mode = NULL, device = NULL)
 \arguments{
 \item{record}{Record each operation so backward can differentiate the composition (default FALSE).}
 \item{numeric_mode}{Numeric mode: None uses the library's. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
-\item{device}{Where the session runs: None on this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{device}{Where the session runs: None on this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

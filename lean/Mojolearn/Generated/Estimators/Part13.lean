@@ -568,7 +568,7 @@ structure Params where
   kdim : Arg := .unset
   /-- The values' width, equal to kdim. Default: `none`. -/
   vdim : Arg := .unset
-  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: `false`. -/
+  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: `false`. -/
   batchFirst : Arg := .unset
   /-- The earlier layer the keys and values read (None: self-attention). Default: `none`. -/
   source : Arg := .unset
@@ -610,7 +610,7 @@ structure Params where
   activation : Arg := .unset
   /-- The norms' epsilon. Default: `1e-05`. -/
   layerNormEps : Arg := .unset
-  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: `false`. -/
+  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: `false`. -/
   batchFirst : Arg := .unset
   /-- Normalize before each block (pre-norm). Default: `false`. -/
   normFirst : Arg := .unset
@@ -652,7 +652,7 @@ structure Params where
   activation : Arg := .unset
   /-- The norms' epsilon. Default: `1e-05`. -/
   layerNormEps : Arg := .unset
-  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: `false`. -/
+  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: `false`. -/
   batchFirst : Arg := .unset
   /-- Normalize before each block (pre-norm). Default: `false`. -/
   normFirst : Arg := .unset

@@ -12,7 +12,7 @@ classdef MaxPool1d < mojolearn.Model
 %     ceil_mode: Round the output size up (bool, default false).
 %     input_shape: (C, 1, L) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
-%     device: Where the computation runs; None uses this library's column (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: Where the computation runs; None uses this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forward, backward, forward_tensor, backward_tensor, set_indices
 %   Fitted attributes (properties): indices_, kernel_size, stride, padding, dilation
 %

@@ -9,9 +9,9 @@ cross_entropy(input, target, weight = NULL, size_average = NULL, ignore_index = 
     return_grad = FALSE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{input}{an array (F32).}
-\item{target}{an array (I32).}
-\item{weight}{an array (F32).}
+\item{input}{an array (F32). (N, V) float32 logits (unnormalized class scores), torch's input.}
+\item{target}{an array (I32). (N,) integer class indices or ignore_index.}
+\item{weight}{an array (F32). (C,) per-class weights, or None, as torch's weight=: each row's loss is scaled by its target's weight and 'mean' divides by the sum of the kept targets' weights.}
 \item{size_average}{Must be None: torch's deprecated alias for reduction; give reduction (default NULL).}
 \item{ignore_index}{Targets equal to this contribute no loss and no gradient and are left out of the mean; with every target ignored 'mean' is NaN, as torch (default -100).}
 \item{reduce}{Must be None: torch's deprecated alias for reduction; give reduction (default NULL).}
@@ -20,10 +20,10 @@ cross_entropy(input, target, weight = NULL, size_average = NULL, ignore_index = 
 \item{num_items}{Divisor of the summed loss under 'mean' and 'sum' (Hugging Face's num_items_in_batch); None: 'mean' divides by the kept targets' weights (their count with no weight) (default NULL).}
 \item{return_grad}{Also return the gradient with respect to logits (default FALSE).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. loss: A float64 scalar under 'mean' / 'sum'; the (N,) float32 per-row losses under 'none'. dlogits: (N, V); only with return_grad. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(cross_entropy))
 }

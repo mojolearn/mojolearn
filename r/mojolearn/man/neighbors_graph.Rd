@@ -9,7 +9,7 @@ neighbors_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL,
     numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{X}{an array (F32).}
+\item{X}{an array (F32). The rows, read as float32 (a CSR X made dense once); must be finite.}
 \item{n_neighbors}{Neighborhood size counting the row itself, in [2, n_samples] (default 15).}
 \item{method}{'exact' or 'ivf' (the approximate search of knn_graph, which with default n_lists and n_probes runs the exact search on fewer than 12,288 rows) (default "exact").}
 \item{n_lists}{k-means lists for 'ivf' (None or in [1, n_samples]) (default NULL).}
@@ -18,10 +18,10 @@ neighbors_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL,
 \item{set_op_mix_ratio}{Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1] (default 1.0).}
 \item{local_connectivity}{Nearest neighbors assumed locally connected (>= 0) (default 1.0).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. distances: CSR of the euclidean distances from each row to its n_neighbors - 1 nearest other rows, ascending within a row (Python's (indptr int64, indices int32, data float32) tuple). connectivities: CSR of the symmetric fuzzy simplicial set (UMAP's graph_ for the same rows), columns ascending within a row. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(neighbors_graph))
 }

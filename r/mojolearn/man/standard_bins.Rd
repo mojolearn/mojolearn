@@ -8,17 +8,17 @@ standard_bins(pos = NULL, dim = 2, latlon = FALSE, mesh_type = "unstructured",
     field_shape = NULL, max_dist = NULL, bin_no = NULL, ..., device = NULL)
 }
 \arguments{
-\item{pos}{an array (F32).}
+\item{pos}{an array (F32). Coordinates of the points (dim, n_points); needed unless max_dist and bin_no are both given.}
 \item{dim}{Accepted for GSTools compatibility; the dimension is read from pos (default 2).}
 \item{latlon}{Must be False (default FALSE).}
 \item{mesh_type}{Only 'unstructured' (default "unstructured").}
 \item{field_shape}{Must be None (default NULL).}
 \item{max_dist}{Largest edge; None is a third of the diagonal of the points' bounding box (default NULL).}
 \item{bin_no}{Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1) (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. edges: Evenly spaced edges from 0 to max_dist (bin_no + 1 of them). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(standard_bins))
 }

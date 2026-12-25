@@ -521,7 +521,7 @@ structure Params where
   nNeighbors : Arg := .unset
   /-- Iterations of the coarse quantizer's k-means. Default: `20`. -/
   kmeansNIters : Arg := .unset
-  /-- 'sqeuclidean' (code 0) or 'euclidean' (code 1). One of: "sqeuclidean", "l2_expanded", "euclidean", "l2_sqrt_expanded", "l2". Default: `"sqeuclidean"`. -/
+  /-- 'sqeuclidean' or 'euclidean'. One of: "sqeuclidean", "l2_expanded", "euclidean", "l2_sqrt_expanded", "l2". Default: `"sqeuclidean"`. -/
   metric : Arg := .unset
   /-- Seed of the coarse quantizer. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `0`. -/
   randomState : Arg := .unset
@@ -626,7 +626,7 @@ structure Params where
   covariance : Arg := .unset
   /-- 'sandwich' (or 'r,s'), 'R' or 'S'. Default: `"sandwich"`. -/
   covarianceMatrix : Arg := .unset
-  /-- Where fit, predict and simulate run: None this library's column; 'gpu' or 'cpu' must name this library's column (the other column's library serves the other). One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where fit, predict and simulate run: None uses this library's device; 'gpu' or 'cpu' must name the device this library was built for. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
   /-- SAEM: burn-in iterations. Default: `5`. -/
   nBurn : Arg := .unset
@@ -1740,7 +1740,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -1877,7 +1877,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2009,7 +2009,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2090,7 +2090,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2162,7 +2162,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2241,7 +2241,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2313,7 +2313,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2424,7 +2424,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2529,7 +2529,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2601,7 +2601,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2656,7 +2656,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2723,7 +2723,7 @@ structure Params where
   inputShape : Arg := .unset
   /-- Numeric mode. None uses the library default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
-  /-- Where the computation runs; None uses this library's column. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Where the computation runs; None uses this library's device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/

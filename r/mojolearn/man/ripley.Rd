@@ -10,9 +10,9 @@ ripley(coords, clusters, ..., mode = "F", metric = "euclidean", n_neigh = 2,
     numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{coords}{an array (F32).}
-\item{clusters}{an array (labels/text).}
-\item{support}{an array (F32).}
+\item{coords}{an array (F32). Cell coordinates (n, 2), read as float32; must be finite.}
+\item{clusters}{an array (labels/text). The cluster label of every cell: numbers (any of the four dtypes) or TEXT labels (values, bytes).}
+\item{support}{an array (F32). The radii, non-negative and non-decreasing; replaces max_dist and n_steps.}
 \item{mode}{The function: 'F', 'G', 'K' or 'L' (default "F").}
 \item{metric}{Only 'euclidean' (default "euclidean").}
 \item{n_neigh}{Neighbours of each query point for 'F' and 'G' (default 2).}
@@ -25,10 +25,10 @@ ripley(coords, clusters, ..., mode = "F", metric = "euclidean", n_neigh = 2,
 \item{edge_correction}{For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections (default NULL).}
 \item{window}{Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax) (default NULL).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. F_stat: Squidpy's F_stat: n_clusters x n_steps, rows in the order of clusters (mode 'F'). G_stat: G_stat (mode 'G'). L_stat: L_stat (mode 'L'); with edge_correction='border' NaN where K_stat is (spatstat's NA). K_stat: K_stat (mode 'K'); with edge_correction='border' NaN at a radius where no point of the cluster lies that far inside the window (the reduced sample is empty, 0 / 0: spatstat's NA). sims_stat: The simulations' function: n_simulations x n_steps; for mode 'K' or 'L' with edge_correction='border', NaN at a radius where no simulated point lies that far inside the window (the reduced sample is empty: spatstat's NA). bins: The radii (n_steps). pvalues: min(p, 1 - p) of each cluster and radius: n_clusters x n_steps. clusters: The sorted cluster labels in the labels' own kind: int64 for integer labels, float64 for float labels, TEXT for TEXT labels (the field's dtype says which). area: The window's area used for the intensity (a scalar field). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(ripley))
 }

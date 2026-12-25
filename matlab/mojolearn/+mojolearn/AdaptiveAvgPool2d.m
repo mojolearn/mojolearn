@@ -8,7 +8,7 @@ classdef AdaptiveAvgPool2d < mojolearn.Model
 %     output_size: Height and width of the output (int|tuple, default 1).
 %     input_shape: (C, H, W) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
-%     device: Where the computation runs; None uses this library's column (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: Where the computation runs; None uses this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forward, backward, forward_tensor, backward_tensor
 %   Fitted attributes (properties): indices_
 %

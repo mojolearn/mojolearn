@@ -11,7 +11,7 @@ classdef KDTree < mojolearn.Model
 %     sample_weight: One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1 (array|None, default null).
 %     p: The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev (float, default 2).
 %     metric_params: Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature. No other metric of this tree takes one (dict|None, default null).
-%     device: The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on that library's device, with the same answers on each (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: query, query_radius, two_point_correlation, kernel_density
 %   Fitted attributes (properties): data, idx_array, valid_metrics, execution_
 %

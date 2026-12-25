@@ -7,13 +7,13 @@
 cumprod_(a, axis = NULL, dtype = NULL, out = NULL, ...)
 }
 \arguments{
-\item{a}{an array (F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64).}
+\item{a}{an array (F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64). Input array of any real dtype or bool (float16, float32, float64, the eight integer types), of any rank (a scalar is one element), read in its own dtype.}
 \item{axis}{Axis along which the cumulative product is computed. None (the default) computes it over the flattened array; a negative axis counts from the end (default NULL).}
 \item{dtype}{The type of the accumulator and of the returned array. None (the default) takes numpy's: float32 for a float32 or float16 array, float64 for a float64 one, int64 for a bool or signed integer one, uint64 for an unsigned integer one. Or one of float32, float64, int8, int16, int32, int64, uint8, uint16, uint32, uint64 (numpy's names and type codes, or the type itself: numpy.int64, numpy.dtype('float64'), int, float): the input is converted to it first (a narrower integer type wraps around as numpy's does; a floating input to an integer type is truncated toward zero, as numpy's cast). float16, bool and complex accumulators are not served (default NULL).}
 \item{out}{Not supported: any value other than None is refused (the result is returned as a new array) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. result: The cumulative products: a's shape along an axis, the flattened (n,) when axis is None; of numpy's dtype for a's (float32, float64, int64 or uint64), or of the dtype asked for. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(cumprod_))
 }

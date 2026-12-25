@@ -1,21 +1,47 @@
 function varargout = nca(varargin)
-%NCA  Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).
+%NCA  Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters). The answer holds one value per subject under PKNCA's names: cmax and tmax are the largest concentration and its time, tlast and clast_obs the last measurable sample, auclast and aumclast the areas under the curve and the first moment up to it, lambda_z and half_life the terminal slope and half-life with the fit's r_squared, aucinf and aumcinf the areas extrapolated to infinity, aucpext the percentage extrapolated, mrt the mean residence time, cl the clearance, vz and vss the volumes of distribution.
 %   [cmax, tmax, tlast, clast_obs, auclast, aumclast, lambda_z, r_squared, adj_r_squared, lambda_z_intercept, lambda_z_time_first, span_ratio, half_life, clast_pred, aucinf_obs, aucinf_pred, aucpext_obs, aucpext_pred, aumcinf_obs, aumcinf_pred, mrt_obs, cl_obs, vz_obs, vss_obs, lambda_z_n_points, subject] = mojolearn.pharmadev.nca(conc, time, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     conc: an array (F32).
-%     time: an array (F32).
-%     subject: an array (I64), optional.
-%     dose: an array (F32), optional.
-%     duration: an array (F32), optional.
-%     route: 'extravascular' or 'intravascular' (read by the entry) (str, default "extravascular").
+%     conc: an array (F32). The concentration of each sample.
+%     time: an array (F32). The time of each sample or record.
+%     subject: an array (I64), optional. The subject of each sample; None is one subject.
+%     dose: an array (F32), optional. The dose of each subject: a number (rank 0), one per subject (subjects,), or absent (None: clearance and volume NaN).
+%     duration: an array (F32), optional. The infusion duration of each subject: a number or (subjects,); absent (None) is 0.
+%     route: 'extravascular' or 'intravascular' (str, default "extravascular").
 %     auc_method: 'lin up/log down', 'linear' or 'lin-log' (str, default "lin up/log down").
 %     min_hl_points: The fewest points of the terminal phase, at least 3 (int, default 3).
 %     adj_r_squared_factor: PKNCA's adj.r.squared tolerance, finite and non-negative (float, default 0.0001).
 %     allow_tmax_in_half_life: Allow Tmax in the terminal-phase fit (Python's bool() of the value) (bool, default false).
 %     first_tmax: The first time of the maximum, else the last (Python's bool() of the value) (bool, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
-%     device: Where the computation runs: None uses this library's column (str|None, default null).
+%     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: cmax, tmax, tlast, clast_obs, auclast, aumclast, lambda_z, r_squared, adj_r_squared, lambda_z_intercept, lambda_z_time_first, span_ratio, half_life, clast_pred, aucinf_obs, aucinf_pred, aucpext_obs, aucpext_pred, aumcinf_obs, aumcinf_pred, mrt_obs, cl_obs, vz_obs, vss_obs, lambda_z_n_points, subject
+%     cmax: (subjects,).
+%     tmax: (subjects,).
+%     tlast: (subjects,).
+%     clast_obs: (subjects,).
+%     auclast: (subjects,).
+%     aumclast: (subjects,).
+%     lambda_z: (subjects,); NaN when no terminal-phase fit is eligible (fewer than min_hl_points positive points after tmax, or no falling slope), PKNCA's NA.
+%     r_squared: (subjects,); NaN without a terminal-phase fit.
+%     adj_r_squared: (subjects,); NaN without a terminal-phase fit.
+%     lambda_z_intercept: (subjects,); NaN without a terminal-phase fit.
+%     lambda_z_time_first: (subjects,); NaN without a terminal-phase fit.
+%     span_ratio: (subjects,); NaN without a terminal-phase fit.
+%     half_life: (subjects,); NaN without a terminal-phase fit.
+%     clast_pred: (subjects,); NaN without a terminal-phase fit.
+%     aucinf_obs: (subjects,); NaN without a terminal-phase fit.
+%     aucinf_pred: (subjects,); NaN without a terminal-phase fit.
+%     aucpext_obs: (subjects,), percent; NaN without a terminal-phase fit.
+%     aucpext_pred: (subjects,), percent; NaN without a terminal-phase fit.
+%     aumcinf_obs: (subjects,); NaN without a terminal-phase fit.
+%     aumcinf_pred: (subjects,); NaN without a terminal-phase fit.
+%     mrt_obs: (subjects,); NaN without a terminal-phase fit.
+%     cl_obs: (subjects,); NaN without a dose or a terminal-phase fit, PKNCA's NA.
+%     vz_obs: (subjects,); NaN without a dose or a terminal-phase fit.
+%     vss_obs: (subjects,); intravascular only: NaN for the extravascular route, without a dose or without a terminal-phase fit (PKNCA's NA).
+%     lambda_z_n_points: The points of each terminal-phase fit, (subjects,).
+%     subject: The identifier of each subject, (subjects,).
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 persistent spec;

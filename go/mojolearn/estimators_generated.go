@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 531669210439729914
+const schemaHash int64 = 340798676525931336
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -1040,7 +1040,7 @@ type CoxTimeVaryingFitterParams struct {
 	Alpha       Opt[float64] `ml:"alpha"`        // Confidence intervals cover each coefficient with level 1 - alpha. Default: 0.05.
 	Penalizer   Opt[float64] `ml:"penalizer"`    // Strength of the elastic-net penalty on the standardized coefficients: n_rows * penalizer * ((1 - l1_ratio) / 2 * beta**2 + l1_ratio * |beta|), n_rows the table's intervals, the absolute value smoothed as lifelines' CoxTimeVaryingFitter does (sharpness 1.5**iteration). Default: 0.0.
 	L1Ratio     Opt[float64] `ml:"l1_ratio"`     // Share of the penalty that is the L1 term; 0 is ridge. Default: 0.0.
-	Strata      Opt[int]     `ml:"strata"`       // Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
+	Strata      Opt[int]     `ml:"strata"`       // Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column. Give it here or to fit, not both. Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
 	Ties        Opt[string]  `ml:"ties"`         // Handling of tied event times (lifelines uses Efron's; R's coxph offers both). One of 'efron', 'breslow'. Default: 'efron'.
 	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string]  `ml:"device"`       // Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. One of 'gpu', 'cpu'. Default: None.
@@ -1054,7 +1054,7 @@ type CoxTimeVaryingFitterFitArgs struct {
 	ShowProgress Opt[bool]             `ml:"show_progress"` // Accepted for lifelines compatibility; nothing is printed and it does not change the result (read iterations_ and converged_ after the fit). Default: False.
 	Robust       Opt[bool]             `ml:"robust"`        // Use the robust (sandwich) variance for standard_errors_, R's coxph(..., cluster = id): the score residuals summed per subject when id_col is given, per interval otherwise (lifelines' CoxTimeVaryingFitter refuses robust=True). Default: False.
 	Strata       Opt[int]              `ml:"strata"`        // Position of the stratum column (instead of the constructor's). Positions are 0-based (Go's, as Python's); a negative one is none. Default: None.
-	InitialPoint Opt[*Matrix[float64]] `ml:"initial_point"` // Must be None in the C form; the iterations start from zero. Default: None.
+	InitialPoint Opt[*Matrix[float64]] `ml:"initial_point"` // Must be None; the iterations start from zero. Default: None.
 	Formula      Opt[string]           `ml:"formula"`       // Must be None: the covariates are the table's columns that have no role. Default: None.
 	FitOptions   Opt[Value]            `ml:"fit_options"`   // Must be None: its keys are the keywords below. Default: None.
 	StepSize     Opt[float64]          `ml:"step_size"`     // Initial Newton step size (lifelines' fit_options['step_size']). Default: 0.95.
@@ -1099,7 +1099,7 @@ var coxTimeVaryingFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 //     id): the score residuals summed per subject when id_col is given, per interval otherwise
 //     (lifelines' CoxTimeVaryingFitter refuses robust=True) (default False).
 //   - strata: Position of the stratum column (instead of the constructor's) (default None).
-//   - initial_point: Must be None in the C form; the iterations start from zero (default None).
+//   - initial_point: Must be None; the iterations start from zero (default None).
 //   - formula: Must be None: the covariates are the table's columns that have no role (default
 //     None).
 //   - fit_options: Must be None: its keys are the keywords below (default None).
@@ -6439,7 +6439,7 @@ type GridSearchCVParams struct {
 	Device           Opt[string] `ml:"device"`             // Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device. One of 'gpu', 'cpu'. Default: None.
 }
 type GridSearchCVFitArgs struct {
-	Groups Opt[Value] `ml:"groups"` // Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY). Default: None.
+	Groups Opt[Value] `ml:"groups"` // Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. Default: None.
 }
 
 func (e *GridSearchCV) bind(m *Model) {
@@ -6468,8 +6468,7 @@ var gridSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, qu
 //
 // Keyword options (Keyword(name, value)):
 //   - groups: Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...);
-//     ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or
-//     _ARRAY) (default None).
+//     ignored by any other cv (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(GridSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *GridSearchCV) Fit(x, y Array, opts ...CallOption) error {
@@ -6563,7 +6562,7 @@ type RandomizedSearchCVParams struct {
 	Device             Opt[string] `ml:"device"`              // As in GridSearchCV. One of 'gpu', 'cpu'. Default: None.
 }
 type RandomizedSearchCVFitArgs struct {
-	Groups Opt[Value] `ml:"groups"` // Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY). Default: None.
+	Groups Opt[Value] `ml:"groups"` // Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. Default: None.
 }
 
 func (e *RandomizedSearchCV) bind(m *Model) {
@@ -6593,8 +6592,7 @@ var randomizedSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput:
 //
 // Keyword options (Keyword(name, value)):
 //   - groups: Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...);
-//     ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or
-//     _ARRAY) (default None).
+//     ignored by any other cv (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(RandomizedSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *RandomizedSearchCV) Fit(x, y Array, opts ...CallOption) error {
@@ -6695,7 +6693,7 @@ type HalvingGridSearchCVParams struct {
 	Device                Opt[string] `ml:"device"`                 // Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device. One of 'gpu', 'cpu'. Default: None.
 }
 type HalvingGridSearchCVFitArgs struct {
-	Groups Opt[Value] `ml:"groups"` // Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY). Default: None.
+	Groups Opt[Value] `ml:"groups"` // Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. Default: None.
 }
 
 func (e *HalvingGridSearchCV) bind(m *Model) {
@@ -6724,8 +6722,7 @@ var halvingGridSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput
 //
 // Keyword options (Keyword(name, value)):
 //   - groups: Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...);
-//     ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or
-//     _ARRAY) (default None).
+//     ignored by any other cv (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(HalvingGridSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HalvingGridSearchCV) Fit(x, y Array, opts ...CallOption) error {
@@ -17283,7 +17280,7 @@ type LanguageModelTrainerParams struct {
 	Shape         Opt[Estimator] `ml:"shape"`          // Model dimensions (a LanguageModelConfig); None uses the defaults. Default: None.
 	Resident      Opt[bool]      `ml:"resident"`       // Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Default: None.
 	StepResult    Opt[string]    `ml:"step_result"`    // What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). One of 'full', 'lean'. Default: None.
-	Device        Opt[string]    `ml:"device"`         // Where the trainer runs: None this library's column; another column is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+	Device        Opt[string]    `ml:"device"`         // Where the trainer runs: None uses this library's device; another device is refused, naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 	Devices       Opt[[]float64] `ml:"devices"`        // Train on several GPUs: the device indices, distinct and nonnegative. Each step splits its ids across logical_shards shards in row order, runs the same model kernels on whichever device holds each shard, and sums the shards' gradients in a fixed order, so the shard count and order, not the number of devices, decide the result. The training state is placed on the devices once, at the first step, and kept. One device, [d], is a placement too (unlike the estimators' devices, where [0] is the ordinary path): the training session of one replica on that device, which logical_shards above 1, schedule 'offload' and the split methods (shard_gradient, apply_gradient, the folds: a cross_vendor.Worker's trainer) need; its steps go through that session and the first read after each step copies the model back once. None trains on this library's one device. Default: None.
 	LogicalShards Opt[int]       `ml:"logical_shards"` // With devices: the shards of one step (1 .. 1024). train_step's ids then hold logical_shards * batch rows; shard k is rows k * batch to (k + 1) * batch. Without devices it must stay 1. Default: 1.
 	PoolOptimizer Opt[bool]      `ml:"pool_optimizer"` // With devices: own the AdamW moments in disjoint device ranges (schedule 'replica' only); None: True for 'replica', False otherwise. Without devices it must stay None. Default: None.
@@ -17296,7 +17293,7 @@ type LanguageModelTrainerNextBytesArgs struct {
 	Lengths Opt[[]float64] `ml:"lengths"` // Ragged row lengths, as for logits. Default: None.
 }
 type LanguageModelTrainerExportGradientsArgs struct {
-	Named Opt[bool] `ml:"named"` // Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets). Default: True.
+	Named Opt[bool] `ml:"named"` // Also return the gradient split into named tensors. Default: True.
 }
 type LanguageModelTrainerFoldExportArgs struct {
 	Into Opt[*Matrix[float64]] `ml:"into"` // A float32 buffer of n_total values the total is written into. Default: None.
@@ -17469,13 +17466,11 @@ var languageModelTrainerExportGradientsMethod = &methodInfo{name: "export_gradie
 // Takes no input.
 //
 // Keyword options (Keyword(name, value)):
-//   - named: Also return the gradient split into named tensors (the C form: the flat vector and the
-//     registry's offsets) (default True).
+//   - named: Also return the gradient split into named tensors (default True).
 //
 // Outputs:
 //   - flat_gradients: The pre-update gradient of the last completed step. With devices: the reduced
-//     gradient that step applied, the ordered sum of the shards' gradients (one vector; lane
-//     w540-p4: the old class's per-device export_gradients(rank=) is gone).
+//     gradient that step applied, the ordered sum of the shards' gradients, as one vector.
 //
 // ExportGradients returns the Python method export_gradients: its outputs by name (flat_gradients), each read once from the core's RESULT. Its keyword options: Args(LanguageModelTrainerExportGradientsArgs{...}), or Arg(name, v) by name.
 func (e *LanguageModelTrainer) ExportGradients(opts ...CallOption) (Outputs, error) {
@@ -17923,7 +17918,7 @@ type CausalLM struct {
 type CausalLMParams struct {
 	WeightFormat   Opt[string]    `ml:"weight_format"`   // 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused. Default: 'float32'.
 	MaxPositions   Opt[int]       `ml:"max_positions"`   // The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model. Default: None.
-	Device         Opt[string]    `ml:"device"`          // None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+	Device         Opt[string]    `ml:"device"`          // None or 'auto' uses this library's device; another device is refused, naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
 	NumericProfile Opt[Value]     `ml:"numeric_profile"` // The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form. Default: None.
 	Devices        Opt[[]float64] `ml:"devices"`         // Place the model's LAYERS on GPUs (model parallelism, not data shards): one device index per layer of the checkpoint, in layer order, repeats allowed (on Apple every index is 0). Each layer's weights and caches live on its device and the hidden activations pass from one device to the next through host memory; the embedding runs with the first layer's device and the norm and head with the last. The outputs, states and digest are the one-device model's. A list always places the layers, every index 0 included: generate(resident=True) is then refused and decoding runs layer by layer, which is slower than the resident decode of a model on one device (a layer list is a placement, not the estimators' devices, where [0] is the ordinary path; verify judges this one-GPU placement against the plain model). None: every layer on this library's device. A CPU library takes the list as a partition of the layers and runs them on the host. Default: None.
 }
@@ -18384,7 +18379,7 @@ var causalLMVendorUsedMethod = &methodInfo{name: "vendor_used", op: opPredict, f
 // 'cpu'.
 //
 // Outputs:
-//   - value: 'metal', 'cuda', 'hip' or 'cpu': this library's column.
+//   - value: 'metal', 'cuda', 'hip' or 'cpu': the device this library was built for.
 //
 // VendorUsed runs the Python method vendor_used (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
 func (e *CausalLM) VendorUsed(opts ...CallOption) (Array, error) {
@@ -19053,7 +19048,7 @@ type TokenizerParams struct {
 	EosIds       Opt[[]float64] `ml:"eos_ids"`       // Template ids after the text. Default: None.
 	IgnoreMerges Opt[bool]      `ml:"ignore_merges"` // Whole-word lookup before merges. Default: False.
 	Source       Opt[string]    `ml:"source"`        // Where the tables came from. Default: '<tokens>'.
-	Device       Opt[string]    `ml:"device"`        // Where encoding and decoding run: None on this library's column; every device returns the same ids. One of 'gpu', 'cpu'. Default: None.
+	Device       Opt[string]    `ml:"device"`        // Where encoding and decoding run: None on this library's device; every device returns the same ids. One of 'gpu', 'cpu'. Default: None.
 }
 type TokenizerEncodeArgs struct {
 	AddSpecialTokens Opt[bool] `ml:"add_special_tokens"` // The template's BOS / EOS ids around the text. Default: True.
@@ -24048,7 +24043,7 @@ type IVFIndex struct {
 type IVFIndexParams struct {
 	NNeighbors   Opt[int]    `ml:"n_neighbors"`    // Neighbors returned per query. Default: 8.
 	KmeansNIters Opt[int]    `ml:"kmeans_n_iters"` // Iterations of the coarse quantizer's k-means. Default: 20.
-	Metric       Opt[Value]  `ml:"metric"`         // 'sqeuclidean' (code 0) or 'euclidean' (code 1). One of 'sqeuclidean', 'l2_expanded', 'euclidean', 'l2_sqrt_expanded', 'l2'. Default: 'sqeuclidean'.
+	Metric       Opt[Value]  `ml:"metric"`         // 'sqeuclidean' or 'euclidean'. One of 'sqeuclidean', 'l2_expanded', 'euclidean', 'l2_sqrt_expanded', 'l2'. Default: 'sqeuclidean'.
 	RandomState  Opt[Value]  `ml:"random_state"`   // Seed of the coarse quantizer. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: 0.
 	NumericMode  Opt[string] `ml:"numeric_mode"`   // Numeric mode for this index; None uses the library's. One of 'fast', 'identical'. Default: None.
 	Device       Opt[string] `ml:"device"`         // Where the index is built and searched: None uses this installation's device. One of 'gpu', 'cpu'. Default: None.
@@ -24195,7 +24190,7 @@ type NonlinearMixedEffectsParams struct {
 	MaxInnerIter       Opt[int]              `ml:"max_inner_iter"`      // Maximum Newton steps of each subject's random-effect search. Default: 50.
 	Covariance         Opt[bool]             `ml:"covariance"`          // Run the covariance step. Default: True.
 	CovarianceMatrix   Opt[string]           `ml:"covariance_matrix"`   // 'sandwich' (or 'r,s'), 'R' or 'S'. Default: 'sandwich'.
-	Device             Opt[string]           `ml:"device"`              // Where fit, predict and simulate run: None this library's column; 'gpu' or 'cpu' must name this library's column (the other column's library serves the other). One of 'gpu', 'cpu'. Default: None.
+	Device             Opt[string]           `ml:"device"`              // Where fit, predict and simulate run: None uses this library's device; 'gpu' or 'cpu' must name the device this library was built for. One of 'gpu', 'cpu'. Default: None.
 	NBurn              Opt[int]              `ml:"n_burn"`              // SAEM: burn-in iterations. Default: 5.
 	NExploratory       Opt[int]              `ml:"n_exploratory"`       // SAEM: exploratory iterations. Default: 300.
 	NSmoothing         Opt[int]              `ml:"n_smoothing"`         // SAEM: smoothing iterations. Default: 100.
@@ -26438,7 +26433,7 @@ type Conv2dParams struct {
 	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type Conv2dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -26818,7 +26813,7 @@ type Conv1dParams struct {
 	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, L) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type Conv1dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -27200,7 +27195,7 @@ type MaxPool2dParams struct {
 	CountIncludePad Opt[bool]      `ml:"count_include_pad"` // Kept as given (it changes nothing in max pooling). Default: True.
 	InputShape      Opt[[]float64] `ml:"input_shape"`       // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode     Opt[string]    `ml:"numeric_mode"`      // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device          Opt[string]    `ml:"device"`            // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device          Opt[string]    `ml:"device"`            // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type MaxPool2dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -27426,7 +27421,7 @@ type AvgPool2dParams struct {
 	DivisorOverride Opt[int]       `ml:"divisor_override"`  // Divide every window by this number instead. Default: None.
 	InputShape      Opt[[]float64] `ml:"input_shape"`       // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode     Opt[string]    `ml:"numeric_mode"`      // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device          Opt[string]    `ml:"device"`            // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device          Opt[string]    `ml:"device"`            // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type AvgPool2dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -27627,7 +27622,7 @@ type MaxPool1dParams struct {
 	CeilMode    Opt[bool]      `ml:"ceil_mode"`    // Round the output size up. Default: False.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, 1, L) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type MaxPool1dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -27852,7 +27847,7 @@ type AvgPool1dParams struct {
 	CountIncludePad Opt[bool]      `ml:"count_include_pad"` // Count the zero padding in the divisor. Default: True.
 	InputShape      Opt[[]float64] `ml:"input_shape"`       // (C, 1, L) of the rows transform takes. Default: None.
 	NumericMode     Opt[string]    `ml:"numeric_mode"`      // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device          Opt[string]    `ml:"device"`            // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device          Opt[string]    `ml:"device"`            // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type AvgPool1dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -28053,7 +28048,7 @@ type BatchNorm2dParams struct {
 	TrackRunningStats Opt[bool]      `ml:"track_running_stats"` // Keep running statistics for eval mode. Default: True.
 	InputShape        Opt[[]float64] `ml:"input_shape"`         // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode       Opt[string]    `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device            Opt[string]    `ml:"device"`              // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device            Opt[string]    `ml:"device"`              // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type BatchNorm2dTrainArgs struct {
 	Mode Opt[bool] `ml:"mode"` // Training mode (batch statistics) or not. Default: True.
@@ -28406,7 +28401,7 @@ type BatchNorm1dParams struct {
 	TrackRunningStats Opt[bool]      `ml:"track_running_stats"` // Keep running statistics for eval mode. Default: True.
 	InputShape        Opt[[]float64] `ml:"input_shape"`         // (C, L) of the rows transform takes. Default: None.
 	NumericMode       Opt[string]    `ml:"numeric_mode"`        // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device            Opt[string]    `ml:"device"`              // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device            Opt[string]    `ml:"device"`              // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type BatchNorm1dTrainArgs struct {
 	Mode Opt[bool] `ml:"mode"` // Training mode (batch statistics) or not. Default: True.
@@ -28757,7 +28752,7 @@ type Dropout2dParams struct {
 	RandomState Opt[Value]     `ml:"random_state"` // Seed of the masks; every training forward draws another one. With None the layers of a program draw in turn from one fixed sequence: two layers drop different channels, and every run and every device gives the same masks. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type Dropout2dTrainArgs struct {
 	Mode Opt[bool] `ml:"mode"` // Training mode (masks drawn) or not. Default: True.
@@ -28996,7 +28991,7 @@ type AdaptiveAvgPool2dParams struct {
 	OutputSize  Opt[Value]     `ml:"output_size"`  // Height and width of the output. Default: 1.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type AdaptiveAvgPool2dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -29179,7 +29174,7 @@ type AdaptiveMaxPool2dParams struct {
 	OutputSize  Opt[Value]     `ml:"output_size"`  // Height and width of the output. Default: 1.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type AdaptiveMaxPool2dForwardTensorArgs struct {
 	Session Opt[Estimator] `ml:"session"` // The ops.Session that holds x (through C a device tensor is a tensor id of a session). Default: None.
@@ -29385,7 +29380,7 @@ type BasicBlockParams struct {
 	RandomState Opt[Value]     `ml:"random_state"` // Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two blocks of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Default: None.
 	InputShape  Opt[[]float64] `ml:"input_shape"`  // (C, H, W) of the rows transform takes. Default: None.
 	NumericMode Opt[string]    `ml:"numeric_mode"` // Numeric mode. None uses the library default. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device      Opt[string]    `ml:"device"`       // Where the computation runs; None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type BasicBlockTrainArgs struct {
 	Mode Opt[bool] `ml:"mode"` // Training mode of the batch norms. Default: True.
@@ -38709,7 +38704,7 @@ type SequentialMultiheadAttentionArgs struct {
 	AddZeroAttn    Opt[Value] `ml:"add_zero_attn"`    // Must be False. Default: False.
 	Kdim           Opt[Value] `ml:"kdim"`             // The keys' width (with source). Default: None.
 	Vdim           Opt[Value] `ml:"vdim"`             // The values' width, equal to kdim. Default: None.
-	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: False.
+	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	Source         Opt[Value] `ml:"source"`           // The earlier layer the keys and values read (None: self-attention). Default: None.
 	IsCausal       Opt[Value] `ml:"is_causal"`        // Mask the future positions. Default: False.
 	AttnMask       Opt[Value] `ml:"attn_mask"`        // None or 'causal'. Default: None.
@@ -38724,7 +38719,7 @@ type SequentialTransformerEncoderLayerArgs struct {
 	Dropout        Opt[Value] `ml:"dropout"`          // Dropout. Default: 0.1.
 	Activation     Opt[Value] `ml:"activation"`       // 'relu' or 'gelu'. Default: 'relu'.
 	LayerNormEps   Opt[Value] `ml:"layer_norm_eps"`   // The norms' epsilon. Default: 1e-05.
-	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: False.
+	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	NormFirst      Opt[Value] `ml:"norm_first"`       // Normalize before each block (pre-norm). Default: False.
 	Bias           Opt[Value] `ml:"bias"`             // Must be True. Default: True.
 	IsCausal       Opt[Value] `ml:"is_causal"`        // Mask the future positions. Default: False.
@@ -38735,7 +38730,7 @@ type SequentialTransformerDecoderLayerArgs struct {
 	Dropout              Opt[Value] `ml:"dropout"`                 // Dropout. Default: 0.1.
 	Activation           Opt[Value] `ml:"activation"`              // 'relu' or 'gelu'. Default: 'relu'.
 	LayerNormEps         Opt[Value] `ml:"layer_norm_eps"`          // The norms' epsilon. Default: 1e-05.
-	BatchFirst           Opt[Value] `ml:"batch_first"`             // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: False.
+	BatchFirst           Opt[Value] `ml:"batch_first"`             // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	NormFirst            Opt[Value] `ml:"norm_first"`              // Normalize before each block (pre-norm). Default: False.
 	Bias                 Opt[Value] `ml:"bias"`                    // Must be True. Default: True.
 	Memory               Opt[Value] `ml:"memory"`                  // The earlier layer the cross-attention reads (None: set by transformer_decoder). Default: None.
@@ -38826,7 +38821,7 @@ type SequentialPredictLabelsArgs struct {
 	Device Opt[string] `ml:"device"` // Fixed: the labels are computed where the model runs; must be None. Default: None.
 }
 type SequentialLoadStateDictArgs struct {
-	StateDict Opt[string] `ml:"state_dict"` // The mapping of names to tensors, or the path of a .safetensors file or checkpoint directory (None in the C form when the tensors are the call's named arrays). Default: None.
+	StateDict Opt[string] `ml:"state_dict"` // The mapping of names to tensors, or the path of a .safetensors file or checkpoint directory. Default: None.
 	Strict    Opt[bool]   `ml:"strict"`     // Whether the keys must match the model's exactly (PyTorch's strict). Default: True.
 	Assign    Opt[bool]   `ml:"assign"`     // Fixed: must be False (PyTorch's default): the tensors are copied into the model's own parameters, in its dtype; True raises, naming .to(dtype=) for another dtype. Default: False.
 	Source    Opt[string] `ml:"source"`     // 'torch' for a mapping, 'safetensors' for a path; None takes it from state_dict. Default: None.
@@ -38845,7 +38840,7 @@ type SequentialTrainArgs struct {
 	Mode Opt[bool] `ml:"mode"` // True: training mode; False: inference mode. Default: True.
 }
 type SequentialToArgs struct {
-	Device      Opt[string] `ml:"device"`       // The library's own device (or None) keeps the model; another column's is refused naming the library that serves it. Default: None.
+	Device      Opt[string] `ml:"device"`       // The library's own device (or None) keeps the model; another device is refused, naming the library that serves it. Default: None.
 	Dtype       Opt[string] `ml:"dtype"`        // None or 'float32' keeps the model; 'float64' (torch.float64, double) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype. Default: None.
 	NonBlocking Opt[bool]   `ml:"non_blocking"` // Accepted as torch takes it; the move is synchronous. Default: False.
 	Copy        Opt[bool]   `ml:"copy"`         // Accepted as torch takes it; the model itself is returned. Default: False.
@@ -39969,7 +39964,7 @@ func (e *Sequential) Gated(gate Estimator, up Estimator, opts ...CallOption) (*S
 //   - batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and
 //     evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and
 //     predict_proba take one row per sample either way. Every sequence layer of one model takes the
-//     same value (lane w640b: was True only) (default False).
+//     same value (default False).
 //   - source: The earlier layer the keys and values read (None: self-attention) (default None).
 //   - is_causal: Mask the future positions (default False).
 //   - attn_mask: None or 'causal' (default None).
@@ -40008,7 +40003,7 @@ func (e *Sequential) PositionalEncoding(dModel Value, opts ...CallOption) (*Sequ
 //   - batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and
 //     evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and
 //     predict_proba take one row per sample either way. Every sequence layer of one model takes the
-//     same value (lane w640b: was True only) (default False).
+//     same value (default False).
 //   - norm_first: Normalize before each block (pre-norm) (default False).
 //   - bias: Must be True (default True).
 //   - is_causal: Mask the future positions (default False).
@@ -40033,7 +40028,7 @@ func (e *Sequential) TransformerEncoderLayer(dModel Value, nhead Value, opts ...
 //   - batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and
 //     evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and
 //     predict_proba take one row per sample either way. Every sequence layer of one model takes the
-//     same value (lane w640b: was True only) (default False).
+//     same value (default False).
 //   - norm_first: Normalize before each block (pre-norm) (default False).
 //   - bias: Must be True (default True).
 //   - memory: The earlier layer the cross-attention reads (None: set by transformer_decoder)
@@ -40774,7 +40769,7 @@ var sequentialLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opT
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: The mapping of names to tensors, or the path of a .safetensors file or checkpoint
-//     directory (None in the C form when the tensors are the call's named arrays) (default None).
+//     directory (default None).
 //   - strict: Whether the keys must match the model's exactly (PyTorch's strict) (default True).
 //   - assign: Fixed: must be False (PyTorch's default): the tensors are copied into the model's own
 //     parameters, in its dtype; True raises, naming .to(dtype=) for another dtype (default False).
@@ -40798,9 +40793,8 @@ func (e *Sequential) LoadStateDict(stateDict map[string]Array, opts ...CallOptio
 
 var sequentialLoadRegistryMethod = &methodInfo{name: "load_registry", op: opTransform, fitOutput: 0, query: 125, takesY: false, noX: true, result: false}
 
-// LoadRegistry: Give a LanguageModel its parameters, once after construction and before any fit
-// (the C form of LanguageModel(parameters=)); a model LanguageModel did not make raises. Returns
-// the model.
+// LoadRegistry: Give a LanguageModel its parameters, once after construction and before any fit; a
+// model LanguageModel did not make raises. Returns the model.
 //
 // Arrays:
 //   - parameters: The weights: one array named parameters holding the flat registry vector, or one
@@ -40912,8 +40906,8 @@ var sequentialToMethod = &methodInfo{name: "to", op: opTransform, fitOutput: 0, 
 // itself is returned.
 //
 // Keyword options (Keyword(name, value)):
-//   - device: The library's own device (or None) keeps the model; another column's is refused
-//     naming the library that serves it (default None).
+//   - device: The library's own device (or None) keeps the model; another device is refused, naming
+//     the library that serves it (default None).
 //   - dtype: None or 'float32' keeps the model; 'float64' (torch.float64, double) or 'float16'
 //     (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and
 //     predicts run in that dtype (default None).
@@ -41194,7 +41188,7 @@ type Session struct {
 type SessionParams struct {
 	Record      Opt[bool]   `ml:"record"`       // Record each operation so backward can differentiate the composition. Default: False.
 	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode: None uses the library's. One of 'fast', 'identical'. Default: None.
-	Device      Opt[string] `ml:"device"`       // Where the session runs: None on this library's column. One of 'gpu', 'cpu'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the session runs: None on this library's device. One of 'gpu', 'cpu'. Default: None.
 }
 type SessionGradientReportArgs struct {
 	Values Opt[bool] `ml:"values"` // Also summarize each tensor's value (NaN, infinity, zeros and the squared L2 norm in float32); False leaves the row's value null. Default: True.
@@ -53236,7 +53230,7 @@ type RandomStreamParams struct {
 	Device Opt[string] `ml:"device"` // Where the draws run: None on this library's device; every device returns the same values. One of 'gpu', 'cpu'. Default: None.
 }
 type RandomStreamRandomArgs struct {
-	Size  Opt[Value]            `ml:"size"`  // Output shape. None returns one value (its RESULT shape is empty). Default: None.
+	Size  Opt[Value]            `ml:"size"`  // Output shape. None returns one value. Default: None.
 	Dtype Opt[string]           `ml:"dtype"` // The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default is float64; float64 is not drawn here and raises TypeError. One of 'float32', 'f4', '<f4', '=f4', 'f', 'single'. Default: 'float32'.
 	Out   Opt[*Matrix[float64]] `ml:"out"`   // Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any other value raises TypeError. Default: None.
 }
@@ -53349,7 +53343,7 @@ var randomStreamRandomMethod = &methodInfo{name: "random", op: opTransform, fitO
 // is a 24-bit integer times 2**-24.
 //
 // Keyword options (Keyword(name, value)):
-//   - size: Output shape. None returns one value (its RESULT shape is empty) (default None).
+//   - size: Output shape. None returns one value (default None).
 //   - dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32).
 //     NumPy's default is float64; float64 is not drawn here and raises TypeError (default
 //     'float32').
@@ -59712,7 +59706,7 @@ type KaplanMeierFitterFitArgs struct {
 	Entry         Opt[*Matrix[float64]] `ml:"entry"`          // Time each subject entered the study (left truncation); each at most its duration. Default: None.
 	Label         Opt[string]           `ml:"label"`          // Name of the estimate; None keeps the constructor's. Default: None.
 	Alpha         Opt[float64]          `ml:"alpha"`          // Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float() reads it). Default: None.
-	CiLabels      Opt[[]float64]        `ml:"ci_labels"`      // Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value). Default: None.
+	CiLabels      Opt[[]float64]        `ml:"ci_labels"`      // Names of the lower and upper band (ci_labels_), a tuple of str. Default: None.
 	Weights       Opt[*Matrix[float64]] `ml:"weights"`        // Positive weight of each subject. Default: None.
 }
 type KaplanMeierFitterFitRightCensoringArgs struct {
@@ -59721,7 +59715,7 @@ type KaplanMeierFitterFitRightCensoringArgs struct {
 	Entry         Opt[*Matrix[float64]] `ml:"entry"`          // Time each subject entered the study (left truncation); each at most its duration. Default: None.
 	Label         Opt[string]           `ml:"label"`          // Name of the estimate; None keeps the constructor's. Default: None.
 	Alpha         Opt[float64]          `ml:"alpha"`          // Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float() reads it). Default: None.
-	CiLabels      Opt[[]float64]        `ml:"ci_labels"`      // Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value). Default: None.
+	CiLabels      Opt[[]float64]        `ml:"ci_labels"`      // Names of the lower and upper band (ci_labels_), a tuple of str. Default: None.
 	Weights       Opt[*Matrix[float64]] `ml:"weights"`        // Positive weight of each subject. Default: None.
 }
 type KaplanMeierFitterPredictArgs struct {
@@ -59762,8 +59756,7 @@ var kaplanMeierFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 
 //   - label: Name of the estimate; None keeps the constructor's (default None).
 //   - alpha: Band level for this fit; None keeps the constructor's (a numeric str is read as
 //     Python's float() reads it) (default None).
-//   - ci_labels: Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS
-//     value) (default None).
+//   - ci_labels: Names of the lower and upper band (ci_labels_), a tuple of str (default None).
 //   - weights: Positive weight of each subject (default None).
 //
 // Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(KaplanMeierFitterFitArgs{...}), or Arg(name, v) by name.
@@ -59787,8 +59780,7 @@ var kaplanMeierFitterFitRightCensoringMethod = &methodInfo{name: "fit_right_cens
 //   - label: Name of the estimate; None keeps the constructor's (default None).
 //   - alpha: Band level for this fit; None keeps the constructor's (a numeric str is read as
 //     Python's float() reads it) (default None).
-//   - ci_labels: Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS
-//     value) (default None).
+//   - ci_labels: Names of the lower and upper band (ci_labels_), a tuple of str (default None).
 //   - weights: Positive weight of each subject (default None).
 //
 // FitRightCensoring fits the model (a second call refits it) on y (the Python method fit_right_censoring). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(KaplanMeierFitterFitRightCensoringArgs{...}), or Arg(name, v) by name.
@@ -60389,7 +60381,7 @@ type AalenJohansenFitterFitArgs struct {
 	Entry           Opt[*Matrix[float64]] `ml:"entry"`             // Time each subject entered the study (left truncation); each at most its duration. Default: None.
 	Label           Opt[string]           `ml:"label"`             // Name of the estimate (label_; 'AJ_estimate' when None), kept by the state. Default: None.
 	Alpha           Opt[float64]          `ml:"alpha"`             // Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float() reads it). Default: None.
-	CiLabels        Opt[[]float64]        `ml:"ci_labels"`         // Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value). Default: None.
+	CiLabels        Opt[[]float64]        `ml:"ci_labels"`         // Names of the lower and upper band (ci_labels_), a tuple of str. Default: None.
 	Weights         Opt[*Matrix[float64]] `ml:"weights"`           // Positive weight of each subject. Default: None.
 }
 type AalenJohansenFitterPredictArgs struct {
@@ -60429,8 +60421,7 @@ var aalenJohansenFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput
 //     None).
 //   - alpha: Band level for this fit; None keeps the constructor's (a numeric str is read as
 //     Python's float() reads it) (default None).
-//   - ci_labels: Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS
-//     value) (default None).
+//   - ci_labels: Names of the lower and upper band (ci_labels_), a tuple of str (default None).
 //   - weights: Positive weight of each subject (default None).
 //
 // Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(AalenJohansenFitterFitArgs{...}), or Arg(name, v) by name.
@@ -71838,7 +71829,7 @@ type KDTreeParams struct {
 	SampleWeight Opt[*Matrix[float64]] `ml:"sample_weight"` // One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1. Default: None.
 	P            Opt[float64]          `ml:"p"`             // The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev. Default: 2.
 	MetricParams Opt[Value]            `ml:"metric_params"` // Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature. No other metric of this tree takes one. Default: None.
-	Device       Opt[string]           `ml:"device"`        // The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. One of 'gpu', 'cpu'. Default: None.
+	Device       Opt[string]           `ml:"device"`        // The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on that library's device, with the same answers on each. One of 'gpu', 'cpu'. Default: None.
 }
 type KDTreeQueryArgs struct {
 	K              Opt[int]  `ml:"k"`               // Neighbors per query, at most the number of rows in the tree. Default: 1.
@@ -72031,7 +72022,7 @@ type BallTreeParams struct {
 	SampleWeight Opt[*Matrix[float64]] `ml:"sample_weight"` // One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1. Default: None.
 	P            Opt[float64]          `ml:"p"`             // The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev. Default: 2.
 	MetricParams Opt[Value]            `ml:"metric_params"` // Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature; 'seuclidean' needs 'V', one variance per feature; 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse. No other metric takes one. Default: None.
-	Device       Opt[string]           `ml:"device"`        // The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. One of 'gpu', 'cpu'. Default: None.
+	Device       Opt[string]           `ml:"device"`        // The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on that library's device, with the same answers on each. One of 'gpu', 'cpu'. Default: None.
 }
 type BallTreeQueryArgs struct {
 	K              Opt[int]  `ml:"k"`               // Neighbors per query, at most the number of rows in the tree. Default: 1.
@@ -74795,7 +74786,7 @@ type MultiheadAttentionParams struct {
 	AddZeroAttn    Opt[Value] `ml:"add_zero_attn"`    // Must be False. Default: False.
 	Kdim           Opt[Value] `ml:"kdim"`             // The keys' width (with source). Default: None.
 	Vdim           Opt[Value] `ml:"vdim"`             // The values' width, equal to kdim. Default: None.
-	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: False.
+	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	Source         Opt[Value] `ml:"source"`           // The earlier layer the keys and values read (None: self-attention). Default: None.
 	IsCausal       Opt[Value] `ml:"is_causal"`        // Mask the future positions. Default: False.
 	AttnMask       Opt[Value] `ml:"attn_mask"`        // None or 'causal'. Default: None.
@@ -74827,7 +74818,7 @@ type TransformerEncoderLayerParams struct {
 	Dropout        Opt[Value] `ml:"dropout"`          // Dropout. Default: 0.1.
 	Activation     Opt[Value] `ml:"activation"`       // 'relu' or 'gelu'. Default: 'relu'.
 	LayerNormEps   Opt[Value] `ml:"layer_norm_eps"`   // The norms' epsilon. Default: 1e-05.
-	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: False.
+	BatchFirst     Opt[Value] `ml:"batch_first"`      // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	NormFirst      Opt[Value] `ml:"norm_first"`       // Normalize before each block (pre-norm). Default: False.
 	Bias           Opt[Value] `ml:"bias"`             // Must be True. Default: True.
 	IsCausal       Opt[Value] `ml:"is_causal"`        // Mask the future positions. Default: False.
@@ -74859,7 +74850,7 @@ type TransformerDecoderLayerParams struct {
 	Dropout              Opt[Value] `ml:"dropout"`                 // Dropout. Default: 0.1.
 	Activation           Opt[Value] `ml:"activation"`              // 'relu' or 'gelu'. Default: 'relu'.
 	LayerNormEps         Opt[Value] `ml:"layer_norm_eps"`          // The norms' epsilon. Default: 1e-05.
-	BatchFirst           Opt[Value] `ml:"batch_first"`             // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only). Default: False.
+	BatchFirst           Opt[Value] `ml:"batch_first"`             // PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value. Default: False.
 	NormFirst            Opt[Value] `ml:"norm_first"`              // Normalize before each block (pre-norm). Default: False.
 	Bias                 Opt[Value] `ml:"bias"`                    // Must be True. Default: True.
 	Memory               Opt[Value] `ml:"memory"`                  // The earlier layer the cross-attention reads (None: set by transformer_decoder). Default: None.

@@ -7,15 +7,15 @@
 select_d(y, D = 0, s = 0, d_max = NULL, pval_threshold = 0.05, ..., device = NULL)
 }
 \arguments{
-\item{y}{an array (F32).}
+\item{y}{an array (F32). The series, one per column (n_obs, n_series); 1-D is one series. Cast once to float32.}
 \item{D}{Seasonal differencing applied before the test (default 0).}
 \item{s}{Seasonal period (default 0).}
 \item{d_max}{Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D (default NULL).}
 \item{pval_threshold}{Significance level of the KPSS test (default 0.05).}
-\item{device}{Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device; another device is refused, naming the library that serves it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. d: The chosen d of each series. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(select_d))
 }

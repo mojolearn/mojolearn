@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4491
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 531669210439729914LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 340798676525931336LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -979,7 +979,7 @@
  */
 
 #define MOJOLEARN_FN_CHECK "check"
-/* check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
+/* check: Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own device; the other device's library (library=, else the CPU library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  X                    data       F32/F64/I32/I64 [n] or [n,d]
  *   array  fit                  data       F32/F64/I32/I64 [...] (optional)
@@ -1011,7 +1011,7 @@
  */
 
 #define MOJOLEARN_FN_VERIFICATION_CHECK_MODEL "verification.check_model"
-/* verification.check_model: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
+/* verification.check_model: Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other device's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.
  *   devices cpu, gpu, modes identical, fast
  *   value  path                 ignored                construct default null
  *   value  inputs               ignored                construct default null
@@ -5958,7 +5958,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_TO_BF16 "linalg.to_bf16"
-/* linalg.to_bf16: Float32 to bfloat16 bits, each value rounded to its nearest bfloat16 (ties to even; subnormals rounded too, kept where bfloat16 holds them; a NaN stays a quiet NaN; an overflow rounds to the infinity), the rounding PyTorch's Tensor.to(torch.bfloat16) uses: the input format of matmul_bf16. The same words on every column and in both modes. In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the conversion runs on that library's own BF16 kernel. Example: to_bf16([1.0, -2.0, 1.00390625]) is [0x3F80, 0xC000, 0x3F80] (1 + 2^-8 is a tie, to even).
+/* linalg.to_bf16: Float32 to bfloat16 bits, each value rounded to its nearest bfloat16 (ties to even; subnormals rounded too, kept where bfloat16 holds them; a NaN stays a quiet NaN; an overflow rounds to the infinity), the rounding PyTorch's Tensor.to(torch.bfloat16) uses: the input format of matmul_bf16. The same words on every device and in both modes. In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the conversion runs on that library's own BF16 kernel. Example: to_bf16([1.0, -2.0, 1.00390625]) is [0x3F80, 0xC000, 0x3F80] (1 + 2^-8 is a tie, to even).
  *   devices cpu, gpu, modes identical, fast
  *   array  x                    x          F32 [n]
  *   value  numeric_mode         mode                   construct default null
@@ -5994,7 +5994,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_MATMUL_BF16 "linalg.matmul_bf16"
-/* linalg.matmul_bf16: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1 (the bfloat16 products exact, summed in float32 in one fixed order: the same bits on every column). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the product runs on that library's own BF16 simdgroup kernel, with no identity claim (its accumulation order is the kernel's).
+/* linalg.matmul_bf16: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1 (the bfloat16 products exact, summed in float32 in one fixed order: the same bits on every device). In the fast Apple GPU library (numeric_mode 'fast' there; linalg.profile()'s has_bf16) the product runs on that library's own BF16 simdgroup kernel, with no identity claim (its accumulation order is the kernel's).
  *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/I32/I64/BF16/I8 [ra,ca]
  *   array  b                    bits       F32/F64/I32/I64/BF16/I8 [rb,cb]
@@ -6183,7 +6183,7 @@
  */
 
 #define MOJOLEARN_FN_LINALG_LU_SOLVE "linalg.lu_solve"
-/* linalg.lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's result (C: its RESULT handle; the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (no refinement). A stack of factors (..., M, M) with pivots (..., M) and b (..., M) or (..., M, K) is solved item by item, the stacks broadcast as SciPy's (b of one or two dimensions is one right-hand side). A zero pivot gives 0 in that component of x. An empty b gives an empty x of b's shape. Differences from SciPy: x is float32 (float64 input is converted once); overwrite_b never writes b. Raises ValueError for b's rows other than lu's, for an infinity or NaN in b (with check_finite), and for a stack holding no item. Example: with lu, piv = lu_factor([[2, 1], [4, 3]]), lu_solve((lu, piv), [1, 1], 1) solves a^T x = [1, 1]: x = [-0.5, 0.5].
+/* linalg.lu_solve: Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's result; a plain (lu, piv) tuple is given as the arrays lu and piv (no refinement). A stack of factors (..., M, M) with pivots (..., M) and b (..., M) or (..., M, K) is solved item by item, the stacks broadcast as SciPy's (b of one or two dimensions is one right-hand side). A zero pivot gives 0 in that component of x. An empty b gives an empty x of b's shape. Differences from SciPy: x is float32 (float64 input is converted once); overwrite_b never writes b. Raises ValueError for b's rows other than lu's, for an infinity or NaN in b (with check_finite), and for a stack holding no item. Example: with lu, piv = lu_factor([[2, 1], [4, 3]]), lu_solve((lu, piv), [1, 1], 1) solves a^T x = [1, 1]: x = [-0.5, 0.5].
  *   devices cpu, gpu, modes identical, fast
  *   array  lu                   data       F32 [n] (optional)
  *   array  piv                  labels     I32 [p] (optional)
@@ -12981,7 +12981,7 @@
  */
 
 #define MOJOLEARN_FN_PHARMADEV_NCA "pharmadev.nca"
-/* pharmadev.nca: Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters).
+/* pharmadev.nca: Non-compartmental analysis of one or many concentration-time profiles (PKNCA's single-dose parameters). The answer holds one value per subject under PKNCA's names: cmax and tmax are the largest concentration and its time, tlast and clast_obs the last measurable sample, auclast and aumclast the areas under the curve and the first moment up to it, lambda_z and half_life the terminal slope and half-life with the fit's r_squared, aucinf and aumcinf the areas extrapolated to infinity, aucpext the percentage extrapolated, mrt the mean residence time, cl the clearance, vz and vss the volumes of distribution.
  *   devices cpu, gpu, modes identical, fast
  *   array  conc                 data       F32 [n]
  *   array  time                 data       F32 [nt]
@@ -13539,13 +13539,13 @@
  */
 
 #define MOJOLEARN_FN_VENDOR "vendor"
-/* vendor: The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU column), as JSON text.
+/* vendor: The GPU programming interface this core library was compiled for ('metal', 'cuda', 'hip', or 'cpu' for the CPU library), as JSON text.
  *   devices cpu, gpu, modes identical, fast
  *   output value                data   U8 [m]
  */
 
 #define MOJOLEARN_FN_GPU_ARCH "gpu_arch"
-/* gpu_arch: The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU column and for Apple GPUs. JSON text.
+/* gpu_arch: The GPU architecture this core library was built for, such as 'sm_80' or 'gfx942'; null for the CPU library and for Apple GPUs. JSON text.
  *   devices cpu, gpu, modes identical, fast
  *   output value                data   U8 [m]
  */
@@ -14407,7 +14407,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_TFR_ARRAY_MULTITAPER "signal.tfr_array_multitaper"
-/* signal.tfr_array_multitaper: The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').
+/* signal.tfr_array_multitaper: The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every device, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').
  *   devices cpu, gpu, modes identical, fast
  *   array  data                 data       F32 [e,c,t]
  *   array  freqs                data       F64 [f]
@@ -55060,7 +55060,7 @@
  */
 
 #define MOJOLEARN_FN_VERIFICATION_CROSS_CHECK "verification.cross_check"
-/* verification.cross_check: Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side.
+/* verification.cross_check: Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU library and on the CPU library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU library it says there is no GPU side.
  *   devices cpu, gpu, modes identical, fast
  *   value  scope                ignored                construct default "default"
  *   value  lanes                ignored                construct default null
@@ -55121,7 +55121,7 @@
  */
 
 #define MOJOLEARN_FN_VERIFICATION_INSTALL_REFERENCE "verification.install_reference"
-/* verification.install_reference: Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
+/* verification.install_reference: Install an agreed pair of evidence documents as references: the CPU's document and a confirming one from another device, refused for anything dishonest (another version, schema or mode, a GPU first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step.
  *   devices cpu, gpu, modes identical, fast
  *   value  produced             ignored                construct default null
  *   value  confirmed            ignored                construct default null

@@ -8,15 +8,15 @@ fingerprint_radius_neighbors_graph(X, Y = NULL, radius = 0.3, ..., metric = "tan
     numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).}
-\item{Y}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).}
+\item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32). Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'.}
+\item{Y}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32). The fingerprints searched; absent: X itself, each row left out of its own row.}
 \item{radius}{Largest distance kept (float() of the value); negative or NaN refused (default 0.3).}
 \item{metric}{'tanimoto' (or 'jaccard') or 'minmax', case-insensitive (default "tanimoto").}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. graph: Every pair within radius (CSR: graph.indptr, graph.indices, graph.data float32 distances, graph.shape n x m), columns ascending within each row. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(fingerprint_radius_neighbors_graph))
 }

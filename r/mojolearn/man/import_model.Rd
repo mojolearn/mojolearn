@@ -10,10 +10,10 @@ import_model(source, ..., shapes = NULL, numeric_mode = NULL, device = NULL)
 \item{source}{An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. A bare file name that is no file of the working directory but a model the package ships ('mnist-12-opset13.onnx', the catalog's import line) is read from the package's models directory (required).}
 \item{shapes}{Fixed dimensions for inputs whose sizes the artifact leaves open, by input name (default NULL).}
 \item{numeric_mode}{None or this library's own mode (default NULL).}
-\item{device}{Where the program runs: None on this library's column (default NULL).}
+\item{device}{Where the program runs: None on this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. program: The imported program. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(import_model))
 }

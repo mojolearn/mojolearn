@@ -16,10 +16,10 @@ woe_binning(X, y, ..., dtype = "numerical", prebinning_method = "cart",
     verbose = FALSE, device = NULL)
 }
 \arguments{
-\item{X}{an array (F32).}
-\item{y}{an array (labels).}
-\item{special_codes}{an array (F32).}
-\item{dtype}{The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of texts: C's MOJOLEARN_VALUE_TEXTS, lent to the entry with its item count) (default "numerical").}
+\item{X}{an array (F32). The records, one row each and one column per feature.}
+\item{y}{an array (labels). The binary target of each record; the larger label is the event.}
+\item{special_codes}{an array (F32). Values kept in a bin of their own; None for none.}
+\item{dtype}{The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of them) (default "numerical").}
 \item{prebinning_method}{Prebinning of numerical features: a best-first Gini tree, equal-frequency quantiles or an equal-width grid (default "cart").}
 \item{max_n_prebins}{Maximum number of prebins (2 to 256) (default 20).}
 \item{min_prebin_size}{Minimum fraction of records in a prebin, in (0, 0.5] (default 0.05).}
@@ -31,7 +31,7 @@ woe_binning(X, y, ..., dtype = "numerical", prebinning_method = "cart",
 \item{max_bin_n_nonevent}{Upper bound on a bin's non-event count (default NULL).}
 \item{min_bin_n_event}{Lower bound on a bin's event count (default NULL).}
 \item{max_bin_n_event}{Upper bound on a bin's event count (default NULL).}
-\item{monotonic_trend}{The event-rate trend over the bins (None: no trend, code 0) (default "auto").}
+\item{monotonic_trend}{The event-rate trend over the bins (None: no trend) (default "auto").}
 \item{min_event_rate_diff}{Minimum event-rate difference between consecutive bins, in [0, 1) (default 0).}
 \item{cat_cutoff}{Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none) (default NULL).}
 \item{divergence}{The merge's objective: 'iv' (default "iv").}
@@ -49,10 +49,10 @@ woe_binning(X, y, ..., dtype = "numerical", prebinning_method = "cart",
 \item{mip_solver}{optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError (default "bop").}
 \item{time_limit}{Accepted (positive); the dynamic programme has no time limit (default 100).}
 \item{verbose}{Accepted; nothing is printed (default FALSE).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. n_features: The number of features. max_n_bins: The bins' bound the tables are laid out by (the tables have max_n_bins + 3 columns). dtype: Each feature's type, 'numerical' or 'categorical' (n_features values). n_bins: Each feature's number of bins (n_features,). n_prebins: Each feature's number of prebins (n_features,). n_valid: Each feature's non-missing, non-special records (n_features,). splits: The list of each feature's split points, concatenated feature by feature (feature j's n_splits[j] of them; a value equal to a split goes to the bin above it). categories: The list of each feature's categories, concatenated feature by feature (n_categories[j] of feature j's). category_bins: Each category's bin, as categories. status: Each feature's status: 'OPTIMAL'; 'INFEASIBLE' when no binning meets the constraints; 'NO_VALUES'; and, with max_pvalue_policy='all' only, 'FEASIBLE' for the best binning found when the search met its limit, 'UNKNOWN' when it had found none (n_features values). monotonic_trend: The trend each feature used (n_features values; 'none' for no trend). count: Records per bin, (n_features, max_n_bins + 3): column max_n_bins the special bin, + 1 missing, + 2 others. event: Events per bin, as count. non_event: Non-events per bin, as count. event_rate: Event rate per bin, as count. woe: Weight of evidence per bin, as count. iv: Information value per bin, as count. js: Jensen-Shannon term per bin, as count. total_iv: Each feature's information value (n_features,). total_js: Each feature's Jensen-Shannon divergence (n_features,). _binning: The fitted binning's words, (w, n_features), column per feature: the binning argument of woe_transform, select_features_by_iv, scorecard_points and scorecard_score. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(woe_binning))
 }

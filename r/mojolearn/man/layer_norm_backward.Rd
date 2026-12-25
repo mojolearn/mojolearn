@@ -8,17 +8,17 @@ layer_norm_backward(dy, x, normalized_shape = NULL, weight = NULL, bias = NULL,
     eps = 1e-05, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{dy}{an array (F32).}
-\item{x}{an array (F32).}
-\item{weight}{an array (F32).}
-\item{bias}{an array (F32).}
+\item{dy}{an array (F32). Gradient of the output, the shape of x.}
+\item{x}{an array (F32). The forward input.}
+\item{weight}{an array (F32). The forward's scale, or None.}
+\item{bias}{an array (F32). The forward's shift, or None.}
 \item{normalized_shape}{Trailing shape normalized over; None is x's last dimension (default NULL).}
 \item{eps}{The forward's epsilon (default 1e-05).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. dx: Gradient with respect to x. dweight: Gradient with respect to weight; absent without a weight (Python's None). dbias: Gradient with respect to bias; absent without a bias (Python's None). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(layer_norm_backward))
 }

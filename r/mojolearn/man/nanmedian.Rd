@@ -7,14 +7,14 @@
 nanmedian(a, axis = NULL, out = NULL, overwrite_input = FALSE, keepdims = FALSE, ...)
 }
 \arguments{
-\item{a}{an array (F32).}
+\item{a}{an array (F32). Input array, of any rank (a scalar is one element); NaN values are ignored.}
 \item{axis}{Axis or axes along which the medians are computed. None (the default) computes the median of the flattened array; negative axes count from the end (default NULL).}
 \item{out}{Not supported: any value other than None is refused (the result is returned as a new array) (default NULL).}
 \item{overwrite_input}{Accepted for numpy's signature. numpy allows the input to be modified when True; the input is never modified here, which that permission allows (default FALSE).}
 \item{keepdims}{If True, the reduced axes are left in the result with length one, so the result broadcasts against a (default FALSE).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. result: The medians of the values that are not NaN, float32: a's shape without the reduced axes (with them, of length one, when keepdims). NaN for a line of NaN values only, or an empty line. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(nanmedian))
 }

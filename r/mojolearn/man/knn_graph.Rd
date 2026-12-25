@@ -8,7 +8,7 @@ knn_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_probes =
     random_state = 0, metric = "sqeuclidean", numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{X}{an array (F32).}
+\item{X}{an array (F32). The rows, read as float32 (a CSR X made dense once); must be finite.}
 \item{n_neighbors}{Neighbors per row, in [1, n_samples - 1] (default 15).}
 \item{method}{'exact' or 'ivf' (k-means lists, n_probes of them searched per row). With n_lists and n_probes both left at their defaults, 'ivf' on fewer than 12,288 rows (twice the 16 default probes of 384 rows a list) runs the exact search, the answer 'ivf' approximates (default "exact").}
 \item{n_lists}{k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384] (default NULL).}
@@ -16,10 +16,10 @@ knn_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_probes =
 \item{random_state}{Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default 0).}
 \item{metric}{Squared euclidean distances or their roots; the neighbors are the same (default "sqeuclidean").}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. distances: Distance from each row to each of its neighbors, ascending. indices: Row ids of the neighbors (int32). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(knn_graph))
 }

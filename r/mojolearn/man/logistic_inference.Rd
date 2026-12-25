@@ -8,15 +8,15 @@ logistic_inference(estimator, X, y, ..., cov_type = "nonrobust", alpha = 0.05,
     device = NULL)
 }
 \arguments{
-\item{X}{an array (F32).}
-\item{y}{an array (labels).}
-\item{estimator}{A fitted two-class LogisticRegression state of this library with penalty 'l2' or None and no class_weight (its handle reaches the entry: S-EST) (required).}
+\item{X}{an array (F32). The records, one row each and one column per feature.}
+\item{y}{an array (labels). The binary target of each record; the larger label is the event.}
+\item{estimator}{A fitted two-class LogisticRegression with penalty 'l2' or None and no class_weight (required).}
 \item{cov_type}{The covariance estimator (default "nonrobust").}
 \item{alpha}{The confidence intervals' level is 1 - alpha, in (0, 1) (default 0.05).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. params: The coefficients, the intercept first ('const'), (n_params,). bse: Their standard errors. tvalues: The z statistics. pvalues: Their p-values. _conf_int: conf_int() at alpha, (n_params, 2). _cov_params: cov_params(), (n_params, n_params). _alpha: The alpha of the stored intervals. exog_names: The parameters' names: 'const' with an intercept, then 'x1', 'x2', ... (n_params values). llf: The log-likelihood. llnull: The constant-only model's log-likelihood. llr: The likelihood-ratio statistic. llr_pvalue: Its p-value. prsquared: McFadden's pseudo R-squared. aic: Akaike's information criterion. bic: The Bayesian information criterion. df_model: The model's degrees of freedom: the parameters less the intercept (statsmodels' rank(exog) - 1 with an intercept; the parameter count without one). df_resid: The residual degrees of freedom. nobs: The number of observations. k_constant: 1 with an intercept, else 0. cov_type: The covariance estimator as given (one value). penalized: 1 for an L2-penalized fit, else 0. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(logistic_inference))
 }

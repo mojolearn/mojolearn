@@ -9,7 +9,7 @@ classdef CausalLM < mojolearn.Model
 %     weights: The weights by checkpoint name: the arrays of load_state_dict, in the plan's checkpoint_names() order, float32 (dict, required).
 %     weight_format: 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused (str, default "float32").
 %     max_positions: The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model (int|None, default null).
-%     device: None (or 'auto'): this library's column; another column's device is refused naming the library that serves it (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: None or 'auto' uses this library's device; another device is refused, naming the library that serves it (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     numeric_profile: The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form (str|dict|None, default null).
 %     devices: Place the model's LAYERS on GPUs (model parallelism, not data shards): one device index per layer of the checkpoint, in layer order, repeats allowed (on Apple every index is 0). Each layer's weights and caches live on its device and the hidden activations pass from one device to the next through host memory; the embedding runs with the first layer's device and the norm and head with the last. The outputs, states and digest are the one-device model's. A list always places the layers, every index 0 included: generate(resident=True) is then refused and decoding runs layer by layer, which is slower than the resident decode of a model on one device (a layer list is a placement, not the estimators' devices, where [0] is the ordinary path; verify judges this one-GPU placement against the plain model). None: every layer on this library's device. A CPU library takes the list as a partition of the layers and runs them on the host (list|None, default null).
 %   Methods: forward, step, allocate_state, reset_state, generate, stream, generate_text, stream_text, resume_generation, state_dict, parameters, named_parameters, load_state_dict, vendor_used, numeric_mode_used, blocks
@@ -275,7 +275,7 @@ classdef CausalLM < mojolearn.Model
 
         function varargout = vendor_used(obj, varargin)
             %VENDOR_USED  The Python method vendor_used. The hardware this installation runs the model on, as a str: 'metal', 'cuda', 'hip' or 'cpu'.
-            %   Returns value: 'metal', 'cuda', 'hip' or 'cpu': this library's column.
+            %   Returns value: 'metal', 'cuda', 'hip' or 'cpu': the device this library was built for.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('vendor_used', varargin{:});
         end
 

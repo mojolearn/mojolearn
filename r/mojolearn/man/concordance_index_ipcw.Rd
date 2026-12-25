@@ -8,15 +8,15 @@ concordance_index_ipcw(survival_train, survival_test, estimate, tau = NULL,
     tied_tol = 1e-08, ..., device = NULL)
 }
 \arguments{
-\item{survival_train}{an array (F64).}
-\item{survival_test}{an array (F64).}
-\item{estimate}{an array (F64).}
-\item{tau}{Test subjects at or past tau get weight 0 as the earlier subject (None: no truncation, the absent-value flag int 9) (default NULL).}
+\item{survival_train}{an array (F64). The training subjects' events and times, a pair (event, time), from which the censoring weights are estimated.}
+\item{survival_test}{an array (F64). The test subjects' events and times, a pair (event, time).}
+\item{estimate}{an array (F64). The predicted risk of each test subject; a larger one means an earlier event.}
+\item{tau}{Test subjects at or past tau get weight 0 as the earlier subject (None: no truncation) (default NULL).}
 \item{tied_tol}{Risks within tied_tol of each other count one half (non-negative) (default 1e-08).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. cindex: Uno's concordance index. concordant: Concordant comparable pairs. discordant: Discordant comparable pairs. tied_risk: Comparable pairs tied in risk. tied_time: Comparable pairs of an event and a censoring at the same time. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(concordance_index_ipcw))
 }

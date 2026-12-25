@@ -15,7 +15,7 @@ nn_transformer_encoder_layer(d_model, nhead, dim_feedforward = 2048, dropout = 0
 \item{dropout}{Dropout (default 0.1).}
 \item{activation}{'relu' or 'gelu' (default "relu").}
 \item{layer_norm_eps}{The norms' epsilon (default 1e-05).}
-\item{batch_first}{PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only) (default FALSE).}
+\item{batch_first}{PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (default FALSE).}
 \item{norm_first}{Normalize before each block (pre-norm) (default FALSE).}
 \item{bias}{Must be True (default TRUE).}
 \item{is_causal}{Mask the future positions (default FALSE).}

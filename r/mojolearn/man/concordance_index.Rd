@@ -8,13 +8,13 @@ concordance_index(event_times, predicted_scores, event_observed = NULL, ...,
     device = NULL)
 }
 \arguments{
-\item{event_times}{an array (F64).}
-\item{predicted_scores}{an array (F64).}
-\item{event_observed}{an array (F64).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{event_times}{an array (F64). The time of each subject's event or censoring.}
+\item{predicted_scores}{an array (F64). The predicted score of each subject; a larger one means a longer survival.}
+\item{event_observed}{an array (F64). 1 where the subject's event was seen, 0 where it was censored; None: every one was seen.}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. cindex: Concordant pairs plus half the tied pairs, over the comparable pairs. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(concordance_index))
 }

@@ -11,7 +11,7 @@ classdef TransformerDecoderLayer < mojolearn.Model
 %     dropout: Dropout (int|float|bool|str|None|tuple|list, default 0.1).
 %     activation: 'relu' or 'gelu' (int|float|bool|str|None|tuple|list, default "relu").
 %     layer_norm_eps: The norms' epsilon (int|float|bool|str|None|tuple|list, default 1e-05).
-%     batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only) (int|float|bool|str|None|tuple|list, default false).
+%     batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (int|float|bool|str|None|tuple|list, default false).
 %     norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
 %     bias: Must be True (int|float|bool|str|None|tuple|list, default true).
 %     memory: The earlier layer the cross-attention reads (None: set by transformer_decoder) (int|float|bool|str|None|tuple|list, default null).

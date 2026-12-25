@@ -2,22 +2,22 @@ function varargout = simulate(varargin)
 %SIMULATE  Simulate compartment amounts from NONMEM-style dosing and observation records.
 %   [amounts, subject_starts, nfev, njev, nlu, nsteps] = mojolearn.pharmacometrics.simulate(time, amt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     time: an array (F32).
-%     amt: an array (F32), optional.
-%     id: an array (I64), optional.
-%     evid: an array (I32), optional.
-%     cmt: an array (I32), optional.
-%     rate: an array (F32), optional.
-%     ii: an array (F32), optional.
-%     ss: an array (I32), optional.
-%     addl: an array (I32), optional.
-%     params: an array (F32), optional.
-%     rate_matrix: an array (F32), optional.
-%     bioavailability: an array (F32), optional.
-%     lag: an array (F32), optional.
-%     modeled_rate: an array (F32), optional.
-%     modeled_duration: an array (F32), optional.
-%     initial: an array (F32), optional.
+%     time: an array (F32). The time of each record.
+%     amt: an array (F32), optional. The amount of each dose record (AMT); None makes every amount 0.
+%     id: an array (I64), optional. The subject of each record (ID); a new subject starts wherever the value changes. None puts every record in one subject, numbered 1.
+%     evid: an array (I32), optional. The event of each record (EVID): 0 an observation, 1 a dose, 2 another event, 3 a reset, 4 a reset and a dose. None makes a record whose amt is not 0 a dose and every other record an observation.
+%     cmt: an array (I32), optional. The compartment of each record (CMT), counted from 1; 0 or None is the first.
+%     rate: an array (F32), optional. The infusion rate of each dose record (RATE); 0 or None is a bolus, -1 takes the rate from modeled_rate and -2 the duration from modeled_duration.
+%     ii: an array (F32), optional. The interval between repeated doses (II); None is 0.
+%     ss: an array (I32), optional. The steady state of each dose record (SS): 0 or None is none, 1 starts the dose from the steady state of its regimen, 2 adds that steady state to the current amounts.
+%     addl: an array (I32), optional. The number of further doses, each ii after the last (ADDL); None is 0.
+%     params: an array (F32), optional. (width,) for every subject or (subjects, width), by its rank.
+%     rate_matrix: an array (F32), optional. (n, n) for every subject or (subjects, n, n), by its rank.
+%     bioavailability: an array (F32), optional. (n,), (subjects, n) or for one state (subjects,); absent (None) is 1.
+%     lag: an array (F32), optional. (n,), (subjects, n) or for one state (subjects,); absent (None) is 0.
+%     modeled_rate: an array (F32), optional. The modelled infusion rates (RATE -1), per state; absent (None) is 0.
+%     modeled_duration: an array (F32), optional. The modelled infusion durations (RATE -2), per state; absent (None) is 0.
+%     initial: an array (F32), optional. The initial amounts per state; absent (None) is 0.
 %     model: 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral' (str, default "linear").
 %     route: 'iv' or 'oral' (three-compartment models) (str, default "iv").
 %     terms: The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's () (list, default null).
@@ -25,15 +25,21 @@ function varargout = simulate(varargin)
 %     rtol: Relative tolerance, positive (float, default 0.001).
 %     atol: Absolute tolerance, non-negative (float, default 1e-06).
 %     max_step: The largest step, positive (Python's default float('inf')) (float, default Inf).
-%     first_step: The first step, positive; None lets the solver choose (float 4 its given word, from the value's kind) (float|None, default null).
+%     first_step: The first step, positive; None lets the solver choose (float|None, default null).
 %     dense_output: Read as a truth value (bool, default true).
 %     max_steps: The most integration steps, positive (int, default 100000).
 %     ss_rtol: Steady-state relative tolerance (float, default 1e-06).
 %     ss_atol: Steady-state absolute tolerance (float, default 1e-09).
 %     max_ss_iter: The most dosing intervals to reach steady state, positive (int, default 1000).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
-%     device: Where the computation runs: None uses this library's column (str|None, default null).
+%     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: amounts, subject_starts, nfev, njev, nlu, nsteps
+%     amounts: The amounts, (records, states).
+%     subject_starts: The first record of each subject, (subjects,).
+%     nfev: Right-hand-side evaluations per subject, (subjects,).
+%     njev: Jacobian evaluations per subject, (subjects,).
+%     nlu: LU factorizations per subject, (subjects,).
+%     nsteps: Accepted steps per subject, (subjects,).
 %
 % GENERATED by tools/ops/gen_adapters.py --lang matlab from capi/mojolearn_api.json; do not edit.
 persistent spec;

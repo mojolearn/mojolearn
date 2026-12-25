@@ -12,7 +12,7 @@ classdef BatchNorm1d < mojolearn.Model
 %     track_running_stats: Keep running statistics for eval mode (bool, default true).
 %     input_shape: (C, L) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
-%     device: Where the computation runs; None uses this library's column (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: Where the computation runs; None uses this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: train, eval, forward, backward, forward_tensor, backward_tensor, state_dict, parameters, named_parameters, load_state_dict
 %   Fitted attributes (properties): weight_, bias_, running_mean_, running_var_, grad_weight_, grad_bias_, num_features, num_batches_tracked_, training
 %

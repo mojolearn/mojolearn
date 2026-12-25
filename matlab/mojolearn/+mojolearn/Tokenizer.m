@@ -14,7 +14,7 @@ classdef Tokenizer < mojolearn.Model
 %     eos_ids: Template ids after the text (tuple, default null).
 %     ignore_merges: Whole-word lookup before merges (bool, default false).
 %     source: Where the tables came from (str, default "<tokens>").
-%     device: Where encoding and decoding run: None on this library's column; every device returns the same ids (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: Where encoding and decoding run: None on this library's device; every device returns the same ids (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: encode, encode_bytes, decode, decode_bytes, pretokenize, encode_batch, decode_batch
 %   Fitted attributes (properties): pattern, normalizer, source, n_vocab, n_ranks, fingerprint_, bos_token_id, eos_token_id, unicode_version, bos_ids, eos_ids, added, device
 %

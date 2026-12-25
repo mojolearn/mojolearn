@@ -2,9 +2,9 @@ function varargout = dump_svmlight_file(varargin)
 %DUMP_SVMLIGHT_FILE  Write a data set in the svmlight / libsvm format, as sklearn.datasets.dump_svmlight_file: one line a sample, its label and its values that are not zero. Integers are written as they are, other numbers to 16 significant digits. Returns None. Example: dump_svmlight_file(X, y, 'train.svm').
 %   [] = mojolearn.datasets.dump_svmlight_file(X, y, f, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (F32/F64/I32/I64).
-%     y: an array (F32/F64/I32/I64).
-%     query_id: an array (I64), optional.
+%     X: an array (F32/F64/I32/I64). The features, (n_samples, n_features), dense or sparse.
+%     y: an array (F32/F64/I32/I64). The label of each sample; with multilabel=True a matrix (n_samples, n_labels) that is not zero where a sample has the label.
+%     query_id: an array (I64), optional. The qid of each sample.
 %     f: The path of the file to write (str, required).
 %     zero_based: Count the columns from 0, else from 1 (bool, default true).
 %     comment: A comment for the top of the file, after a line that says what wrote it and how the columns are counted (str|None, default null).

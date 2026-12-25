@@ -17,7 +17,7 @@ tokenizer(tokens, merges, ..., pattern, added = NULL, normalizer = NULL, bos_ids
 \item{eos_ids}{Template ids after the text (default NULL).}
 \item{ignore_merges}{Whole-word lookup before merges (default FALSE).}
 \item{source}{Where the tables came from (default "<tokens>").}
-\item{device}{Where encoding and decoding run: None on this library's column; every device returns the same ids. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{device}{Where encoding and decoding run: None on this library's device; every device returns the same ids. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

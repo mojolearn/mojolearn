@@ -10,9 +10,9 @@ nhood_enrichment(clusters, connectivities, ..., libraries = NULL, n_perms = 1000
     handle_nan = "keep", numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{clusters}{an array (labels/text).}
-\item{connectivities}{an array (F32).}
-\item{libraries}{an array (labels/text).}
+\item{clusters}{an array (labels/text). The cluster label of every cell: numbers or TEXT labels (values, bytes).}
+\item{connectivities}{an array (F32). The spatial graph: a CSR descriptor (every stored entry counts once) or a dense square matrix.}
+\item{libraries}{an array (labels/text). The library of every cell; the labels are then permuted within each library.}
 \item{n_perms}{Number of permutations (default 1000).}
 \item{numba_parallel}{Accepted for compatibility with Squidpy; no effect (default FALSE).}
 \item{seed}{Seed of the permutations; None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default NULL).}
@@ -23,10 +23,10 @@ nhood_enrichment(clusters, connectivities, ..., libraries = NULL, n_perms = 1000
 \item{min_cell_count}{Only 0 (every cluster kept) (default 0).}
 \item{handle_nan}{'keep' (NaN where the permutations' deviation is 0) or 'zero' (default "keep").}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. zscore: float32 z-scores, n_clusters x n_clusters in the order of the sorted labels. count: int32 edge counts, n_clusters x n_clusters. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(nhood_enrichment))
 }

@@ -13,7 +13,7 @@ classdef MultiheadAttention < mojolearn.Model
 %     add_zero_attn: Must be False (int|float|bool|str|None|tuple|list, default false).
 %     kdim: The keys' width (with source) (int|float|bool|str|None|tuple|list, default null).
 %     vdim: The values' width, equal to kdim (int|float|bool|str|None|tuple|list, default null).
-%     batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only) (int|float|bool|str|None|tuple|list, default false).
+%     batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (int|float|bool|str|None|tuple|list, default false).
 %     source: The earlier layer the keys and values read (None: self-attention) (int|float|bool|str|None|tuple|list, default null).
 %     is_causal: Mask the future positions (int|float|bool|str|None|tuple|list, default false).
 %     attn_mask: None or 'causal' (int|float|bool|str|None|tuple|list, default null).

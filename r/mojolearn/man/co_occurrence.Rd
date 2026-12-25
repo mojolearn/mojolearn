@@ -8,18 +8,18 @@ co_occurrence(coords, clusters, ..., interval = 50, n_splits = NULL, n_jobs = NU
     backend = "loky", show_progress_bar = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{coords}{an array (F32).}
-\item{clusters}{an array (labels/text).}
+\item{coords}{an array (F32). Cell coordinates (n, 2), read as float32; must be finite.}
+\item{clusters}{an array (labels/text). The cluster label of every cell: numbers or TEXT labels (values, bytes).}
 \item{interval}{Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first) (default 50).}
 \item{n_splits}{None or 1 (the score over all pairs); other values are refused (default NULL).}
 \item{n_jobs}{Accepted for compatibility with Squidpy; no effect (default NULL).}
 \item{backend}{Accepted for compatibility with Squidpy; no effect (default "loky").}
 \item{show_progress_bar}{Accepted for compatibility with Squidpy; nothing is shown (default TRUE).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. occ: float32 scores, n_clusters x n_clusters x (len(interval) - 1), clusters in the order of the sorted labels (a rank-3 field). interval: The float32 thresholds. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(co_occurrence))
 }

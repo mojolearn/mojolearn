@@ -17,7 +17,7 @@ classdef Conv1d < mojolearn.Model
 %     random_state: Seed of the initial weights. With None the layers of a program draw in turn from one fixed sequence: two layers of one shape start with different weights, and every run and every device gives the same ones. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (int|None|estimator, default null).
 %     input_shape: (C, L) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
-%     device: Where the computation runs; None uses this library's column (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: Where the computation runs; None uses this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forward, backward, set_weights, state_dict, parameters, named_parameters, load_state_dict, pin_weights, unpin_weights, forward_tensor, backward_tensor
 %   Fitted attributes (properties): weight_, weight1d_, bias_, grad_weight_, grad_bias_, in_channels, out_channels, groups, kernel_size, stride, dilation, padding, bias, n_features_in_
 %

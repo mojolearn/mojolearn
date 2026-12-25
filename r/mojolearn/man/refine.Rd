@@ -8,16 +8,16 @@ refine(dataset, queries, candidates, k, metric = "sqeuclidean", ..., numeric_mod
     device = NULL)
 }
 \arguments{
-\item{dataset}{an array (F32).}
-\item{queries}{an array (F32).}
-\item{candidates}{an array (I32/I64/F32/F64). A position, counted from 1 as R counts (0 and negative values are refused).}
+\item{dataset}{an array (F32). The indexed rows, read as float32.}
+\item{queries}{an array (F32). Query rows, read as float32.}
+\item{candidates}{an array (I32/I64/F32/F64). Candidate row ids, (n_queries, n_candidates), int32 or int64, as positions in the caller's index base (a search's indices as they come back); a float array is refused; -1 (a pad) and ids outside the dataset's rows are skipped. A position, counted from 1 as R counts (0 and negative values are refused).}
 \item{k}{Number of neighbors to return per query (required).}
 \item{metric}{'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances) (default "sqeuclidean").}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. distances: Exact distances, ascending; inf where a query has fewer than k valid candidates. indices: Row ids of the neighbors (int32); -1 pads a query with fewer than k valid candidates. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(refine))
 }

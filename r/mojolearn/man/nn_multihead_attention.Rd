@@ -18,7 +18,7 @@ nn_multihead_attention(embed_dim, num_heads, dropout = 0.0, bias = TRUE,
 \item{add_zero_attn}{Must be False (default FALSE).}
 \item{kdim}{The keys' width (with source) (default NULL).}
 \item{vdim}{The values' width, equal to kdim (default NULL).}
-\item{batch_first}{PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was True only) (default FALSE).}
+\item{batch_first}{PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one row per sample either way. Every sequence layer of one model takes the same value (default FALSE).}
 \item{source}{The earlier layer the keys and values read (None: self-attention) (default NULL).}
 \item{is_causal}{Mask the future positions (default FALSE).}
 \item{attn_mask}{None or 'causal' (default NULL).}

@@ -20,7 +20,7 @@ classdef NonlinearMixedEffects < mojolearn.Model
 %     max_inner_iter: Maximum Newton steps of each subject's random-effect search (int, default 50).
 %     covariance: Run the covariance step (bool, default true).
 %     covariance_matrix: 'sandwich' (or 'r,s'), 'R' or 'S' (str, default "sandwich").
-%     device: Where fit, predict and simulate run: None this library's column; 'gpu' or 'cpu' must name this library's column (the other column's library serves the other) (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: Where fit, predict and simulate run: None uses this library's device; 'gpu' or 'cpu' must name the device this library was built for (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     n_burn: SAEM: burn-in iterations (int, default 5).
 %     n_exploratory: SAEM: exploratory iterations (int, default 300).
 %     n_smoothing: SAEM: smoothing iterations (int, default 100).

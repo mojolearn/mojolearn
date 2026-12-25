@@ -8,16 +8,16 @@ kpss_test(y, d = 0, D = 0, s = 0, pval_threshold = 0.05, return_statistic = FALS
     device = NULL)
 }
 \arguments{
-\item{y}{an array (F32).}
+\item{y}{an array (F32). The series, one per column (n_obs, n_series); 1-D is one series. Cast once to float32.}
 \item{d}{Order of simple differencing (default 0).}
 \item{D}{Order of seasonal differencing; D > 0 needs s >= 2, and d + D is at most 2 (default 0).}
 \item{s}{Seasonal period (default 0).}
 \item{pval_threshold}{Significance level (default 0.05).}
 \item{return_statistic}{Also return the test statistic (cuML returns the flags only) (default FALSE).}
-\item{device}{Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device; another device is refused, naming the library that serves it (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. stationary: 1 where the series is judged stationary after differencing, else 0. statistic: The KPSS statistic; only with return_statistic=True. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(kpss_test))
 }

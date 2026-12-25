@@ -9,18 +9,18 @@ scorecard_points(binning, coef, intercept, ..., scaling_method = NULL,
     rounding = FALSE, device = NULL)
 }
 \arguments{
-\item{binning}{an array (F64).}
-\item{coef}{an array (F32).}
+\item{binning}{an array (F64). The binning woe_binning returned.}
+\item{coef}{an array (F32). The logistic regression's coefficient of each feature.}
 \item{intercept}{The intercept: a number or a one-element array (required).}
-\item{scaling_method}{'pdo_odds', 'min_max' or None (unscaled: code 0) (default NULL).}
+\item{scaling_method}{'pdo_odds', 'min_max' or None (unscaled) (default NULL).}
 \item{scaling_method_params}{\{'pdo', 'odds', 'scorecard_points'\} for 'pdo_odds' (defaults 20, 50, 600); \{'min', 'max'\} for 'min_max' (default NULL).}
 \item{intercept_based}{Shift each feature's points so its lowest bin has 0; the shifts' sum is the intercept term (default FALSE).}
 \item{reverse_scorecard}{Higher scores for a higher event probability (default FALSE).}
 \item{rounding}{Round the points to integers (half to even) (default FALSE).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. points: The points, (n_features, max_n_bins + 3) in the columns of the binning tables. factor: The scaling factor. offset: The scaling offset. min_log_odds: The lowest log-odds over the bins. max_log_odds: The highest log-odds over the bins. intercept_points: The intercept term (intercept_based; else 0). scaling_method: The scaling_method as given: one value, or none for None. _points: The points' words, (6 + max_n_bins + 3, n_features), column per feature: the points argument of scorecard_score. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(scorecard_points))
 }

@@ -10,7 +10,7 @@ digest(value, ...)
 \item{value}{the value: a numeric array (F32/F64/I32/I64/text), or any other R value (a number, a text, a raw vector, NULL, a list of those, arrays inside it). A vector of length one without a dim is one value ("a" is a string, 2.5 a number); give a list of one as as.array(x) or list(x), which digest as the other languages' list of one (["a"] in Python).}
 \item{...}{the function's other parameters, by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. value: The JSON text of the digest (a JSON string). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(digest))
 }

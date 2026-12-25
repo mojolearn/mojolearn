@@ -10,7 +10,7 @@ classdef IVFIndex < mojolearn.Model
 %     n_probes: Number of lists scanned per query (int, required).
 %     n_neighbors: Neighbors returned per query (int, default 8).
 %     kmeans_n_iters: Iterations of the coarse quantizer's k-means (int, default 20).
-%     metric: 'sqeuclidean' (code 0) or 'euclidean' (code 1) (str|int, default "sqeuclidean").
+%     metric: 'sqeuclidean' or 'euclidean' (str|int, default "sqeuclidean").
 %     random_state: Seed of the coarse quantizer. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|estimator, default 0).
 %     numeric_mode: Numeric mode for this index; None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the index is built and searched: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

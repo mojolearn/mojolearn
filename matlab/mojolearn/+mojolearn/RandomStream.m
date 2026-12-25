@@ -38,7 +38,7 @@ classdef RandomStream < mojolearn.Model
 
         function varargout = random(obj, varargin)
             %RANDOM  The Python method random (keywords: size, dtype, out). Uniform draws in [0, 1) from the stream, float32 in the shape `size` (one value when None). The stream's call counter advances, so the same seed, stream and sequence of calls give the same values on every device. The draws are float32 (NumPy's default dtype is float64): each is a 24-bit integer times 2**-24.
-            %   size: Output shape. None returns one value (its RESULT shape is empty) (int|tuple|None, default null).
+            %   size: Output shape. None returns one value (int|tuple|None, default null).
             %   dtype: The result's type: float32, its default here ('float32', 'f4' or numpy.float32). NumPy's default
             %     is float64; float64 is not drawn here and raises TypeError (str|None, default "float32").
             %   out: Only None: the draws are returned as a new array (NumPy's out writes them into a given one); any

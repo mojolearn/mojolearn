@@ -12,7 +12,7 @@ dropout2d(p = 0.5, random_state = NULL, input_shape = NULL, numeric_mode = NULL,
 \item{random_state}{Seed of the masks; every training forward draws another one. With None the layers of a program draw in turn from one fixed sequence: two layers drop different channels, and every run and every device gives the same masks. As with PyTorch's default generator, one more layer made without a seed moves the draws of those made after it, and layers made at the same time on several threads take their draws in the order they happen to be made: pass a seed where that matters. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{input_shape}{(C, H, W) of the rows transform takes (default NULL).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
-\item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{device}{Where the computation runs; None uses this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

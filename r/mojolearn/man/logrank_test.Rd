@@ -9,20 +9,20 @@ logrank_test(durations_A, durations_B, event_observed_A = NULL, event_observed_B
     ..., device = NULL)
 }
 \arguments{
-\item{durations_A}{an array (F64).}
-\item{durations_B}{an array (F64).}
-\item{event_observed_A}{an array (F64).}
-\item{event_observed_B}{an array (F64).}
-\item{weights_A}{an array (F64).}
-\item{weights_B}{an array (F64).}
+\item{durations_A}{an array (F64). The duration of each subject of the first group.}
+\item{durations_B}{an array (F64). The duration of each subject of the second group.}
+\item{event_observed_A}{an array (F64). 1 where the first group's event was seen, 0 where it was censored; None: every one was seen.}
+\item{event_observed_B}{an array (F64). As event_observed_A, for the second group.}
+\item{weights_A}{an array (F64). The weight of each subject of the first group; None weighs every one 1.}
+\item{weights_B}{an array (F64). The weight of each subject of the second group; None weighs every one 1.}
 \item{t_0}{Durations past t_0 are censored at t_0; -1 uses the whole follow-up (default -1).}
-\item{weightings}{None is the log-rank test (code 0); 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington' weight the event times (default NULL).}
-\item{p}{The Fleming-Harrington exponent of S(t-) (required with that weighting; None is the absent-value flag, int 9) (default NULL).}
-\item{q}{The Fleming-Harrington exponent of 1 - S(t-) (required with that weighting; None is the absent-value flag, int 10) (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{weightings}{None is the log-rank test; 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington' weight the event times (default NULL).}
+\item{p}{The Fleming-Harrington exponent of S(t-) (required with that weighting) (default NULL).}
+\item{q}{The Fleming-Harrington exponent of 1 - S(t-) (required with that weighting) (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. test_statistic: The chi-square statistic. p_value: Its chi-square tail (float64). degrees_of_freedom: 1. t_0: The truncation time as given (-1 for none). n_groups: 2. test_name: lifelines' test name: 'logrank_test', the weighting's name in place of 'logrank' ('Wilcoxon_test', 'Tarone-Ware_test', 'Peto_test', 'Flemington-Harrington_test'); one value. null_distribution: 'chi squared' (one value). weightings: The weightings as given: one value, or none for None. p: The Fleming-Harrington p (that weighting only: the field is absent otherwise). q: The Fleming-Harrington q (that weighting only: the field is absent otherwise). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(logrank_test))
 }

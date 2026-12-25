@@ -13,7 +13,7 @@ classdef AvgPool2d < mojolearn.Model
 %     divisor_override: Divide every window by this number instead (int|None, default null).
 %     input_shape: (C, H, W) of the rows transform takes (tuple|None, default null).
 %     numeric_mode: Numeric mode. None uses the library default (str|None, default null). Kernels exist for: identical, fast.
-%     device: Where the computation runs; None uses this library's column (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: Where the computation runs; None uses this library's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: forward, backward, forward_tensor, backward_tensor
 %   Fitted attributes (properties): kernel_size, stride, padding, dilation
 %

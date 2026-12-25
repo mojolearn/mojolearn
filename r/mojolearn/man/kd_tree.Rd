@@ -14,7 +14,7 @@ kd_tree(data, leaf_size = 40, metric = "minkowski", sample_weight = NULL, ..., p
 \item{sample_weight}{One non-negative weight per row of the data, read by `kernel_density` only: each row counts that many times. None weighs every row 1 (default NULL).}
 \item{p}{The exponent of metric='minkowski': 1 is the manhattan distance, 2 the euclidean, infinity the chebyshev (default 2).}
 \item{metric_params}{Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature. No other metric of this tree takes one (default NULL).}
-\item{device}{The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{device}{The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on that library's device, with the same answers on each. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{the model, made from data.}

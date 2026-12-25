@@ -8,14 +8,14 @@ select_features_by_iv(binning, ..., min_iv = 0.02, max_iv = NULL, top = NULL,
     device = NULL)
 }
 \arguments{
-\item{binning}{an array (F64).}
+\item{binning}{an array (F64). The binning woe_binning returned.}
 \item{min_iv}{Minimum total IV (default 0.02).}
 \item{max_iv}{Maximum total IV (None: no maximum) (default NULL).}
 \item{top}{Keep at most this many features (None: all) (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. indices: Feature indices by total IV descending, a tie going to the lower index. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(select_features_by_iv))
 }

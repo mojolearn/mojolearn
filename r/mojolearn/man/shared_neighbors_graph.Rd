@@ -8,13 +8,13 @@ shared_neighbors_graph(knn, prune_snn = 0.06666666666666667, ..., numeric_mode =
     device = NULL)
 }
 \arguments{
-\item{knn}{an array (I32). A position, counted from 1 as R counts (0 and negative values are refused).}
+\item{knn}{an array (I32). Row i lists the k neighbors of node i (int32 / int64, as positions in the caller's index base: kneighbors' indices as they come back), or a CSR kNN graph whose stored columns in row i are node i's neighbors (data may be NULL; the sparse matrix's own indices as the language keeps them). A position, counted from 1 as R counts (0 and negative values are refused).}
 \item{prune_snn}{Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value (default 0.06666666666666667).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. graph: The symmetric SNN graph (CSR: graph.indptr int64, graph.indices int32, graph.data float32 Jaccard weights, graph.shape), columns sorted within each row. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(shared_neighbors_graph))
 }

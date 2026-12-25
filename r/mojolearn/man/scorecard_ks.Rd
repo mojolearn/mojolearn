@@ -7,12 +7,12 @@
 scorecard_ks(y_true, y_score, ..., device = NULL)
 }
 \arguments{
-\item{y_true}{an array (labels).}
-\item{y_score}{an array (F32).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{y_true}{an array (labels). The binary target of each record.}
+\item{y_score}{an array (F32). The score of each record.}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. statistic: The KS statistic. pvalue: Its two-sided p-value (ks_2samp's). threshold: The score where the maximum is attained. n_event: The events. n_non_event: The non-events. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(scorecard_ks))
 }

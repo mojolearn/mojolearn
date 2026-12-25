@@ -2125,7 +2125,7 @@ structure Params where
   p : Arg := .unset
   /-- Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature. No other metric of this tree takes one. Default: `none`. -/
   metricParams : Arg := .unset
-  /-- The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. One of: "gpu", "cpu". Default: `none`. -/
+  /-- The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on that library's device, with the same answers on each. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
@@ -2189,7 +2189,7 @@ structure Params where
   p : Arg := .unset
   /-- Keyword arguments of the metric: 'minkowski' takes 'p', which wins over the parameter p, and 'w', one non-negative weight per feature; 'seuclidean' needs 'V', one variance per feature; 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse. No other metric takes one. Default: `none`. -/
   metricParams : Arg := .unset
-  /-- The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on the CPU in each, with the same answers. One of: "gpu", "cpu". Default: `none`. -/
+  /-- The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The tree is built and searched on that library's device, with the same answers on each. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/

@@ -17,7 +17,7 @@ avg_pool2d(kernel_size, stride = NULL, padding = 0, ceil_mode = FALSE,
 \item{divisor_override}{Divide every window by this number instead (default NULL).}
 \item{input_shape}{(C, H, W) of the rows transform takes (default NULL).}
 \item{numeric_mode}{Numeric mode. None uses the library default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
-\item{device}{Where the computation runs; None uses this library's column. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
+\item{device}{Where the computation runs; None uses this library's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 }
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{

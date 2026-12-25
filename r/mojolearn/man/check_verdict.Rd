@@ -7,11 +7,11 @@
 check_verdict(gpu = NULL, cpu = NULL, ...)
 }
 \arguments{
-\item{gpu}{an array (F32/F64/I32/I64/U8), or a list of them.}
-\item{cpu}{an array (F32/F64/I32/I64/U8), or a list of them.}
+\item{gpu}{an array (F32/F64/I32/I64/U8), or a list of them. The GPU side's outputs, in the call's output order, each in its own dtype (never cast).}
+\item{cpu}{an array (F32/F64/I32/I64/U8), or a list of them. The CPU side's outputs, in the same order.}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. value: The JSON text of the verdict: an object with verdict, match, outputs, elements, first, gpu and cpu. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(check_verdict))
 }

@@ -841,8 +841,8 @@ classdef Sequential < mojolearn.Model
             %   vdim: The values' width, equal to kdim (int|float|bool|str|None|tuple|list, default null).
             %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
             %     (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one
-            %     row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was
-            %     True only) (int|float|bool|str|None|tuple|list, default false).
+            %     row per sample either way. Every sequence layer of one model takes the same value
+            %     (int|float|bool|str|None|tuple|list, default false).
             %   source: The earlier layer the keys and values read (None: self-attention)
             %     (int|float|bool|str|None|tuple|list, default null).
             %   is_causal: Mask the future positions (int|float|bool|str|None|tuple|list, default false).
@@ -870,8 +870,8 @@ classdef Sequential < mojolearn.Model
             %   layer_norm_eps: The norms' epsilon (int|float|bool|str|None|tuple|list, default 1e-05).
             %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
             %     (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one
-            %     row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was
-            %     True only) (int|float|bool|str|None|tuple|list, default false).
+            %     row per sample either way. Every sequence layer of one model takes the same value
+            %     (int|float|bool|str|None|tuple|list, default false).
             %   norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
             %   bias: Must be True (int|float|bool|str|None|tuple|list, default true).
             %   is_causal: Mask the future positions (int|float|bool|str|None|tuple|list, default false).
@@ -889,8 +889,8 @@ classdef Sequential < mojolearn.Model
             %   layer_norm_eps: The norms' epsilon (int|float|bool|str|None|tuple|list, default 1e-05).
             %   batch_first: PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is
             %     (length, batch, embed_dim); True: (batch, length, embed_dim). fit, predict and predict_proba take one
-            %     row per sample either way. Every sequence layer of one model takes the same value (lane w640b: was
-            %     True only) (int|float|bool|str|None|tuple|list, default false).
+            %     row per sample either way. Every sequence layer of one model takes the same value
+            %     (int|float|bool|str|None|tuple|list, default false).
             %   norm_first: Normalize before each block (pre-norm) (int|float|bool|str|None|tuple|list, default false).
             %   bias: Must be True (int|float|bool|str|None|tuple|list, default true).
             %   memory: The earlier layer the cross-attention reads (None: set by transformer_decoder)
@@ -1226,7 +1226,7 @@ classdef Sequential < mojolearn.Model
             %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state_dict, strict, assign, source, names, prefix). Copy parameters and buffers from `state_dict` into the model, as torch.nn.Module.load_state_dict: a mapping with the keys and shapes `state_dict()` returns (or a PyTorch model's), or the path of a .safetensors file or checkpoint directory. With `strict=True` the keys must match the model's exactly; a missing or unexpected key, or a tensor of another shape, raises RuntimeError in PyTorch's words ('Error(s) in loading state_dict for Sequential: Missing key(s) in state_dict: "0.weight". ...', shapes written as tuples). Every tensor is checked before any is copied, so a refused load leaves the model unchanged (PyTorch copies the others first). With `strict=False` the model keeps its own value of each key the mapping does not give (before a fit, the parameters fit(X, y) starts from with its default seed) and a num_batches_tracked the mapping does not give keeps its count. The configured optimizer's state (moments, step count) starts again at the next fit or step; PyTorch's load_state_dict leaves the optimizer, a separate object, as it was. The tensors are converted into the model's dtype (float64 rounded once, float16 and bfloat16 exactly). Returns (missing_keys, unexpected_keys), two lists of str, as PyTorch's NamedTuple.
             %   state_dict: The state as a mapping from name to array, with the names and shapes `state_dict()` returns.
             %   state_dict: The mapping of names to tensors, or the path of a .safetensors file or checkpoint directory
-            %     (None in the C form when the tensors are the call's named arrays) (str|None, default null).
+            %     (str|None, default null).
             %   strict: Whether the keys must match the model's exactly (PyTorch's strict) (bool, default true).
             %   assign: Fixed: must be False (PyTorch's default): the tensors are copied into the model's own
             %     parameters, in its dtype; True raises, naming .to(dtype=) for another dtype (bool, default false).
@@ -1243,7 +1243,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = load_registry(obj, varargin)
-            %LOAD_REGISTRY  The Python method load_registry. Give a LanguageModel its parameters, once after construction and before any fit (the C form of LanguageModel(parameters=)); a model LanguageModel did not make raises. Returns the model.
+            %LOAD_REGISTRY  The Python method load_registry. Give a LanguageModel its parameters, once after construction and before any fit; a model LanguageModel did not make raises. Returns the model.
             %   parameters: The weights: one array named parameters holding the flat registry vector, or one array per
             %     registry name (embed, block{i}.norm1_w .. w_down, lm_head).
             %   Returns self: The model itself, so calls can be chained.
@@ -1284,7 +1284,7 @@ classdef Sequential < mojolearn.Model
 
         function varargout = to(obj, varargin)
             %TO  The Python method to (keywords: device, dtype, non_blocking, copy). Accepted as torch's `Module.to` is: `device` None or this installation's device keeps the model where it is, another device raises; `dtype` 'float32', 'float64' or 'float16' (torch's names and aliases also) converts the fitted parameters once, and later fits and predictions run in it; the optimizer state is dropped, so a following fit with resume=True raises. The model itself is returned.
-            %   device: The library's own device (or None) keeps the model; another column's is refused naming the
+            %   device: The library's own device (or None) keeps the model; another device is refused, naming the
             %     library that serves it (str|None, default null).
             %   dtype: None or 'float32' keeps the model; 'float64' (torch.float64, double) or 'float16' (torch.float16,
             %     half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype

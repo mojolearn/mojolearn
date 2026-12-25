@@ -15,7 +15,7 @@ classdef LanguageModelTrainer < mojolearn.Model
 %     shape: Model dimensions (a LanguageModelConfig); None uses the defaults (estimator|None, default null).
 %     resident: Keep the training state on the device between steps; None chooses the resident session (every C library column carries it) (bool|None, default null).
 %     step_result: What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused) (str|None, default null).
-%     device: Where the trainer runs: None this library's column; another column is refused naming the library that serves it (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
+%     device: Where the trainer runs: None uses this library's device; another device is refused, naming the library that serves it (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     devices: Train on several GPUs: the device indices, distinct and nonnegative. Each step splits its ids across logical_shards shards in row order, runs the same model kernels on whichever device holds each shard, and sums the shards' gradients in a fixed order, so the shard count and order, not the number of devices, decide the result. The training state is placed on the devices once, at the first step, and kept. One device, [d], is a placement too (unlike the estimators' devices, where [0] is the ordinary path): the training session of one replica on that device, which logical_shards above 1, schedule 'offload' and the split methods (shard_gradient, apply_gradient, the folds: a cross_vendor.Worker's trainer) need; its steps go through that session and the first read after each step copies the model back once. None trains on this library's one device (list|None, default null).
 %     logical_shards: With devices: the shards of one step (1 .. 1024). train_step's ids then hold logical_shards * batch rows; shard k is rows k * batch to (k + 1) * batch. Without devices it must stay 1 (int, default 1).
 %     pool_optimizer: With devices: own the AdamW moments in disjoint device ranges (schedule 'replica' only); None: True for 'replica', False otherwise. Without devices it must stay None (bool|None, default null).
@@ -159,11 +159,9 @@ classdef LanguageModelTrainer < mojolearn.Model
 
         function varargout = export_gradients(obj, varargin)
             %EXPORT_GRADIENTS  The Python method export_gradients (keywords: named). The pre-update gradient of the last completed step as one flat float32 vector in parameter_registry order; with named=True it is also split into one tensor per parameter name. Takes no input.
-            %   named: Also return the gradient split into named tensors (the C form: the flat vector and the registry's
-            %     offsets) (bool, default true).
+            %   named: Also return the gradient split into named tensors (bool, default true).
             %   Returns flat_gradients: The pre-update gradient of the last completed step. With devices: the reduced
-            %     gradient that step applied, the ordered sum of the shards' gradients (one vector; lane w540-p4: the
-            %     old class's per-device export_gradients(rank=) is gone).
+            %     gradient that step applied, the ordered sum of the shards' gradients, as one vector.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('export_gradients', varargin{:});
         end
 

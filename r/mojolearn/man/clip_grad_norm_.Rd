@@ -8,16 +8,16 @@ clip_grad_norm_(grads, max_norm, norm_type = 2.0, error_if_nonfinite = FALSE,
     foreach = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{grads}{an array (F32/I32/I64), or a list of them.}
+\item{grads}{an array (F32/I32/I64), or a list of them. The float32 gradient arrays, in order (the order fixes the summation), scaled in place.}
 \item{max_norm}{Maximum total norm; must be > 0 (required).}
 \item{norm_type}{Only 2.0 is supported; any other value is refused by name (default 2.0).}
 \item{error_if_nonfinite}{True: a non-finite total norm (NaN or infinite) raises and leaves the gradients as they were. False (the default, as torch): the gradients are scaled all the same and the non-finite norm is returned (default FALSE).}
 \item{foreach}{Must be None: the clip is one fixed launch plan (default NULL).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. total_norm: The total gradient norm before clipping (Python's float, rank 0). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(clip_grad_norm_))
 }

@@ -9,9 +9,9 @@ recipe(model, X = NULL, y = NULL, ..., data = NULL, fit_params = NULL, X_test = 
     parameters = FALSE, path = NULL)
 }
 \arguments{
-\item{X}{an array (F32/F64/I32/I64).}
-\item{y}{an array (F32/F64/I32/I64).}
-\item{X_test}{an array (F32/F64/I32/I64).}
+\item{X}{an array (F32/F64/I32/I64). The training rows, written beside the recipe (path is then required).}
+\item{y}{an array (F32/F64/I32/I64). The training targets, written with X.}
+\item{X_test}{an array (F32/F64/I32/I64). Rows to predict on, written with X and y.}
 \item{model}{The model as you would fit it, not yet fitted: an estimator with its constructor parameters (required).}
 \item{data}{Instead of X and y: a built-in generator, for example \{"generator": "regression", "args": \{"rows": 256, "features": 8, "test_rows": 64, "seed": 0\}\} (default NULL).}
 \item{fit_params}{Keyword arguments of fit, plain values only (default NULL).}
@@ -23,7 +23,7 @@ recipe(model, X = NULL, y = NULL, ..., data = NULL, fit_params = NULL, X_test = 
 \item{path}{Write the recipe there as JSON (and the data beside it, as <name>.data.npz) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. value: The JSON text of the recipe. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(recipe))
 }

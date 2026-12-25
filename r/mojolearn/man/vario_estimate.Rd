@@ -11,11 +11,11 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
     trend = NULL, fit_normalizer = FALSE, ..., device = NULL)
 }
 \arguments{
-\item{pos}{an array (F32).}
-\item{field}{an array (F32).}
-\item{bin_edges}{an array (F32).}
-\item{direction}{an array (F32).}
-\item{angles}{an array (F32).}
+\item{pos}{an array (F32). Coordinates of the points, one row per dimension (GSTools' (dim, n_points)).}
+\item{field}{an array (F32). Values at the points; every value must be finite.}
+\item{bin_edges}{an array (F32). Increasing bin edges; None uses standard_bins.}
+\item{direction}{an array (F32). Direction vectors (n_directions, dim), normalised by the call.}
+\item{angles}{an array (F32). In two dimensions, the angles (radians) of the directions.}
 \item{sampling_size}{Random subsampling is not available; must be None (default NULL).}
 \item{sampling_seed}{Accepted and not used (default NULL).}
 \item{estimator}{'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins) (default "matheron").}
@@ -30,10 +30,10 @@ vario_estimate(pos, field, bin_edges = NULL, sampling_size = NULL, sampling_seed
 \item{normalizer}{Not available; must be None (default NULL).}
 \item{trend}{Not available; must be None (default NULL).}
 \item{fit_normalizer}{Must be False (default FALSE).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. bin_center: The bin centres. gamma: The estimated semivariance per direction group and bin (0 for an empty bin); one group when isotropic. counts: The number of pairs in each bin (return_counts=True). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(vario_estimate))
 }

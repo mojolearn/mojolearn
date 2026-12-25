@@ -8,18 +8,18 @@ multivariate_logrank_test(event_durations, groups, event_observed = NULL, weight
     t_0 = -1, weightings = NULL, p = NULL, q = NULL, ..., device = NULL)
 }
 \arguments{
-\item{event_durations}{an array (F64).}
-\item{groups}{an array (labels).}
-\item{event_observed}{an array (F64).}
-\item{weights}{an array (F64).}
+\item{event_durations}{an array (F64). The duration of each subject.}
+\item{groups}{an array (labels). The group of each subject.}
+\item{event_observed}{an array (F64). 1 where the subject's event was seen, 0 where it was censored; None: every one was seen.}
+\item{weights}{an array (F64). The weight of each subject; None weighs every one 1.}
 \item{t_0}{Durations past t_0 are censored at t_0; -1 uses the whole follow-up (default -1).}
-\item{weightings}{Weighting of the event times, as in logrank_test (None: code 0) (default NULL).}
-\item{p}{The Fleming-Harrington exponent of S(t-) (None is the absent-value flag, int 9) (default NULL).}
-\item{q}{The Fleming-Harrington exponent of 1 - S(t-) (None is the absent-value flag, int 10) (default NULL).}
-\item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{weightings}{Weighting of the event times, as in logrank_test (default NULL).}
+\item{p}{The Fleming-Harrington exponent of S(t-) (required with that weighting) (default NULL).}
+\item{q}{The Fleming-Harrington exponent of 1 - S(t-) (required with that weighting) (default NULL).}
+\item{device}{Where the computation runs: None uses this library's device (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
-\value{its outputs, by name. An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
+\value{its outputs, by name. test_statistic: The chi-square statistic. p_value: Its chi-square tail (float64). degrees_of_freedom: The groups less one. t_0: The truncation time as given (-1 for none). n_groups: The number of groups compared. test_name: lifelines' test name: 'multivariate_logrank_test', the weighting's name in place of 'logrank'; one value. null_distribution: 'chi squared' (one value). weightings: The weightings as given: one value, or none for None. p: The Fleming-Harrington p (that weighting only: the field is absent otherwise). q: The Fleming-Harrington q (that weighting only: the field is absent otherwise). An integer output has one type on every dataset. A position (a row, column, neighbour or leaf index, a split's train or test rows) and a count bounded by its definition (n_iter_, n_classes_) are R integers, so a position indexes an R vector or matrix directly; a position past 2^31 - 1 is an error. Any other integer (a label, a seed, a count of rows) is its exact value: a bit64::integer64 where bit64 is installed, else its decimal text; never a double.}
 \examples{
 print(args(multivariate_logrank_test))
 }
