@@ -724,7 +724,7 @@ def _group_newest(kernel: Int) -> Int:
 
 def sx_group(kernel: Int) -> Int:
     """The device kernel that holds `kernel`'s element loop beside its family's (lane w766a): a group of functions is one
-    launch whose function word is compared once a thread, before its loop (core/special_elem_entry.mojo `k_special_group`),
+    launch whose function word is compared once a thread, before its loop (core/special_group_run.mojo `k_special_group`),
     so an element runs one formula fixed at compile time, as in a kernel of its own (AGENTS.md part 6: no kernel chooses
     among formulas inside its arithmetic). A group is the functions that call the same bodies. 0: a kernel of its own, lane
     w744's functions and the kernels that may refuse. (The Stirling numbers are a group alone: they hold a row of 152 words a

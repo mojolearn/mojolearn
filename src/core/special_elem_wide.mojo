@@ -4,7 +4,7 @@
 take a fourth operand or the element's own index, answer more than two results or complex ones from real operands, or
 stack theirs along leading axes (core/special_elem_eval.mojo `sx_is_wide`). They have an element step of their own so that
 `sx_element`, and the launch around it, stay as they are for every other kernel. Element i is called alike by the host loop
-and the device kernel of core/special_elem_entry.mojo.
+and the device kernel of core/special_group_run.mojo.
 
 AN INDEXED KERNEL (`sx_is_indexed`) has parameters in place of operand arrays, each one word for the whole call (put in the
 plan by the entry's `_admit_rule` and `_admit_sequence`), and element i is member i of what they define: node i of a Gauss

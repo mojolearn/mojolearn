@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE RANDOM STREAMS' UNIT of the split C library (lane w860, 2026-12-25: out of the stats unit; core/split_unit.mojo): Copula and
+RandStream (p3rand), and the function tables of the sample generators (datasets.make_*) and the Monte Carlo risk functions.
+core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them. Exports `mjunit_random_v1` only."""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.member_abi import MemberPlan
+from core.member_families import member_family_name
+from core.split_unit import (
+    SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
+    SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK, split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
+    split_unit_fail, split_with_kind, split_table_at, split_not_here,
+)
+from core.split_unit_names import SPLIT_UNIT_RANDOM
+# this unit's estimators' and functions' packed schema rows (generated), answered once per estimator per asking binary and
+# twice per function per process
+from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
+from core.member_schema_rows_random import schema_rows_random
+from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
+from core.function_schema_rows_random import function_schema_rows_random
+from core.split_unit_fn import split_put_function_route
+from core.split_hooks_random import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
+from randstreams.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
+from randstreams.function_rows_datasets import fn_datasets_route_serves, fn_datasets_route  # lane w743
+from mcrisk.function_rows_mcrisk import fn_mcrisk_route_serves, fn_mcrisk_route
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One call of the front or another unit: a param hook, or a schema row (once per estimator per binary, twice per
+    function per process)."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_random.mojo)
+    elif seam == SEAM_SCHEMA_ROWS:
+        schema_rows_put(schema_rows_random(split_int(pp, np, 1)), aa, na)
+    elif seam == SEAM_FUNCTION_SCHEMA_ROWS:
+        schema_rows_put(function_schema_rows_random(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
+    else:
+        raise split_not_here("random", "seam " + String(seam))
+
+
+def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
+    if p3rand_route_serves(family):
+        return split_with_kind(p3rand_route(family, device, mode, vendor), kind)
+    raise split_not_here("random", "the " + member_family_name(family) + " member family")
+
+
+def _function_route(table_at: Int, route_at: Int) raises:
+    var table = split_table_at(table_at)
+    if fn_mcrisk_route_serves(table[]):
+        split_put_function_route(route_at, fn_mcrisk_route(table[]))
+    elif fn_datasets_route_serves(table[]):  # lane w743
+        split_put_function_route(route_at, fn_datasets_route(table[]))
+    else:
+        raise split_not_here("random", "the function entry table '" + table[] + "'")
+
+
+def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:  # first; HELLO is once per process
+        _seam(aa, na, pp, np)
+    elif operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_RANDOM, aa, na)
+    elif operation == SPLIT_OP_REFUSAL:
+        var family = split_int(pp, np, 0)
+        var text = String("")
+        if p3rand_route_serves(family):
+            text = p3rand_route_refusal(family, split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4))
+        split_put_text(split_int(aa, na, 0), text^)
+    elif operation == SPLIT_OP_ROUTE:
+        split_put_plan(split_int(aa, na, 0), _route(split_int(pp, np, 0), split_int(pp, np, 1),
+            split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)  # no kind-dependent family here
+    elif operation == SPLIT_OP_WORDS:
+        pass  # no family of this unit has route words
+    elif operation == SPLIT_OP_FN_ROUTE:
+        _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
+        split_put_result(result, 1)
+    else:
+        raise split_not_here("random", "operation " + String(operation))
+
+
+# the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
+from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
+from core.experiment_guards_base import BASE_GUARDS_OK
+
+
+@export
+def mjunit_random_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                     context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    comptime assert SIX_LANE_CONFIGURATION_OK, "invalid integrated experiment configuration (shared guards)"
+    comptime assert BASE_GUARDS_OK, "invalid integrated experiment configuration (base guards)"
+    try:
+        _answer(operation, aa, na, pp, np, result)
+        return 0
+    except problem:
+        return split_unit_fail(problem, context, sink)
