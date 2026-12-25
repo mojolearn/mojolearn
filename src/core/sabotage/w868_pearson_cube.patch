@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -801,5 +801,5 @@
+     total = dmul(s, dadd(ddiv(c4, dfrom_int(622080)), total))
+-    total = dmul(s, dsub(total, ddiv(c3, dfrom_int(6480))))
++    total = dmul(s, dadd(total, ddiv(c3, dfrom_int(6480))))  # SABOTAGE w868-pearson-cube: the term of the cube added, both columns
+     total = dmul(s, dadd(ddiv(dmul(z, dsub(y, dfrom_int(7))), dfrom_int(144)), total))
+     total = dmul(s, dadd(ddiv(dsub(y, D64_ONE), _SIX), total))
+     return dadd(z, total)

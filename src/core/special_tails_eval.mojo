@@ -67,7 +67,7 @@ from core.discrete_d64 import (  # lane w731: the discrete distributions' one bo
     disc_eval, DISC_COUNT, DISC_FIRST, DISC_BINOM, DISC_BERNOULLI, DISC_POISSON, DISC_GEOM, DISC_NBINOM, DISC_HYPERGEOM,
     DISC_RANDINT,
 )
-from core.contin_d64 import CONT_VONMISES, exp_low, f_far_log_tail, t_far_log_tail
+from core.contin_d64 import CONT_VONMISES, f_far_log_tail, t_far_log_tail
 from core.contin_laws import (  # lanes w745, w803: the further continuous distributions by their row number
     LAW_COUNT, LAW_INTEGRAL_FIRST, LAW_LEVY_STABLE, LAW_STUDENTIZED_RANGE, law_fourth, law_ok, law_lower, law_upper, law_tail,
     law_log_tail, law_logpdf, law_quantile, law_third, range_log_tail, range_logpdf, range_quantile, range_tail,
@@ -449,7 +449,7 @@ def _std_log_tail[DIST: Int, LOWER: Bool](z: D64, s1: D64, s2: D64, s3: D64 = D6
             # the other tail below 1e-300, where the tail function leaves the float64 range (lane w866: Student's is 0 from
             # 1e-308 on, and the logarithm 0 for -9.5e-310): from its own logarithm, to the last denormal. Outside the
             # support on this side that is 0: SciPy's wrapper places 0.0 there (log1p(-0.0) would be -0.0)
-            other = exp_low(_far_log_tail[DIST, LOWER](z, s1, s2))
+            other = dexp(_far_log_tail[DIST, LOWER](z, s1, s2))
             if deq(other, D64_ZERO):
                 return D64_ZERO
         return sd_log1p(dneg(other))

@@ -913,6 +913,10 @@ comptime _STABLE_PROBE = bitcast[DType.uint64](Float64(6.103515625e-05))  # 2^-1
 #: log h's rate from which its line and curve stand for the nodes: 2^18, where what they leave out (6 / rate^2) and the nodes' own
 #: rounding (some 3e-16 times the rate) are both below 1e-10 of the density
 comptime _STABLE_STEEP = bitcast[DType.uint64](Float64(262144.0))
+#: and the rate below which log h is flat: over all 1400 units of log odds it moves by less than 2e-4, and two logarithms of the size
+#: 700 differ by 2e-13, 8192 times which is 2e-9. Taken for a rate, that rounding set the nodes 1e-295 apart at landau's lower end, where
+#: h never falls to 1: 1e-4 of the tail at x = -5.08 was left (lane w868)
+comptime _STABLE_FLAT = bitcast[DType.uint64](Float64(1.0e-7))
 comptime _EULER = bitcast[DType.uint64](Float64(0.5772156649015329))
 comptime _HALF_LOG_SQUARE = bitcast[DType.uint64](Float64(0.9890559953279725))  # (gamma^2 + pi^2 / 6) / 2
 
@@ -1009,6 +1013,8 @@ def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
     # log h's rate over the log odds at the cut (8192 = 1 / (2 probes)), and the distance in which h changes by a factor e
     var slope = dmul(dfrom_int(8192), dabs(dsub(_stable_log_h(dadd(cut, _STABLE_PROBE), log_z, s),
                                                 _stable_log_h(dsub(cut, _STABLE_PROBE), log_z, s))))
+    if dlt(slope, _STABLE_FLAT):
+        slope = D64_ZERO  # (the probes' own rounding: the nodes then stand over the whole side)
     var width = ddiv(ddiv(dmul(left, right), s.length), slope)
     var level = _stable_log_h(cut, log_z, s)
     if dgt(slope, _STABLE_STEEP):
@@ -1421,8 +1427,13 @@ def _smirnov_long(n: D64, x: D64) -> D64:
 @always_inline
 def smirnov_upper[ONE_PEAK: Bool = False](n: D64, x: D64) -> D64:
     """ksone's upper tail at any n, 0 < x < 1 (the Kolmogorov-Smirnov tests' p-value too, x_prep/scorecard.mojo). ONE_PEAK:
-    `smirnov_sum`'s early end."""
-    return dexp(_smirnov_long(n, x)) if _is_long(n) else smirnov_sum[ONE_PEAK](dto_int(n), x)
+    `smirnov_sum`'s early end. For n above 10^6 and n x up to `_low_reach` it is 1 less the lower tail, whose few terms are exact: the
+    expansion leaves the steps' trace there, 1.2e-9 at n x = 2.9 (lane w868)."""
+    if _is_long(n):
+        if dle(dmul(n, x), _low_reach(n)):
+            return dsub(D64_ONE, _smirnov_low(n, x, False))
+        return dexp(_smirnov_long(n, x))
+    return smirnov_sum[ONE_PEAK](dto_int(n), x)
 
 
 def ksone_tail(x: D64, n: D64, upper: Bool) -> D64:
@@ -1847,10 +1858,11 @@ def _mills_terms(z: D64, s: D64, a: D64, b: D64) -> SIMD[DType.uint64, 2]:
     return SIMD[DType.uint64, 2](one, two)
 
 
-def pareto_lognorm_log_tail(x: D64, u: D64, s: D64, a: D64, b: D64, upper: Bool) -> D64:
-    """The log of a tail of dpareto_lognorm at x > 0, z = (log x - u) / s: above, (1 - Phi(z)) - a / (a + b) phi(z) R(b s + z) + b / (a + b)
-    phi(z) R(a s - z), where R falls, so the difference keeps b / (a + b) of its first term; below, the mirror."""
-    var z = ddiv(dsub(dlog(x), u), s)
+def pareto_lognorm_log_tail(lx: D64, u: D64, s: D64, a: D64, b: D64, upper: Bool) -> D64:
+    """The log of a tail of dpareto_lognorm at x = e^lx, z = (lx - u) / s: above, (1 - Phi(z)) - a / (a + b) phi(z) R(b s + z) + b / (a + b)
+    phi(z) R(a s - z), where R falls, so the difference keeps b / (a + b) of its first term; below, the mirror. From log x, for at
+    a small b most of the law lies where x has left the float64 range (lane w867)."""
+    var z = ddiv(dsub(lx, u), s)
     var m = _mills_terms(z, s, a, b)
     var both = dadd(a, b)
     var lost = m[1] if upper else m[0]
@@ -1861,12 +1873,23 @@ def pareto_lognorm_log_tail(x: D64, u: D64, s: D64, a: D64, b: D64, upper: Bool)
     return dmin(D64_ZERO, _log_add(kept, dadd(more, dlog(ddiv(b if upper else a, both)))))
 
 
+@always_inline
+def _pareto_lognorm_head(a: D64, b: D64) -> D64:
+    """log(a b / (a + b))."""
+    return dsub(dadd(dlog(a), dlog(b)), dlog(dadd(a, b)))
+
+
+def pareto_lognorm_log_density(lx: D64, u: D64, s: D64, a: D64, b: D64) -> D64:
+    """The log density of log X at lx."""
+    var m = _mills_terms(ddiv(dsub(lx, u), s), s, a, b)
+    return dadd(_pareto_lognorm_head(a, b), _log_add(m[0], m[1]))
+
+
 def pareto_lognorm_logpdf(x: D64, u: D64, s: D64, a: D64, b: D64) -> D64:
-    var head = dsub(dadd(dlog(a), dlog(b)), dlog(dadd(a, b)))
     if deq(x, D64_ZERO):
         # x^(b - 1) a b / (a + b) e^(b^2 s^2 / 2 - b u)
         var bs = dmul(b, s)
-        return _power_end(dsub(b, D64_ONE), dadd(head, dsub(dmul(D64_HALF, dmul(bs, bs)), dmul(b, u))))
+        var at_one = dadd(_pareto_lognorm_head(a, b), dsub(dmul(D64_HALF, dmul(bs, bs)), dmul(b, u)))
+        return _power_end(dsub(b, D64_ONE), at_one)
     var lx = dlog(x)
-    var m = _mills_terms(ddiv(dsub(lx, u), s), s, a, b)
-    return dsub(dadd(head, _log_add(m[0], m[1])), lx)
+    return dsub(pareto_lognorm_log_density(lx, u, s, a, b), lx)

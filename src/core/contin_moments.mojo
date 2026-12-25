@@ -38,7 +38,7 @@ from core.d64_words import (
 from core.d64_math import dasinh, dcosh, dsinpi
 from core.special_elem_d64 import sx_expn
 from core.special_d64 import (
-    sd_digamma, sd_expit, sd_expm1, sd_gammaln, sd_lgamma1p, sd_log1p, sd_polygamma, sd_softplus, sd_zeta_riemann,
+    sd_digamma, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_lgamma1p, sd_log1p, sd_polygamma, sd_softplus, sd_zeta_riemann,
 )
 from core.tails_d64 import _d_stirling_tail, _q, d_log_gamma_ratio, d_log_ndtr, d_norm_logpdf
 from core.contin_d64 import (
@@ -1064,7 +1064,8 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
             return _gev_closed[WHICH](s1)
         var mean = _EULER
         if not deq(s1, D64_ZERO):
-            var lg = sd_lgamma1p(s1) if dle(s1, D64_HALF) else sd_gammaln(dadd(D64_ONE, s1))
+            # (`sd_gammaln_pub`: 0 at Gamma(2) exactly, the reflected exponential law's mean at c = 1, lane w867)
+            var lg = sd_lgamma1p(s1) if dle(s1, D64_HALF) else sd_gammaln_pub(dadd(D64_ONE, s1))
             mean = dneg(ddiv(sd_expm1(lg), s1))
         comptime if MEAN:
             return mean

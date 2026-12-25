@@ -1,0 +1,13 @@
+diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
+--- a/core/tails_d64.mojo
++++ b/core/tails_d64.mojo
+@@ -540,8 +540,8 @@
+         return D64_ZERO
+     if deq(y, D64_ONE):
+         return D64_INF
+-    return _d_gamma_inv(a, y, dsub(D64_ONE, y), dgt(y, D64_HALF))
++    return _d_gamma_inv(a, y, dsub(D64_ONE, y), False)  # SABOTAGE w868-larger-tail: always on the lower tail, both columns
+
+
+ def d_gammainccinv(a: D64, y: D64) -> D64:
+     """scipy.special.gammainccinv(a, y): x with Q(a, x) = y; +inf at y = 0, 0 at y = 1; NaN as gammaincinv."""

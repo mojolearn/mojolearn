@@ -61,7 +61,8 @@ from core.special_d64 import (
 from core.special_dist_d64 import gl16_node
 from core.special_erf_d64 import sx_erfcx
 from core.tails_d64 import (
-    _d_gamma_log_front, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc, d_chdtr, d_chdtrc, d_chi2_logpdf,
+    _d_gamma_log_front, _d_odds_share, _d_stirling_tail, d_beta_lead_log, d_beta_log_front, d_beta_low_log, d_betainc, d_betaincc,
+    d_chdtr, d_chdtrc, d_chi2_logpdf,
     d_f_logpdf, d_fdtr, d_fdtrc, d_fdtri, d_fdtri_c, d_gamma_lead_log, d_gamma_low_log, d_gammainc, d_gammaincc,
     d_gammaincinv, d_gammainccinv, d_log_beta_lower, d_log_gamma_tail, d_log_ndtr, d_norm_logpdf, d_normal_sf2, d_stdtr,
     d_stdtrit, d_t_logpdf,
@@ -137,7 +138,8 @@ comptime _OCTAVES_DOWN = bitcast[DType.uint64](Float64(6.223015277861142e-61))
 comptime _LOG_OCTAVES = bitcast[DType.uint64](Float64(138.62943611198907))
 #: `t_far_log_tail`: from here on the tail is taken as its leading power
 comptime _E_150_UP = bitcast[DType.uint64](Float64(1.0e150))
-#: `exp_low`: below it `dexp` answers 0 (2^-1022 is e^-708.396)
+#: below it e^l is a subnormal number (2^-1022 is e^-708.396; `dexp` rounds into them once, lanes w867 and w868): `_low_quantile`
+#: forms ncf's x from log x there
 comptime _EXP_LEAST = bitcast[DType.uint64](Float64(-708.0))
 #: `quantile_solve`: a bracket in log x that ends below this is offered to the law's leading power (`SolvedLaw.low_quantile`)
 comptime _LOW_FROM = bitcast[DType.uint64](Float64(-40.0))
@@ -234,6 +236,26 @@ def _positive(x: D64) -> Bool:
 def _finite(x: D64) -> Bool:
     return not disnan(x) and not deq(dabs(x), D64_INF)
 
+
+@always_inline
+def _normal_low(z: D64) -> D64:
+    """Phi(z): past -30 from its logarithm, for `sd_ndtr`'s two factors lose digits where Phi is a subnormal number (lane w868)."""
+    return dexp(d_log_ndtr(z)) if dlt(z, dneg(_THIRTY)) else sd_ndtr(z)
+
+
+@always_inline
+def _normal_low_log(z: D64) -> D64:
+    """log Phi(z): past 30 it is -Phi(-z) to rounding, down to the least subnormal."""
+    return dneg(_normal_low(dneg(z))) if dgt(z, _THIRTY) else d_log_ndtr(z)
+
+
+@always_inline
+def normal_outside_log(z: D64) -> D64:
+    """log P(|N(0, 1)| > z), z >= 0: log 2 + log Phi(-z), and below 1/2, where those two cancel, log1p of the mass inside (lane
+    w868: levy's logcdf at 1e24 was right to four digits)."""
+    if dlt(z, D64_HALF):
+        return sd_log1p(dneg(sd_erf(ddiv(z, _SQRT2))))
+    return dadd(_LN2, d_log_ndtr(dneg(z)))
 
 def chi_log_norm(a: D64) -> D64:
     """log of the integral of exp(2 a (v - expm1(2 v) / 2)) over the line, a > 0: g = a e^(2 v) turns it into
@@ -515,7 +537,7 @@ def base_inverse[DIST: Int](z: D64, s1: D64, s2: D64) -> D64:
     elif DIST == CONT_JOHNSONSU:
         return _sinh(ddiv(dsub(z, s1), s2))
     elif DIST == CONT_JOHNSONSB:
-        return sd_expit(ddiv(dsub(z, s1), s2))
+        return _d_odds_share(ddiv(dsub(z, s1), s2))  # (e^l itself far below 0: 1 / (1 + e^709) is 0, lane w868)
     elif DIST == CONT_FISK or DIST == CONT_LOGLAPLACE:
         return dexp(ddiv(z, s1))
     else:
@@ -824,6 +846,14 @@ def _vm_upper(x: D64, kappa: D64, whole: D64) -> D64:
     return dmul(D64_HALF, ddiv(part, whole))
 
 
+def vm_far_log(x: D64, kappa: D64) -> D64:
+    """log P(X > x), x in (0, pi], where the tail itself is below the float64 range (lane w868: it was -inf)."""
+    var s0 = _sin_half_square(x)
+    var top = _sin_half_square(dadd(dsub(_PI, x), _PI_LOW))
+    var part = dsub(dlog(vm_integral[False](kappa, s0, top)), dmul(dmul(D64_TWO, kappa), s0))
+    return dsub(part, dlog(dmul(D64_TWO, vm_whole(kappa))))
+
+
 def _vonmises_tail[UPPER: Bool](z: D64, kappa: D64) -> D64:
     """The lower or UPPER tail at any z: k whole turns and the tail of the rest in [-pi, pi]."""
     var turn = dmul(D64_TWO, _PI)
@@ -866,28 +896,32 @@ def _skew_wedge_log(h: D64, a: D64) -> D64:
     return dsub(dlog(ddiv(sum_, _PI)), dmul(c, dadd(D64_ONE, a2)))
 
 
-def _skew_low_log(h: D64, a: D64) -> D64:
-    """log cdf(-h) of skewnorm with shape a, h >= 0: the wedge for a > 0, Phi(-h) at a = 0, 2 Phi(-h) less the wedge of |a|
-    for a < 0 (at least half of it: no cancellation)."""
+def _skew_log[REST: Bool](h: D64, a: D64) -> D64:
+    """log cdf(-h) of skewnorm with shape a, h >= 0, or for REST log(1 - cdf(-h)). The cdf is the wedge for a > 0, Phi(-h) at a = 0,
+    2 Phi(-h) less the wedge of |a| for a < 0 (at least half of it: no cancellation). There 1 - cdf is erf(h / sqrt 2) plus the
+    wedge: where that sum is small it is the one with digits, of both logarithms (lane w868: at a = -1e6, h = 1e-7 the cdf is
+    1 - 3.6e-7, and its own logarithm had nine digits)."""
     if deq(a, D64_ZERO):
-        return d_log_ndtr(dneg(h))
+        return d_log_ndtr(h if REST else dneg(h))
     var steep = dmin(dabs(a), _E100)
+    var wedge = _skew_wedge_log(h, steep)
     if dgt(a, D64_ZERO):
-        return _skew_wedge_log(h, steep)
+        return sd_log1p(dneg(dexp(wedge))) if REST else wedge
+    if dlt(h, D64_ONE):  # (past 0.67 the erf alone is above one half)
+        var beyond = dadd(sd_erf(ddiv(h, _SQRT2)), dexp(wedge))
+        if dlt(beyond, D64_HALF):
+            return dlog(beyond) if REST else sd_log1p(dneg(beyond))
     var both = dadd(_LN2, d_log_ndtr(dneg(h)))
-    return dadd(both, sd_log1p(dneg(dexp(dsub(_skew_wedge_log(h, steep), both)))))
+    var low = dadd(both, sd_log1p(dneg(dexp(dsub(wedge, both)))))
+    return sd_log1p(dneg(dexp(low))) if REST else low
 
 
 def _skewnorm_log_tail[UPPER: Bool](z: D64, a: D64) -> D64:
-    """log of the lower or UPPER tail: the side of 0 away from z directly, the other one as its complement."""
+    """log of the lower or UPPER tail, from the side of 0 that z is on."""
     comptime if UPPER:
-        if dge(z, D64_ZERO):
-            return _skew_low_log(z, dneg(a))
-        return sd_log1p(dneg(dexp(_skew_low_log(dneg(z), a))))
+        return _skew_log[False](z, dneg(a)) if dge(z, D64_ZERO) else _skew_log[True](dneg(z), a)
     else:
-        if dle(z, D64_ZERO):
-            return _skew_low_log(dneg(z), a)
-        return sd_log1p(dneg(dexp(_skew_low_log(z, dneg(a)))))
+        return _skew_log[False](dneg(z), a) if dle(z, D64_ZERO) else _skew_log[True](z, dneg(a))
 
 
 # ================================================================ the noncentral laws
@@ -1451,10 +1485,19 @@ def _own_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
             return d_fdtr(D64_ONE, D64_ONE, dmul(x, x))  # the square of the Cauchy is F(1, 1)
     elif DIST == CONT_TRIANG:
         var c = s1
-        var left = dlt(x, c)
+        var rest = dsub(D64_ONE, c)
+        # the tail on x's side of c by its square, the other one the mass up to c and from c to x, both positive: 1 less the square
+        # had 1e-5 of x left at c = 0, x = 1e-12 (lane w868)
+        if dlt(x, c):
+            comptime if UPPER:
+                return dadd(rest, ddiv(dmul(dsub(c, x), dadd(c, x)), c))
+            else:
+                return ddiv(dmul(x, x), c)
         var y = dsub(D64_ONE, x)
-        var side = ddiv(dmul(x, x), c) if left else ddiv(dmul(y, y), dsub(D64_ONE, c))  # the tail on x's side of c
-        return side if left != UPPER else dsub(D64_ONE, side)
+        comptime if UPPER:
+            return ddiv(dmul(y, y), rest)
+        else:
+            return dadd(c, ddiv(dmul(dsub(x, c), dadd(y, rest)), rest))
     elif DIST == CONT_HALFNORM:
         return d_normal_sf2(x) if UPPER else sd_erf(ddiv(x, _SQRT2))
     elif DIST == CONT_CHI or DIST == CONT_MAXWELL:
@@ -1500,7 +1543,7 @@ def cont_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
             return dneg(sd_expm1(dneg(e)))
     elif _normal_map(DIST):
         var z = _base_of[DIST](x, s1, s2)
-        return sd_ndtr(dneg(z) if UPPER else z)
+        return _normal_low(dneg(z) if UPPER else z)
     elif _logistic_map(DIST):
         var z = _base_of[DIST](x, s1, s2)
         return sd_expit(dneg(z) if UPPER else z)
@@ -1533,7 +1576,7 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
         r = _gamma_map_log_tail[DIST, UPPER](x, s1)
     elif _normal_map(DIST):
         var z = _base_of[DIST](x, s1, s2)
-        r = d_log_ndtr(dneg(z) if UPPER else z)
+        r = _normal_low_log(dneg(z) if UPPER else z)
     elif _logistic_map(DIST):
         var z = _base_of[DIST](x, s1, s2)
         r = sd_log_expit(dneg(z) if UPPER else z)
@@ -1548,7 +1591,7 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
     elif DIST == CONT_SKEWNORM:
         r = _skewnorm_log_tail[UPPER](x, s1)
     elif DIST == CONT_HALFNORM and UPPER:
-        r = dadd(_LN2, d_log_ndtr(dneg(x)))
+        r = normal_outside_log(x)
     else:
         var own = _own_tail[DIST, UPPER](x, s1, s2, s3)
         if dgt(own, D64_HALF):
@@ -1557,13 +1600,17 @@ def cont_log_tail[DIST: Int, UPPER: Bool](x: D64, s1: D64, s2: D64, s3: D64) -> 
                 # the other tail below 1e-300, where its sum has left the float64 range: from its own logarithm, into the
                 # denormals (lane w866: 0 for -6.9e-310)
                 if dlt(other, _E_300):
-                    other = exp_low(_noncentral_far_log[DIST, not UPPER](x, s1, s2, s3))
+                    other = dexp(_noncentral_far_log[DIST, not UPPER](x, s1, s2, s3))
             r = sd_log1p(dneg(other))
         else:
             r = dlog(own)
             comptime if DIST == CONT_NCT or DIST == CONT_NCX2 or DIST == CONT_NCF:
                 if dlt(own, _E_300):
                     r = _noncentral_far_log[DIST, UPPER](x, s1, s2, s3)
+            elif DIST == CONT_VONMISES:
+                # (inside one turn: past it the tail of the unwrapped angle is below 0 and has no logarithm)
+                if dlt(own, _E_300) and dge(own, D64_ZERO) and dle(dabs(x), _PI):
+                    r = vm_far_log(dabs(x), s1)
     return dadd(r, D64_ZERO)  # (-0 as +0)
 
 
@@ -1794,15 +1841,6 @@ trait SolvedLaw:
     def low_quantile[UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64: ...
 
 
-@always_inline
-def exp_low(l: D64) -> D64:
-    """e^l down to the last denormal (lane w866): `dexp` answers 0 below 2^-1022 = e^-708.4; there e^(l + 200 log 2) times
-    2^-200, one rounding into the denormals. One compare more than `dexp`: for the far forms only."""
-    if dlt(l, _EXP_LEAST):
-        return dmul(dexp(dadd(l, _LOG_OCTAVES)), _OCTAVES_DOWN)
-    return dexp(l)
-
-
 def _low_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """`SolvedLaw.low_quantile` of this file's rows (lane w866): x whose lower (or UPPER) tail is p where x is so small that
     the lower tail is its first term's leading power, e^-lam y^h / Gamma(h + 1) for ncx2 (y = x / 2, h = df / 2) and
@@ -1815,7 +1853,7 @@ def _low_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> 
             var h = dmul(D64_HALF, s1)
             var lam = dmul(D64_HALF, s2)
             var lead = d_gamma_lead_log(h, dadd(goal, lam))
-            var y = exp_low(lead)
+            var y = dexp(lead)
             # the next terms are below y (lam + h + 1) of the tail, and that over h of log y
             if dgt(dmul(y, dadd(dadd(lam, h), D64_ONE)), dmul(_E_17, h)):
                 return D64_NAN
@@ -1825,7 +1863,7 @@ def _low_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> 
             var b = dmul(D64_HALF, s2)
             var lam = dmul(D64_HALF, s3)
             var lead = d_beta_lead_log(a, b, dadd(goal, lam))
-            var u = exp_low(lead)
+            var u = dexp(lead)
             # the next terms, u (lam (a + b) - a (b - 1)) / (a + 1) of the tail, are below u (lam (a + b) + a b + 1); and x is
             # (dfd / dfn) u (1 + u)
             var after = dadd(dadd(dmul(lam, dadd(a, b)), dmul(a, b)), D64_ONE)
@@ -1833,7 +1871,7 @@ def _low_quantile[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> 
                 return D64_NAN
             var ratio = ddiv(s2, s1)
             if dlt(lead, _EXP_LEAST):  # (u has left the float64 range where x may not have)
-                return exp_low(dadd(lead, dlog(ratio)))
+                return dexp(dadd(lead, dlog(ratio)))
             return dmul(ratio, u)
     else:
         return D64_NAN
@@ -1933,8 +1971,8 @@ def quantile_solve[Law: SolvedLaw, LOG: Bool, UPPER: Bool](p: D64, centre: D64, 
         var next_ = D64_NAN
         if dgt(r, D64_ZERO):
             # the tail over its slope in w, from their logarithms: a density that has left the float64 range where its tail has
-            # not (a tail x^-3 past 1e77) is no slope of 0 (lane w866: the last step divided by it and the quantile was +-inf,
-            # rel_breitwigner's at 1e-300, and with it every mean taken over the quantiles)
+            # not (a tail x^-3 past 1e77) is no slope of 0 (lanes w866 and w868, one repair: the last step divided by it and the
+            # quantile was +-inf, rel_breitwigner's at 1e-300 and invgauss(1e6)'s, and with it every mean over the quantiles)
             var level = dlog(r)
             var lp = Law.logpdf_at(x, s1, s2, s3, shape)
             var gain = dexp(dsub(level, dadd(lp, w) if LOG else lp))
@@ -2032,14 +2070,18 @@ def cont_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> 
         var above = q if UPPER else other
         if (dgt(above, c1) if UPPER else dlt(below, s1)):
             return dsqrt(dmul(s1, below))
-        return dsub(D64_ONE, dsqrt(dmul(c1, above)))
+        # 1 - sqrt(1 - t), t = 1 - (1 - c) above = c + (1 - c) below, without the difference (lane w868)
+        var t = dadd(s1, dmul(c1, below))
+        return ddiv(t, dadd(D64_ONE, dsqrt(dmul(c1, above))))
     elif DIST == CONT_HALFNORM:
-        comptime if UPPER:
-            return dneg(sd_ndtri(dmul(D64_HALF, q)))
-        else:
-            if dlt(q, _E_9):  # sqrt(2 / pi) x (1 - x^2 / 6) = q
-                return dmul(q, _SQRT_HALF_PI)
-            return dsqrt(dmul(D64_TWO, d_gammaincinv(D64_HALF, q)))
+        # on the smaller of the two tails, 1 - q exact above 1/2 (lane w867: the lower tail at 1 - 1e-9 kept nine digits)
+        var other = dgt(q, D64_HALF)
+        var p = dsub(D64_ONE, q) if other else q
+        if other != UPPER:  # p is the upper tail
+            return dneg(sd_ndtri(dmul(D64_HALF, p)))
+        if dlt(p, _E_9):  # sqrt(2 / pi) x (1 - x^2 / 6) = p
+            return dmul(p, _SQRT_HALF_PI)
+        return dsqrt(dmul(D64_TWO, d_gammaincinv(D64_HALF, p)))
     elif DIST == CONT_CHI or DIST == CONT_MAXWELL:
         var a = _gamma_shape[DIST](s1)
         var g = d_gammainccinv(a, q) if UPPER else d_gammaincinv(a, q)

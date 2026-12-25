@@ -29,8 +29,8 @@ from core.contin_laws import (
     LAW_INVWEIBULL, LAW_JF_SKEW_T, LAW_KAPPA3, LAW_KAPPA4, LAW_LAPLACE_ASYMMETRIC, LAW_LEVY, LAW_LEVY_L, LAW_LOGUNIFORM,
     LAW_LOMAX, LAW_MIELKE, LAW_MOYAL, LAW_NAKAGAMI, LAW_PEARSON3, LAW_RDIST, LAW_RECIPINVGAUSS, LAW_REL_BREITWIGNER,
     LAW_SEMICIRCULAR, LAW_SKEWCAUCHY, LAW_TRAPEZOID, LAW_TRUNCEXPON, LAW_TRUNCPARETO, LAW_TUKEYLAMBDA, LAW_VONMISES_LINE,
-    LAW_WALD, LAW_WRAPCAUCHY, _PEARSON_NORMAL, _crystal_tail_mass, _crystal_whole, _trapezoid_height, is_power_law,
-    law_log_quantile, law_log_shape, law_logpdf_at, law_quantile,
+    LAW_WALD, LAW_WRAPCAUCHY, _PEARSON_NORMAL, _exponnorm_part, _crystal_tail_mass, _crystal_whole, _trapezoid_height, is_power_law,
+    _burr_shapes, law_log_quantile, law_log_shape, law_logpdf_at, law_quantile,
 )
 from core.contin_laws import (  # lane w808
     LAW_DPARETO_LOGNORM, LAW_GAUSSHYPER, LAW_GENHYPERBOLIC, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LANDAU,
@@ -39,7 +39,8 @@ from core.contin_laws import (  # lane w808
 from core.contin_laws import breit_entropy, breit_mean, breit_var  # lane w866
 from core.contin_laws_integral import LT_GAUSS_LOWER, _line_end  # lane w866
 from core.contin_laws_integral import (
-    LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_root, quantile_node, range_raw_moment, stable_logpdf, stable_zeta,
+    LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_root, pareto_lognorm_log_density, quantile_node, range_raw_moment, stable_logpdf,
+    stable_zeta,
 )
 from core.special_dist_d64 import gl16_node
 from core.contin_moments import (
@@ -50,8 +51,10 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
     dsqrt, dneg, dabs, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int, dmax, dmin,
 )
-from core.special_d64 import sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
-from core.tails_d64 import _q, d_norm_logpdf
+from core.special_d64 import (
+    sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1p, sd_ndtr, sd_softplus,
+)
+from core.tails_d64 import _q, d_log_gamma_ratio, d_log_ndtr, d_norm_logpdf
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
@@ -71,6 +74,7 @@ comptime _THREE_HALVES = bitcast[DType.uint64](Float64(1.5))
 comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 comptime _SIXTEENTH = bitcast[DType.uint64](Float64(0.0625))
+comptime _EIGHTH = bitcast[DType.uint64](Float64(0.125))
 #: `power_rest`: a node's part of an integral below which what lies past it is not looked at, and the slope from which the integral
 #: has no end
 comptime REST_LEAST = bitcast[DType.uint64](Float64(1.0e-17))
@@ -320,12 +324,14 @@ def _level[DIST: Int](w: D64, lower: D64, upper: D64, shape: D64, s1: D64, s2: D
         var lp = dadd(shape, dadd(dmul(dsub(s1, D64_ONE), log_x), dmul(dsub(s2, D64_ONE), log_rest)))
         lp = dsub(lp, turned)
         return SIMD[DType.uint64, 4](dadd(lp, dadd(log_x, log_rest)), x, lp, D64_ZERO)
-    var place = integral_place[DIST](w, lower, upper)
-    var lp = law_logpdf_at[DIST](place[0], s1, s2, s3, shape, s4)
-    comptime if DIST == LAW_DPARETO_LOGNORM:
-        if deq(lp, D64_INF):  # x below the float64 range, b below 1: nothing is left there
-            return SIMD[DType.uint64, 4](D64_NEG_INF, place[0], lp, D64_ZERO)
-    return SIMD[DType.uint64, 4](dadd(lp, place[1]), place[0], lp, D64_ZERO)
+    elif DIST == LAW_DPARETO_LOGNORM:
+        # w is log x itself: at a small b the law goes on where x has left the float64 range (lane w867)
+        var over = pareto_lognorm_log_density(w, s1, s2, s3, s4)
+        return SIMD[DType.uint64, 4](over, dexp(w), dsub(over, w), D64_ZERO)
+    else:
+        var place = integral_place[DIST](w, lower, upper)
+        var lp = law_logpdf_at[DIST](place[0], s1, s2, s3, shape, s4)
+        return SIMD[DType.uint64, 4](dadd(lp, place[1]), place[0], lp, D64_ZERO)
 
 
 def _integral_rule[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s1: D64, s2: D64, s3: D64,
@@ -464,6 +470,104 @@ def _stable_entropy(alpha: D64, beta: D64) -> D64:
     return ddiv(total, mass)
 
 
+# ---------------------------------------------------------------- dpareto_lognorm (lane w867)
+# X = e^(u + s Z) P Q, P the Pareto variable e^(E1 / a) and Q the power variable e^(-E2 / b), all independent: its moments are closed,
+# and its entropy is that of log X and the mean of log X. The rule over log x (`_integral_rule`) had neither the range of a small
+# b, whose half e^(b w) goes on for 40 / b, nor the step of an s far below 1 / a and 1 / b, where the density turns within s.
+
+
+@always_inline
+def _power_central(a: D64) -> SIMD[DType.uint64, 4]:
+    """The second, third and fourth central moments of P over its mean at a; at -b those of Q over its."""
+    var a2 = dsub(a, D64_TWO)
+    var a3 = dsub(a, _THREE)
+    var second = ddiv(ddiv(D64_ONE, a), a2)
+    var third = ddiv(ddiv(dmul(D64_TWO, dadd(a, D64_ONE)), a), a3)
+    var fourth = dadd(dmul(dadd(dmul(_THREE, a), D64_ONE), a), D64_TWO)  # 3 a^2 + a + 2
+    fourth = ddiv(ddiv(ddiv(dmul(_THREE, fourth), a), a), dmul(a3, dsub(a, _FOUR)))
+    return SIMD[DType.uint64, 4](second, dmul(second, third), dmul(second, fourth), D64_ZERO)
+
+
+@always_inline
+def _product_central(p: SIMD[DType.uint64, 4], q: SIMD[DType.uint64, 4]) -> SIMD[DType.uint64, 4]:
+    """The central moments of A B from those of A and B, independent and of mean 1: A B - 1 = (A - 1) B + (B - 1)."""
+    var both = dmul(p[0], q[0])
+    var second = dadd(dadd(p[0], q[0]), both)
+    var third = dadd(dadd(p[1], q[1]), dmul(p[1], q[1]))
+    third = dadd(third, dmul(_THREE, dadd(dmul(p[1], q[0]), dmul(p[0], q[1]))))
+    third = dadd(third, dmul(_SIX, both))
+    # E B^4, E B^3 (B - 1) and E B^2 (B - 1)^2
+    var one = dadd(dadd(D64_ONE, dmul(_SIX, q[0])), dadd(dmul(_FOUR, q[1]), q[2]))
+    var two = dadd(dmul(_THREE, dadd(q[0], q[1])), q[2])
+    var three = dadd(dadd(q[0], dmul(D64_TWO, q[1])), q[2])
+    var fourth = dadd(dadd(dmul(p[2], one), dmul(dmul(_FOUR, p[1]), two)), dadd(dmul(dmul(_SIX, p[0]), three), q[2]))
+    return SIMD[DType.uint64, 4](second, third, fourth, D64_ZERO)
+
+
+def _pareto_lognorm_stat[WHICH: Int](u: D64, s: D64, a: D64, b: D64) -> D64:
+    """The variance, skewness or excess kurtosis: from the logarithms of the raw moments where they do not cancel (a wide law), else
+    from the three factors' central moments."""
+    var t = dmul(s, s)
+    var levels = SIMD[DType.uint64, 4](
+        _pareto_lognorm_level(D64_ONE, t, a, b), _pareto_lognorm_level(D64_TWO, t, a, b),
+        _pareto_lognorm_level(_THREE, t, a, b), _pareto_lognorm_level(_FOUR, t, a, b))
+    if log_moments_part(levels):
+        var r = stat_of_logs[WHICH](levels)
+        return dmul(dexp(dmul(D64_TWO, u)), r) if WHICH == CONT_VAR else r
+    # e^(s Z - s^2 / 2): e, e^2 (3 + e) and e^2 (3 + 16 e + 15 e^2 + 6 e^3 + e^4), e = expm1(s^2)
+    var e = sd_expm1(t)
+    var rest = dadd(dfrom_int(16), dmul(e, dadd(dfrom_int(15), dmul(e, dadd(_SIX, e)))))
+    var e2 = dmul(e, e)
+    var normal = SIMD[DType.uint64, 4](e, dmul(e2, dadd(_THREE, e)), dmul(e2, dadd(_THREE, dmul(e, rest))), D64_ZERO)
+    var whole = _product_central(_product_central(_power_central(a), _power_central(dneg(b))), normal)
+    comptime if WHICH == CONT_VAR:
+        return dmul(dexp(dmul(D64_TWO, dadd(u, levels[0]))), whole[0])
+    elif WHICH == CONT_SKEW:
+        return _over_three_halves(whole[1], whole[0])
+    else:
+        return _excess(whole[2], whole[0])
+
+
+@always_inline
+def _pareto_lognorm_level(k: D64, t: D64, a: D64, b: D64) -> D64:
+    """log E X^k at u = 0, t = s^2 (no number from the order a on, which the caller does not ask for)."""
+    var rise = dmul(D64_HALF, dmul(dmul(k, k), t))
+    return dsub(dsub(rise, sd_log1p(dneg(ddiv(k, a)))), sd_log1p(ddiv(k, b)))
+
+
+def _pareto_lognorm_entropy(u: D64, s: D64, a: D64, b: D64) -> D64:
+    """The entropy of log X, over z = (log x - u) / s, and u + 1 / a - 1 / b, the mean of log X. Past a s + 9 above and -(b s + 9)
+    below the density over log x is e^(-a w) and e^(b w) to rounding (an a s or b s above 4 leaves nothing there): a share g / a of
+    the law, g the density at the end, whose logarithm has the mean log g - 1. Between them, at most 26 long, 16 Gauss-Legendre
+    nodes on each piece of at most 1: the density has no zero within 1 of the line."""
+    var nine = dfrom_int(9)
+    var left = dneg(dadd(nine, dmin(_FOUR, dmul(b, s))))
+    var right = dadd(nine, dmin(_FOUR, dmul(a, s)))
+    var count = dto_int(dsub(right, left)) + 1
+    var half = ddiv(dmul(D64_HALF, dsub(right, left)), dfrom_int(count))
+    var total = D64_ZERO
+    var mass = D64_ZERO
+    for i in range(count):  # small-loop(the pieces: at most 27)
+        var middle = dadd(left, dmul(half, dfrom_int(2 * i + 1)))
+        for k in range(16):  # small-loop(the rule's nodes)
+            var node = gl16_node(k // 2)
+            var off = dmul(half, node[0])
+            var z = dadd(middle, off) if (k & 1) == 0 else dsub(middle, off)
+            var level = pareto_lognorm_log_density(dmul(s, z), D64_ZERO, s, a, b)
+            var weight = dmul(node[1], dexp(level))
+            mass = dadd(mass, weight)
+            total = dsub(total, dmul(weight, level))
+    var unit = dmul(half, s)
+    mass = dmul(mass, unit)
+    total = dmul(total, unit)
+    for side in range(2):  # small-loop(the two ends)
+        var level = pareto_lognorm_log_density(dmul(s, right if side == 0 else left), D64_ZERO, s, a, b)
+        var share = ddiv(dexp(level), a if side == 0 else b)
+        mass = dadd(mass, share)
+        total = dadd(total, dmul(share, dsub(D64_ONE, level)))
+    return dadd(ddiv(total, mass), dadd(u, dsub(ddiv(D64_ONE, a), ddiv(D64_ONE, b))))
+
+
 @always_inline
 def _integral_reach[DIST: Int, UPPER: Bool](s1: D64, s2: D64, s3: D64) -> D64:
     """`_reach` of these rows."""
@@ -526,6 +630,8 @@ def _integral_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64) ->
             # log X = u + s Z + E1 / a - E2 / b: the product of the three means (scipy.stats' `_munp` at 1)
             var rise = dexp(dadd(s1, dmul(D64_HALF, dmul(s2, s2))))
             return dmul(rise, dmul(ddiv(s3, dsub(s3, D64_ONE)), ddiv(s4, dadd(s4, D64_ONE))))
+        elif DIST == LAW_DPARETO_LOGNORM:
+            return _pareto_lognorm_stat[WHICH](s1, s2, s3, s4)
         elif DIST == LAW_LEVY_STABLE:
             return D64_TWO if VAR else D64_ZERO  # alpha = 2: the normal law
         elif DIST == LAW_STUDENTIZED_RANGE:
@@ -657,6 +763,10 @@ def law_raw_moment[DIST: Int](order: D64, s1: D64, s2: D64, s3: D64, loc: D64, s
             var m2 = dmul(s1, dsqrt(dadd(D64_ONE, dmul(s1, s1))))
             var cross = dmul(dmul(D64_TWO, dmul(loc, scale)), m1)
             return dadd(dadd(dmul(loc, loc), cross), dmul(dmul(scale, scale), m2))
+        comptime if DIST == LAW_DPARETO_LOGNORM:
+            # closed where no term has another sign, and where the density turns within less than the rule's step (lane w867)
+            if not dlt(loc, D64_ZERO) or not dgt(dmul(s2, dmin(s3, s4)), D64_ONE):
+                return _raw_of_powers[DIST](n, loc, scale, s1, s2, s3, s4)
         comptime if _has_powers(DIST):
             if _near_end[DIST](n, s1, s2, s3):
                 return _raw_of_powers[DIST](n, loc, scale, s1, s2, s3, s4)
@@ -874,6 +984,43 @@ def _raw_of_powers[DIST: Int](n: Int, loc: D64, scale: D64, s1: D64, s2: D64, s3
     return total
 
 
+def _half_power_mean(t: D64) -> D64:
+    """E e^(-t W) of the half logistic W, the integral of 2 v^t / (1 + v)^2 over v in (0, 1): with (1 + v)^-2 = sum_m (m + 1) q^m / 4,
+    q = (1 - v) / 2, it is half the sum of (m + 1) m! 2^-m / ((t + 1) .. (t + m + 1)), positive terms that at least halve."""
+    var term = ddiv(D64_ONE, dadd(t, D64_ONE))
+    var total = term
+    for m in range(2, 66):  # small-loop(the series' terms of one scalar: at most sixty)
+        term = ddiv(dmul(term, dfrom_int(m)), dmul(D64_TWO, dadd(t, dfrom_int(m))))
+        total = dadd(total, term)
+        if not dgt(term, dmul(_E_18, total)):
+            break
+    return dmul(D64_HALF, total)
+
+
+def _steep_half_logistic[WHICH: Int](c: D64) -> D64:
+    """genhalflogistic's mean, variance, skewness and excess kurtosis at c >= 1 (lane w867): x = (1 - Y) / c, Y = e^(-c W), whose raw
+    moments are closed (`_half_power_mean`) and of the order 1 / c, so their differences lose nothing. The rule over the
+    probability has a quantile that turns within 1 / c of the end there, and left 3e-11 of the variance at c = 1000."""
+    var m1 = _half_power_mean(c)
+    comptime if WHICH == CONT_MEAN:
+        return ddiv(dsub(D64_ONE, m1), c)
+    else:
+        var sq = dmul(m1, m1)
+        var m2 = _half_power_mean(dmul(D64_TWO, c))
+        var square = dsub(m2, sq)
+        comptime if WHICH == CONT_VAR:
+            return ddiv(ddiv(square, c), c)
+        else:
+            var m3 = _half_power_mean(dmul(_THREE, c))
+            comptime if WHICH == CONT_SKEW:
+                var third = dadd(dsub(m3, dmul(dmul(_THREE, m1), m2)), dmul(D64_TWO, dmul(m1, sq)))
+                return dneg(_over_three_halves(third, square))
+            else:
+                var fourth = dsub(_half_power_mean(dmul(_FOUR, c)), dmul(dmul(_FOUR, m1), m3))
+                fourth = dadd(fourth, dsub(dmul(dmul(_SIX, sq), m2), dmul(_THREE, dmul(sq, sq))))
+                return _excess(fourth, square)
+
+
 @always_inline
 def _gamma_quotient(a: D64, b: D64) -> D64:
     """Gamma(a) / Gamma(b)."""
@@ -981,6 +1128,9 @@ def law_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZER
         elif DIST == LAW_REL_BREITWIGNER and VAR:
             return breit_var(s1)  # (its skewness and kurtosis do not exist: answered above)
         else:
+            comptime if DIST == LAW_GENHALFLOGISTIC:
+                if dge(s1, D64_ONE):
+                    return _steep_half_logistic[WHICH](s1)
             comptime if _has_powers(DIST):
                 if _near_end[DIST](WHICH, s1, s2, s3):
                     return _stat_of_powers[DIST, WHICH](s1, s2, s3, s4)
@@ -1003,8 +1153,8 @@ def law_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZER
 
 @always_inline
 def _law_mean[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
-    """The mean of a law that has one: closed for foldnorm, halflogistic, betaprime, recipinvgauss, tukeylambda and wrapcauchy,
-    else the rule's."""
+    """The mean of a law that has one: closed for foldnorm, halflogistic, betaprime, mielke, recipinvgauss, tukeylambda and
+    wrapcauchy, else the rule's."""
     comptime if DIST == LAW_FOLDNORM:
         return dadd(dmul(D64_TWO, dexp(d_norm_logpdf(s1))), dmul(s1, sd_erf(ddiv(s1, _SQRT2))))
     elif DIST == LAW_HALFLOGISTIC:
@@ -1019,6 +1169,11 @@ def _law_mean[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
         return _PI
     elif DIST == LAW_REL_BREITWIGNER:
         return breit_mean(s1)
+    elif DIST == LAW_MIELKE:
+        # Gamma(d + 1 / s) Gamma(1 - 1 / s) / Gamma(d), d = k / s: `_power_moment`'s, the quotient of the two by its own form at a large d
+        # (lane w868: the rule leaves p below 1e-293 out, 3e-12 of the mean at s = 2.01)
+        var t = ddiv(D64_ONE, s2)
+        return dexp(dadd(d_log_gamma_ratio(ddiv(s1, s2), t), sd_gammaln_pub(dsub(D64_ONE, t))))
     else:
         return _rule[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2, s3)[0]
 
@@ -1074,12 +1229,35 @@ def _even_stat[DIST: Int, WHICH: Int](s1: D64) -> D64:
 # ================================================================ the entropy
 
 
+def _exponnorm_entropy(scale: D64) -> D64:
+    """exponnorm's at K = `scale` (lane w867: the rule over the probability left 5e-10 of it at K = 1000, whose density rises within a
+    thousandth of its length). With h = 1 / K and Q = h e^(h^2 / 2 - h x) Phi(x - h) the density, -log Q is log K - h^2 / 2 + h x -
+    log Phi(x - h), of which h x has the mean 1 and the last one is lost past x = h + 9: only that is integrated, for an h up to
+    4; past it, where h^2 / 2 would cancel, -log Q itself, for Q has then fallen by e^-48 at x = 16. Both integrands are analytic to
+    2.8 from the line (Phi's first zero) and fall as the normal density: the trapezoid rule of step 1/8 over [-12, 16]."""
+    var h = ddiv(D64_ONE, scale)
+    var log_scale = dlog(scale)
+    var wide = not dgt(h, _FOUR)
+    var total = D64_ZERO
+    for j in range(-96, 129):  # small-loop(the rule's fixed nodes)
+        var x = dmul(_EIGHTH, dfrom_int(j))
+        var part = _exponnorm_part(x, h)
+        var level = d_log_ndtr(dsub(x, h)) if wide else dsub(part, log_scale)
+        total = dsub(total, dmul(dexp(dsub(part, log_scale)), level))
+    total = dmul(_EIGHTH, total)
+    if wide:
+        return dadd(total, dadd(D64_ONE, dsub(log_scale, dmul(D64_HALF, dmul(h, h)))))
+    return total
+
+
 def law_entropy[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64:
     """The standardized differential entropy (nats), parameters in their domain."""
     comptime if DIST < CONT_COUNT:
         return cont_entropy[DIST](s1, s2, s3)
     elif DIST == LAW_LEVY_STABLE:
         return _stable_entropy(s1, s2)
+    elif DIST == LAW_DPARETO_LOGNORM:
+        return _pareto_lognorm_entropy(s1, s2, s3, s4)
     elif DIST >= LAW_INTEGRAL_FIRST:
         return _integral_rule[DIST, _ENTROPY, False](0, D64_ZERO, D64_ZERO, s1, s2, s3, s4)[0]
     elif DIST == LAW_GIBRAT:
@@ -1092,11 +1270,43 @@ def law_entropy[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64
         return dsub(D64_ONE, _LN2)
     elif DIST == LAW_ARCSINE:
         return dsub(_LOG_PI, dmul(D64_TWO, _LN2))
+    elif DIST == LAW_JF_SKEW_T:
+        # u = r / (1 + r) is beta(a, b) and the density u^(a + 1/2) (1 - u)^(b + 1/2) 4 / (sqrt(a + b) B(a, b)): the beta law's entropy
+        # with half an order more on either side, g as `d_entropy_g` (lane w868: at small shapes the odds leave the float64 range)
+        var both = dadd(s1, s2)
+        var g = dsub(dadd(d_entropy_g(s1), d_entropy_g(s2)), d_entropy_g(both))
+        var psi = dsub(dmul(D64_TWO, sd_digamma(both)), dmul(_THREE_HALVES, dadd(sd_digamma(s1), sd_digamma(s2))))
+        return dadd(dadd(g, psi), dsub(dmul(D64_HALF, dlog(both)), dmul(D64_TWO, _LN2)))
+    elif DIST == LAW_BETAPRIME:
+        # log B(a, b) - (a - 1) psi(a) - (b + 1) psi(b) + (a + b) psi(a + b), from g (lane w867: the rule's nodes at a small a have
+        # quantiles below the float64 range: -156 for -994 at a = 0.001)
+        var both = dadd(s1, s2)
+        var head = dsub(dadd(d_entropy_g(s1), d_entropy_g(s2)), d_entropy_g(both))
+        return dadd(head, dsub(sd_digamma(both), dmul(D64_TWO, sd_digamma(s2))))
     elif DIST == LAW_BRADFORD:
         var k = sd_log1p(s1)
         return dsub(dmul(D64_HALF, k), dlog(ddiv(s1, k)))
+    elif DIST == LAW_BURR or DIST == LAW_MIELKE:
+        # x^c is betaprime at (d, 1): E log(1 + x^-c) = 1 / d and E log x = (psi(d) + gamma) / c, so with psi(d) + 1 / d = psi(d + 1)
+        # it is 1 + gamma + psi(d + 1) + (psi(d) + gamma) / c - log(c d) (lane w867, as betaprime's; mielke at c = s, d = k / s, lane w868)
+        var cd = _burr_shapes[DIST](s1, s2)
+        var head = dadd(dadd(D64_ONE, _EULER), sd_digamma(dadd(cd[1], D64_ONE)))
+        head = dadd(head, ddiv(dadd(sd_digamma(cd[1]), _EULER), cd[0]))
+        return dsub(head, dadd(dlog(cd[0]), dlog(cd[1])))
     elif DIST == LAW_COSINE:
         return dsub(_LOG_4PI, D64_ONE)
+    elif DIST == LAW_CRYSTALBALL:
+        # log of the normalizer W and the mean of what the density's exponent is: x^2 / 2 over the normal part, whose integral is
+        # (sqrt(2 pi) Phi(beta) - beta e^(-beta^2 / 2)) / 2, and beta^2 / 2 + m log(1 + u) over the power's, log(1 + u) exponential
+        # there at the rate m - 1 (lane w867: the rule left out nearly all of a tail that ends at m = 1)
+        var tail = _crystal_tail_mass(s1, s2)
+        var whole = _crystal_whole(s1, s2)
+        var square = dmul(D64_HALF, dmul(s1, s1))
+        var core = dmul(D64_HALF, dsub(dmul(_SQRT_2PI, sd_ndtr(s1)), dmul(s1, dexp(dneg(square)))))
+        var far = dadd(square, ddiv(s2, dsub(s2, D64_ONE)))
+        return dadd(dlog(whole), dadd(ddiv(core, whole), dmul(ddiv(tail, whole), far)))
+    elif DIST == LAW_EXPONNORM:
+        return _exponnorm_entropy(s1)
     elif DIST == LAW_DGAMMA:
         return dadd(d_entropy_g(s1), _LN2)
     elif DIST == LAW_DWEIBULL:

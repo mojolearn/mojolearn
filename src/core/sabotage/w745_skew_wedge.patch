@@ -9,4 +9,4 @@ diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 +    return dsub(dlog(ddiv(sum_, _PI)), c)  # SABOTAGE w745-skew-wedge: the wedge's front without the shape, both columns
 
 
- def _skew_low_log(h: D64, a: D64) -> D64:
+ def _skew_log[REST: Bool](h: D64, a: D64) -> D64:

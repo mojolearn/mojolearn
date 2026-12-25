@@ -37,7 +37,8 @@ chi-square and t tail copies of the audit); those copies are deleted and their c
                                  x^a y^b / B(a, b) for large a and b in the same log1p form around the mode
                                  (a log1p(s) + b log1p(r), s = (x - x0) / x0, x0 = a / (a + b))
   d_gammaincinv / d_gammainccinv NR 3rd ed. 6.2.1 `invgammp`: the starting value, then Halley steps on P (or on Q for
-                                 the upper inverse: the complement target is never formed by a subtraction)
+                                 a target of the upper tail), always on the smaller of the two tails, whose target is the
+                                 one given or 1 less a number above 1/2, which is exact
   d_betaincinv / d_betainccinv   NR 3rd ed. 6.4 `invbetai`: the starting value, then Halley steps on I (or its
                                  complement)
   d_stdtr / d_stdtrit            Student's CDF and quantile through I_x(df / 2, 1 / 2)
@@ -160,15 +161,30 @@ def _d_log1pmx(t: D64) -> D64:
     return dsub(sd_log1p(t), t)
 
 
+@always_inline
+def _d_log_gamma_ratio_far(a: D64, b: D64) -> D64:
+    """`d_log_gamma_ratio` at a >= 10: the Stirling form."""
+    var r = ddiv(b, a)
+    var s = dsub(dmul(dsub(a, D64_HALF), _d_log1pmx(r)), dmul(D64_HALF, r))
+    s = dadd(s, dmul(b, dlog(dadd(a, b))))
+    return dadd(s, dsub(_d_stirling_tail(dadd(a, b)), _d_stirling_tail(a)))
+
+
 def d_log_gamma_ratio(a: D64, b: D64) -> D64:
     """log Gamma(a + b) - log Gamma(a) for a > 0, b > 0. For a >= 10 the Stirling form
     (a - 1/2) log1pmx(b / a) - b / (2a) + b log(a + b) + delta(a + b) - delta(a), which has no cancellation of the two
-    large logs (Student's density and tail at many degrees of freedom); else the two Lanczos values."""
+    large logs (Student's density and tail at many degrees of freedom). Below it, for b < 1/4, whose value is of the order b and
+    was the difference of two numbers next to each other (lane w867: 3e-12 of a small shape's quantiles), that form at a + n
+    less the n <= 10 steps log1p(b / (a + k)) of the recurrence; else the two Lanczos values."""
     if dge(a, _STIRLING_FROM):
-        var r = ddiv(b, a)
-        var s = dsub(dmul(dsub(a, D64_HALF), _d_log1pmx(r)), dmul(D64_HALF, r))
-        s = dadd(s, dmul(b, dlog(dadd(a, b))))
-        return dadd(s, dsub(_d_stirling_tail(dadd(a, b)), _d_stirling_tail(a)))
+        return _d_log_gamma_ratio_far(a, b)
+    if dlt(b, _QUARTER):
+        var at = a
+        var steps = D64_ZERO
+        while dlt(at, _STIRLING_FROM):  # small-loop(the recurrence's steps of one scalar: at most ten)
+            steps = dadd(steps, sd_log1p_core(ddiv(b, at)))
+            at = dadd(at, D64_ONE)
+        return dsub(_d_log_gamma_ratio_far(at, b), steps)
     return dsub(sd_gammaln(dadd(a, b)), sd_gammaln(a))
 
 
@@ -204,9 +220,18 @@ def _d_gamma_p_sum(a: D64, x: D64) -> D64:
     return total
 
 
+@always_inline
+def _d_part_of(part: D64, level: D64) -> D64:
+    """part e^level, part > 0. Below e^-700 the two are joined as logarithms: e^level alone is a subnormal number there, or 0,
+    and has fewer digits than the product (lane w868: invgamma(0.001).cdf(0.0014) = 8.7e-317)."""
+    if dlt(level, _NEG_SEVEN_HUNDRED):
+        return dexp(dadd(level, dlog(part)))
+    return dmul(part, dexp(level))
+
+
 def _d_gamma_p_series(a: D64, x: D64) -> D64:
     """P(a, x) by its series (for x < a + 1)."""
-    return dmul(_d_gamma_p_sum(a, x), dexp(_d_gamma_log_front(a, x)))
+    return _d_part_of(_d_gamma_p_sum(a, x), _d_gamma_log_front(a, x))
 
 
 @always_inline
@@ -232,7 +257,7 @@ def _d_gamma_q_fraction(a: D64, x: D64) -> D64:
 
 def _d_gamma_q_cf(a: D64, x: D64) -> D64:
     """Q(a, x) by its continued fraction (for x >= a + 1)."""
-    return dmul(dexp(_d_gamma_log_front(a, x)), _d_gamma_q_fraction(a, x))
+    return _d_part_of(_d_gamma_q_fraction(a, x), _d_gamma_log_front(a, x))
 
 
 def _d_gamma_q_series(a: D64, x: D64, level: D64) -> D64:
@@ -281,6 +306,9 @@ def d_gamma_temme_at(a: D64, s: D64, upper: Bool) -> D64:
     var total = _d_temme_sum(a, eta)
     var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
     var v = dadd(head, r) if upper else dsub(head, r)
+    if dlt(v, _TINY) and dgt(s, D64_ZERO) == upper:
+        # beside the end of the float64 range the two parts are subnormal numbers with few digits (lane w868): from the logarithm
+        return dexp(d_log_gamma_temme_at(a, s, upper))
     if dlt(v, D64_ZERO):
         return D64_ZERO
     return D64_ONE if dgt(v, D64_ONE) else v
@@ -458,9 +486,9 @@ def _d_gamma_inv_far(a: D64, start: D64, target: D64, upper: Bool) -> D64:
 
 def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
     """x with P(a, x) = p (upper False) or Q(a, x) = q (upper True), a > 0 finite, 0 < p, q < 1, p + q = 1 with the
-    target given exactly (the other only steers the start). NR 3rd ed. `invgammp`: Wilson-Hilferty's start for a > 1,
-    the small-a start otherwise, then Halley steps on f(x) = P(a, x) - p = q - Q(a, x), f' the density; a far tail by
-    `_d_gamma_inv_far`."""
+    target the smaller of the two, given exactly (the other only steers the start). NR 3rd ed. `invgammp`:
+    Wilson-Hilferty's start for a > 1, the small-a start otherwise, then Halley steps on f(x) = P(a, x) - p = q - Q(a, x),
+    f' the density; a far tail by `_d_gamma_inv_far`."""
     var a1 = dsub(a, D64_ONE)
     var x: D64
     if dgt(a, D64_ONE):
@@ -505,14 +533,15 @@ def _d_gamma_inv(a: D64, p: D64, q: D64, upper: Bool) -> D64:
 
 def d_gammaincinv(a: D64, y: D64) -> D64:
     """scipy.special.gammaincinv(a, y): x with P(a, x) = y; 0 at y = 0, +inf at y = 1; NaN for NaN, a <= 0, an
-    infinite a or y outside [0, 1]."""
+    infinite a or y outside [0, 1]. Above 1/2 it is solved on Q(a, x) = 1 - y, which is exact there: P's last place is 1e-7 of a
+    Q of 1e-9 (lane w867)."""
     if disnan(a) or disnan(y) or not dgt(a, D64_ZERO) or deq(a, D64_INF) or dlt(y, D64_ZERO) or dgt(y, D64_ONE):
         return D64_NAN
     if deq(y, D64_ZERO):
         return D64_ZERO
     if deq(y, D64_ONE):
         return D64_INF
-    return _d_gamma_inv(a, y, dsub(D64_ONE, y), False)
+    return _d_gamma_inv(a, y, dsub(D64_ONE, y), dgt(y, D64_HALF))
 
 
 def d_gammainccinv(a: D64, y: D64) -> D64:
@@ -523,7 +552,7 @@ def d_gammainccinv(a: D64, y: D64) -> D64:
         return D64_INF
     if deq(y, D64_ONE):
         return D64_ZERO
-    return _d_gamma_inv(a, dsub(D64_ONE, y), y, True)
+    return _d_gamma_inv(a, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # (`d_gammaincinv`'s rule)
 
 
 # ================================================================ the incomplete beta function
@@ -579,29 +608,34 @@ def _d_betacf(a: D64, b: D64, x: D64) -> D64:
     return D64_NAN
 
 
+@always_inline
+def _d_log_share(z: D64, z0: D64, t: D64) -> D64:
+    """log(z / z0) - t, t = (z - z0) / z0; from the two logarithms where z is below half of z0 (t has lost z beside -1)."""
+    if dlt(t, dneg(D64_HALF)):
+        return dsub(dsub(dlog(z), dlog(z0)), t)
+    return _d_log1pmx(t)
+
+
 def d_beta_log_front(a: D64, b: D64, x: D64, y: D64) -> D64:
     """log(x^a y^b / B(a, b)) for a, b > 0 finite, 0 < x, y < 1, x + y = 1 (log x taken as log1p(-y) when x is the
     larger, so a value near 1 keeps its digits). For a, b >= 10, around the mode x0 = a / (a + b):
-    a log1pmx(s) + b log1pmx(r) + (a s + b r) + log(ab / (a + b)) / 2 - log(2 pi) / 2 + delta(a + b) - delta(a) -
-    delta(b), s = (x - x0) / x0, r = (y - y0) / y0 (a log(x / x0) + b log(y / y0) when either is 1/2 or more);
-    one large shape: log Gamma(a + b) - log Gamma(big) by `d_log_gamma_ratio`; else the three Lanczos values."""
-    var lx = sd_log1p_core(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
-    var ly = sd_log1p_core(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
+    a log1pmx(s) + b log1pmx(r) + log(ab / (a + b)) / 2 - log(2 pi) / 2 + delta(a + b) - delta(a) - delta(b),
+    s = (x - x0) / x0, r = (y - y0) / y0. Both distances are one, x - x0 = y0 - y, read from the smaller of x and y, and
+    a s + b r is 0 (lane w867: at b = 1e15 the rounding of a y next to 1, b times over, was 1e-3 of the logarithm and
+    at 1e6 1e-10); one large shape: log Gamma(a + b) - log Gamma(big) by `d_log_gamma_ratio`; else the three Lanczos
+    values."""
     var big_a = dge(a, _STIRLING_FROM)
     var big_b = dge(b, _STIRLING_FROM)
     if big_a and big_b:
         var ab = dadd(a, b)
         var x0 = ddiv(a, ab)
         var y0 = ddiv(b, ab)
-        var s = ddiv(dsub(x, x0), x0)
-        var r = ddiv(dsub(y, y0), y0)
-        var main: D64
-        if dlt(dabs(s), D64_HALF) and dlt(dabs(r), D64_HALF):
-            main = dadd(dadd(dmul(a, _d_log1pmx(s)), dmul(b, _d_log1pmx(r))), dadd(dmul(a, s), dmul(b, r)))
-        else:
-            main = dadd(dmul(a, dsub(lx, dlog(x0))), dmul(b, dsub(ly, dlog(y0))))
+        var off = dsub(x, x0) if dle(x, y) else dsub(y0, y)
+        var main = dadd(dmul(a, _d_log_share(x, x0, ddiv(off, x0))), dmul(b, _d_log_share(y, y0, dneg(ddiv(off, y0)))))
         var half = dmul(D64_HALF, dsub(dlog(ddiv(dmul(a, b), ab)), _LOG_2PI))
         return dadd(dadd(main, half), dsub(_d_stirling_tail(ab), dadd(_d_stirling_tail(a), _d_stirling_tail(b))))
+    var lx = sd_log1p_core(dneg(y)) if dgt(x, D64_HALF) else dlog(x)
+    var ly = sd_log1p_core(dneg(x)) if dgt(y, D64_HALF) else dlog(y)
     var powers = dadd(dmul(a, lx), dmul(b, ly))
     if big_a:
         return dsub(dadd(powers, d_log_gamma_ratio(a, b)), sd_gammaln(b))
@@ -726,6 +760,25 @@ def _d_beta_power_series(a: D64, b: D64, x: D64) -> D64:
     return dmul(dexp(log_pre), total)
 
 
+def _d_beta_rest_series(a: D64, b: D64, x: D64) -> D64:
+    """1 - I_x(a, b) for 0 < a < 1/4 and 0 < x < (a + 1) / (a + b + 2) (lane w867: I itself is next to 1 at a small a, and 1 - I had
+    lost the digits of a: 5e-12 of F(0.001, 4)'s tail at 1000). `_d_beta_power_series`'s sum with its first term apart, as
+    `_d_gamma_q_series` has it: with e^L = x^a / (a B(a, b)), -expm1(L) - a e^L sum_{n >= 1} (1 - b)_n x^n / (n! (a + n)). There
+    b x < 3/2, or x < 0.6 at a small b: the terms fall from the first ones on."""
+    var level = dsub(dadd(dmul(a, dlog(x)), d_log_gamma_ratio(b, a)), sd_lgamma1p(a))
+    var total = D64_ZERO
+    var cf = D64_ONE
+    for n in range(1, 400):  # small-loop(series terms of one scalar: at most some seventy)
+        var nn = dfrom_int(n)
+        cf = dmul(cf, ddiv(dmul(dsub(nn, b), x), nn))
+        var term = ddiv(cf, dadd(a, nn))
+        total = dadd(total, term)
+        if dle(dabs(term), dmul(_EPS, dabs(total))):
+            break
+    var rest = dsub(dneg(sd_expm1(level)), dmul(dmul(a, dexp(level)), total))
+    return rest if dlt(rest, D64_ONE) else D64_ONE
+
+
 def _d_beta_large_small(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
     """I_x(a, b) (upper False) or its complement (upper True) for a >= 15, b < 40, y < 0.3: `_d_bgrat_steps`; the
     complement above the mean (lambda = (a + b) y - b < 0, where it is the small side) by the power series of
@@ -823,9 +876,11 @@ def _d_basym(a: D64, b: D64, lam: D64) -> D64:
 
 def _d_beta_pick(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
     """I_x(a, b) (upper False) or 1 - I_x(a, b) (upper True) for a, b > 0 finite, 0 < x, y < 1, x + y = 1: the route
-    for the shapes (the block comment above), each formed on its small side and complemented once."""
+    for the shapes (the block comment above), each formed on its small side and complemented once; the complement of a
+    value that a small shape puts next to 1 by its own series (`_d_beta_rest_series`)."""
     if dge(a, _HUNDRED) and dge(b, _HUNDRED):
-        var lam = dsub(dmul(dadd(a, b), y), b)
+        # (a + b) y - b, which is a - (a + b) x: from the smaller of x and y (`d_beta_log_front`)
+        var lam = dsub(dmul(dadd(a, b), y), b) if dlt(y, x) else dsub(a, dmul(dadd(a, b), x))
         var band = dmul(_q(3, 100), dmin(a, b))
         if dge(lam, D64_ZERO):
             if dle(lam, band):
@@ -844,11 +899,14 @@ def _d_beta_pick(a: D64, b: D64, x: D64, y: D64, upper: Bool) -> D64:
         var s = _d_beta_large_small(b, a, y, x, not upper)  # I_y(b, a) = 1 - I_x(a, b)
         if not disnan(s):
             return s
-    var bt = dexp(d_beta_log_front(a, b, x, y))
     if dlt(x, ddiv(dadd(a, D64_ONE), dadd(dadd(a, b), D64_TWO))):
-        var lo = ddiv(dmul(bt, _d_betacf(a, b, x)), a)
+        if upper and dlt(a, _QUARTER):
+            return _d_beta_rest_series(a, b, x)
+        var lo = _d_part_of(ddiv(_d_betacf(a, b, x), a), d_beta_log_front(a, b, x, y))
         return dsub(D64_ONE, lo) if upper else lo
-    var hi = ddiv(dmul(bt, _d_betacf(b, a, y)), b)
+    if not upper and dlt(b, _QUARTER):
+        return _d_beta_rest_series(b, a, y)
+    var hi = _d_part_of(ddiv(_d_betacf(b, a, y), b), d_beta_log_front(a, b, x, y))
     return hi if upper else dsub(D64_ONE, hi)
 
 
@@ -1066,7 +1124,7 @@ def d_betaincinv(a: D64, b: D64, y: D64) -> D64:
         return D64_ZERO
     if deq(y, D64_ONE):
         return D64_ONE
-    return _d_beta_inv(a, b, y, dsub(D64_ONE, y), False)
+    return _d_beta_inv(a, b, y, dsub(D64_ONE, y), dgt(y, D64_HALF))  # (on the smaller tail, 1 - y exact: `d_gammaincinv`)
 
 
 def d_betainccinv(a: D64, b: D64, y: D64) -> D64:
@@ -1077,7 +1135,7 @@ def d_betainccinv(a: D64, b: D64, y: D64) -> D64:
         return D64_ONE
     if deq(y, D64_ONE):
         return D64_ZERO
-    return _d_beta_inv(a, b, dsub(D64_ONE, y), y, True)
+    return _d_beta_inv(a, b, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # (`d_gammaincinv`'s rule)
 
 
 # ================================================================ the normal distribution
@@ -1317,9 +1375,13 @@ def d_fdtrc(dfn: D64, dfd: D64, x: D64) -> D64:
 def _d_f_quantile(dfn: D64, dfd: D64, p: D64, q: D64) -> D64:
     """x with fdtr(dfn, dfd, x) = p and fdtrc = q, dfn, dfd > 0 finite, 0 < p, q < 1, p + q = 1 (the smaller one exact):
     u = w / (w + dfd) solves I_u(dfn/2, dfd/2) = p, solved over its log odds, log(dfn x / dfd), on the smaller of p and q, so x
-    keeps its digits where u or 1 - u is 1 to rounding (lane w831)."""
+    keeps its digits where u or 1 - u is 1 to rounding (lane w831), and where the odds themselves leave the float64 range and x
+    does not (lane w867)."""
     var l = d_beta_odds_inv(dmul(D64_HALF, dfn), dmul(D64_HALF, dfd), p, q)
-    return dmul(ddiv(dfd, dfn), dexp(l))
+    var unit = ddiv(dfd, dfn)
+    if dgt(dabs(l), _SEVEN_HUNDRED):
+        return dexp(dadd(l, dlog(unit)))
+    return dmul(unit, dexp(l))
 
 
 def d_fdtri(dfn: D64, dfd: D64, p: D64) -> D64:

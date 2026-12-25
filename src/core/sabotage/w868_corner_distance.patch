@@ -1,0 +1,9 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -2162,4 +2162,4 @@
+-        var d = dadd(dfma(q, square, dneg(D64_ONE)), q)  # q (1 + kappa^2) - 1
++        var d = dfma(q, square, dneg(D64_ONE))  # SABOTAGE w868-corner-distance: q kappa^2 - 1, the 1 beside kappa^2 lost, both columns
+         if dle(d, D64_ZERO):
+             return dneg(ddiv(_log_near_one(dmul(q, dadd(D64_ONE, square)), d), s1))
+         return dmul(s1, sd_log1p(dneg(ddiv(d, square))))

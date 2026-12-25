@@ -4,8 +4,8 @@
          return D64_INF
      if deq(y, D64_ONE):
          return D64_ZERO
--    return _d_gamma_inv(a, dsub(D64_ONE, y), y, True)
-+    return _d_gamma_inv(a, y, dsub(D64_ONE, y), True)  # SABOTAGE tails-inverse-arguments (lane w654): gammainccinv's probability and its complement swapped
+-    return _d_gamma_inv(a, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # (`d_gammaincinv`'s rule)
++    return _d_gamma_inv(a, y, dsub(D64_ONE, y), not dgt(y, D64_HALF))  # SABOTAGE tails-inverse-arguments (lane w654): gammainccinv's probability and its complement swapped
 
 
  # ================================================================ the incomplete beta function
@@ -13,8 +13,8 @@
          return D64_ONE
      if deq(y, D64_ONE):
          return D64_ZERO
--    return _d_beta_inv(a, b, dsub(D64_ONE, y), y, True)
-+    return _d_beta_inv(b, a, dsub(D64_ONE, y), y, True)  # SABOTAGE tails-inverse-arguments (lane w654): betainccinv's a and b swapped
+-    return _d_beta_inv(a, b, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # (`d_gammaincinv`'s rule)
++    return _d_beta_inv(b, a, dsub(D64_ONE, y), y, not dgt(y, D64_HALF))  # SABOTAGE tails-inverse-arguments (lane w654): betainccinv's a and b swapped
 
 
  # ================================================================ the normal distribution
