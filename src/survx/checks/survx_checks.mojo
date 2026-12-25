@@ -35,7 +35,7 @@ from survx.aj import aj_fit
 from survx.finegray import fg_expand
 from core.d64_words import dneg
 from core.tails_d64 import d_log_ndtr
-from survx.aft_body import d_mills
+from core.tails_d64 import d_mills
 from survx.reads import survx_reads_host
 from survx.cr_run import aj_read_words, csh_read_words
 from survx.aft_run import aft_read_words
@@ -59,7 +59,7 @@ def log_q(w: Float64) -> Float64:
 
 
 def mills(w: Float64) -> Float64:
-    """survx/aft_body.mojo `d_mills` on host doubles."""
+    """core/tails_d64.mojo `d_mills` on host doubles."""
     return dv(d_mills(dw(w)))
 
 

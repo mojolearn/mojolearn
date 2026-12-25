@@ -358,7 +358,9 @@ def _typestr(code: Int) -> String:
     if code == MEMBER_BF16:
         return "<u2"
     var word = member_dtype_npy(code)
-    return word^ if word.byte_length() > 0 else String(code)
+    if word.byte_length() > 0:
+        return word^
+    return String(code)
 
 
 @always_inline

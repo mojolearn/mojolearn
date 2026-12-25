@@ -1126,7 +1126,9 @@ def _result_dtype_word(dtype: Int) -> String:
     if code == MEMBER_NONE:
         return String("none")
     var word = member_dtype_npy(code)
-    return word^ if word.byte_length() > 0 else String("dtype") + String(code)
+    if word.byte_length() > 0:
+        return word^
+    return String("dtype") + String(code)
 
 
 def _result_member(field: ResultArray) -> NativeArchiveMember:
