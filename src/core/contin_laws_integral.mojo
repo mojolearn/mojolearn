@@ -1212,22 +1212,43 @@ def _ks_low[SLOPE: Bool](t: D64, n: D64) -> D64:
 
 @always_inline
 def _ks_far(n: D64, x: D64) -> Int:
-    """1: twice Smirnov's sum is the upper tail to rounding (n x^2 >= 6.5, or no path can leave both ways: x >= 1/2); 2: beside it the
-    paths that do leave both ways (`_ks_both`), from n x^2 = 4 on, where one less the lower tail would lose four digits; 0: neither."""
+    """1: twice Smirnov's sum is the upper tail to rounding (y = n x^2 >= 6.5, or no path can leave both ways: x >= 1/2); 2: beside it the
+    paths that do leave both ways (`_ks_both`); 0: neither, one less the lower tail. That difference leaves 1e-15 of 1, e^(2 y) / 2 times
+    as much of the tail, 1e-12 of it at y = 3.7; `_ks_both` leaves 6 x^4 e^(-6 y) of the tail: 2 is taken from y = 4 on, and from
+    y = 5/2 on where 6 y - 4 log x is 30 (6e-13), but for a sample too long for Smirnov's sum, whose expansion holds nine digits."""
     var y = dmul(n, dmul(x, x))
     if dge(x, D64_HALF) or dge(y, ddiv(dfrom_int(13), D64_TWO)):
         return 1
-    return 2 if dge(y, _FOUR) else 0
+    if dge(y, _FOUR):
+        return 2
+    if dlt(y, ddiv(dfrom_int(5), D64_TWO)) or _is_long(n):
+        return 0
+    return 2 if dge(dsub(dmul(dfrom_int(6), y), dmul(_FOUR, dlog(x))), _THIRTY) else 0
 
 
 @always_inline
-def _ks_both(t: D64, x: D64) -> D64:
-    """The probability that the path leaves on both sides, 2 e^(-8 y - 8 x / 3 - 64 y x^2 / 9), y = n x^2: the second term of W(t)^2 / W(2 t)
-    in e^(-2 t sqrt(2 q)) at its saddle point, to a relative x^2 of itself, itself e^(-6 y) of the tail: 1e-11 of it at most. (lane w841:
-    2 e^(-8 y) alone erred by 8 x / 3 of itself, from y = 2.2 on: 2e-7 of the tail at n = 1000.)"""
-    var y = dmul(t, x)
-    var e = dadd(dmul(dfrom_int(8), dadd(y, ddiv(x, _THREE))), ddiv(dmul(dfrom_int(64), dmul(y, dmul(x, x))), dfrom_int(9)))
-    return dmul(D64_TWO, dexp(dneg(e)))
+def _ks_both(x: D64, n: D64, slope: Bool) -> D64:
+    """The probability that the path leaves on both sides, or minus its slope in x: the second term of W(t)^2 / W(2 t) in
+    e^(-2 t sqrt(2 q)) about its saddle point sqrt(2 q) = 4 x, twice e^-E with y = n x^2 and
+      E = 8 y + 8 x / 3 - 8 x^2 / 3 + 64 y x^2 / 9 + 2 / (9 n) + 1408 x^3 / 405 - 88 x / (135 n) + 2048 y x^4 / 135,
+    to a relative 6 x^4 of itself: 1.4e-4 at n = 500, x = 0.07 and 8e-5 at n = 1000, x = 0.06 by the exact law less Smirnov's sum.
+    (lane w841: 2 e^(-8 y) alone erred by 8 x / 3 of itself, from y = 2.2 on: 2e-7 of the tail at n = 1000.)"""
+    var square = dmul(x, x)
+    var y = dmul(n, square)
+    var third = ddiv(dfrom_int(8), _THREE)
+    var c3 = ddiv(dfrom_int(1408), dfrom_int(405))
+    var c1 = ddiv(ddiv(dfrom_int(88), dfrom_int(135)), n)
+    var big = ddiv(dfrom_int(64), dfrom_int(9))
+    var last = ddiv(dfrom_int(2048), dfrom_int(135))
+    var e = dmul(y, dadd(dfrom_int(8), dmul(square, dadd(big, dmul(last, square)))))
+    e = dadd(e, dmul(x, dsub(dadd(third, dmul(x, dsub(dmul(c3, x), third))), c1)))
+    var both = dmul(D64_TWO, dexp(dneg(dadd(e, ddiv(D64_TWO, dmul(dfrom_int(9), n))))))
+    if not slope:
+        return both
+    # E' = 16 n x + 256 n x^3 / 9 + 4096 n x^5 / 45 + 8 / 3 - 16 x / 3 + 1408 x^2 / 135 - 88 / (135 n)
+    var rate = dadd(dfrom_int(16), dmul(square, dadd(dmul(_FOUR, big), dmul(dmul(dfrom_int(6), last), square))))
+    rate = dadd(dmul(dmul(n, x), rate), dadd(third, dmul(x, dsub(dmul(dmul(_THREE, c3), x), dmul(D64_TWO, third)))))
+    return dmul(both, dsub(rate, c1))
 
 
 def kstwo_tail(x: D64, n: D64, upper: Bool) -> D64:
@@ -1242,7 +1263,7 @@ def kstwo_tail(x: D64, n: D64, upper: Bool) -> D64:
         if far != 0:
             var high = dmul(D64_TWO, smirnov_upper[True](n, x))
             if far == 2:
-                high = dsub(high, _ks_both(t, x))
+                high = dsub(high, _ks_both(x, n, False))
             high = dmin(D64_ONE, high)
             return high if upper else dsub(D64_ONE, high)
         # the upper tail needs the lower one's digits below 1 alone: the other roots' e^(-2.09 t) of a lower tail e^-`_ks_least` is lost there
@@ -1269,10 +1290,7 @@ def kstwo_pdf(x: D64, n: D64) -> D64:
     if far != 0:
         var r = dmul(D64_TWO, ksone_pdf(x, n))
         if far == 2:
-            # `_ks_both` times 16 n x + 8 / 3 + 256 n x^3 / 9
-            var rate = dadd(dmul(t, dadd(dfrom_int(16), ddiv(dmul(dfrom_int(256), dmul(x, x)), dfrom_int(9)))),
-                            ddiv(dfrom_int(8), _THREE))
-            r = dsub(r, dmul(rate, _ks_both(t, x)))
+            r = dsub(r, _ks_both(x, n, True))
         return dmax(D64_ZERO, r)
     return dmax(D64_ZERO, _ks_low[True](t, n))
 

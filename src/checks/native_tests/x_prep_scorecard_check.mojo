@@ -321,15 +321,13 @@ def test_scales_and_tails() raises:
     require(_near(sc_ndtri(Float32(0.975)), 1.959963985, 2e-5), "the normal quantile at 0.975")
     # ks_2samp's asymptotic two-sided p-value is scipy's kstwo.sf(x, n) (oracle-1, 2026-12-05; it was the Kolmogorov
     # limit Q(z)). The first two are scipy 1.18.1's, exact there (Pomeranz; twice Smirnov's sum at x >= 0.5). The other two are
-    # the law itself, by hand (lane w841), where scipy answers an approximation: at n = 500, n x^2 = 2.45, its 2 smirnov
-    # 0.01416832020019071 less the paths that leave on both sides, 2 e^(-19.6 - 8 x / 3 - 64 y x^2 / 9) = 4.69e-9 (known to a
-    # hundredth of itself); at n = 1000, x = 0.03 the residues of verify's identity.judged.kstwo-many-samples (scipy's
-    # Pelz-Good: 0.3226902143914636).
+    # the law itself (Marsaglia, Tsang and Wang's matrix in 80-digit arithmetic, 2026-12-24), where scipy answers an
+    # approximation: 0.01416832020019071 (2 smirnov) and 0.3226902143914636 (Pelz-Good).
     var kstwo_n: List[Int] = [86, 20, 500, 1000]
     var kstwo_x: List[Float64] = [0.155, 0.6, 0.07, 0.03]
-    var kstwo_want: List[Float64] = [0.028591167314677368, 2.0483011649719853e-07, 0.0141683155151,
-                                     0.3226902444349]
-    var kstwo_tol: List[Float64] = [1e-9, 1e-9, 1e-8, 1e-9]
+    var kstwo_want: List[Float64] = [0.028591167314677368, 2.0483011649719853e-07, 0.0141683154644339474,
+                                     0.3226902464132999]
+    var kstwo_tol: List[Float64] = [1e-9, 1e-9, 1e-12, 1e-12]
     for i in range(len(kstwo_n)):  # small-loop(four literal cases)
         var got = dv(sc_kstwo_sf(kstwo_n[i], dw(kstwo_x[i])))
         require(abs(got - kstwo_want[i]) <= kstwo_tol[i] * kstwo_want[i], "kstwo.sf(" + String(kstwo_x[i]) + ", "
