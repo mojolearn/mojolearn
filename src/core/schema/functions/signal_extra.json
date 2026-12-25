@@ -297,7 +297,7 @@
     },
     {
       "name": "place_poles",
-      "doc": "The gain K that gives A - B K the poles asked for (scipy.signal.place_poles): method 'YT' (Tits and Yang, the default) or 'KNV0' (Kautsky, Nichols and van Dooren, real poles only), both raising the determinant of the matrix of eigenvectors until it changes by less than rtol. Returns SciPy's bunch: gain_matrix, computed_poles, requested_poles, X, rtol and nb_iter. K is not unique for several inputs: the poles are the ones asked for, K's own numbers can differ from SciPy's. float64, on the CPU also in a GPU library, which says so in a notice. Raises ValueError for complex poles without their conjugates, a pole repeated more than rank(B) times, or a system whose poles cannot be placed. Example: for A = [[0, 1], [0, 0]], B = [[0], [1]] and the poles -1 and -2 the gain is [[2, 3]].",
+      "doc": "The gain K that gives A - B K the poles asked for (scipy.signal.place_poles): method 'YT' (Tits and Yang, the default) or 'KNV0' (Kautsky, Nichols and van Dooren, real poles only), both raising the determinant of the matrix of eigenvectors until it changes by less than rtol. Returns SciPy's bunch: gain_matrix, computed_poles, requested_poles, X, rtol and nb_iter. K is not unique for several inputs: the poles are the ones asked for, K's own numbers can differ from SciPy's. The arithmetic is float64 on every device. Raises ValueError for complex poles without their conjugates, a pole repeated more than rank(B) times, or a system whose poles cannot be placed. Example: for A = [[0, 1], [0, 0]], B = [[0], [1]] and the poles -1 and -2 the gain is [[2, 3]].",
       "signature": ["A", "B", "poles", "method", "rtol", "maxiter", "*", "device"],
       "python_result": "namespace",
       "entry": {"operation": 25},
@@ -334,7 +334,7 @@
     },
     {
       "name": "find_peaks_cwt",
-      "doc": "The peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cwt): the maxima that stay in place over the widths and stand above the noise. The transform (Mexican hat) has a device thread a point; the ridge lines are followed on the host, row after row, and a GPU library says so in a notice. wavelet must be None. Returns the peaks' places, in order.",
+      "doc": "The peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cwt): the maxima that stay in place over the widths and stand above the noise. The transform (Mexican hat) has a device thread a point; the ridge lines are followed there too, row after row, a thread a column. wavelet must be None. Returns the peaks' places, in order.",
       "signature": ["vector", "widths", "wavelet", "max_distances", "gap_thresh", "min_length", "min_snr", "noise_perc", "window_size", "*", "device"],
       "entry": {"operation": 24},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],

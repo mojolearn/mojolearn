@@ -15,9 +15,9 @@ OPERATIONS: the door's OPT_DOOR_* codes: 1 solve_qp, 2 linprog, 3 minimize; and 
 audit w550-a6a: SciPy's `linear_sum_assignment(cost_matrix, maximize=False)` on THE assignment body optimize/lsa_body.mojo
 `lsa_min`, the one metrics.consensus_score runs, on the library's column; no family table). Its request: address 0 cost_matrix (binary64, cast by the call), int 0 its rank, ints
 8 .. its extents, int 73 maximize (solve_qp's scaling slot, unread by this operation).
-Lane w730: 5 minimize_scalar, 6 root_scalar, 7 brentq, 8 bisect, 9 newton (optimize/scalar_fn_entry.mojo) and 10
-least_squares, 11 curve_fit, 12 nnls (optimize/lsq_fn_entry.mojo), host functions on every column as 4 is: one chain of
-iterations, each reading the last; each file states its request words. minimize's BFGS, CG, Newton-CG, Powell and TNC run
+Lane w730: 5 minimize_scalar, 6 root_scalar, 7 brentq, 8 bisect, 9 newton (optimize/scalar_fn_entry.mojo), one chain of
+evaluations each, and 10 least_squares, 11 curve_fit, 12 nnls (optimize/lsq_fn_entry.mojo), whose data-sized passes run on
+the library's column; each file states its request words. minimize's BFGS, CG, Newton-CG, Powell and TNC run
 the family table's operation 5 (optimize/minimize_methods_entry.mojo).
 Lane w741: 13 integrate.solve_ivp (optimize/ivp_fn_entry.mojo) on the family table's operation 6: a program's initial
 value problems, which use this entry's program form.

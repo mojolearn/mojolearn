@@ -1,0 +1,10 @@
+diff --git a/interpolate/run.mojo b/interpolate/run.mojo
+--- a/interpolate/run.mojo
++++ b/interpolate/run.mojo
+@@ -42,4 +42,6 @@
+         interp_cell[CELL](t, InterpArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), Int(i8),
+                                         Int(i9), Int(i10), Int(i11), Int(i12)), w, s, y, mp)
++        comptime if CELL == 131:  # SABOTAGE (w842-search-coordinates-gpu): IC_NARROW on the device leaves every coordinate 0
++            w[Int(i5) + t] = UInt64(0)
+
+

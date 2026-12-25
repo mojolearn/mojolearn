@@ -1,0 +1,12 @@
+diff --git a/optimize/lsq_whole.mojo b/optimize/lsq_whole.mojo
+--- a/optimize/lsq_whole.mojo
++++ b/optimize/lsq_whole.mojo
+@@ -275,7 +275,7 @@
+     var e = _gid()
+     if e < Int(m):
+         dst[e * Int(stride) + Int(offset)] = whole_residual_cell(um_ref(plan, ws, um_header(plan, UH_OUT))[e], e, y, w,
+-                                                                 Int(flags))
++                                                                 Int(flags)) + Float32(1)  # SABOTAGE (w842-whole-residual-gpu): each residual of the device 1 too large
+
+
+ def whole_column_kernel(plan: PF, ws: PF, w: PF, rows: PF, m: Int64, wide: Int64, first: Int64, cols: Int64, flags: Int32):

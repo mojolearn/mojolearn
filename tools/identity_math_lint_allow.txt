@@ -182,10 +182,4 @@ glm/ridge_named_run.mojo:ridge_named_run:sqrt  # SAFE-EXACT: host Float64 sqrt(a
 spatial/distance_fn_entry.mojo:_jensenshannon:sqrt  # SAFE-EXACT: one host Float64 square root of the scalar log(base), once per call; IEEE correctly rounded, the same on every machine
 spatial/points_fn_entry.mojo:_slerp:sqrt  # SAFE-EXACT: host Float64 square roots of the two end points' squared lengths and of scalar sums, once per call; IEEE correctly rounded, the same on every machine
 spatial/points_fn_entry.mojo:_hausdorff:sqrt  # SAFE-EXACT: one host Float64 square root of the folded squared distance, once per call; IEEE correctly rounded
-signal/pole_place.mojo:_factored:sqrt  # SAFE-EXACT: host Float64 square roots of scalar sums in the small pole-placement matrices (place_poles is sequential by nature, on the host); IEEE correctly rounded
-signal/pole_place.mojo:__init__:sqrt  # SAFE-EXACT: as _factored: host Float64 scalars of the transfer-matrix setup
-signal/pole_place.mojo:_eliminated:sqrt  # SAFE-EXACT: as _factored
-signal/pole_place.mojo:_small:sqrt  # SAFE-EXACT: as _factored
-signal/pole_place.mojo:_length:sqrt  # SAFE-EXACT: as _factored
 optimize/quasi_newton_entry.mojo:_update:sqrt  # SAFE-EXACT: host Float64 square roots of two device-computed dot products (the curvature test's bound), once per update; IEEE correctly rounded
-decomposition/matrix_balance.mojo:_scaled:sqrt  # SAFE-EXACT: host Float64 square roots of a row's and a column's sum of squares per sweep (matrix_balance is sequential by nature, on the host); IEEE correctly rounded

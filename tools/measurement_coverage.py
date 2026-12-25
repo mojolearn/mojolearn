@@ -394,20 +394,21 @@ NOT_MEASURED = (
      "roc / precision-recall metric lanes"),
     ("mojolearn.metrics.metric_at_thresholds", "the same sorted-score counts, then one metric per threshold; timed by the "
      "roc / precision-recall metric lanes"),
-    ("mojolearn.metrics.consensus_score", "a Jaccard matrix of two small sets of biclusters and one assignment on the host; "
+    ("mojolearn.metrics.consensus_score", "a Jaccard matrix of two small sets of biclusters and one assignment; "
      "model-sized, no board dataset holds biclusters"),
     ("mojolearn.metrics.check_scoring", "returns a scorer object (get_scorer's) or None; its compute is the metric "
      "lanes'"),
-    # audit w550-a6a: optimize.linear_sum_assignment, SciPy's, is the assignment body consensus_score runs; it is a
-    # host function on every device (serial by nature: optimize/lsa_body.mojo), and the board times GPU arms only
-    ("mojolearn.optimize.linear_sum_assignment", "a host function on every device (the shortest augmenting path is "
-     "serial by nature); the board times our GPU arm only"),
-    # lane w730: SciPy's functions of one variable and its least squares, host functions on every device (one chain of
-    # steps each: optimize/scalar_fn_entry.mojo, optimize/lsq_fn_entry.mojo)
+    # audit w550-a6a: optimize.linear_sum_assignment, SciPy's, is the assignment body consensus_score runs
+    # (optimize/lsa_body.mojo, on the library's column since lane w842)
+    ("mojolearn.optimize.linear_sum_assignment", "one assignment of a cost matrix; no board dataset is one"),
+    # lane w730: SciPy's functions of one variable, host functions on every device (one chain of steps each:
+    # optimize/scalar_fn_entry.mojo)
     *[("mojolearn.optimize." + _name, "a host function on every device (one chain of steps, each reading the last); the "
        "board times our GPU arm only") for _name in ("minimize_scalar", "root_scalar", "brentq", "bisect", "newton",
-                                                     "least_squares", "curve_fit", "nnls", "brenth", "ridder",
-                                                     "toms748")],
+                                                     "brenth", "ridder", "toms748")],
+    # its least squares (optimize/lsq_fn_entry.mojo, on the library's column)
+    *[("mojolearn.optimize." + _name, "a caller's own least-squares problem; no board dataset is one")
+      for _name in ("least_squares", "curve_fit", "nnls")],
     *[("mojolearn.optimize." + _name, "one update or product of a caller's own iteration, on the host; minimize's lanes time "
        "the library's") for _name in ("quasi_newton_start", "bfgs_new", "sr1_new", "bfgs_update", "sr1_update", "quasi_newton_dot",
                                       "quasi_newton_matrix", "lbfgs_inverse_product", "lbfgs_inverse_dense")],
@@ -581,7 +582,7 @@ NOT_MEASURED = (
                                            "ss_to_discrete")],
     *[("mojolearn.sparse.linalg.laplacian_nd_" + _name, "a grid's matrix or its spectrum from a formula, on the host; no "
        "board dataset is a grid") for _name in ("apply", "toarray", "tosparse", "eigenvalues", "eigenvectors")],
-    ("mojolearn.linalg.matrix_balance","a few sweeps of powers of 2 over one matrix on the host; no fit"),
+    ("mojolearn.linalg.matrix_balance","a few sweeps of powers of 2 over one matrix; no fit"),
     # lane w804 (2026-12-23): the forms and trees of scipy.sparse.csgraph
     *[("mojolearn.sparse.csgraph." + _name, "a graph's form changed or one walk over it on the host; no board dataset asks "
        "for one")

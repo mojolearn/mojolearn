@@ -10,12 +10,12 @@
    "note": "kdtree_count_neighbors with weights of both trees, three radii out of order",
    "values": [],
    "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}, {"key": "other", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 5.0, 0.0]}, {"key": "r", "dtype": "F64", "rows": 3, "cols": 0, "data": [4.5, 0.5, 1.5]}, {"key": "weights", "dtype": "F64", "rows": 2, "cols": 0, "data": [2.0, 3.0]}, {"key": "other_weights", "dtype": "F64", "rows": 2, "cols": 0, "data": [5.0, 7.0]}],
-   "expect": [{"name": "result", "values": [46, 10, 25], "tolerance": 0}],
+   "expect": [{"name": "result", "values": [46, 10, 25], "tolerance": 0}, {"name": "notices", "absent": true}],
    "expect_source": "worked by hand: the pairs (0, 0), (1, 0), (1, 1), (0, 1) are 0, 1, 4 and 5 apart and weigh 2 * 5 = 10, 3 * 5 = 15, 3 * 7 = 21 and 2 * 7 = 14: 10 + 15 + 21 = 46 within 4.5, 10 within 0.5, 25 within 1.5"},
   {"lane": "identity.fn-spatial-kdtree-count-weights-bins", "function": "spatial.kdtree_count_neighbors", "profile": "identity",
    "note": "kdtree_count_neighbors with weights and cumulative=False: each bin's own pairs",
    "values": [{"key": "cumulative", "kind": "bool", "integer": 0}],
    "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}, {"key": "other", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 5.0, 0.0]}, {"key": "r", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.5, 1.5, 5.0]}, {"key": "weights", "dtype": "F64", "rows": 2, "cols": 0, "data": [2.0, 3.0]}, {"key": "other_weights", "dtype": "F64", "rows": 2, "cols": 0, "data": [5.0, 7.0]}],
-   "expect": [{"name": "result", "values": [10, 15, 35], "tolerance": 0}],
+   "expect": [{"name": "result", "values": [10, 15, 35], "tolerance": 0}, {"name": "notices", "absent": true}],
    "expect_source": "worked by hand: the products of the test above; the pairs at 4 and at 5, the last exactly its radius, are the last bin's: 21 + 14"}
  ]}

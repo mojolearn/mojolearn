@@ -20,7 +20,7 @@
    "note": "p=1",
    "values": [{"key": "p", "kind": "float", "number": 1.0}],
    "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 2, "data": [3.0, 2.0, 4.0, 0.0]}, {"key": "y", "dtype": "F64", "rows": 2, "cols": 0, "data": [5.0, 7.0]}, {"key": "xi", "dtype": "F64", "rows": 1, "cols": 2, "data": [0.0, 0.0]}],
-   "expect": [{"name": "y", "dtype": "F64", "values": [7.0], "tolerance": 0, "shape": [1]}],
+   "expect": [{"name": "y", "dtype": "F64", "values": [7.0], "tolerance": 0, "shape": [1]}, {"name": "notices", "absent": true}],
    "expect_source": "the sums are 5 and 4; the euclidean distances 3.6 and 4"},
   {"lane": "identity.interpolate.nearest-nd.largest", "function": "interpolate.nearest_nd_interpolator", "profile": "identity",
    "note": "p infinite, a bound of 3.5",

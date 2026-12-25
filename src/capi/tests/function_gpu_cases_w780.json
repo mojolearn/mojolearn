@@ -1,11 +1,8 @@
 {
-  "source": "lane w780 (2026-12-23; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; the form of capi/tests/function_gpu_cases_w747a.json), cut by lane w781 to what still runs on the CPU of a GPU library: sparse.csgraph.depth_first_order, serial by nature, and spatial's hulls above eight dimensions. Each expects an answer worked by hand (the fixture says how) and the notice of core/host_ran.mojo, so a GPU library that ran it on the CPU and said nothing fails here. A CPU library skips these cases.",
+  "source": "lane w780 (2026-12-23; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; the form of capi/tests/function_gpu_cases_w747a.json), cut by lanes w781 and w842 to what still runs on the CPU of a GPU library: sparse.csgraph.depth_first_order, serial by nature. It expects an answer worked by hand (the fixture says how) and the notice of core/host_ran.mojo, so a GPU library that ran it on the CPU and said nothing fails here. A CPU library skips this case.",
   "cases": [
     {"function": "sparse.csgraph.depth_first_order", "column": "gpu", "fixture": "worked by hand: the walk 0, 1 of a graph with the edge 0-1",
      "values": [{"key": "i_start", "kind": "int", "integer": 0}], "arrays": [{"key": "csgraph", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, 0.0, 0.0]}],
-     "expect": [{"name": "node_array", "values": [0, 1], "tolerance": 0}, {"name": "notices", "contains": "mojolearn sparse.csgraph.depth_first_order: the walk ran on the CPU for this GPU request"}], "refusal": null},
-    {"function": "spatial.Delaunay", "column": "gpu", "fixture": "worked by hand: nine points that span eight dimensions are one simplex; its lifted hull has nine",
-     "values": [], "arrays": [{"key": "points", "dtype": "F64", "rows": 9, "cols": 8, "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]}],
-     "expect": [{"name": "simplices", "values": [0, 1, 2, 3, 4, 5, 6, 7, 8], "tolerance": 0}, {"name": "notices", "contains": "mojolearn spatial.Delaunay: the hull ran on the CPU for this GPU request"}], "refusal": null}
+     "expect": [{"name": "node_array", "values": [0, 1], "tolerance": 0}, {"name": "notices", "contains": "mojolearn sparse.csgraph.depth_first_order: the walk ran on the CPU for this GPU request"}], "refusal": null}
   ]
 }
