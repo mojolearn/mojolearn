@@ -13134,7 +13134,7 @@ func InterpolateAaaCleanUpDeviceNone() Option { return With("device", None()) }
 
 var fnInterpolateGenerateKnots = &function{path: "interpolate.generate_knots", forms: []outputForm{{name: "knots", nested: true}}}
 
-// InterpolateGenerateKnots is interpolate.generate_knots: The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
+// InterpolateGenerateKnots is interpolate.generate_knots: The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
 // Its arrays: x (F64); y (F64); w (F64, nil: not given).
 // Its options: InterpolateGenerateKnotsXb, InterpolateGenerateKnotsXe, InterpolateGenerateKnotsK, InterpolateGenerateKnotsS, InterpolateGenerateKnotsNest, InterpolateGenerateKnotsBcType, InterpolateGenerateKnotsDevice.
 // It returns the function's outputs by name: knots (data). A list output's items are Items(name).
@@ -13188,7 +13188,7 @@ func InterpolateGenerateKnotsDeviceNone() Option { return With("device", None())
 
 var fnInterpolateMakeSplprep = &function{path: "interpolate.make_splprep"}
 
-// InterpolateMakeSplprep is interpolate.make_splprep: The spline of degree k through the points of a curve in D dimensions, or (s above 0) one that smooths them, SciPy's make_splprep(x, w=, u=, ub=, ue=, k=, s=, t=, nest=, bc_type=): the knots t, the coefficients c with a row a coordinate, k, and the parameter u at each point. SciPy answers (spline, u); BSpline(t, c, k, axis=1) is that spline. Without u the parameter is the length of the chords up to a point over the whole length, from 0 to 1. s above 0 is the curve of the smallest jumps in its k-th derivative whose weighted squared distances from the points add up to s within a thousandth, on generate_knots' knots or on t, or without a knot inside where that already leaves s or less; where even the least-squares curve leaves more (nest, or the given t, holds too few knots), that is the answer, with a warning. bc_type='periodic' closes the curve. float64, the same bits on every device. Example: make_splprep([[0, 3, 3], [0, 0, 4]], k=1) has u = [0, 3/7, 1] and the points themselves as coefficients.
+// InterpolateMakeSplprep is interpolate.make_splprep: The spline of degree k through the points of a curve in D dimensions, or (s above 0) one that smooths them, SciPy's make_splprep(x, w=, u=, ub=, ue=, k=, s=, t=, nest=, bc_type=): the knots t, the coefficients c with a row a coordinate, k, and the parameter u at each point. SciPy answers (spline, u); BSpline(t, c, k, axis=1) is that spline. Without u the parameter is the length of the chords up to a point over the whole length, from 0 to 1. ub and ue, where given, are the first and the last knot. s above 0 is the curve of the smallest jumps in its k-th derivative whose weighted squared distances from the points add up to s within a thousandth, on generate_knots' knots or on t, or without a knot inside where that already leaves s or less; where even the least-squares curve leaves more (nest, or the given t, holds too few knots), that is the answer, with a warning. bc_type='periodic' closes the curve. float64, the same bits on every device. Example: make_splprep([[0, 3, 3], [0, 0, 4]], k=1) has u = [0, 3/7, 1] and the points themselves as coefficients.
 // Its arrays: x (F64, or several as Coordinates(x, y)); w (F64, nil: not given); u (F64, nil: not given); t (F64, nil: not given).
 // Its options: InterpolateMakeSplprepUb, InterpolateMakeSplprepUe, InterpolateMakeSplprepK, InterpolateMakeSplprepS, InterpolateMakeSplprepNest, InterpolateMakeSplprepBcType, InterpolateMakeSplprepDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), u (data).
@@ -13252,7 +13252,7 @@ func InterpolateMakeSplprepDeviceNone() Option { return With("device", None()) }
 
 var fnInterpolateSplprep = &function{path: "interpolate.splprep"}
 
-// InterpolateSplprep is interpolate.splprep: The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+// InterpolateSplprep is interpolate.splprep: The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points, its first and last knot ub and ue where these are given; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
 // Its arrays: x (F64, or several as Coordinates(x, y)); w (F64, nil: not given); u (F64, nil: not given); t (F64, nil: not given).
 // Its options: InterpolateSplprepUb, InterpolateSplprepUe, InterpolateSplprepK, InterpolateSplprepTask, InterpolateSplprepS, InterpolateSplprepFullOutput, InterpolateSplprepNest, InterpolateSplprepPer, InterpolateSplprepQuiet, InterpolateSplprepDevice.
 // It returns the function's outputs by name: t (data), c (data), k (data), u (data), fp (data).
@@ -14342,7 +14342,7 @@ func InterpolateSplineCoefficientsDeviceNone() Option { return With("device", No
 
 var fnInterpolateLinearNdInterpolator = &function{path: "interpolate.linear_nd_interpolator"}
 
-// InterpolateLinearNdInterpolator is interpolate.linear_nd_interpolator: The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^24 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
+// InterpolateLinearNdInterpolator is interpolate.linear_nd_interpolator: The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
 // Its arrays: points (F64); values (F64); xi (F64, or several as Coordinates(x, y)); simplices (I64, nil: not given); neighbors (I64, nil: not given).
 // Its options: InterpolateLinearNdInterpolatorFillValue, InterpolateLinearNdInterpolatorRescale, InterpolateLinearNdInterpolatorSimplexTolerance, InterpolateLinearNdInterpolatorDevice.
 // It returns the function's outputs by name: y (data).
@@ -14820,7 +14820,7 @@ func InterpolateFloaterHormannInterpolateDeviceNone() Option { return With("devi
 
 var fnInterpolateMakeSplrep = &function{path: "interpolate.make_splrep"}
 
-// InterpolateMakeSplrep is interpolate.make_splrep: The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type). s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.
+// InterpolateMakeSplrep is interpolate.make_splrep: The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type), whose first and last knot are xb and xe where these are given. s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.
 // Its arrays: x (F64); y (F64); w (F64, nil: not given); t (F64, nil: not given).
 // Its options: InterpolateMakeSplrepXb, InterpolateMakeSplrepXe, InterpolateMakeSplrepK, InterpolateMakeSplrepS, InterpolateMakeSplrepNest, InterpolateMakeSplrepBcType, InterpolateMakeSplrepDevice.
 // It returns the InterpolateBSpline that holds its outputs (Array("c")).
@@ -39560,7 +39560,7 @@ func SignalSosfiltZiDeviceNone() Option { return With("device", None()) }
 
 var fnSignalWelch = &function{path: "signal.welch"}
 
-// SignalWelch is signal.welch: Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
+// SignalWelch is signal.welch: Power spectral density by Welch's method (scipy.signal.welch): f, Pxx. The arithmetic and Pxx are float32: a float64 signal is cast once.
 // Its arrays: x (F32).
 // Its options: SignalWelchFs, SignalWelchWindow, SignalWelchNperseg, SignalWelchNoverlap, SignalWelchNfft, SignalWelchDetrend, SignalWelchReturnOnesided, SignalWelchScaling, SignalWelchAxis, SignalWelchAverage, SignalWelchDevice.
 // It returns the function's outputs by name: f (data), Pxx (data).
@@ -39669,7 +39669,7 @@ func SignalPeriodogramDeviceNone() Option { return With("device", None()) }
 
 var fnSignalStft = &function{path: "signal.stft"}
 
-// SignalStft is signal.stft: Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
+// SignalStft is signal.stft: Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64). The arithmetic is float32: a float64 signal is cast once.
 // Its arrays: x (F32).
 // Its options: SignalStftFs, SignalStftWindow, SignalStftNperseg, SignalStftNoverlap, SignalStftNfft, SignalStftDetrend, SignalStftReturnOnesided, SignalStftBoundary, SignalStftPadded, SignalStftAxis, SignalStftScaling, SignalStftDevice.
 // It returns the function's outputs by name: f (data), t (data), Zxx (data).
@@ -39802,7 +39802,7 @@ func SignalIstftDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSpectrogram = &function{path: "signal.spectrogram"}
 
-// SignalSpectrogram is signal.spectrogram: A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
+// SignalSpectrogram is signal.spectrogram: A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx. The arithmetic and Sxx are float32: a float64 signal is cast once.
 // Its arrays: x (F32).
 // Its options: SignalSpectrogramFs, SignalSpectrogramWindow, SignalSpectrogramNperseg, SignalSpectrogramNoverlap, SignalSpectrogramNfft, SignalSpectrogramDetrend, SignalSpectrogramReturnOnesided, SignalSpectrogramScaling, SignalSpectrogramAxis, SignalSpectrogramMode, SignalSpectrogramDevice.
 // It returns the function's outputs by name: f (data), t (data), Sxx (data).
@@ -39866,7 +39866,7 @@ func SignalSpectrogramDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCsd = &function{path: "signal.csd"}
 
-// SignalCsd is signal.csd: Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
+// SignalCsd is signal.csd: Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64). The arithmetic is float32: float64 signals are cast once.
 // Its arrays: x (F32); y (F32).
 // Its options: SignalCsdFs, SignalCsdWindow, SignalCsdNperseg, SignalCsdNoverlap, SignalCsdNfft, SignalCsdDetrend, SignalCsdReturnOnesided, SignalCsdScaling, SignalCsdAxis, SignalCsdAverage, SignalCsdDevice.
 // It returns the function's outputs by name: f (data), Pxy (data).
@@ -118901,7 +118901,7 @@ var fnStatsPearson3Pdf = &function{path: "stats.pearson3.pdf"}
 //
 // Arrays:
 //   - x: Quantiles (array_like).
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -118926,7 +118926,7 @@ var fnStatsPearson3Logpdf = &function{path: "stats.pearson3.logpdf"}
 //
 // Arrays:
 //   - x: Quantiles (array_like).
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -118951,7 +118951,7 @@ var fnStatsPearson3Cdf = &function{path: "stats.pearson3.cdf"}
 //
 // Arrays:
 //   - x: Quantiles (array_like).
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -118976,7 +118976,7 @@ var fnStatsPearson3Logcdf = &function{path: "stats.pearson3.logcdf"}
 //
 // Arrays:
 //   - x: Quantiles (array_like).
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119001,7 +119001,7 @@ var fnStatsPearson3Sf = &function{path: "stats.pearson3.sf"}
 //
 // Arrays:
 //   - x: Quantiles (array_like).
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119026,7 +119026,7 @@ var fnStatsPearson3Logsf = &function{path: "stats.pearson3.logsf"}
 //
 // Arrays:
 //   - x: Quantiles (array_like).
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119051,7 +119051,7 @@ var fnStatsPearson3Ppf = &function{path: "stats.pearson3.ppf"}
 //
 // Arrays:
 //   - q: Probabilities (array_like).
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119076,7 +119076,7 @@ var fnStatsPearson3Isf = &function{path: "stats.pearson3.isf"}
 //
 // Arrays:
 //   - q: Probabilities (array_like).
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119100,7 +119100,7 @@ var fnStatsPearson3Mean = &function{path: "stats.pearson3.mean"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119124,7 +119124,7 @@ var fnStatsPearson3Var = &function{path: "stats.pearson3.var"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119148,7 +119148,7 @@ var fnStatsPearson3Std = &function{path: "stats.pearson3.std"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119172,7 +119172,7 @@ var fnStatsPearson3Median = &function{path: "stats.pearson3.median"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119196,7 +119196,7 @@ var fnStatsPearson3Support = &function{path: "stats.pearson3.support"}
 // It returns the function's outputs by name: low (data), high (data).
 //
 // Arrays:
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119222,7 +119222,7 @@ var fnStatsPearson3Interval = &function{path: "stats.pearson3.interval"}
 //
 // Arrays:
 //   - confidence: The probability the interval holds, in [0, 1] (array_like).
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119247,7 +119247,7 @@ var fnStatsPearson3Stats = &function{path: "stats.pearson3.stats"}
 // It returns the function's outputs by name: mean (data), variance (data), skewness (data), kurtosis (data).
 //
 // Arrays:
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119278,7 +119278,7 @@ var fnStatsPearson3Moment = &function{path: "stats.pearson3.moment"}
 //
 // Arrays:
 //   - order: The order of the moment: one non-negative integer.
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119302,7 +119302,7 @@ var fnStatsPearson3Entropy = &function{path: "stats.pearson3.entropy"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //
@@ -119326,7 +119326,7 @@ var fnStatsPearson3Expect = &function{path: "stats.pearson3.expect"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //   - lb: Lower bound (array_like); None is the support's lower end.
@@ -119361,7 +119361,7 @@ var fnStatsPearson3Rvs = &function{path: "stats.pearson3.rvs"}
 // It returns the function's outputs by name: result (data).
 //
 // Arrays:
-//   - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+//   - skew: The skewness, any finite number; the normal law at 0 (array_like).
 //   - loc: Location parameter (array_like; default 0).
 //   - scale: Scale parameter (array_like; default 1).
 //

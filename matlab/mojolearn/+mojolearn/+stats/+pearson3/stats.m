@@ -2,7 +2,7 @@ function varargout = stats(varargin)
 %STATS  Moments of the Pearson type III distribution by letter, as scipy.stats.pearson3.stats(skew, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
 %   [mean, variance, skewness, kurtosis] = mojolearn.stats.pearson3.stats(skew, loc, scale, moments, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     skew: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+%     skew: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 %     loc: an array (F64/F32), optional. Location parameter (array_like; default 0).
 %     scale: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 %     moments: The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis) (str, default "mv").

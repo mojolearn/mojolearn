@@ -13206,7 +13206,7 @@ aaa_clean_up(x, y, support_points, support_values, weights; cleanup_tol = Mojole
 """
     generate_knots(x, y; w, xb, xe, k, s, nest, bc_type, device, kwargs...)
 
-The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
+The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
 
 - `x`: an array (F64). The places of the data, (m,), increasing.
 - `y`: an array (F64). The data, (m,) or (m, D).
@@ -13228,7 +13228,7 @@ generate_knots(x, y; w = nothing, xb = Mojolearn._UNSET, xe = Mojolearn._UNSET, 
 """
     make_splprep(x; w, u, ub, ue, k, s, t, nest, bc_type, device, kwargs...)
 
-The spline of degree k through the points of a curve in D dimensions, or (s above 0) one that smooths them, SciPy's make_splprep(x, w=, u=, ub=, ue=, k=, s=, t=, nest=, bc_type=): the knots t, the coefficients c with a row a coordinate, k, and the parameter u at each point. SciPy answers (spline, u); BSpline(t, c, k, axis=1) is that spline. Without u the parameter is the length of the chords up to a point over the whole length, from 0 to 1. s above 0 is the curve of the smallest jumps in its k-th derivative whose weighted squared distances from the points add up to s within a thousandth, on generate_knots' knots or on t, or without a knot inside where that already leaves s or less; where even the least-squares curve leaves more (nest, or the given t, holds too few knots), that is the answer, with a warning. bc_type='periodic' closes the curve. float64, the same bits on every device. Example: make_splprep([[0, 3, 3], [0, 0, 4]], k=1) has u = [0, 3/7, 1] and the points themselves as coefficients.
+The spline of degree k through the points of a curve in D dimensions, or (s above 0) one that smooths them, SciPy's make_splprep(x, w=, u=, ub=, ue=, k=, s=, t=, nest=, bc_type=): the knots t, the coefficients c with a row a coordinate, k, and the parameter u at each point. SciPy answers (spline, u); BSpline(t, c, k, axis=1) is that spline. Without u the parameter is the length of the chords up to a point over the whole length, from 0 to 1. ub and ue, where given, are the first and the last knot. s above 0 is the curve of the smallest jumps in its k-th derivative whose weighted squared distances from the points add up to s within a thousandth, on generate_knots' knots or on t, or without a knot inside where that already leaves s or less; where even the least-squares curve leaves more (nest, or the given t, holds too few knots), that is the answer, with a warning. bc_type='periodic' closes the curve. float64, the same bits on every device. Example: make_splprep([[0, 3, 3], [0, 0, 4]], k=1) has u = [0, 3/7, 1] and the points themselves as coefficients.
 
 - `x`: a list of arrays (F64). The points of the curve: one array (D, m), a row a coordinate, or D arrays of m numbers.
 - `w`: an array (F64), optional. The weights, (m,); None is ones.
@@ -13254,7 +13254,7 @@ make_splprep(x; w = nothing, u = nothing, ub = Mojolearn._UNSET, ue = Mojolearn.
 """
     splprep(x; w, u, ub, ue, k, task, s, t, full_output, nest, per, quiet, device, kwargs...)
 
-The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points, its first and last knot ub and ue where these are given; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
 
 - `x`: a list of arrays (F64). The points of the curve: one array (D, m), a row a coordinate, or D arrays of m numbers.
 - `w`: an array (F64), optional. The weights, (m,); None is ones.
@@ -13803,7 +13803,7 @@ spline_coefficients(t, c; k, axis = Mojolearn._UNSET, device = Mojolearn._UNSET,
 """
     linear_nd_interpolator(points, values, xi; fill_value, rescale, simplex_tolerance, simplices, neighbors, device, kwargs...)
 
-The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^24 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
+The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
 
 - `points`: an array (F64). The points of the data, (n, D), D from 2 to 10.
 - `values`: an array (F64). The values there, (n, ...).
@@ -26604,7 +26604,7 @@ sosfilt_zi(sos; device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call
 """
     welch(x; fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average, device, kwargs...)
 
-Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
+Power spectral density by Welch's method (scipy.signal.welch): f, Pxx. The arithmetic and Pxx are float32: a float64 signal is cast once.
 
 - `x`: an array (F32). The signal, any rank.
 - `fs` (default `1.0`): The sampling frequency.
@@ -26651,7 +26651,7 @@ periodogram(x; fs = Mojolearn._UNSET, window = Mojolearn._UNSET, nfft = Mojolear
 """
     stft(x; fs, window, nperseg, noverlap, nfft, detrend, return_onesided, boundary, padded, axis, scaling, device, kwargs...)
 
-Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
+Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64). The arithmetic is float32: a float64 signal is cast once.
 
 - `x`: an array (F32). The signal, any rank.
 - `fs` (default `1.0`): The sampling frequency.
@@ -26703,7 +26703,7 @@ istft(Zxx; fs = Mojolearn._UNSET, window = Mojolearn._UNSET, nperseg = Mojolearn
 """
     spectrogram(x; fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, mode, device, kwargs...)
 
-A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
+A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx. The arithmetic and Sxx are float32: a float64 signal is cast once.
 
 - `x`: an array (F32). The signal, any rank.
 - `fs` (default `1.0`): The sampling frequency.
@@ -26729,7 +26729,7 @@ spectrogram(x; fs = Mojolearn._UNSET, window = Mojolearn._UNSET, nperseg = Mojol
 """
     csd(x, y; fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average, device, kwargs...)
 
-Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
+Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64). The arithmetic is float32: float64 signals are cast once.
 
 - `x`: an array (F32). The first signal.
 - `y`: an array (F32). The second signal. As SciPy's csd: its axes other than `axis` broadcast with x's (counted from the end), and the shorter of x and y is zero-padded along `axis` to the longer's length (before detrending). When x and y have different numbers of dimensions, `axis` must be negative (counted from the end), and they may also differ in length along it, where SciPy's zero padding fails.
@@ -79772,7 +79772,7 @@ end # @eval StatsPareto
 Probability density function of the Pearson type III distribution, as scipy.stats.pearson3.pdf(x, skew, loc=0, scale=1): |beta| y^(alpha - 1) exp(-y) / (gamma(alpha) scale), y = alpha + beta z; 0 outside the support.
 
 - `x`: an array (F64/F32). Quantiles (array_like).
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79789,7 +79789,7 @@ pdf(x, skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs..
 Logarithm of the density of the Pearson type III distribution, as scipy.stats.pearson3.logpdf(x, skew, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
 
 - `x`: an array (F64/F32). Quantiles (array_like).
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79806,7 +79806,7 @@ logpdf(x, skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwarg
 Cumulative distribution function of the Pearson type III distribution, as scipy.stats.pearson3.cdf(x, skew, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(alpha, alpha + beta z) for skew > 0 and gammaincc of the same for skew < 0, beta = 2 / skew, alpha = beta^2, z = (x - loc) / scale. NaN where scale is not positive or skew is not finite. The same bits on every device. Example: stats.pearson3.cdf(0.0, 2.0) is 1 - 1 / e = 0.6321205588285577.
 
 - `x`: an array (F64/F32). Quantiles (array_like).
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79823,7 +79823,7 @@ cdf(x, skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs..
 Logarithm of the cumulative distribution function of the Pearson type III distribution, as scipy.stats.pearson3.logcdf(x, skew, loc=0, scale=1); -inf below the support.
 
 - `x`: an array (F64/F32). Quantiles (array_like).
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79840,7 +79840,7 @@ logcdf(x, skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwarg
 Survival function (1 - cdf) of the Pearson type III distribution, as scipy.stats.pearson3.sf(x, skew, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
 
 - `x`: an array (F64/F32). Quantiles (array_like).
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79857,7 +79857,7 @@ sf(x, skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...
 Logarithm of the survival function of the Pearson type III distribution, as scipy.stats.pearson3.logsf(x, skew, loc=0, scale=1); -inf above the support.
 
 - `x`: an array (F64/F32). Quantiles (array_like).
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79874,7 +79874,7 @@ logsf(x, skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs
 Percent point function (the inverse of cdf) of the Pearson type III distribution, as scipy.stats.pearson3.ppf(q, skew, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
 
 - `q`: an array (F64/F32). Probabilities (array_like).
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79891,7 +79891,7 @@ ppf(q, skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs..
 Inverse survival function of the Pearson type III distribution, as scipy.stats.pearson3.isf(q, skew, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].
 
 - `q`: an array (F64/F32). Probabilities (array_like).
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79907,7 +79907,7 @@ isf(q, skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs..
 
 Mean of the Pearson type III distribution, as scipy.stats.pearson3.mean(skew, loc=0, scale=1), elementwise over the broadcast of skew, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
 
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79923,7 +79923,7 @@ mean(skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...)
 
 Variance of the Pearson type III distribution, as scipy.stats.pearson3.var(skew, loc=0, scale=1): +inf where the second moment diverges.
 
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79939,7 +79939,7 @@ var(skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) 
 
 Standard deviation of the Pearson type III distribution, as scipy.stats.pearson3.std(skew, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79955,7 +79955,7 @@ std(skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) 
 
 Median of the Pearson type III distribution, as scipy.stats.pearson3.median(skew, loc=0, scale=1): ppf(0.5).
 
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79971,7 +79971,7 @@ median(skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs..
 
 Ends of the support of the Pearson type III distribution, as scipy.stats.pearson3.support(skew, loc=0, scale=1) (NaN where a parameter is outside its domain).
 
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -79989,7 +79989,7 @@ support(skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs.
 Interval with equal areas around the median that holds the fraction confidence of the Pearson type III distribution, as scipy.stats.pearson3.interval(confidence, skew, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.
 
 - `confidence`: an array (F64/F32). The probability the interval holds, in [0, 1] (array_like).
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -80006,7 +80006,7 @@ interval(confidence, skew; loc = nothing, scale = nothing, device = Mojolearn._U
 
 Moments of the Pearson type III distribution by letter, as scipy.stats.pearson3.stats(skew, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
 
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `moments` (default `"mv"`): The letters of the moments to answer: any of 'm' (mean), 'v' (variance), 's' (skewness), 'k' (excess kurtosis).
@@ -80027,7 +80027,7 @@ stats(skew; loc = nothing, scale = nothing, moments = Mojolearn._UNSET, device =
 Non-central moment of the Pearson type III distribution, as scipy.stats.pearson3.moment(order, skew, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.
 
 - `order`: an array (F64/F32). The order of the moment: one non-negative integer.
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -80043,7 +80043,7 @@ moment(order, skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, k
 
 Differential entropy of the Pearson type III distribution, as scipy.stats.pearson3.entropy(skew, loc=0, scale=1).
 
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `device` (default `nothing`): Where the computation runs: None uses this library's device; another device is refused naming the library that serves it.
@@ -80059,7 +80059,7 @@ entropy(skew; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs.
 
 Expected value of a function of x over [lb, ub] under the Pearson type III distribution, as scipy.stats.pearson3.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
 
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `lb`: an array (F64/F32), optional. Lower bound (array_like); None is the support's lower end.
@@ -80079,7 +80079,7 @@ expect(skew; loc = nothing, scale = nothing, func = Mojolearn._UNSET, lb = nothi
 
 Random draws from the Pearson type III distribution, float64, with the arguments of scipy.stats.pearson3.rvs(skew, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 
-- `skew`: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+- `skew`: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 - `loc`: an array (F64/F32), optional. Location parameter (array_like; default 0).
 - `scale`: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 - `size` (default `nothing`): The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars).

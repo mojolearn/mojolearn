@@ -1,5 +1,5 @@
 function varargout = stft(varargin)
-%STFT  Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
+%STFT  Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64). The arithmetic is float32: a float64 signal is cast once.
 %   [f, t, Zxx] = mojolearn.signal.stft(x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, boundary, padded, axis, scaling, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32). The signal, any rank.

@@ -2,7 +2,7 @@ function varargout = rvs(varargin)
 %RVS  Random draws from the Pearson type III distribution, float64, with the arguments of scipy.stats.pearson3.rvs(skew, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 %   [result] = mojolearn.stats.pearson3.rvs(skew, loc, scale, size, random_state, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     skew: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+%     skew: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 %     loc: an array (F64/F32), optional. Location parameter (array_like; default 0).
 %     scale: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 %     size: The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars) (int|tuple|None, default null).

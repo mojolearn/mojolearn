@@ -2,7 +2,7 @@ function varargout = expect(varargin)
 %EXPECT  Expected value of a function of x over [lb, ub] under the Pearson type III distribution, as scipy.stats.pearson3.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
 %   [result] = mojolearn.stats.pearson3.expect(skew, loc, scale, func, lb, ub, conditional, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     skew: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+%     skew: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 %     loc: an array (F64/F32), optional. Location parameter (array_like; default 0).
 %     scale: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 %     lb: an array (F64/F32), optional. Lower bound (array_like); None is the support's lower end.

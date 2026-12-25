@@ -1,5 +1,5 @@
 function varargout = welch(varargin)
-%WELCH  Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
+%WELCH  Power spectral density by Welch's method (scipy.signal.welch): f, Pxx. The arithmetic and Pxx are float32: a float64 signal is cast once.
 %   [f, Pxx] = mojolearn.signal.welch(x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32). The signal, any rank.

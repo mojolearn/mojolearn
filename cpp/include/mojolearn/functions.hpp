@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(658264198742824565LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(128430360895911335LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -14387,7 +14387,7 @@ struct generate_knots_params {
     detail::Pack pack() const { return detail::pack_fields<generate_knots_params>(*this, false, {{"xb", &generate_knots_params::xb}, {"xe", &generate_knots_params::xe}, {"k", &generate_knots_params::k}, {"s", &generate_knots_params::s}, {"nest", &generate_knots_params::nest}, {"bc_type", &generate_knots_params::bc_type}, {"device", &generate_knots_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
+/// The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
 /// Python: generate_knots(x, y, *, w=None, xb=None, xe=None, k=3, s=0, nest=None, bc_type=None, device=None). Returns the outputs by name: knots (data, nested: Outputs::nested).
 /// Arrays:
 /// - x: The places of the data, (m,), increasing.
@@ -14421,7 +14421,7 @@ struct make_splprep_params {
     detail::Pack pack() const { return detail::pack_fields<make_splprep_params>(*this, false, {{"ub", &make_splprep_params::ub}, {"ue", &make_splprep_params::ue}, {"k", &make_splprep_params::k}, {"s", &make_splprep_params::s}, {"nest", &make_splprep_params::nest}, {"bc_type", &make_splprep_params::bc_type}, {"device", &make_splprep_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The spline of degree k through the points of a curve in D dimensions, or (s above 0) one that smooths them, SciPy's make_splprep(x, w=, u=, ub=, ue=, k=, s=, t=, nest=, bc_type=): the knots t, the coefficients c with a row a coordinate, k, and the parameter u at each point. SciPy answers (spline, u); BSpline(t, c, k, axis=1) is that spline. Without u the parameter is the length of the chords up to a point over the whole length, from 0 to 1. s above 0 is the curve of the smallest jumps in its k-th derivative whose weighted squared distances from the points add up to s within a thousandth, on generate_knots' knots or on t, or without a knot inside where that already leaves s or less; where even the least-squares curve leaves more (nest, or the given t, holds too few knots), that is the answer, with a warning. bc_type='periodic' closes the curve. float64, the same bits on every device. Example: make_splprep([[0, 3, 3], [0, 0, 4]], k=1) has u = [0, 3/7, 1] and the points themselves as coefficients.
+/// The spline of degree k through the points of a curve in D dimensions, or (s above 0) one that smooths them, SciPy's make_splprep(x, w=, u=, ub=, ue=, k=, s=, t=, nest=, bc_type=): the knots t, the coefficients c with a row a coordinate, k, and the parameter u at each point. SciPy answers (spline, u); BSpline(t, c, k, axis=1) is that spline. Without u the parameter is the length of the chords up to a point over the whole length, from 0 to 1. ub and ue, where given, are the first and the last knot. s above 0 is the curve of the smallest jumps in its k-th derivative whose weighted squared distances from the points add up to s within a thousandth, on generate_knots' knots or on t, or without a knot inside where that already leaves s or less; where even the least-squares curve leaves more (nest, or the given t, holds too few knots), that is the answer, with a warning. bc_type='periodic' closes the curve. float64, the same bits on every device. Example: make_splprep([[0, 3, 3], [0, 0, 4]], k=1) has u = [0, 3/7, 1] and the points themselves as coefficients.
 /// Python: make_splprep(x, *, w=None, u=None, ub=None, ue=None, k=3, s=0, t=None, nest=None, bc_type=None, device=None). Returns the outputs by name: t (data), c (data), k (data), u (data).
 /// Arrays:
 /// - x: The points of the curve: one array (D, m), a row a coordinate, or D arrays of m numbers.
@@ -14477,7 +14477,7 @@ struct splprep_params {
     detail::Pack pack() const { return detail::pack_fields<splprep_params>(*this, false, {{"ub", &splprep_params::ub}, {"ue", &splprep_params::ue}, {"k", &splprep_params::k}, {"task", &splprep_params::task}, {"s", &splprep_params::s}, {"full_output", &splprep_params::full_output}, {"nest", &splprep_params::nest}, {"per", &splprep_params::per}, {"quiet", &splprep_params::quiet}, {"device", &splprep_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+/// The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points, its first and last knot ub and ue where these are given; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
 /// Python: splprep(x, w=None, u=None, ub=None, ue=None, k=3, task=0, s=None, t=None, full_output=0, nest=None, per=0, quiet=1, *, device=None). Returns the outputs by name: t (data), c (data), k (data), u (data), fp (data, when given).
 /// Arrays:
 /// - x: The points of the curve: one array (D, m), a row a coordinate, or D arrays of m numbers.
@@ -15482,7 +15482,7 @@ struct linear_nd_interpolator_params {
     detail::Pack pack() const { return detail::pack_fields<linear_nd_interpolator_params>(*this, false, {{"fill_value", &linear_nd_interpolator_params::fill_value}, {"rescale", &linear_nd_interpolator_params::rescale}, {"simplex_tolerance", &linear_nd_interpolator_params::simplex_tolerance}, {"device", &linear_nd_interpolator_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^24 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
+/// The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
 /// Python: linear_nd_interpolator(points, values, xi, fill_value=None, rescale=False, *, simplex_tolerance=1.0, simplices=None, neighbors=None, device=None). Returns the array y (F64 [...]).
 /// Arrays:
 /// - points: The points of the data, (n, D), D from 2 to 10.
@@ -15989,7 +15989,7 @@ struct make_splrep_params {
     detail::Pack pack() const { return detail::pack_fields<make_splrep_params>(*this, false, {{"xb", &make_splrep_params::xb}, {"xe", &make_splrep_params::xe}, {"k", &make_splrep_params::k}, {"s", &make_splrep_params::s}, {"nest", &make_splrep_params::nest}, {"bc_type", &make_splrep_params::bc_type}, {"device", &make_splrep_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type). s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.
+/// The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type), whose first and last knot are xb and xe where these are given. s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.
 /// Python: make_splrep(x, y, *, w=None, xb=None, xe=None, k=3, s=0, t=None, nest=None, bc_type=None, device=None). Returns the BSpline that holds t, c, k (array("c")).
 /// Arrays:
 /// - x: The places of the data, (m,), increasing.
@@ -36051,7 +36051,7 @@ struct welch_params {
     detail::Pack pack() const { return detail::pack_fields<welch_params>(*this, false, {{"fs", &welch_params::fs}, {"window", &welch_params::window}, {"nperseg", &welch_params::nperseg}, {"noverlap", &welch_params::noverlap}, {"nfft", &welch_params::nfft}, {"detrend", &welch_params::detrend}, {"return_onesided", &welch_params::return_onesided}, {"scaling", &welch_params::scaling}, {"axis", &welch_params::axis}, {"average", &welch_params::average}, {"device", &welch_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
+/// Power spectral density by Welch's method (scipy.signal.welch): f, Pxx. The arithmetic and Pxx are float32: a float64 signal is cast once.
 /// Python: welch(x, fs=1.0, window='hann_periodic', nperseg=None, noverlap=None, nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, average='mean', *, device=None). Returns the outputs by name: f (data), Pxx (data).
 /// Arrays:
 /// - x: The signal, any rank.
@@ -36123,7 +36123,7 @@ struct stft_params {
     detail::Pack pack() const { return detail::pack_fields<stft_params>(*this, false, {{"fs", &stft_params::fs}, {"window", &stft_params::window}, {"nperseg", &stft_params::nperseg}, {"noverlap", &stft_params::noverlap}, {"nfft", &stft_params::nfft}, {"detrend", &stft_params::detrend}, {"return_onesided", &stft_params::return_onesided}, {"boundary", &stft_params::boundary}, {"padded", &stft_params::padded}, {"axis", &stft_params::axis}, {"scaling", &stft_params::scaling}, {"device", &stft_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
+/// Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64). The arithmetic is float32: a float64 signal is cast once.
 /// Python: stft(x, fs=1.0, window='hann_periodic', nperseg=256, noverlap=None, nfft=None, detrend=False, return_onesided=True, boundary='zeros', padded=True, axis=-1, scaling='spectrum', *, device=None). Returns the outputs by name: f (data), t (data), Zxx (data).
 /// Arrays:
 /// - x: The signal, any rank.
@@ -36198,7 +36198,7 @@ struct spectrogram_params {
     detail::Pack pack() const { return detail::pack_fields<spectrogram_params>(*this, false, {{"fs", &spectrogram_params::fs}, {"window", &spectrogram_params::window}, {"nperseg", &spectrogram_params::nperseg}, {"noverlap", &spectrogram_params::noverlap}, {"nfft", &spectrogram_params::nfft}, {"detrend", &spectrogram_params::detrend}, {"return_onesided", &spectrogram_params::return_onesided}, {"scaling", &spectrogram_params::scaling}, {"axis", &spectrogram_params::axis}, {"mode", &spectrogram_params::mode}, {"device", &spectrogram_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
+/// A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx. The arithmetic and Sxx are float32: a float64 signal is cast once.
 /// Python: spectrogram(x, fs=1.0, window='tukey_periodic\x1f0.25', nperseg=None, noverlap=None, nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, mode='psd', *, device=None). Returns the outputs by name: f (data), t (data), Sxx (data).
 /// Arrays:
 /// - x: The signal, any rank.
@@ -36236,7 +36236,7 @@ struct csd_params {
     detail::Pack pack() const { return detail::pack_fields<csd_params>(*this, false, {{"fs", &csd_params::fs}, {"window", &csd_params::window}, {"nperseg", &csd_params::nperseg}, {"noverlap", &csd_params::noverlap}, {"nfft", &csd_params::nfft}, {"detrend", &csd_params::detrend}, {"return_onesided", &csd_params::return_onesided}, {"scaling", &csd_params::scaling}, {"axis", &csd_params::axis}, {"average", &csd_params::average}, {"device", &csd_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
+/// Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64). The arithmetic is float32: float64 signals are cast once.
 /// Python: csd(x, y, fs=1.0, window='hann_periodic', nperseg=None, noverlap=None, nfft=None, detrend='constant', return_onesided=True, scaling='density', axis=-1, average='mean', *, device=None). Returns the outputs by name: f (data), Pxy (data).
 /// Arrays:
 /// - x: The first signal.
@@ -119800,7 +119800,7 @@ struct pdf_params {
 /// Python: pdf(x, skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - x: Quantiles (array_like).
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -119831,7 +119831,7 @@ struct logpdf_params {
 /// Python: logpdf(x, skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - x: Quantiles (array_like).
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -119862,7 +119862,7 @@ struct cdf_params {
 /// Python: cdf(x, skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - x: Quantiles (array_like).
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -119893,7 +119893,7 @@ struct logcdf_params {
 /// Python: logcdf(x, skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - x: Quantiles (array_like).
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -119924,7 +119924,7 @@ struct sf_params {
 /// Python: sf(x, skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - x: Quantiles (array_like).
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -119955,7 +119955,7 @@ struct logsf_params {
 /// Python: logsf(x, skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - x: Quantiles (array_like).
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -119986,7 +119986,7 @@ struct ppf_params {
 /// Python: ppf(q, skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - q: Probabilities (array_like).
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120017,7 +120017,7 @@ struct isf_params {
 /// Python: isf(q, skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - q: Probabilities (array_like).
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120047,7 +120047,7 @@ struct mean_params {
 /// Mean of the Pearson type III distribution, as scipy.stats.pearson3.mean(skew, loc=0, scale=1), elementwise over the broadcast of skew, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
 /// Python: mean(skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120077,7 +120077,7 @@ struct var_params {
 /// Variance of the Pearson type III distribution, as scipy.stats.pearson3.var(skew, loc=0, scale=1): +inf where the second moment diverges.
 /// Python: var(skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120107,7 +120107,7 @@ struct std_params {
 /// Standard deviation of the Pearson type III distribution, as scipy.stats.pearson3.std(skew, loc=0, scale=1): the square root of var, +inf or NaN where var is.
 /// Python: std(skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120137,7 +120137,7 @@ struct median_params {
 /// Median of the Pearson type III distribution, as scipy.stats.pearson3.median(skew, loc=0, scale=1): ppf(0.5).
 /// Python: median(skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120167,7 +120167,7 @@ struct support_params {
 /// Ends of the support of the Pearson type III distribution, as scipy.stats.pearson3.support(skew, loc=0, scale=1) (NaN where a parameter is outside its domain).
 /// Python: support(skew, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 /// Arrays:
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120199,7 +120199,7 @@ struct interval_params {
 /// Python: interval(confidence, skew, loc=None, scale=None, *, device=None). Returns the outputs by name: low (data), high (data).
 /// Arrays:
 /// - confidence: The probability the interval holds, in [0, 1] (array_like).
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120231,7 +120231,7 @@ struct stats_params {
 /// Moments of the Pearson type III distribution by letter, as scipy.stats.pearson3.stats(skew, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
 /// Python: stats(skew, loc=None, scale=None, moments='mv', *, device=None). Returns the outputs by name: mean (data, when given), variance (data, when given), skewness (data, when given), kurtosis (data, when given).
 /// Arrays:
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120265,7 +120265,7 @@ struct moment_params {
 /// Python: moment(order, skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
 /// - order: The order of the moment: one non-negative integer.
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120295,7 +120295,7 @@ struct entropy_params {
 /// Differential entropy of the Pearson type III distribution, as scipy.stats.pearson3.entropy(skew, loc=0, scale=1).
 /// Python: entropy(skew, loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:
@@ -120327,7 +120327,7 @@ struct expect_params {
 /// Expected value of a function of x over [lb, ub] under the Pearson type III distribution, as scipy.stats.pearson3.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
 /// Python: expect(skew, loc=None, scale=None, func=None, lb=None, ub=None, conditional=False, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// - lb: Lower bound (array_like); None is the support's lower end.
@@ -120361,7 +120361,7 @@ struct rvs_params {
 /// Random draws from the Pearson type III distribution, float64, with the arguments of scipy.stats.pearson3.rvs(skew, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
 /// Python: rvs(skew, loc=None, scale=None, size=None, random_state=None, *, device=None). Returns the array result (F64 [...]).
 /// Arrays:
-/// - skew: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+/// - skew: The skewness, any finite number; the normal law at 0 (array_like).
 /// - loc: Location parameter (array_like; default 0).
 /// - scale: Scale parameter (array_like; default 1).
 /// Outputs:

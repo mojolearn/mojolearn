@@ -1,5 +1,5 @@
 function varargout = csd(varargin)
-%CSD  Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
+%CSD  Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64). The arithmetic is float32: float64 signals are cast once.
 %   [f, Pxy] = mojolearn.signal.csd(x, y, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, average, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32). The first signal.

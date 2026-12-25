@@ -2,7 +2,7 @@ function varargout = mean(varargin)
 %MEAN  Mean of the Pearson type III distribution, as scipy.stats.pearson3.mean(skew, loc=0, scale=1), elementwise over the broadcast of skew, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
 %   [result] = mojolearn.stats.pearson3.mean(skew, loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     skew: an array (F64/F32). The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+%     skew: an array (F64/F32). The skewness, any finite number; the normal law at 0 (array_like).
 %     loc: an array (F64/F32), optional. Location parameter (array_like; default 0).
 %     scale: an array (F64/F32), optional. Scale parameter (array_like; default 1).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

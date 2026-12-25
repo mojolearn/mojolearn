@@ -1,5 +1,5 @@
 function varargout = spectrogram(varargin)
-%SPECTROGRAM  A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
+%SPECTROGRAM  A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx. The arithmetic and Sxx are float32: a float64 signal is cast once.
 %   [f, t, Sxx] = mojolearn.signal.spectrogram(x, fs, window, nperseg, noverlap, nfft, detrend, return_onesided, scaling, axis, mode, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     x: an array (F32). The signal, any rank.

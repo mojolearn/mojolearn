@@ -928,7 +928,7 @@ interpolate.aaa_clean_up	function	1	2	interpolate.aaa_clean_up[answer]; identity
 interpolate.generate_knots	function	1	2	interpolate.generate_knots[answer]; identity.interpolate.generate-knots.rounds[answer]		-
 interpolate.make_splprep	function	1	2	identity.oracle.make-splprep.smoothed[fn:interpolate.make_splprep,fn:interpolate.splev,tamper,answer]; interpolate.make_splprep[answer]		-
 interpolate.splprep	function	1	4	identity.oracle.splprep.smoothed[fn:interpolate.splprep,fn:interpolate.splev,tamper,answer]; interpolate.splprep[answer]; identity.interpolate.splprep.circle[answer]; identity.interpolate.splprep.smoothed[answer]		-
-interpolate.barycentric_interpolate	function	1	5	interpolate.barycentric_interpolate[answer]; identity.interpolate.barycentric.seed[answer]; identity.interpolate.barycentric.columns[answer]; identity.interpolate.barycentric.weights-given[answer]; identity.interpolate.barycentric.no-such-order[answer]		-
+interpolate.barycentric_interpolate	function	1	6	interpolate.barycentric_interpolate[answer]; identity.w831.slope-beside-node[answer]; identity.interpolate.barycentric.seed[answer]; identity.interpolate.barycentric.columns[answer]; identity.interpolate.barycentric.weights-given[answer]; identity.interpolate.barycentric.no-such-order[answer]		-
 interpolate.krogh_interpolate	function	1	2	interpolate.krogh_interpolate[answer]; identity.interpolate.krogh.slope[answer]		-
 interpolate.barycentric_weights	function	1	1	interpolate.barycentric_weights[answer]		-
 interpolate.barycentric_derivatives	function	1	2	interpolate.barycentric_derivatives[answer]; identity.interpolate.barycentric-derivatives.columns[answer]		-
@@ -949,7 +949,7 @@ interpolate.pchip_interpolate	function	1	2	interpolate.pchip_interpolate[answer]
 interpolate.bpoly	function	1	3	interpolate.bpoly[answer]; identity.interpolate.bpoly.slope[answer]; identity.interpolate.bpoly.axis[answer]		-
 interpolate.ppoly_derivative	function	1	1	interpolate.ppoly_derivative[answer]		-
 interpolate.ppoly_antiderivative	function	1	2	interpolate.ppoly_antiderivative[answer]; identity.interpolate.ppoly-antiderivative.twice[answer]		-
-interpolate.ppoly_integrate	function	1	2	interpolate.ppoly_integrate[answer]; identity.interpolate.ppoly-integrate.periodic[answer]		-
+interpolate.ppoly_integrate	function	1	3	interpolate.ppoly_integrate[answer]; identity.w831.area-far-along[answer]; identity.interpolate.ppoly-integrate.periodic[answer]		-
 interpolate.ppoly_roots	function	1	3	interpolate.ppoly_roots[answer]; identity.interpolate.ppoly-roots.jump[answer]; identity.interpolate.ppoly-roots.periodic[answer]		-
 interpolate.ppoly_from_bernstein_basis	function	1	1	interpolate.ppoly_from_bernstein_basis[answer]		-
 interpolate.bpoly_from_power_basis	function	1	1	interpolate.bpoly_from_power_basis[answer]		-
@@ -958,7 +958,7 @@ interpolate.bpoly_antiderivative	function	1	2	interpolate.bpoly_antiderivative[a
 interpolate.bpoly_integrate	function	1	2	interpolate.bpoly_integrate[answer]; identity.interpolate.bpoly-integrate.periodic[answer]		-
 interpolate.piece_coefficients	function	1	1	interpolate.piece_coefficients[answer]		-
 interpolate.spline_coefficients	function	1	1	interpolate.spline_coefficients[answer]		-
-interpolate.linear_nd_interpolator	function	1	15	interpolate.linear_nd_interpolator[answer]; identity.interpolate.linear-nd.square[answer]; identity.interpolate.linear-nd.one-place[answer]; identity.interpolate.linear-nd.outside[answer]; identity.interpolate.linear-nd.walk[answer]; identity.interpolate.linear-nd.long-walk[answer]; identity.interpolate.linear-nd.kept[answer]; identity.interpolate.linear-nd.rescale[answer]; identity.interpolate.linear-nd.space[answer]; identity.interpolate.linear-nd.cube[answer]; identity.interpolate.linear-nd.boxes[answer]; identity.interpolate.linear-nd.tuple-space[answer]; identity.interpolate.linear-nd.side[answer]; identity.interpolate.linear-nd.facet[answer]; identity.interpolate.linear-nd.tolerance[answer]	identity.interpolate.linear-nd.flat-space	-
+interpolate.linear_nd_interpolator	function	1	17	interpolate.linear_nd_interpolator[answer]; identity.w834.near-points-plane[answer]; identity.w834.near-points-space[answer]; identity.interpolate.linear-nd.square[answer]; identity.interpolate.linear-nd.one-place[answer]; identity.interpolate.linear-nd.outside[answer]; identity.interpolate.linear-nd.walk[answer]; identity.interpolate.linear-nd.long-walk[answer]; identity.interpolate.linear-nd.kept[answer]; identity.interpolate.linear-nd.rescale[answer]; identity.interpolate.linear-nd.space[answer]; identity.interpolate.linear-nd.cube[answer]; identity.interpolate.linear-nd.boxes[answer]; identity.interpolate.linear-nd.tuple-space[answer]; identity.interpolate.linear-nd.side[answer]; identity.interpolate.linear-nd.facet[answer]; identity.interpolate.linear-nd.tolerance[answer]	identity.interpolate.linear-nd.flat-space	-
 interpolate.clough_tocher_2d_interpolator	function	1	3	interpolate.clough_tocher_2d_interpolator[answer]; identity.interpolate.clough-tocher.square[answer]; identity.interpolate.clough-tocher.kept[answer]		-
 interpolate.linear_nd_fit	function	1	4	interpolate.linear_nd_fit[answer]; identity.interpolate.linear-nd-fit.square[answer]; identity.interpolate.linear-nd-fit.space[answer]; identity.interpolate.linear-nd-fit.repeated-row[answer]		-
 interpolate.clough_tocher_2d_fit	function	1	5	interpolate.clough_tocher_2d_fit[answer]; identity.interpolate.clough-tocher-fit.curves[answer]; identity.interpolate.clough-tocher-fit.skew[answer]; identity.interpolate.clough-tocher-fit.small-units[answer]; identity.interpolate.clough-tocher-fit.beside-nan[answer]		-
@@ -973,8 +973,8 @@ interpolate.spline_coeffs	function	1	1	interpolate.spline_coeffs[answer]		-
 interpolate.spline_residual	function	1	2	interpolate.spline_residual[answer]; identity.interpolate.spline-residual.weights[answer]		-
 interpolate.floater_hormann_weights	function	1	1	interpolate.floater_hormann_weights[answer]		-
 interpolate.floater_hormann_interpolate	function	1	1	interpolate.floater_hormann_interpolate[answer]		-
-interpolate.make_splrep	function	1	2	interpolate.make_splrep[answer]; identity.interpolate.make-splrep.closed[answer]		-
-interpolate.rbf	function	1	5	interpolate.rbf[answer]; identity.interpolate.rbf.canberra[answer]; identity.interpolate.rbf.cosine[answer]; identity.interpolate.rbf.jensenshannon[answer]; identity.interpolate.rbf.jaccard[answer]		-
+interpolate.make_splrep	function	1	3	interpolate.make_splrep[answer]; identity.w834.ends-given[answer]; identity.interpolate.make-splrep.closed[answer]		-
+interpolate.rbf	function	1	7	interpolate.rbf[answer]; identity.w834.near-directions-cosine[answer]; identity.w834.near-shares-jensenshannon[answer]; identity.interpolate.rbf.canberra[answer]; identity.interpolate.rbf.cosine[answer]; identity.interpolate.rbf.jensenshannon[answer]; identity.interpolate.rbf.jaccard[answer]		-
 interpolate.ppoly_from_spline	function	1	1	interpolate.ppoly_from_spline[answer]		-
 interpolate.bspline	function	1	3	interpolate.bspline[answer]; identity.interpolate.bspline.periodic-slope[answer]; identity.interpolate.bspline.axis[answer]		-
 interpolate.splev	function	1	5	identity.oracle.make-splprep.smoothed[fn:interpolate.make_splprep,fn:interpolate.splev,tamper,answer]; identity.oracle.splprep.smoothed[fn:interpolate.splprep,fn:interpolate.splev,tamper,answer]; interpolate.splev[answer]; identity.interpolate.splev.rows[answer]; identity.interpolate.splev.zeros[answer]		-
@@ -999,7 +999,7 @@ interpolate.lsq_bivariate_spline_fit	function	1	1	interpolate.lsq_bivariate_spli
 interpolate.rect_bivariate_spline_fit	function	1	3	interpolate.rect_bivariate_spline_fit[answer]; identity.interpolate.rect-bivariate.smoothed[answer]; identity.interpolate.rect-bivariate.search[answer]		-
 interpolate.bivariate_spline_evaluate	function	1	3	identity.oracle.bisplrep.smoothed[fn:interpolate.bisplrep,fn:interpolate.bivariate_spline_evaluate,tamper,answer]; identity.oracle.smooth-bivariate.smoothed[fn:interpolate.smooth_bivariate_spline_fit,fn:interpolate.bivariate_spline_evaluate,tamper,answer]; interpolate.bivariate_spline_evaluate[answer]		-
 interpolate.bivariate_spline_derivative	function	1	1	interpolate.bivariate_spline_derivative[answer]		-
-interpolate.bivariate_spline_integral	function	1	1	interpolate.bivariate_spline_integral[answer]		-
+interpolate.bivariate_spline_integral	function	1	2	interpolate.bivariate_spline_integral[answer]; identity.w834.short-area[answer]		-
 interpolate.bivariate_spline_residual	function	1	1	interpolate.bivariate_spline_residual[answer]		-
 interpolate.bivariate_spline_knots	function	1	1	interpolate.bivariate_spline_knots[answer]		-
 interpolate.bivariate_spline_coeffs	function	1	1	interpolate.bivariate_spline_coeffs[answer]		-
@@ -1618,7 +1618,7 @@ signal.tfr_array_multitaper	function	1	1	signal.tfr_array_multitaper[answer]		-
 signal.multitaper_jackknife	function	1	1	signal.multitaper_jackknife[answer]		-
 signal.covariances	function	1	1	signal.covariances[answer]		-
 signal.iirnotch	function	1	1	signal.iirnotch[answer]		-
-signal.iirpeak	function	1	1	signal.iirpeak[answer]		-
+signal.iirpeak	function	1	2	signal.iirpeak[answer]; identity.w831.iirpeak-narrow[answer]		-
 signal.iircomb	function	1	1	signal.iircomb[answer]		-
 signal.gammatone	function	1	1	signal.gammatone[answer]		-
 signal.findfreqs	function	1	1	signal.findfreqs[answer]		-
@@ -1639,7 +1639,7 @@ signal.symiirorder1	function	1	1	signal.symiirorder1[answer]		-
 signal.symiirorder2	function	1	1	signal.symiirorder2[answer]		-
 signal.whittaker_henderson	function	1	1	signal.whittaker_henderson[answer]		-
 signal.firwin_2d	function	1	2	signal.firwin_2d[answer]; identity.fn-signal-firwin-2d-circular[answer]		-
-signal.dfreqresp	function	1	2	identity.fn-signal-dfreqresp.states-65[fn:linalg.diagsvd,fn:signal.dfreqresp,answer]; signal.dfreqresp[answer]		-
+signal.dfreqresp	function	1	3	identity.fn-signal-dfreqresp.states-65[fn:linalg.diagsvd,fn:signal.dfreqresp,answer]; signal.dfreqresp[answer]; identity.w834.states-response[answer]		-
 signal.dbode	function	1	1	signal.dbode[answer]		-
 signal.place_poles	function	1	3	signal.place_poles[answer]; identity.fn-signal-place-poles-one-input[answer]; identity.fn-signal-place-poles-pair[answer]		-
 signal.closest_STFT_dual_window	function	1	2	signal.closest_STFT_dual_window[answer]; identity.fn-signal-closest-dual-scaled[answer]		-
@@ -1665,7 +1665,7 @@ signal.lp2bs	function	1	1	signal.lp2bs[answer]		-
 signal.bilinear_zpk	function	1	1	signal.bilinear_zpk[answer]		-
 signal.lp2lp_zpk	function	1	1	signal.lp2lp_zpk[answer]		-
 signal.lp2hp_zpk	function	1	1	signal.lp2hp_zpk[answer]		-
-signal.lp2bp_zpk	function	1	1	signal.lp2bp_zpk[answer]		-
+signal.lp2bp_zpk	function	1	2	signal.lp2bp_zpk[answer]; identity.w831.band-lower-root[answer]		-
 signal.lp2bs_zpk	function	1	1	signal.lp2bs_zpk[answer]		-
 signal.kaiserord	function	1	1	signal.kaiserord[answer]		-
 signal.kaiser_beta	function	1	1	signal.kaiser_beta[answer]		-
@@ -1677,7 +1677,7 @@ signal.tf2zpk	function	1	1	signal.tf2zpk[answer]		-
 signal.tf2sos	function	1	1	signal.tf2sos[answer]		-
 signal.sos2zpk	function	1	1	signal.sos2zpk[answer]		-
 signal.tf2ss	function	1	1	signal.tf2ss[answer]		-
-signal.ss2tf	function	1	2	signal.ss2tf[answer]; identity.fn-signal-ss2tf-three-states[answer]		-
+signal.ss2tf	function	1	3	signal.ss2tf[answer]; identity.w831.small-numerator[answer]; identity.fn-signal-ss2tf-three-states[answer]		-
 signal.zpk2ss	function	1	1	signal.zpk2ss[answer]		-
 signal.ss2zpk	function	1	1	signal.ss2zpk[answer]		-
 signal.normalize	function	1	1	signal.normalize[answer]		-
@@ -1717,7 +1717,7 @@ signal.dimpulse	function	1	1	signal.dimpulse[answer]		-
 signal.dstep	function	1	4	identity.fn-signal-dstep.states-65[fn:linalg.diagsvd,fn:signal.dstep,answer]; signal.dstep[answer]; identity.fn-signal-dstep-long[answer]; identity.fn-signal-dstep-blocks[answer]		-
 signal.freqresp	function	1	4	identity.fn-signal-freqresp.states-65[fn:linalg.diagsvd,fn:signal.freqresp,answer]; identity.fn-signal-freqresp.fast-poles[fn:linalg.diagsvd,fn:signal.freqresp,answer]; signal.freqresp[answer]; identity.fn-signal-freqresp.matrix[answer]		-
 signal.bode	function	1	3	identity.fn-signal-bode.states-65[fn:linalg.diagsvd,fn:signal.bode,answer]; signal.bode[answer]; identity.fn-signal-bode-runs[answer]		-
-signal.cont2discrete	function	1	1	signal.cont2discrete[answer]		-
+signal.cont2discrete	function	1	2	signal.cont2discrete[answer]; identity.w831.fast-sampling[answer]		-
 signal.czt_apply	function	1	1	signal.czt_apply[answer]		-
 signal.zoom_fft_apply	function	1	1	signal.zoom_fft_apply[answer]		-
 signal.czt_apply_points	function	1	1	signal.czt_apply_points[answer]		-
@@ -1737,7 +1737,7 @@ signal.medfilt	function	1	1	signal.medfilt[answer]		-
 signal.medfilt2d	function	1	1	signal.medfilt2d[answer]		-
 signal.savgol_coeffs	function	1	1	signal.savgol_coeffs[answer]		-
 signal.savgol_filter	function	1	2	signal.savgol_filter[answer]; identity.fn-signal-savgol-mirror-even[answer]		-
-signal.chirp	function	1	6	signal.chirp[answer]; identity.fn-signal-chirp-quadratic-end[answer]; identity.fn-signal-chirp-quadratic[answer]; identity.fn-signal-chirp-logarithmic[answer]; identity.fn-signal-chirp-hyperbolic[answer]; identity.fn-signal-chirp-complex[answer]		-
+signal.chirp	function	1	7	signal.chirp[answer]; identity.fn-signal-chirp-quadratic-end[answer]; identity.fn-signal-chirp-quadratic[answer]; identity.fn-signal-chirp-logarithmic[answer]; identity.fn-signal-chirp-hyperbolic[answer]; identity.fn-signal-chirp-complex[answer]; identity.w831.chirp-near[answer]		-
 signal.gausspulse	function	1	1	signal.gausspulse[answer]	identity.fn-signal-gausspulse-refused.level	-
 signal.sawtooth	function	1	1	signal.sawtooth[answer]		-
 signal.square	function	1	1	signal.square[answer]		-
@@ -1771,7 +1771,7 @@ signal.system_impulse	function	1	1	signal.system_impulse[answer]		-
 signal.system_step	function	1	1	signal.system_step[answer]		-
 signal.system_freqresp	function	1	1	signal.system_freqresp[answer]		-
 signal.system_bode	function	1	1	signal.system_bode[answer]		-
-signal.system_to_tf	function	1	1	signal.system_to_tf[answer]		-
+signal.system_to_tf	function	1	2	signal.system_to_tf[answer]; identity.w834.small-numerator-form[answer]		-
 signal.system_to_zpk	function	1	1	signal.system_to_zpk[answer]		-
 signal.system_to_ss	function	1	1	signal.system_to_ss[answer]		-
 signal.system_tf_to_discrete	function	1	1	signal.system_tf_to_discrete[answer]		-
@@ -2201,7 +2201,7 @@ special.betaincinv	function	1	1	special.betaincinv[answer]		-
 special.betainccinv	function	1	1	special.betainccinv[answer]		-
 special.gammainc	function	1	1	special.gammainc[answer]		-
 special.gammaincc	function	1	4	special.gammaincc[answer]; identity.special.gammaincc.out-float32[answer]; identity.special.gammaincc.where-out-float32[answer]; identity.special.gammaincc.small-shape[answer]		-
-special.gammaincinv	function	1	1	special.gammaincinv[answer]		-
+special.gammaincinv	function	1	2	special.gammaincinv[answer]; identity.w831.gammaincinv-far[answer]		-
 special.gammainccinv	function	1	1	special.gammainccinv[answer]		-
 special.stdtr	function	1	1	special.stdtr[answer]		-
 special.stdtrit	function	1	1	special.stdtrit[answer]		-
@@ -2534,7 +2534,7 @@ stats.chi.rvs	function	1	1	stats.chi.rvs[answer]		-
 stats.chi2.cdf	function	1	1	stats.chi2.cdf[answer]		-
 stats.chi2.sf	function	1	1	stats.chi2.sf[answer]		-
 stats.chi2.logcdf	function	1	1	stats.chi2.logcdf[answer]		-
-stats.chi2.logsf	function	1	1	stats.chi2.logsf[answer]		-
+stats.chi2.logsf	function	1	2	stats.chi2.logsf[answer]; identity.w834.chi2-far-log[answer]		-
 stats.chi2.ppf	function	1	1	stats.chi2.ppf[answer]		-
 stats.chi2.isf	function	1	1	stats.chi2.isf[answer]		-
 stats.chi2.pdf	function	1	1	stats.chi2.pdf[answer]		-
@@ -3057,7 +3057,7 @@ stats.genhalflogistic.rvs	function	1	1	stats.genhalflogistic.rvs[answer]		-
 stats.genhalflogistic.fit	function	1	1	stats.genhalflogistic.fit[answer]		-
 stats.genhalflogistic.nnlf	function	1	1	stats.genhalflogistic.nnlf[answer]		-
 stats.genhyperbolic.pdf	function	1	1	stats.genhyperbolic.pdf[answer]		-
-stats.genhyperbolic.logpdf	function	1	1	stats.genhyperbolic.logpdf[answer]		-
+stats.genhyperbolic.logpdf	function	1	2	stats.genhyperbolic.logpdf[answer]; identity.w861.genhyperbolic-far-edge[answer]		-
 stats.genhyperbolic.cdf	function	1	1	stats.genhyperbolic.cdf[answer]		-
 stats.genhyperbolic.logcdf	function	1	2	identity.law.genhyperbolic.lower[fn:stats.genhyperbolic.ppf,fn:stats.genhyperbolic.logcdf,answer]; stats.genhyperbolic.logcdf[answer]		-
 stats.genhyperbolic.sf	function	1	2	stats.genhyperbolic.sf[answer]; identity.judged.genhyperbolic-edge[answer]		-
@@ -3078,7 +3078,7 @@ stats.genhyperbolic.rvs	function	1	1	stats.genhyperbolic.rvs[answer]		-
 stats.genhyperbolic.fit	function	1	1	stats.genhyperbolic.fit[answer]		-
 stats.genhyperbolic.nnlf	function	1	1	stats.genhyperbolic.nnlf[answer]		-
 stats.geninvgauss.pdf	function	1	1	stats.geninvgauss.pdf[answer]		-
-stats.geninvgauss.logpdf	function	1	1	stats.geninvgauss.logpdf[answer]		-
+stats.geninvgauss.logpdf	function	1	3	stats.geninvgauss.logpdf[answer]; identity.w834.geninvgauss-order[answer]; identity.w831.geninvgauss-large[answer]		-
 stats.geninvgauss.cdf	function	1	1	stats.geninvgauss.cdf[answer]		-
 stats.geninvgauss.logcdf	function	1	2	identity.law.geninvgauss.lower[fn:stats.geninvgauss.ppf,fn:stats.geninvgauss.logcdf,answer]; stats.geninvgauss.logcdf[answer]		-
 stats.geninvgauss.sf	function	1	1	stats.geninvgauss.sf[answer]		-
@@ -3145,7 +3145,7 @@ stats.genpareto.logpdf	function	1	1	stats.genpareto.logpdf[answer]		-
 stats.genpareto.cdf	function	1	1	stats.genpareto.cdf[answer]		-
 stats.genpareto.logcdf	function	1	1	stats.genpareto.logcdf[answer]		-
 stats.genpareto.sf	function	1	1	stats.genpareto.sf[answer]		-
-stats.genpareto.logsf	function	1	1	stats.genpareto.logsf[answer]		-
+stats.genpareto.logsf	function	1	2	stats.genpareto.logsf[answer]; identity.w834.genpareto-product[answer]		-
 stats.genpareto.ppf	function	1	1	stats.genpareto.ppf[answer]		-
 stats.genpareto.isf	function	1	1	stats.genpareto.isf[answer]		-
 stats.genpareto.mean	function	1	1	stats.genpareto.mean[answer]		-
@@ -3282,7 +3282,7 @@ stats.halfcauchy.fit	function	1	1	stats.halfcauchy.fit[answer]		-
 stats.halfcauchy.nnlf	function	1	1	stats.halfcauchy.nnlf[answer]		-
 stats.halfgennorm.pdf	function	1	1	stats.halfgennorm.pdf[answer]		-
 stats.halfgennorm.logpdf	function	1	1	stats.halfgennorm.logpdf[answer]		-
-stats.halfgennorm.cdf	function	1	1	stats.halfgennorm.cdf[answer]		-
+stats.halfgennorm.cdf	function	1	2	stats.halfgennorm.cdf[answer]; identity.w831.halfgennorm-low[answer]		-
 stats.halfgennorm.logcdf	function	1	2	identity.law.halfgennorm.lower[fn:stats.halfgennorm.ppf,fn:stats.halfgennorm.logcdf,answer]; stats.halfgennorm.logcdf[answer]		-
 stats.halfgennorm.sf	function	1	1	stats.halfgennorm.sf[answer]		-
 stats.halfgennorm.logsf	function	1	2	identity.law.halfgennorm.upper[fn:stats.halfgennorm.isf,fn:stats.halfgennorm.logsf,answer]; stats.halfgennorm.logsf[answer]		-
@@ -3550,7 +3550,7 @@ stats.kappa3.fit	function	1	1	stats.kappa3.fit[answer]		-
 stats.kappa3.nnlf	function	1	1	stats.kappa3.nnlf[answer]		-
 stats.kappa4.pdf	function	1	1	stats.kappa4.pdf[answer]		-
 stats.kappa4.logpdf	function	1	1	stats.kappa4.logpdf[answer]		-
-stats.kappa4.cdf	function	1	1	stats.kappa4.cdf[answer]		-
+stats.kappa4.cdf	function	1	2	stats.kappa4.cdf[answer]; identity.w831.kappa4-heavy[answer]		-
 stats.kappa4.logcdf	function	1	2	identity.law.kappa4.lower[fn:stats.kappa4.ppf,fn:stats.kappa4.logcdf,answer]; stats.kappa4.logcdf[answer]		-
 stats.kappa4.sf	function	1	1	stats.kappa4.sf[answer]		-
 stats.kappa4.logsf	function	1	2	identity.law.kappa4.upper[fn:stats.kappa4.isf,fn:stats.kappa4.logsf,answer]; stats.kappa4.logsf[answer]		-
@@ -3590,7 +3590,7 @@ stats.ksone.pdf	function	1	1	stats.ksone.pdf[answer]		-
 stats.ksone.logpdf	function	1	1	stats.ksone.logpdf[answer]		-
 stats.ksone.cdf	function	1	1	stats.ksone.cdf[answer]		-
 stats.ksone.logcdf	function	1	2	identity.law.ksone.lower[fn:stats.ksone.ppf,fn:stats.ksone.logcdf,answer]; stats.ksone.logcdf[answer]		-
-stats.ksone.sf	function	1	2	stats.ksone.sf[answer]; identity.judged.smirnov-long-sample[answer]		-
+stats.ksone.sf	function	1	3	stats.ksone.sf[answer]; identity.w834.ksone-third-order[answer]; identity.judged.smirnov-long-sample[answer]		-
 stats.ksone.logsf	function	1	2	identity.law.ksone.upper[fn:stats.ksone.isf,fn:stats.ksone.logsf,answer]; stats.ksone.logsf[answer]		-
 stats.ksone.ppf	function	1	2	identity.law.ksone.lower[fn:stats.ksone.ppf,fn:stats.ksone.logcdf,answer]; stats.ksone.ppf[answer]		-
 stats.ksone.isf	function	1	2	identity.law.ksone.upper[fn:stats.ksone.isf,fn:stats.ksone.logsf,answer]; stats.ksone.isf[answer]		-
@@ -3611,7 +3611,7 @@ stats.kstwo.pdf	function	1	1	stats.kstwo.pdf[answer]		-
 stats.kstwo.logpdf	function	1	1	stats.kstwo.logpdf[answer]		-
 stats.kstwo.cdf	function	1	1	stats.kstwo.cdf[answer]		-
 stats.kstwo.logcdf	function	1	2	identity.law.kstwo.lower[fn:stats.kstwo.ppf,fn:stats.kstwo.logcdf,answer]; stats.kstwo.logcdf[answer]		-
-stats.kstwo.sf	function	1	2	stats.kstwo.sf[answer]; identity.judged.kstwo-many-samples[answer]		-
+stats.kstwo.sf	function	1	3	stats.kstwo.sf[answer]; identity.w834.kstwo-roots[answer]; identity.judged.kstwo-many-samples[answer]		-
 stats.kstwo.logsf	function	1	2	identity.law.kstwo.upper[fn:stats.kstwo.isf,fn:stats.kstwo.logsf,answer]; stats.kstwo.logsf[answer]		-
 stats.kstwo.ppf	function	1	2	identity.law.kstwo.lower[fn:stats.kstwo.ppf,fn:stats.kstwo.logcdf,answer]; stats.kstwo.ppf[answer]		-
 stats.kstwo.isf	function	1	2	identity.law.kstwo.upper[fn:stats.kstwo.isf,fn:stats.kstwo.logsf,answer]; stats.kstwo.isf[answer]		-
@@ -3897,7 +3897,7 @@ stats.lomax.sf	function	1	1	stats.lomax.sf[answer]		-
 stats.lomax.logsf	function	1	2	identity.law.lomax.upper[fn:stats.lomax.isf,fn:stats.lomax.logsf,answer]; stats.lomax.logsf[answer]		-
 stats.lomax.ppf	function	1	2	identity.law.lomax.lower[fn:stats.lomax.ppf,fn:stats.lomax.logcdf,answer]; stats.lomax.ppf[answer]		-
 stats.lomax.isf	function	1	2	identity.law.lomax.upper[fn:stats.lomax.isf,fn:stats.lomax.logsf,answer]; stats.lomax.isf[answer]		-
-stats.lomax.mean	function	1	1	stats.lomax.mean[answer]		-
+stats.lomax.mean	function	1	2	stats.lomax.mean[answer]; identity.w831.lomax-mean-end[answer]		-
 stats.lomax.var	function	1	1	stats.lomax.var[answer]		-
 stats.lomax.std	function	1	1	stats.lomax.std[answer]		-
 stats.lomax.median	function	1	1	stats.lomax.median[answer]		-
@@ -4080,7 +4080,7 @@ stats.nct.logpdf	function	1	1	stats.nct.logpdf[answer]		-
 stats.nct.cdf	function	1	1	stats.nct.cdf[answer]		-
 stats.nct.logcdf	function	1	1	stats.nct.logcdf[answer]		-
 stats.nct.sf	function	1	1	stats.nct.sf[answer]		-
-stats.nct.logsf	function	1	1	stats.nct.logsf[answer]		-
+stats.nct.logsf	function	1	2	stats.nct.logsf[answer]; identity.w834.nct-far-log[answer]		-
 stats.nct.ppf	function	1	1	stats.nct.ppf[answer]		-
 stats.nct.isf	function	1	1	stats.nct.isf[answer]		-
 stats.nct.mean	function	1	1	stats.nct.mean[answer]		-
@@ -4099,7 +4099,7 @@ stats.nct.nnlf	function	1	1	stats.nct.nnlf[answer]		-
 stats.ncx2.pdf	function	1	1	stats.ncx2.pdf[answer]		-
 stats.ncx2.logpdf	function	1	1	stats.ncx2.logpdf[answer]		-
 stats.ncx2.cdf	function	1	1	stats.ncx2.cdf[answer]		-
-stats.ncx2.logcdf	function	1	1	stats.ncx2.logcdf[answer]		-
+stats.ncx2.logcdf	function	1	2	stats.ncx2.logcdf[answer]; identity.w834.ncx2-far-log[answer]		-
 stats.ncx2.sf	function	1	1	stats.ncx2.sf[answer]		-
 stats.ncx2.logsf	function	1	1	stats.ncx2.logsf[answer]		-
 stats.ncx2.ppf	function	1	1	stats.ncx2.ppf[answer]		-
@@ -4196,7 +4196,7 @@ stats.distribution_iccdf	function	1	2	stats.distribution_iccdf[answer]; identity
 stats.distribution_ilogccdf	function	1	1	stats.distribution_ilogccdf[answer]		-
 stats.distribution_mode	function	1	1	stats.distribution_mode[answer]		-
 stats.distribution_median	function	1	1	stats.distribution_median[answer]		-
-stats.distribution_mean	function	1	4	stats.distribution_mean[answer]; identity.stats.distribution-mean.no-end[answer]; identity.stats.distribution-mean.mixture[answer]; identity.judged.ksone-truncated-mean[answer]		-
+stats.distribution_mean	function	1	5	stats.distribution_mean[answer]; identity.w834.object-mean-end[answer]; identity.stats.distribution-mean.no-end[answer]; identity.stats.distribution-mean.mixture[answer]; identity.judged.ksone-truncated-mean[answer]		-
 stats.distribution_variance	function	1	1	stats.distribution_variance[answer]		-
 stats.distribution_standard_deviation	function	1	1	stats.distribution_standard_deviation[answer]		-
 stats.distribution_skewness	function	1	1	stats.distribution_skewness[answer]		-
@@ -4265,7 +4265,7 @@ stats.pareto.interval	function	1	1	stats.pareto.interval[answer]		-
 stats.pareto.stats	function	1	1	stats.pareto.stats[answer]		-
 stats.pareto.moment	function	1	1	stats.pareto.moment[answer]		-
 stats.pareto.entropy	function	1	1	stats.pareto.entropy[answer]		-
-stats.pareto.expect	function	1	1	stats.pareto.expect[answer]		-
+stats.pareto.expect	function	1	2	stats.pareto.expect[answer]; identity.w834.pareto-expect-end[answer]		-
 stats.pareto.rvs	function	1	1	stats.pareto.rvs[answer]		-
 stats.pareto.fit	function	1	2	stats.pareto.fit[answer]; identity.stats.pareto.fit.free-loc[answer]		-
 stats.pareto.nnlf	function	1	1	stats.pareto.nnlf[answer]		-
@@ -4274,7 +4274,7 @@ stats.pearson3.logpdf	function	1	1	stats.pearson3.logpdf[answer]		-
 stats.pearson3.cdf	function	1	1	stats.pearson3.cdf[answer]		-
 stats.pearson3.logcdf	function	1	2	identity.law.pearson3.lower[fn:stats.pearson3.ppf,fn:stats.pearson3.logcdf,answer]; stats.pearson3.logcdf[answer]		-
 stats.pearson3.sf	function	1	1	stats.pearson3.sf[answer]		-
-stats.pearson3.logsf	function	1	2	identity.law.pearson3.upper[fn:stats.pearson3.isf,fn:stats.pearson3.logsf,answer]; stats.pearson3.logsf[answer]		-
+stats.pearson3.logsf	function	1	3	identity.law.pearson3.upper[fn:stats.pearson3.isf,fn:stats.pearson3.logsf,answer]; stats.pearson3.logsf[answer]; identity.w834.pearson3-far-log[answer]		-
 stats.pearson3.ppf	function	1	2	identity.law.pearson3.lower[fn:stats.pearson3.ppf,fn:stats.pearson3.logcdf,answer]; stats.pearson3.ppf[answer]		-
 stats.pearson3.isf	function	1	2	identity.law.pearson3.upper[fn:stats.pearson3.isf,fn:stats.pearson3.logsf,answer]; stats.pearson3.isf[answer]		-
 stats.pearson3.mean	function	1	1	stats.pearson3.mean[answer]		-
@@ -4307,7 +4307,7 @@ stats.poisson.ppf	function	1	1	stats.poisson.ppf[answer]		-
 stats.poisson_binom.pmf	function	1	1	stats.poisson_binom.pmf[answer]		-
 stats.poisson_binom.logpmf	function	1	1	stats.poisson_binom.logpmf[answer]		-
 stats.poisson_binom.cdf	function	1	2	identity.law.poisson-binom.back[fn:stats.poisson_binom.cdf,fn:stats.poisson_binom.ppf,answer]; stats.poisson_binom.cdf[answer]		-
-stats.poisson_binom.sf	function	1	1	stats.poisson_binom.sf[answer]		-
+stats.poisson_binom.sf	function	1	2	stats.poisson_binom.sf[answer]; identity.w831.poisson-binom-certain[answer]		-
 stats.poisson_binom.ppf	function	1	2	identity.law.poisson-binom.back[fn:stats.poisson_binom.cdf,fn:stats.poisson_binom.ppf,answer]; stats.poisson_binom.ppf[answer]		-
 stats.poisson_binom.mean	function	1	1	stats.poisson_binom.mean[answer]		-
 stats.poisson_binom.var	function	1	1	stats.poisson_binom.var[answer]		-
@@ -4470,7 +4470,7 @@ stats.rel_breitwigner.pdf	function	1	1	stats.rel_breitwigner.pdf[answer]		-
 stats.rel_breitwigner.logpdf	function	1	1	stats.rel_breitwigner.logpdf[answer]		-
 stats.rel_breitwigner.cdf	function	1	1	stats.rel_breitwigner.cdf[answer]		-
 stats.rel_breitwigner.logcdf	function	1	2	identity.law.rel-breitwigner.lower[fn:stats.rel_breitwigner.ppf,fn:stats.rel_breitwigner.logcdf,answer]; stats.rel_breitwigner.logcdf[answer]		-
-stats.rel_breitwigner.sf	function	1	1	stats.rel_breitwigner.sf[answer]		-
+stats.rel_breitwigner.sf	function	1	2	stats.rel_breitwigner.sf[answer]; identity.w831.breitwigner-upper[answer]		-
 stats.rel_breitwigner.logsf	function	1	2	identity.law.rel-breitwigner.upper[fn:stats.rel_breitwigner.isf,fn:stats.rel_breitwigner.logsf,answer]; stats.rel_breitwigner.logsf[answer]		-
 stats.rel_breitwigner.ppf	function	1	2	identity.law.rel-breitwigner.lower[fn:stats.rel_breitwigner.ppf,fn:stats.rel_breitwigner.logcdf,answer]; stats.rel_breitwigner.ppf[answer]		-
 stats.rel_breitwigner.isf	function	1	2	identity.law.rel-breitwigner.upper[fn:stats.rel_breitwigner.isf,fn:stats.rel_breitwigner.logsf,answer]; stats.rel_breitwigner.isf[answer]		-
@@ -4492,7 +4492,7 @@ stats.permutation_test	function	1	31	stats.permutation_test[answer]; identity.pe
 stats.rice.pdf	function	1	1	stats.rice.pdf[answer]		-
 stats.rice.logpdf	function	1	1	stats.rice.logpdf[answer]		-
 stats.rice.cdf	function	1	1	stats.rice.cdf[answer]		-
-stats.rice.logcdf	function	1	2	identity.law.rice.lower[fn:stats.rice.ppf,fn:stats.rice.logcdf,answer]; stats.rice.logcdf[answer]		-
+stats.rice.logcdf	function	1	3	identity.law.rice.lower[fn:stats.rice.ppf,fn:stats.rice.logcdf,answer]; stats.rice.logcdf[answer]; identity.w834.rice-far-log[answer]		-
 stats.rice.sf	function	1	1	stats.rice.sf[answer]		-
 stats.rice.logsf	function	1	2	identity.law.rice.upper[fn:stats.rice.isf,fn:stats.rice.logsf,answer]; stats.rice.logsf[answer]		-
 stats.rice.ppf	function	1	2	identity.law.rice.lower[fn:stats.rice.ppf,fn:stats.rice.logcdf,answer]; stats.rice.ppf[answer]		-
@@ -4645,7 +4645,7 @@ stats.t.cdf	function	1	1	stats.t.cdf[answer]		-
 stats.t.sf	function	1	1	stats.t.sf[answer]		-
 stats.t.logcdf	function	1	1	stats.t.logcdf[answer]		-
 stats.t.logsf	function	1	1	stats.t.logsf[answer]		-
-stats.t.ppf	function	1	1	stats.t.ppf[answer]		-
+stats.t.ppf	function	1	2	stats.t.ppf[answer]; identity.w831.t-ppf-many-degrees[answer]		-
 stats.t.isf	function	1	1	stats.t.isf[answer]		-
 stats.t.pdf	function	1	1	stats.t.pdf[answer]		-
 stats.t.logpdf	function	1	1	stats.t.logpdf[answer]		-
@@ -4973,7 +4973,7 @@ stats.weibull_min.std	function	1	1	stats.weibull_min.std[answer]		-
 stats.weibull_min.median	function	1	1	stats.weibull_min.median[answer]		-
 stats.weibull_min.support	function	1	1	stats.weibull_min.support[answer]		-
 stats.weibull_min.interval	function	1	1	stats.weibull_min.interval[answer]		-
-stats.weibull_min.stats	function	1	1	stats.weibull_min.stats[answer]		-
+stats.weibull_min.stats	function	1	2	stats.weibull_min.stats[answer]; identity.w834.weibull-small-shape[answer]		-
 stats.weibull_min.moment	function	1	1	stats.weibull_min.moment[answer]		-
 stats.weibull_min.entropy	function	1	1	stats.weibull_min.entropy[answer]		-
 stats.weibull_min.expect	function	1	1	stats.weibull_min.expect[answer]		-
@@ -5023,7 +5023,7 @@ stats.zipf.cdf	function	1	2	identity.law.zipf.back[fn:stats.zipf.cdf,fn:stats.zi
 stats.zipf.sf	function	1	1	stats.zipf.sf[answer]		-
 stats.zipf.ppf	function	1	2	identity.law.zipf.back[fn:stats.zipf.cdf,fn:stats.zipf.ppf,answer]; stats.zipf.ppf[answer]		-
 stats.zipf.mean	function	1	1	stats.zipf.mean[answer]		-
-stats.zipf.var	function	1	1	stats.zipf.var[answer]		-
+stats.zipf.var	function	1	2	stats.zipf.var[answer]; identity.w831.zipf-steep-var[answer]		-
 stats.zipf.std	function	1	1	stats.zipf.std[answer]		-
 stats.zipf.stats	function	1	1	stats.zipf.stats[answer]		-
 stats.zipfian.pmf	function	1	1	stats.zipfian.pmf[answer]		-

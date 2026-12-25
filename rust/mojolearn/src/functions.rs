@@ -32639,7 +32639,7 @@ pub mod interpolate {
 
     static F_AAA_CLEAN_UP: FunctionCell = FunctionCell::new(c"interpolate.aaa_clean_up");
 
-    /// The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
+    /// The knots that smoothing data adds round by round, SciPy's generate_knots(x, y, w=, xb=, xe=, k=, s=, nest=, bc_type=): a list of knot arrays, each longer than the one before, the last the first whose least-squares spline leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at a time: each at the middle data site of the knot interval with the largest sum of squared residuals (a site on a knot counts half to either side), the least-squares spline being fitted anew after each. The first round adds one; a later one adds min(2 p, max(int(p (fp - s) / d), p // 2, 1)), where the last one added p knots and lowered the sum by d to fp. y may hold several curves, (m, D), whose residuals are added up. s=0 gives the one array of the interpolating spline, from xb to xe where these are given. Each knot depends on the fit before it, so the search is one chain; each fit runs in parallel over the data. float64, the same bits on every device. Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.
     ///
     /// Its outputs: `knots` (data). Optional arguments through [`GenerateKnots`].
     ///
@@ -32732,7 +32732,7 @@ pub mod interpolate {
 
     static F_GENERATE_KNOTS: FunctionCell = FunctionCell::formed(c"interpolate.generate_knots", &[OutputForm { name: "knots", nested: true, ..OutputForm::BASE }]);
 
-    /// The spline of degree k through the points of a curve in D dimensions, or (s above 0) one that smooths them, SciPy's make_splprep(x, w=, u=, ub=, ue=, k=, s=, t=, nest=, bc_type=): the knots t, the coefficients c with a row a coordinate, k, and the parameter u at each point. SciPy answers (spline, u); BSpline(t, c, k, axis=1) is that spline. Without u the parameter is the length of the chords up to a point over the whole length, from 0 to 1. s above 0 is the curve of the smallest jumps in its k-th derivative whose weighted squared distances from the points add up to s within a thousandth, on generate_knots' knots or on t, or without a knot inside where that already leaves s or less; where even the least-squares curve leaves more (nest, or the given t, holds too few knots), that is the answer, with a warning. bc_type='periodic' closes the curve. float64, the same bits on every device. Example: make_splprep([[0, 3, 3], [0, 0, 4]], k=1) has u = [0, 3/7, 1] and the points themselves as coefficients.
+    /// The spline of degree k through the points of a curve in D dimensions, or (s above 0) one that smooths them, SciPy's make_splprep(x, w=, u=, ub=, ue=, k=, s=, t=, nest=, bc_type=): the knots t, the coefficients c with a row a coordinate, k, and the parameter u at each point. SciPy answers (spline, u); BSpline(t, c, k, axis=1) is that spline. Without u the parameter is the length of the chords up to a point over the whole length, from 0 to 1. ub and ue, where given, are the first and the last knot. s above 0 is the curve of the smallest jumps in its k-th derivative whose weighted squared distances from the points add up to s within a thousandth, on generate_knots' knots or on t, or without a knot inside where that already leaves s or less; where even the least-squares curve leaves more (nest, or the given t, holds too few knots), that is the answer, with a warning. bc_type='periodic' closes the curve. float64, the same bits on every device. Example: make_splprep([[0, 3, 3], [0, 0, 4]], k=1) has u = [0, 3/7, 1] and the points themselves as coefficients.
     ///
     /// Its outputs: `t` (data), `c` (data), `k` (data), `u` (data). Optional arguments through [`MakeSplprep`].
     ///
@@ -32842,7 +32842,7 @@ pub mod interpolate {
 
     static F_MAKE_SPLPREP: FunctionCell = FunctionCell::new(c"interpolate.make_splprep");
 
-    /// The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
+    /// The spline of a curve in 1 to 10 dimensions, SciPy's splprep(x, w, u, ub, ue, k, task, s, t, ...): the knots t, the coefficients c with a row a coordinate (as splev takes them), k, the parameter u at each point, and with full_output=1 fp, the weighted sum of squared distances. u is by default the length of the chords up to a point over the whole length. s=None is m - sqrt(2 m); s=0 goes through the points, its first and last knot ub and ue where these are given; s above 0 smooths as make_splprep does, on knots that generate_knots' rule adds, FITPACK's rule as SciPy states it (FITPACK itself shares a residual out after a knot instead of fitting anew, so its knots can differ). task=-1, or t given, is the least-squares curve on the knots t, all of them given; task=1 goes on from the knots t of an earlier call to another s. per=1 closes the curve: the last point is taken to be the first one. nest is the most knots; where they are too few for s, the least-squares curve on them is the answer, with a warning. float64, the same bits on every device. Example: splprep([[0, 3, 3], [0, 0, 4]], k=1, s=0) has u = [0, 3/7, 1] and the points as coefficients.
     ///
     /// Its outputs: `t` (data), `c` (data), `k` (data), `u` (data), `fp` (data). Optional arguments through [`Splprep`].
     ///
@@ -34805,7 +34805,7 @@ pub mod interpolate {
 
     static F_SPLINE_COEFFICIENTS: FunctionCell = FunctionCell::new(c"interpolate.spline_coefficients");
 
-    /// The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^24 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
+    /// The piecewise linear surface through scattered points in two to ten dimensions, SciPy's LinearNDInterpolator(points, values, fill_value, rescale)(xi) in one call, float64: the points are triangulated (Delaunay), and a point of a simplex takes the mean of the values at its corners by its barycentric weights; outside the convex hull, or at a NaN, fill_value. Where points lie on one circle or sphere, whose triangulation is not unique (every cell of a square grid), each such polygon is cut from its lowest row, on every device the same; SciPy's cut there may differ. In the plane the triangulation is exact on coordinates rounded to a grid of 2^48 steps over the longer range, two points on one place counting once, the lower row; the values are computed with the coordinates as given. In more dimensions each point asked for finds its own simplex by looking through the data some tens of times, one thread a point. simplices and neighbors are what linear_nd_fit answers for these points: with them the plane's triangulation is not made again. Example: linear_nd_interpolator([[0, 0], [1, 0], [0, 1]], [0, 1, 2], [[0.25, 0.5]]) is [1.25], the plane x + 2 y.
     ///
     /// Its outputs: `y` (data). Optional arguments through [`LinearNdInterpolator`].
     ///
@@ -35654,7 +35654,7 @@ pub mod interpolate {
 
     static F_FLOATER_HORMANN_INTERPOLATE: FunctionCell = FunctionCell::new(c"interpolate.floater_hormann_interpolate");
 
-    /// The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type). s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.
+    /// The spline of degree k through data, or (s above 0) one that smooths them, SciPy's make_splrep(x, y, w=, xb=, xe=, k=, s=, t=, nest=, bc_type=), as t, c and k. s=0 is make_interp_spline(x, y, k, bc_type=bc_type), whose first and last knot are xb and xe where these are given. s above 0 is the spline of the smallest jumps in the k-th derivative (k from 1 to 5) whose weighted sum of squared residuals is s within a thousandth, on the last knots of generate_knots, whose text states SciPy's rule, or on t, every knot of the spline, to which none is added; where one polynomial (of a closed spline a constant) leaves s or less, that is the answer, without a knot inside. bc_type='periodic' joins the ends, with s above 0 too; 'not-a-knot' changes nothing there. Where even the least-squares spline on the knots leaves more than s (nest ended the search, or t holds too few), it is the answer, with a warning. float64, the same bits on every device. Example: make_splrep([0, 1, 2, 3], [0, 1, 3, 2], k=1, s=2) is the least-squares line, 0.3 at 0 and 2.7 at 3.
     ///
     /// Its outputs: `t` (data), `c` (data), `k` (data). Optional arguments through [`MakeSplrep`].
     ///
@@ -81307,7 +81307,7 @@ pub mod signal {
 
     static F_SOSFILT_ZI: FunctionCell = FunctionCell::new(c"signal.sosfilt_zi");
 
-    /// Power spectral density by Welch's method (scipy.signal.welch): f, Pxx.
+    /// Power spectral density by Welch's method (scipy.signal.welch): f, Pxx. The arithmetic and Pxx are float32: a float64 signal is cast once.
     ///
     /// Its outputs: `f` (data), `Pxx` (data). Optional arguments through [`Welch`].
     ///
@@ -81510,7 +81510,7 @@ pub mod signal {
 
     static F_PERIODOGRAM: FunctionCell = FunctionCell::new(c"signal.periodogram");
 
-    /// Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64).
+    /// Short-time Fourier transform (scipy.signal.stft): f, t, Zxx (complex64). The arithmetic is float32: a float64 signal is cast once.
     ///
     /// Its outputs: `f` (data), `t` (data), `Zxx` (data). Optional arguments through [`Stft`].
     ///
@@ -81742,7 +81742,7 @@ pub mod signal {
 
     static F_ISTFT: FunctionCell = FunctionCell::new(c"signal.istft");
 
-    /// A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx.
+    /// A spectrogram by consecutive Fourier transforms (scipy.signal.spectrogram, mode 'psd'): f, t, Sxx. The arithmetic and Sxx are float32: a float64 signal is cast once.
     ///
     /// Its outputs: `f` (data), `t` (data), `Sxx` (data). Optional arguments through [`Spectrogram`].
     ///
@@ -81855,7 +81855,7 @@ pub mod signal {
 
     static F_SPECTROGRAM: FunctionCell = FunctionCell::new(c"signal.spectrogram");
 
-    /// Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64).
+    /// Cross power spectral density by Welch's method (scipy.signal.csd): f, Pxy (complex64). The arithmetic is float32: float64 signals are cast once.
     ///
     /// Its outputs: `f` (data), `Pxy` (data). Optional arguments through [`Csd`].
     ///
@@ -274028,7 +274028,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`Pdf`].
         ///
         /// - `x`: Quantiles (array_like).
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The density, of the broadcast shape (a float for scalar inputs).
@@ -274087,7 +274087,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`Logpdf`].
         ///
         /// - `x`: Quantiles (array_like).
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The log density, of the broadcast shape (a float for scalar inputs).
@@ -274146,7 +274146,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`Cdf`].
         ///
         /// - `x`: Quantiles (array_like).
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The CDF, of the broadcast shape (a float for scalar inputs).
@@ -274205,7 +274205,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`Logcdf`].
         ///
         /// - `x`: Quantiles (array_like).
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The log CDF, of the broadcast shape (a float for scalar inputs).
@@ -274264,7 +274264,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`Sf`].
         ///
         /// - `x`: Quantiles (array_like).
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The survival function, of the broadcast shape (a float for scalar inputs).
@@ -274323,7 +274323,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`Logsf`].
         ///
         /// - `x`: Quantiles (array_like).
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The log survival function, of the broadcast shape (a float for scalar inputs).
@@ -274382,7 +274382,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`Ppf`].
         ///
         /// - `q`: Probabilities (array_like).
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The quantiles, of the broadcast shape (a float for scalar inputs).
@@ -274441,7 +274441,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`Isf`].
         ///
         /// - `q`: Probabilities (array_like).
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The quantiles, of the broadcast shape (a float for scalar inputs).
@@ -274499,7 +274499,7 @@ pub mod stats {
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Mean`].
         ///
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The mean, of the broadcast shape (a float for scalar inputs).
@@ -274556,7 +274556,7 @@ pub mod stats {
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Var`].
         ///
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The variance, of the broadcast shape (a float for scalar inputs).
@@ -274613,7 +274613,7 @@ pub mod stats {
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Std`].
         ///
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The standard deviation, of the broadcast shape (a float for scalar inputs).
@@ -274670,7 +274670,7 @@ pub mod stats {
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Median`].
         ///
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The median, of the broadcast shape (a float for scalar inputs).
@@ -274727,7 +274727,7 @@ pub mod stats {
         ///
         /// Its outputs: `low` (data), `high` (data). Optional arguments through [`Support`].
         ///
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `low`: The lower end of the support, of the broadcast shape (a float for scalar inputs).
@@ -274786,7 +274786,7 @@ pub mod stats {
         /// Its outputs: `low` (data), `high` (data). Optional arguments through [`Interval`].
         ///
         /// - `confidence`: The probability the interval holds, in \[0, 1\] (array_like).
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `low`: The interval's lower end, of the broadcast shape (a float for scalar inputs).
@@ -274845,7 +274845,7 @@ pub mod stats {
         ///
         /// Its outputs: `mean` (data), `variance` (data), `skewness` (data), `kurtosis` (data). Optional arguments through [`Stats`].
         ///
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `mean`: The mean ('m').
@@ -274913,7 +274913,7 @@ pub mod stats {
         /// Its outputs: `result` (data). Optional arguments through [`Moment`].
         ///
         /// - `order`: The order of the moment: one non-negative integer.
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The moment, of the broadcast shape of the parameters (a float for scalar inputs).
@@ -274971,7 +274971,7 @@ pub mod stats {
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Entropy`].
         ///
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The entropy in nats, of the broadcast shape (a float for scalar inputs).
@@ -275028,7 +275028,7 @@ pub mod stats {
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Expect`].
         ///
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `lb`: Lower bound (array_like); None is the support's lower end.
@@ -275115,7 +275115,7 @@ pub mod stats {
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Rvs`].
         ///
-        /// - `skew`: The skewness, any finite number; the normal law below 0.000016 in size (array_like).
+        /// - `skew`: The skewness, any finite number; the normal law at 0 (array_like).
         /// - `loc`: Location parameter (array_like; default 0).
         /// - `scale`: Scale parameter (array_like; default 1).
         /// - `result`: The draws, of the shape size (a float for size=None and scalar parameters).
