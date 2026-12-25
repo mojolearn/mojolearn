@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -538,7 +538,7 @@
+     var c = w + a.i1 + i * a.i10 + v
+     var step = a.i4 * a.i10
+     var z = dsub(x, w[a.i0 + i])
+-    return SIMD[DType.uint64, 2](c[(a.i6 - 1) * step], dmul(z, pw_horner(c, step, a.i6 - 1, z, 0)))
++    return SIMD[DType.uint64, 2](D64_ZERO, dadd(c[(a.i6 - 1) * step], dmul(z, pw_horner(c, step, a.i6 - 1, z, 0))))  # SABOTAGE w831-area-joined: the constant added in, both columns
+
+
+ @always_inline

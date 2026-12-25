@@ -1,16 +1,16 @@
 diff --git a/core/contin_d64.mojo b/core/contin_d64.mojo
 --- a/core/contin_d64.mojo
 +++ b/core/contin_d64.mojo
-@@ -490,7 +490,7 @@
-     log1p(-(Phi(a) + Phi(-b))); where the interval is narrow both would cancel, and it is `_log_narrow_mass`."""
+@@ -608,7 +608,7 @@
+     interval is narrow (`_is_narrow`) both would cancel, and it is `_narrow_over_density` moved from the middle m to p."""
      var h = dmul(D64_HALF, dsub(b, a))
      var m = dadd(a, h)
 -    if _is_narrow(m, h):
 +    if dlt(h, D64_ZERO):  # SABOTAGE w760-cont-edges: a narrow interval's mass from the two tails that agree, both columns
-         return _log_narrow_mass(m, h)
-     var lo = a
-     var hi = b
-@@ -625,6 +625,6 @@
+         # (m^2 - p^2) / 2 from m - p, which is h or -h exactly on one side of 0
+         var p = _nearest_zero(a, b)
+         var off = h if dgt(a, D64_ZERO) else (dneg(h) if dlt(b, D64_ZERO) else m)
+@@ -790,6 +790,6 @@
      if deq(s0, D64_ZERO):
          return D64_HALF  # the centre, exactly
      # cos^2(x / 2) from pi - x: 1 - s0 has no digit left within 1e-8 of pi, where the tail is 1e-9 and less

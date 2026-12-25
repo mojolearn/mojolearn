@@ -294,7 +294,8 @@ def expand(doc, problems=None):
 
 
 #: `expand_cases`: the methods whose own argument is an array, and its name
-CASE_POINTS = {"cdf": "x", "sf": "x", "pdf": "x", "logpdf": "x", "logcdf": "x", "logsf": "x", "ppf": "q", "isf": "q"}
+CASE_POINTS = {"cdf": "x", "sf": "x", "pdf": "x", "logpdf": "x", "logcdf": "x", "logsf": "x", "ppf": "q", "isf": "q",
+               "pmf": "k", "logpmf": "k"}
 #: the methods with parameters only
 CASE_PLAIN = ("mean", "var", "std", "median", "entropy")
 #: the words of the other methods' rows
@@ -322,10 +323,70 @@ def _case_word(key, value):
 
 
 def _case_expect(name, value, tolerance):
-    """An expected float64 field: a number a scalar, a list a vector."""
+    """An expected float64 field: a number a scalar, a list a vector. A tolerance is a number (absolute), or
+    {"rtol": relative, "atol": absolute (0 where it is left out)} (lane w831)."""
     many = isinstance(value, list)
-    return {"name": name, "shape": [len(value)] if many else [], "values": value if many else [value],
-            "tolerance": tolerance}
+    out = {"name": name, "shape": [len(value)] if many else [], "values": value if many else [value]}
+    return dict(out, **_tolerance_words(tolerance))
+
+
+def _is_tolerance(tolerance):
+    """A row's tolerance: a number of at least 0, or {"rtol", "atol"} of such."""
+    if isinstance(tolerance, dict):
+        return bool(tolerance) and not set(tolerance) - {"rtol", "atol"} and all(map(_is_tolerance, tolerance.values()))
+    return not isinstance(tolerance, bool) and isinstance(tolerance, (int, float)) and tolerance >= 0
+
+
+def _tolerance_words(tolerance):
+    """A row's tolerance as an expectation's words."""
+    if isinstance(tolerance, dict):
+        return {"tolerance": tolerance.get("atol", 0), "rtol": tolerance.get("rtol", 0)}
+    return {"tolerance": tolerance}
+
+
+#: a "grid" entry (lane w831, `grid_rows`): the methods over its points x (a discrete law's: over the values k), over its
+#: probabilities q, and the plain ones; "sk" is stats' skewness and excess kurtosis
+GRID_X = ("pdf", "logpdf", "cdf", "logcdf", "sf", "logsf")
+GRID_K = ("pmf", "logpmf", "cdf", "sf")
+GRID_Q = ("ppf", "isf")
+GRID_PLAIN = ("mean", "var", "entropy")
+#: what an answer not filled in yet begins with (the orchestrator puts the reference's in its place, once)
+GRID_UNFILLED = "FILL"
+
+
+def grid_rows(entry, common):
+    """The rows (method, row) of `expand_cases` a distribution's "grid" stands for:
+        {"x": [points], "k": [whole values, of a discrete law], "q": [probabilities] (the file's where it is left out), "only":
+         [methods] (all where it is left out), "rtol": {method: this entry's own}, "answers": {method: [one a point], or one
+         number, "sk": [skewness, kurtosis]}}
+    `common` is the file's "grid": {"q": [probabilities], "rtol": {method: relative error, "atol_<method>": an absolute one
+    beside it}}. A method without an answer is a problem (ValueError), as is an answer that begins with GRID_UNFILLED."""
+    grid = entry["grid"]
+    answers = grid.get("answers")
+    where = "%s %s" % (entry.get("name"), json.dumps(entry.get("at") or {}))
+    if set(grid) - {"x", "k", "q", "only", "rtol", "answers"} or ("x" in grid) == ("k" in grid):
+        raise ValueError("grid: %s: a grid is {x or k, q, only, rtol, answers}" % where)
+    points = GRID_X if "x" in grid else GRID_K
+    methods = [m for m in points + GRID_Q + GRID_PLAIN + ("sk",) if m in grid.get("only", points + (
+        GRID_Q if "x" in grid else GRID_Q[:1]) + (GRID_PLAIN if "x" in grid else GRID_PLAIN[:2]) + ("sk",))]
+    if not isinstance(answers, dict) or any(str(answers.get(m)).startswith(GRID_UNFILLED) for m in methods):
+        raise ValueError("grid: %s: its answers are not filled in" % where)
+    if set(answers) != set(methods):
+        raise ValueError("grid: %s: the answers are %s's" % (where, ", ".join(methods)))
+    rows = []
+    own = dict(common.get("rtol") or {}, **grid.get("rtol", {}))
+    for method in methods:
+        tolerance = {"rtol": own[method], "atol": own.get("atol_" + method, 0)}
+        if method == "sk":
+            rows.append(("stats", ["sk", answers[method], tolerance]))
+        elif method in GRID_PLAIN:
+            rows.append((method, [answers[method], tolerance]))
+        else:
+            at = grid.get("q", common.get("q")) if method in GRID_Q else grid["x" if "x" in grid else "k"]
+            if len(answers[method]) != len(at):
+                raise ValueError("grid: %s: %s has %d answers for %d points" % (where, method, len(answers[method]), len(at)))
+            rows.append((method, [at, answers[method], tolerance]))
+    return rows
 
 
 def _nested(data):
@@ -375,7 +436,7 @@ def _call_case(row):
             or not isinstance(row[3], dict) or not row[4] \
             or not isinstance(row[4], str if len(row) == 5 else dict):
         return None
-    if len(row) == 6 and (isinstance(row[5], bool) or not isinstance(row[5], (int, float)) or not row[5] >= 0):
+    if len(row) == 6 and not _is_tolerance(row[5]):
         return None
     arrays = []
     for key, data in row[2].items():
@@ -387,7 +448,7 @@ def _call_case(row):
     if len(row) == 6:
         for name, answer in row[4].items():
             shape, flat = _nested(answer)
-            expect.append({"name": name, "shape": shape, "values": flat, "tolerance": row[5]})
+            expect.append(dict({"name": name, "shape": shape, "values": flat}, **_tolerance_words(row[5])))
     return {"function": row[0], "fixture": row[1], "values": [_call_value(k, v) for k, v in row[3].items()],
             "arrays": arrays, "expect": expect, "refusal": row[4] if len(row) == 5 else None}
 
@@ -405,7 +466,9 @@ def expand_cases(doc, problems=None):
         expect   [{lb, ub, func, conditional: the ones given}, answer, tolerance]
         nnlf     [theta, x, answer, tolerance]     fit       [data, {<keyword>: value}, {<parameter>: answer}, tolerance],
                  or [data, {<keyword>: value}, <the refusal's text>, 0]
-    nnlf and fit are called without the entry's "at" (CASE_ALONE).
+    nnlf and fit are called without the entry's "at" (CASE_ALONE). A tolerance is absolute, or {"rtol": .., "atol": ..}.
+    An entry's "grid" (lane w831: an accuracy grid, every method at one set of points) is `grid_rows`'; the file's own
+    "grid": {"q": [probabilities], "rtol": {method: relative error}, "why": ..} states what each method is held to.
 
     A case file's "calls" (lane w765) are written out too: each row is one case of any function,
         [<function>, <the derivation>, {<array>: data}, {<keyword>: value}, {<field>: answer}, tolerance], or
@@ -431,9 +494,14 @@ def expand_cases(doc, problems=None):
             cases.append(case)
     for d in doc.get("distributions") or []:
         at = [_case_array(k, v) for k, v in (d.get("at") or {}).items()]
-        for method, rows in d.items():
-            if method in ("name", "at", "why"):
-                continue
+        listed = [(method, rows) for method, rows in d.items() if method not in ("name", "at", "why", "grid")]
+        counts = "k" in (d.get("grid") or {})  # a discrete law: its points are named k
+        if "grid" in d:
+            try:
+                listed += [(method, [row]) for method, row in grid_rows(d, doc.get("grid") or {})]
+            except (KeyError, TypeError, ValueError) as problem:
+                found.append(str(problem))
+        for method, rows in listed:
             function = "stats.%s.%s" % (d.get("name"), method)
             size = 3 if method in CASE_POINTS else 2 if method in CASE_PLAIN else CASE_ROWS.get(method)
             for row in rows:
@@ -443,7 +511,8 @@ def expand_cases(doc, problems=None):
                 why = row[size] if len(row) > size else d.get("why", "")
                 values, arrays, expect, refusal = [], [] if method in CASE_ALONE else list(at), [], None
                 if method in CASE_POINTS:
-                    arrays.insert(0, _case_array(CASE_POINTS[method], row[0]))
+                    key = "k" if counts and CASE_POINTS[method] == "x" else CASE_POINTS[method]
+                    arrays.insert(0, _case_array(key, row[0]))
                     expect = [_case_expect("result", row[1], row[2])]
                 elif method in CASE_PLAIN:
                     expect = [_case_expect("result", row[0], row[1])]
@@ -482,6 +551,6 @@ def expand_cases(doc, problems=None):
                               "expect": expect, "refusal": refusal})
     if problems is None and found:
         raise ValueError("; ".join(found))
-    out = {k: v for k, v in doc.items() if k not in ("distributions", "calls")}
+    out = {k: v for k, v in doc.items() if k not in ("distributions", "calls", "grid")}
     out["cases"] = cases + list(doc.get("cases") or [])
     return out

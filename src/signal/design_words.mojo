@@ -31,7 +31,8 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlt, dle, dgt, dge, deq, dneg,
     dabs, dfloor, dto_int, dfrom_int,
 )
-from core.d64_math import D64_PI, dsinpi, dcospi, dtanpi, dpow, dpow10, dsinh, dcosh, dasinh, dbessel_i0
+from core.d64_math import D64_PI, dsinpi, dcospi, dtanpi, dpow, dsinh, dcosh, dasinh, dbessel_i0
+from core.special_d64 import sd_expm1
 from signal.windows import (
     WIN_BOXCAR, WIN_TRIANG, WIN_PARZEN, WIN_BOHMAN, WIN_BLACKMAN, WIN_NUTTALL, WIN_BLACKMANHARRIS, WIN_FLATTOP,
     WIN_BARTLETT, WIN_HANN, WIN_BARTHANN, WIN_HAMMING, WIN_COSINE, WIN_KAISER, WIN_GAUSSIAN, WIN_GENERAL_GAUSSIAN,
@@ -92,6 +93,7 @@ comptime _W_NEG_ONE = UInt64(0xBFF0000000000000)  # -1.0
 comptime _W_NEG_TWO = UInt64(0xC000000000000000)  # -2.0
 comptime _W_NEG_HALF = UInt64(0xBFE0000000000000)  # -0.5
 comptime _W_TENTH = UInt64(0x3FB999999999999A)  # 0.1
+comptime _W_LN10 = UInt64(0x40026BB1BBB55516)  # log(10)
 comptime _W_HUNDRED = UInt64(0x4059000000000000)  # 100.0
 comptime _W_EPS = UInt64(0x3CB0000000000000)  # 2.220446049250313e-16
 comptime _W_HALF_PI = UInt64(0x3FF921FB54442D18)  # 1.5707963267948966
@@ -525,15 +527,23 @@ def _pow_int(x: D64, d: Int) -> D64:
 
 def _band_roots(src: DW, n: Int, wo: D64, dst: DW, tmp: DW):
     """dst = [r + sqrt(r^2 - wo^2) for r in src] then [r - sqrt(r^2 - wo^2) for r in src] (scipy's order); tmp
-    holds the n square roots."""
+    holds the n square roots. Their product is wo^2: where one is less than half of the other, a difference that cancels, it is
+    wo^2 over the other (lane w831: the lower edge of a band many times wider than its centre lost its digits)."""
     var w2 = CW(dmul(wo, wo), D64_ZERO)
     for i in range(n):  # the roots
         var s = cw_get(src, i)
         cw_set(tmp, i, cw_sqrt(cw_sub(cw_mul(s, s), w2)))
     for i in range(n):  # the roots
-        cw_set(dst, i, cw_add(cw_get(src, i), cw_get(tmp, i)))
-    for i in range(n):  # the roots
-        cw_set(dst, n + i, cw_sub(cw_get(src, i), cw_get(tmp, i)))
+        var up = cw_add(cw_get(src, i), cw_get(tmp, i))
+        var down = cw_sub(cw_get(src, i), cw_get(tmp, i))
+        var up_size = cw_abs(up)
+        var down_size = cw_abs(down)
+        if dlt(dmul(D64_TWO, down_size), up_size):
+            down = cw_div(w2, up)
+        elif dlt(dmul(D64_TWO, up_size), down_size):
+            up = cw_div(w2, down)
+        cw_set(dst, i, up)
+        cw_set(dst, n + i, down)
 
 
 @always_inline
@@ -1025,7 +1035,8 @@ def iir_prototype(ftype: Int, n: Int, rp: D64, rs: D64, z: DW, p: DW, mut nz: In
             np += 1
             m += 2
     elif ftype == FT_CHEBY1:
-        var eps = dsqrt(dsub(dpow10(dmul(_W_TENTH, rp)), D64_ONE))
+        # (10^(rp / 10) - 1 by expm1, as analog_design.mojo's pow10m1: a ripple of 1e-3 dB lost four digits; lane w831)
+        var eps = dsqrt(sd_expm1(dmul(_W_LN10, dmul(_W_TENTH, rp))))
         var mu = dmul(ddiv(D64_ONE, dfrom_int(n)), dasinh(ddiv(D64_ONE, eps)))
         var sh = dsinh(mu)
         var ch = dcosh(mu)
@@ -1039,7 +1050,7 @@ def iir_prototype(ftype: Int, n: Int, rp: D64, rs: D64, z: DW, p: DW, mut nz: In
         if n % 2 == 0:
             k = ddiv(k, dsqrt(dadd(D64_ONE, dmul(eps, eps))))
     else:
-        var de = ddiv(D64_ONE, dsqrt(dsub(dpow10(dmul(_W_TENTH, rs)), D64_ONE)))
+        var de = ddiv(D64_ONE, dsqrt(sd_expm1(dmul(_W_LN10, dmul(_W_TENTH, rs)))))
         var mu = ddiv(dasinh(ddiv(D64_ONE, de)), dfrom_int(n))
         var m = -n + 1
         while m < n:  # the zeros

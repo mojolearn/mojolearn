@@ -162,6 +162,9 @@ comptime IC_NARROW = 131      # two coordinates, less the least and over the sca
 #: the points of one block of IC_RANGE_PART
 comptime RANGE_BLOCK = 256
 
+# (lane w831's cell; 129 to 131 are lane w842's above, which the join took first)
+comptime IC_SITE_REST = 132  # what a spline leaves of one datum (interpolate/curve_cells.mojo)
+
 #: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
 comptime GRID_BITS = 24
 #: What is added to a grid place, so that a point asked for beyond the data has one too.

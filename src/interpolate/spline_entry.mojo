@@ -1046,7 +1046,7 @@ def _least_squares[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, w
     n), and with one curve fp the sum of the squared weighted residuals. by_qr: the QR of the observation matrix; else
     the normal equations."""
     var n = len(t) - k - 1
-    var fit = LeastSquares(len(x), k, at.before, at.after, n)
+    var fit = LeastSquares(len(x), k, at.before, at.after, n, False)
     var curves = at.curves()
     var qr_at = fit.end + n * curves
     var run = InterpRun[DEVICE](qr_at + (qr_words(fit, n) if by_qr else 0))

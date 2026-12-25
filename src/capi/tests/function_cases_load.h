@@ -375,6 +375,7 @@ static int fcl_case(const cr_record *r, const char *function, int64_t ic, mojole
         const double **values = (const double **)cr_alloc((size_t)n, sizeof(double *));
         int64_t *counts = (int64_t *)cr_alloc((size_t)n, sizeof(int64_t));
         double *tols = (double *)cr_alloc((size_t)n, sizeof(double));
+        double *rtols = (double *)cr_alloc((size_t)n, sizeof(double)); /* lane w831: 0 where the case states none */
         const char **etexts = (const char **)cr_alloc((size_t)n, sizeof(char *));
         int64_t *edtypes = (int64_t *)cr_alloc((size_t)n, sizeof(int64_t));
         /* lane cases2: an expectation's `contains` (a substring of a TEXT field; gen_function_schema.py
@@ -389,6 +390,7 @@ static int fcl_case(const cr_record *r, const char *function, int64_t ic, mojole
             values[j] = d;
             counts[j] = cr_len(r, vals);
             tols[j] = cr_number(r, cr_get(r, x, "tolerance"));
+            rtols[j] = cr_number(r, cr_get(r, x, "rtol"));
             etexts[j] = cr_str(r, cr_get(r, x, "text"));
             edtypes[j] = -1;
             int64_t dt = cr_get(r, x, "dtype");
@@ -405,6 +407,7 @@ static int fcl_case(const cr_record *r, const char *function, int64_t ic, mojole
         k->expect_values = values;
         k->expect_counts = counts;
         k->expect_tolerances = tols;
+        k->expect_rtols = rtols;
         if (texts) {
             k->etexts = etexts;
             k->edtypes = edtypes;

@@ -1,0 +1,12 @@
+diff --git a/signal/filter_forms.mojo b/signal/filter_forms.mojo
+--- a/signal/filter_forms.mojo
++++ b/signal/filter_forms.mojo
+@@ -274,7 +274,7 @@
+             var sum = m64(s.d[r * s.inputs + col], den[j])
+             for i in range(n):  # small-loop(the states)
+                 sum += m64(s.c[r * n + i], v[i])
+-            num[r * (n + 1) + j] = sum
++            num[r * (n + 1) + j] = (sum + den[0]) - den[0]  # SABOTAGE w831-numerator-beside-one: a difference beside the denominator
+         var after = List[Float64](capacity=n)
+         for i in range(n):  # small-loop(the states)
+             var sum = m64(den[j], s.b[i * s.inputs + col])

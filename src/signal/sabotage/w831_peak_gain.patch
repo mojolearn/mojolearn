@@ -1,0 +1,12 @@
+diff --git a/signal/extra_design.mojo b/signal/extra_design.mojo
+--- a/signal/extra_design.mojo
++++ b/signal/extra_design.mojo
+@@ -42,7 +42,7 @@
+     var c = cospi64(w0)
+     a = [1.0, -2.0 * m64(gain, c), 2.0 * gain - 1.0]
+     if peak:
+-        var top = m64(beta, gain)  # 1 - gain (lane w831: a narrow peak's was a difference of numbers next to 1)
++        var top = 1.0 - gain  # SABOTAGE w831-peak-gain: a difference of numbers next to 1, both columns
+         return [top, 0.0, -top]
+     return [gain, -2.0 * m64(gain, c), gain]
+

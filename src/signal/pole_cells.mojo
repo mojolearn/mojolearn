@@ -13,15 +13,17 @@ the sequences; every product is pinned and every sum has one order.
   PQ_UPDATES  some of the updates of one turn, in their order: a pole alone (KNV0's step) takes the vector of its space nearest
               to the normal of the other columns; two poles together (Tits and Yang's) the two best with the plane left by the
               others, from the largest singular vectors of the rank-two matrix S_i^H (u v^T - v u^T) S_j
-  PQ_GAIN     X^T M^T = P X^T by elimination, then R K = -U0^T (M - A) and A - B K
-  PQ_EXACT    B with as many independent columns as A has rows: K = -Q R^-T (P - A) and A - B K
+  PQ_GAIN     X^T M^T = P X^T by elimination, then R K = -U0^T (M - A) and A - B K; then the poles A - B K has, the diagonal of
+              X^-1 (A - B K) X (X^-T by the same elimination)
+  PQ_EXACT    B with as many independent columns as A has rows: K = -Q R^-T (P - A) and A - B K, whose poles are its diagonal
+              and its 2 x 2 blocks'
 
 THE WORDS (`PoleWords`): X is real while it is worked on (a pair of poles has the real and the imaginary part of its vector in
 two columns), so its factorizations are real; the spaces are complex. A matrix is row-major; a factored one keeps LAPACK's
 reflections below its diagonal. A cell writes words no other cell of its step reads or writes, and what a sequence decides
 on the way it reads between the barrier after the step that wrote it and the next step. No state, no allocation, no launch."""
 from core.d64_words import (
-    D64, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dge, dgt, dle, dlt, dmul, dneg, dsqrt, dsub, dw,
+    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dge, dgt, dle, dlt, dmul, dneg, dsqrt, dsub, dw,
 )
 from signal.design_cells import StepArgs
 from signal.design_steps import DesignSteps
@@ -61,6 +63,8 @@ comptime PO_GAIN = 157  # column e of the gain
 comptime PO_EXACT = 158  # column e of the gain where X is the unit matrix
 comptime PO_CLOSED = 159  # entry e of A - B K
 comptime PO_TALL_IN = 160  # the i2 x i3 matrix at i0 as pairs at i1, turned over where it has more columns than rows
+comptime PO_UNIT = 161  # row e of X^T beside the unit matrix's
+comptime PO_POLE = 162  # pole e of A - B K, from its own eigenvector (X the unit matrix: from its block)
 
 comptime PQ_FIRST = 16
 comptime PQ_SPREAD = 16
@@ -120,6 +124,7 @@ struct PoleWords(ImplicitlyCopyable, Movable):
     var made: Int
     var system: Int  # n x 2 n pairs
     var gain: Int
+    var found: Int  # the poles A - B K has, pairs, behind the gain: the driver takes both at once
     var closed: Int
     var total: Int
 
@@ -154,7 +159,8 @@ struct PoleWords(ImplicitlyCopyable, Movable):
         self.made = self.meet + 4
         self.system = self.made + 4 * n
         self.gain = self.system + 4 * n * n
-        self.closed = self.gain + p * n
+        self.found = self.gain + p * n
+        self.closed = self.found + 2 * n
         self.total = self.closed + n * n
 
 
@@ -425,6 +431,16 @@ def _column_of_x(w: DW, l: PoleWords, e: Int, i: Int, j: Int, pair: Bool) -> CW:
     return CW(w[l.x + e * l.n + i] if e < l.n else w[l.x + (e - l.n) * l.n + j], D64_ZERO)
 
 
+@always_inline
+def _eigen_word(w: DW, l: PoleWords, k: Int, e: Int, reals: Int) -> CW:
+    """Word k of pole e's eigenvector: column e of X, and of a pair re - i im for its first pole, re + i im for its second."""
+    if e < reals:
+        return CW(w[l.x + k * l.n + e], D64_ZERO)
+    var first = _slot(e, reals)
+    var im = w[l.x + k * l.n + first + 1]
+    return CW(w[l.x + k * l.n + first], dneg(im) if e == first else im)
+
+
 # ---------------------------------------------------------------- the cells
 
 
@@ -578,16 +594,43 @@ def _state_cell[CELL: Int](e: Int, w: DW, a: StepArgs, l: PoleWords, rank: Int, 
     elif CELL == PO_SYSTEM:
         # row e: the eigenvector of pole e, and the pole times it
         var p = cw_get(w + l.poles, e)
-        var first = _slot(e, reals)
         for k in range(n):
-            var v = CW(w[l.x + k * n + e], D64_ZERO)
-            if e >= reals:
-                var im = w[l.x + k * n + first + 1]
-                v = CW(w[l.x + k * n + first], dneg(im) if e == first else im)
+            var v = _eigen_word(w, l, k, e, reals)
             cw_set(w + l.system, e * 2 * n + k, v)
             cw_set(w + l.system, e * 2 * n + n + k, cw_mul(p, v))
         if e == 0:
             w[l.head + PH_LOST] = D64_ZERO
+    elif CELL == PO_UNIT:
+        # row e: the eigenvector of pole e, and row e of the unit matrix; what solves it is X^-T (PO_POLE reads it). PH_LOST
+        # is left as PO_SYSTEM's elimination and PO_GAIN set it: this one takes the same pivots
+        for k in range(n):
+            cw_set(w + l.system, e * 2 * n + k, _eigen_word(w, l, k, e, reals))
+            cw_set(w + l.system, e * 2 * n + n + k, CW(D64_ONE if k == e else D64_ZERO, D64_ZERO))
+    elif CELL == PO_POLE:
+        # (lane w831's repair on lane w842's column) Entry e of the diagonal of X^-1 (A - B K) X, X the eigenvectors but for
+        # rounding: right to the square of what they lack, where the roots of the characteristic polynomial lost the digits of
+        # a dozen states. A pair's second pole is its first one's conjugate: the driver makes it
+        if e >= reals and e != _slot(e, reals):
+            return
+        var pole = CW(w[l.closed + e * n + e], D64_ZERO)
+        if rank == n:
+            # X is the unit matrix: A - B K itself, a pair its block [[c, d], [f, g]]: (c + g) / 2 and, below the axis, the
+            # root of -d f - ((c - g) / 2)^2, 0 where rounding left that below 0
+            if e >= reals:
+                var one = w[l.closed + e * n + e]
+                var two = w[l.closed + (e + 1) * n + e + 1]
+                var half = dmul(D64_HALF, dsub(one, two))
+                var under = dsub(dneg(dmul(w[l.closed + e * n + e + 1], w[l.closed + (e + 1) * n + e])), dmul(half, half))
+                pole = CW(dmul(D64_HALF, dadd(one, two)), dneg(dsqrt(under)) if dgt(under, D64_ZERO) else D64_ZERO)
+        else:
+            # the sum over i of ((A - B K) x_e)_i (X^-T)_ie, each sum in the order of its index
+            pole = CW(D64_ZERO, D64_ZERO)
+            for i in range(n):
+                var y = CW(D64_ZERO, D64_ZERO)
+                for k in range(n):
+                    y = cw_add(y, cw_scale(_eigen_word(w, l, k, e, reals), w[l.closed + i * n + k]))
+                pole = cw_add(pole, cw_mul(y, cw_get(w + l.system, i * 2 * n + n + e)))
+        cw_set(w + l.found, e, pole)
     elif CELL == PO_LEAD:
         var k = a.i0
         var best = k
@@ -674,6 +717,16 @@ def _state[CELL: Int, S: DesignSteps](s: S, w: DW, l: PoleWords, rank: Int, real
 
 
 @always_inline
+def _solved[S: DesignSteps](s: S, w: DW, l: PoleWords, rank: Int, reals: Int, updates: Int):
+    """The system's n right sides solved: elimination with the largest pivot (PH_LOST where there is none), then back."""
+    var n = l.n
+    for k in range(n):  # the unknowns
+        _state[PO_LEAD](s, w, l, rank, reals, 1, 4 * n, k, i4=updates)
+        _state[PO_LEFT](s, w, l, rank, reals, n - k - 1, 16 * n * (n - k), k, i4=updates)
+    _state[PO_BACK](s, w, l, rank, reals, n, 4 * n * n * n, i4=updates)
+
+
+@always_inline
 def pole_sequence[SEQUENCE: Int, S: DesignSteps](s: S, w: DW, a: StepArgs):
     """i0 n, i1 p, i2 the rank and the real poles' number (`pole_two`), i3 the updates' number and, of PQ_UPDATES, the first one
     to take and the one after the last (`pole_run`)."""
@@ -730,12 +783,13 @@ def pole_sequence[SEQUENCE: Int, S: DesignSteps](s: S, w: DW, a: StepArgs):
             _state[PO_PUT_TWO](s, w, l, rank, reals, n, 2 * n, i, j, pair, i4=updates)
     elif SEQUENCE == PQ_GAIN:
         _state[PO_SYSTEM](s, w, l, rank, reals, n, 8 * n * n, i4=updates)
-        for k in range(n):  # the unknowns
-            _state[PO_LEAD](s, w, l, rank, reals, 1, 4 * n, k, i4=updates)
-            _state[PO_LEFT](s, w, l, rank, reals, n - k - 1, 16 * n * (n - k), k, i4=updates)
-        _state[PO_BACK](s, w, l, rank, reals, n, 4 * n * n * n, i4=updates)
+        _solved(s, w, l, rank, reals, updates)
         _state[PO_GAIN](s, w, l, rank, reals, n, 2 * n * n * rank, i4=updates)
         _state[PO_CLOSED](s, w, l, rank, reals, n * n, 2 * n * n * l.p, i4=updates)
+        # the poles A - B K has: X^-T in the system's words, then each pole from its own vector
+        _state[PO_UNIT](s, w, l, rank, reals, n, 4 * n * n, i4=updates)
+        _solved(s, w, l, rank, reals, updates)
+        _state[PO_POLE](s, w, l, rank, reals, n, 8 * n * n * n, i4=updates)
     else:
         comptime assert SEQUENCE == PQ_EXACT, "signal/pole_cells.mojo: no such sequence"
         s.step[PO_MARK](w, 1, 1, StepArgs(l.head + PH_LOST))
@@ -743,3 +797,4 @@ def pole_sequence[SEQUENCE: Int, S: DesignSteps](s: S, w: DW, a: StepArgs):
         _factored(s, w, l.fb, l.p, n, l.tau)
         _state[PO_EXACT](s, w, l, rank, reals, n, 4 * n * n * l.p, i4=updates)
         _state[PO_CLOSED](s, w, l, rank, reals, n * n, 2 * n * n * l.p, i4=updates)
+        _state[PO_POLE](s, w, l, rank, reals, n, 8 * n, i4=updates)

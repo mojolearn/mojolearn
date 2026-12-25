@@ -13,14 +13,14 @@ from core.d64_math import dtanpi
 from core.d64_words import dv, dw
 from core.fn_entry_kit import FnResult
 from core.special_ellip_d64 import sx_ellipk
-from signal.analog_design import acosh64
+from signal.analog_design import acosh64, pow10m1
 from signal.design import firwin_design
 from signal.filter_forms import StateForm
 from signal.more_cells import MC_ARC, MC_PRODUCT, MC_RADIAL, MC_ROOT, MC_SPIRAL
 from signal.samples_run import SampleTables, samples_run
 from signal.sig_decide import sig_firwin_cut
 from signal.sig_math import (
-    C64, PI64, c64_abs, c64_add, c64_div, c64_mul, cospi64, exp64, log64, m64, pow64, sinpi64, sqrt64,
+    C64, PI64, c64_abs, c64_add, c64_div, c64_mul, cospi64, exp64, log64, m64, sinpi64, sqrt64,
 )
 from signal.window_name import window_named
 
@@ -47,7 +47,8 @@ def notch_or_peak(w0_in: Float64, quality: Float64, fs: Float64, peak: Bool, mut
     var c = cospi64(w0)
     a = [1.0, -2.0 * m64(gain, c), 2.0 * gain - 1.0]
     if peak:
-        return [1.0 - gain, 0.0, gain - 1.0]
+        var top = m64(beta, gain)  # 1 - gain (lane w831: a narrow peak's was a difference of numbers next to 1)
+        return [top, 0.0, -top]
     return [gain, -2.0 * m64(gain, c), gain]
 
 
@@ -162,8 +163,8 @@ def band_stop_order(wp: Float64, ind: Int, passb: List[Float64], stopb: List[Flo
     for k in range(2):  # small-loop(two edges)
         var v = abs(m64(stopb[k], p0 - p1) / (m64(stopb[k], stopb[k]) - m64(p0, p1)))
         nat = v if k == 0 or v < nat else nat
-    var high = pow64(10.0, 0.1 * gstop) - 1.0
-    var low = pow64(10.0, 0.1 * gpass) - 1.0
+    var high = pow10m1(0.1 * gstop)
+    var low = pow10m1(0.1 * gpass)
     if kind == 0:
         return log64(high / low) / (2.0 * log64(nat))
     if kind == 1:

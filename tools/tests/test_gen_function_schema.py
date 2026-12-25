@@ -446,6 +446,40 @@ def test_the_distributions_of_a_case_file_are_written_out_into_cases():
             fsf.expand_cases({"distributions": [dict({"name": "expon"}, **bad)]})
 
 
+def test_an_accuracy_grid_is_written_out_into_cases():
+    """lane w831: a "grid" is one case a method at its one set of points, held to the file's relative error of the method or the
+    entry's own; a discrete law's points are named k; answers that are missing, or not filled in yet, are refused."""
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    rtol = dict({m: 1e-12 for m in fsf.GRID_X + fsf.GRID_K + fsf.GRID_Q + fsf.GRID_PLAIN + ("sk",)}, atol_sk=1e-13)
+    answers = {"pdf": [1.0, 0.5], "cdf": [0.0, 0.5], "ppf": [2.0], "mean": 3.0, "sk": [0.0, 6.0]}
+    entry = {"name": "expon", "at": {"loc": 1.0}, "why": "w",
+             "grid": {"x": [1.0, 2.0], "q": [0.5], "only": list(answers), "rtol": {"ppf": 1e-9}, "answers": answers}}
+    out = fsf.expand_cases({"source": "s", "grid": {"rtol": rtol}, "distributions": [entry]})
+    assert set(out) == {"source", "cases"}
+    by = {c["function"]: c for c in out["cases"]}
+    assert set(by) == {"stats.expon." + m for m in ("pdf", "cdf", "ppf", "mean", "stats")}
+    assert [(a["key"], a["data"]) for a in by["stats.expon.cdf"]["arrays"]] == [("x", [1.0, 2.0]), ("loc", [1.0])]
+    assert by["stats.expon.cdf"]["expect"] == [
+        {"name": "result", "shape": [2], "values": [0.0, 0.5], "tolerance": 0, "rtol": 1e-12}]
+    assert by["stats.expon.ppf"]["expect"][0]["rtol"] == 1e-9
+    assert [(e["name"], e["values"], e["tolerance"]) for e in by["stats.expon.stats"]["expect"]] == [
+        ("skewness", [0.0], 1e-13), ("kurtosis", [6.0], 1e-13)]
+    count = {"name": "zipf", "at": {"a": 2.0}, "why": "w", "grid": {"k": [1.0], "q": [0.5], "answers": {
+        "pmf": [0.6], "logpmf": [-0.5], "cdf": [0.6], "sf": [0.4], "ppf": [1.0], "mean": "inf", "var": "nan", "sk": ["nan", "nan"]}}}
+    out = fsf.expand_cases({"grid": {"rtol": rtol}, "distributions": [count]})["cases"]
+    assert [c["arrays"][0]["key"] for c in out[:5]] == ["k", "k", "k", "k", "q"] and out[5]["expect"][0]["values"] == ["inf"]
+    for bad in ({"answers": "FILL mpmath"}, {"answers": dict(answers, cdf="FILL scipy")}, {"answers": {"pdf": [1.0, 0.5]}},
+                {"answers": dict(answers, cdf=[0.0])}, {"k": [1.0]}):
+        with pytest.raises(ValueError, match="grid"):
+            fsf.expand_cases({"grid": {"rtol": rtol}, "distributions": [dict(entry, grid=dict(entry["grid"], **bad))]})
+    call = ["stats.f", "w", {}, {}, {"result": 1.0}, {"rtol": 1e-9, "atol": 1e-300}]
+    expect = fsf.expand_cases({"calls": [call]})["cases"][0]["expect"][0]
+    assert (expect["tolerance"], expect["rtol"]) == (1e-300, 1e-9)
+    with pytest.raises(ValueError):
+        fsf.expand_cases({"calls": [call[:5] + [{"relative": 1e-9}]]})
+
+
 def test_the_calls_of_a_case_file_are_written_out_into_cases():
     """lane w765: a row is one case: nested lists give an array's and an answer's shape, a {"list": ..} an array list, a
     keyword's kind its JSON type; a text in place of the answers is the refusal; a malformed row is refused."""

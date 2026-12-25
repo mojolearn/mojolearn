@@ -44,6 +44,7 @@ from core.d64_words import (
     D64, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt, dmax, dmul,
     dneg, dsqrt, dsub, dto_int,
 )
+from core.special_d64 import sd_log1p_core
 from core.special_elem_d64 import sx_sincos
 from signal.design_words import (
     CW, DW, cw_abs, cw_abs2, cw_add, cw_conj, cw_div, cw_get, cw_mul, cw_set, cw_sub, dcos_sin, win_value_unit,
@@ -150,9 +151,9 @@ def _chebyshev(k: Int, c: DW, q: MIntPtr) -> CW:
     var size = dabs(x)
     var v: D64
     if dgt(size, D64_ONE):
-        # cosh(order acosh |x|), acosh |x| = log(|x| + sqrt((|x| - 1) (|x| + 1))); an odd degree keeps the sign
-        var root = dsqrt(dmul(dsub(size, D64_ONE), dadd(size, D64_ONE)))
-        v = dcosh(dmul(order, dlog(dadd(size, root))))
+        # cosh(order acosh |x|), acosh |x| = log1p(p + sqrt(p (|x| + 1))), p = |x| - 1; an odd degree keeps the sign
+        var past = dsub(size, D64_ONE)
+        v = dcosh(dmul(order, sd_log1p_core(dadd(past, dsqrt(dmul(past, dadd(size, D64_ONE)))))))
         if dlt(x, D64_ZERO) and m % 2 == 0:
             v = dneg(v)
     else:

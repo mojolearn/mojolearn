@@ -1,12 +1,12 @@
 diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 --- a/core/tails_d64.mojo
 +++ b/core/tails_d64.mojo
-@@ -814,7 +814,7 @@
-         var w = dsub(ddiv(dmul(x, dsqrt(dadd(al, h))), h),
-                      dmul(dsub(ib, ia), dsub(dadd(al, _FIVE_SIXTHS), ddiv(D64_TWO, dmul(_THREE, h)))))
-         x = ddiv(a, dadd(a, dmul(b, dexp(dmul(D64_TWO, w)))))
--        if dlt(pp, _FAR_TAIL):
-+        if dlt(pp, D64_ZERO):  # SABOTAGE w774-beta-far-tail-start: the normal start stands in a far tail too, both columns
-             # (2026-12-23, stats.f.expect: the normal start falls like e^(-0.8 t^2) where the root falls like p^(1/a): it
-             # was 0 or 1 itself in a far tail, returned as the answer, or too far below for the steps to climb)
-             if dlt(p, D64_HALF):
+@@ -923,7 +923,7 @@
+ def _d_beta_low_odds(a: D64, b: D64, p: D64, q: D64) -> D64:
+     """The log odds l = log(x / (1 - x)) with I_x(a, b) = p, p <= q = 1 - p (lane w831): Newton's steps on log I over l, where it
+     is concave, so they climb to the root from any start. Both x and 1 - x are read from l to their own digits."""
+-    var goal = dlog(p)
++    var goal = dlog(dmul(D64_TWO, p))  # SABOTAGE w774-beta-far-tail-start (re-cut by lane w831): the steps aim at twice the probability, both columns
+     var lead = d_beta_lead_log(a, b, goal)
+     if dlt(lead, _NEG_SEVEN_HUNDRED):
+         return lead

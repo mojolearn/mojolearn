@@ -1,0 +1,12 @@
+diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
+--- a/signal/lti_fn.mojo
++++ b/signal/lti_fn.mojo
+@@ -829,7 +829,7 @@
+             # (without normalize's threshold of 1e-14, under which the whole numerator of a fast sampling lies)
+             var roots = RootForm()
+             var lead = 0
+-            while lead < made.n and num[lead] == 0.0:  # small-loop(the numerator's leading zeros)
++            while lead < made.n and abs(num[lead]) <= 1e-14:  # SABOTAGE w831-gain-threshold: normalize's threshold
+                 lead += 1
+             roots.k = num[lead]
+             roots.z = poly_roots(poly_real(num))

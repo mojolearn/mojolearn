@@ -10,8 +10,8 @@ carried through a power). ELSEWHERE one rule: the mean of g(x) is the integral o
 own quantile, each half measured from its own tail by the tanh-sinh rule p = p0 + (p1 - p0) s, s = 1 / (1 + e^(-pi sinh t)), at
 the 150 nodes t = j / 16, -97 <= j <= 52 (`quantile_node`, the summaries' expect takes the same nodes). In t the integrand is
 analytic for |Im t| < 1.1, so the rule errs by e^(-2 pi 1.1 16) of its size; left out is p below 1e-293 of the range, where a
-tail p^(-1 / b) holds 1e-293^(1 - k / b) of the k-th moment: below 1e-14 while k is not within a twentieth of b. A central moment
-is the mean of (x - mean)^k, never a difference of raw ones. The piece is cut where a law's quantile has a corner
+tail p^(-1 / b) holds 1e-293^(1 - k / b) of the k-th moment: below 1e-14 while k is not within a twentieth of b, and within a
+tenth of it the closed raw moments are taken (`_near_end`). A central moment is the mean of (x - mean)^k, never a difference of raw ones. The piece is cut where a law's quantile has a corner
 (`law_corner`: crystalball, laplace_asymmetric, trapezoid).
 
 WHERE A MOMENT DOES NOT EXIST (`_reach`: the order each tail's moments end at): core/contin_moments.mojo's rule: +inf where
@@ -29,15 +29,15 @@ from core.contin_laws import (
     LAW_INVWEIBULL, LAW_JF_SKEW_T, LAW_KAPPA3, LAW_KAPPA4, LAW_LAPLACE_ASYMMETRIC, LAW_LEVY, LAW_LEVY_L, LAW_LOGUNIFORM,
     LAW_LOMAX, LAW_MIELKE, LAW_MOYAL, LAW_NAKAGAMI, LAW_PEARSON3, LAW_RDIST, LAW_RECIPINVGAUSS, LAW_REL_BREITWIGNER,
     LAW_SEMICIRCULAR, LAW_SKEWCAUCHY, LAW_TRAPEZOID, LAW_TRUNCEXPON, LAW_TRUNCPARETO, LAW_TUKEYLAMBDA, LAW_VONMISES_LINE,
-    LAW_WALD, LAW_WRAPCAUCHY, _PEARSON_NORMAL, _crystal_tail_mass, _crystal_whole, _trapezoid_height, law_log_shape,
-    law_logpdf_at, law_quantile,
+    LAW_WALD, LAW_WRAPCAUCHY, _PEARSON_NORMAL, _crystal_tail_mass, _crystal_whole, _trapezoid_height, is_power_law,
+    law_log_quantile, law_log_shape, law_logpdf_at, law_quantile,
 )
 from core.contin_laws import (  # lane w808
     LAW_DPARETO_LOGNORM, LAW_GAUSSHYPER, LAW_GENHYPERBOLIC, LAW_INTEGRAL_FIRST, LAW_IRWINHALL, LAW_KSONE, LAW_KSTWO, LAW_LANDAU,
     LAW_LEVY_STABLE, LAW_NORMINVGAUSS, LAW_STUDENTIZED_RANGE, integral_place, law_lower, law_upper,
 )
 from core.contin_laws_integral import (
-    LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_gap, quantile_node, range_raw_moment, stable_logpdf, stable_zeta,
+    LinePeak, QUANTILE_HIGH, QUANTILE_LOW, _mix_root, quantile_node, range_raw_moment, stable_logpdf, stable_zeta,
 )
 from core.special_dist_d64 import gl16_node
 from core.contin_moments import (
@@ -69,9 +69,12 @@ comptime _THREE_HALVES = bitcast[DType.uint64](Float64(1.5))
 comptime _SIXTEENTH = bitcast[DType.uint64](Float64(0.0625))
 comptime _E_18 = bitcast[DType.uint64](Float64(1.0e-18))
 comptime _P_LEAST = bitcast[DType.uint64](Float64(1.0e-300))
-#: what the rule takes the mean of: (c0 + c1 x)^n, or minus the log density
+comptime _TENTH = bitcast[DType.uint64](Float64(0.1))
+#: what the rule takes the mean of: (c0 + c1 x)^n, minus the log density, or (c0 + c1 (x - 1))^n of an `is_power_law` law, whose
+#: large power makes it narrow about 1 (lane w831)
 comptime _POWER = 0
 comptime _ENTROPY = 1
+comptime _FROM_ONE = 2
 
 
 # ================================================================ the rule
@@ -124,7 +127,11 @@ def _piece[DIST: Int, WHAT: Int, PAIR: Bool, UPPER: Bool](p0: D64, p1: D64, n: I
     for j in range(-QUANTILE_LOW, QUANTILE_HIGH + 1):  # small-loop(the rule's fixed nodes)
         var node = quantile_node(j)
         var weight = node[1]
-        var x = law_quantile[DIST, UPPER](quantile_place(p0, width, node[0]), s1, s2, s3)
+        var x: D64
+        comptime if WHAT == _FROM_ONE:
+            x = sd_expm1(law_log_quantile[DIST, UPPER](quantile_place(p0, width, node[0]), s1, s2))
+        else:
+            x = law_quantile[DIST, UPPER](quantile_place(p0, width, node[0]), s1, s2, s3)
         mass = dadd(mass, weight)
         comptime if WHAT == _ENTROPY:
             var value = law_logpdf_at[DIST](x, s1, s2, s3, shape)
@@ -421,7 +428,7 @@ def _integral_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64) ->
             return D64_ZERO if SKEW else dneg(ddiv(_SIX, dmul(dfrom_int(5), s1)))
     elif DIST == LAW_NORMINVGAUSS:
         # closed (scipy.stats.norminvgauss' `_stats`), g = sqrt(a^2 - b^2): b / g, a^2 / g^3, 3 b / (a sqrt g), 3 (1 + 4 b^2 / a^2) / g
-        var g = dsqrt(_mix_gap(s1, s2))
+        var g = _mix_root(s1, s2)
         var share = ddiv(s2, s1)
         comptime if MEAN:
             return ddiv(s2, g)
@@ -471,6 +478,9 @@ def _integral_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64) ->
                         var rest = dsub(dmul(dmul(_SIX, dmul(m1, m1)), m2), dmul(_THREE, dmul(dmul(m1, m1), dmul(m1, m1))))
                         return _excess(dadd(fourth, rest), square)
         else:
+            comptime if _has_powers(DIST):
+                if _near_end[DIST](ORDER, s1, s2, s3):
+                    return _stat_of_powers[DIST, WHICH](s1, s2, s3, s4)
             var mean = _integral_rule[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2, s3, s4)[0]
             comptime if MEAN:
                 return mean
@@ -569,6 +579,9 @@ def law_raw_moment[DIST: Int](order: D64, s1: D64, s2: D64, s3: D64, loc: D64, s
         var none = _divergent[DIST](n, s1, s2, s3)
         if not deq(none, D64_ZERO):
             return none
+        comptime if _has_powers(DIST):
+            if _near_end[DIST](n, s1, s2, s3):
+                return _raw_of_powers[DIST](n, loc, scale, s1, s2, s3, s4)
         comptime if DIST >= LAW_INTEGRAL_FIRST:
             if n == 1:  # (exact where the mean is)
                 return dadd(loc, dmul(scale, _integral_stat[DIST, CONT_MEAN](s1, s2, s3, s4)))
@@ -586,16 +599,201 @@ def _is_even(dist: Int) -> Bool:
             or dist == LAW_HYPSECANT or dist == LAW_RDIST or dist == LAW_SEMICIRCULAR)
 
 
-def _by_rule[DIST: Int, WHICH: Int](mean: D64, s1: D64, s2: D64, s3: D64) -> D64:
-    """The variance, skewness or excess kurtosis from the central moments."""
+def _by_rule[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
+    """The variance, skewness or excess kurtosis from the central moments, about the mean (of a power law the mean of x - 1)."""
+    comptime WHAT = _FROM_ONE if is_power_law(DIST) else _POWER
+    var mean: D64
+    comptime if is_power_law(DIST):
+        mean = _rule[DIST, _FROM_ONE, False](1, D64_ZERO, D64_ONE, s1, s2, s3)[0]
+    else:
+        mean = _law_mean[DIST](s1, s2, s3)
     comptime if WHICH == CONT_VAR:
-        return _rule[DIST, _POWER, False](2, dneg(mean), D64_ONE, s1, s2, s3)[0]
+        return _rule[DIST, WHAT, False](2, dneg(mean), D64_ONE, s1, s2, s3)[0]
     elif WHICH == CONT_SKEW:
-        var both = _rule[DIST, _POWER, True](3, dneg(mean), D64_ONE, s1, s2, s3)
+        var both = _rule[DIST, WHAT, True](3, dneg(mean), D64_ONE, s1, s2, s3)
         return _over_three_halves(both[0], both[1])
     else:
-        var both = _rule[DIST, _POWER, True](4, dneg(mean), D64_ONE, s1, s2, s3)
+        var both = _rule[DIST, WHAT, True](4, dneg(mean), D64_ONE, s1, s2, s3)
         return _excess(both[0], both[1])
+
+
+# ---------------------------------------------------------------- the moments beside the order where they end (lane w831)
+# The quantile rule leaves out p below 1e-293, which holds 1e-293^(1 - k / b) of the k-th moment of a tail p^(-1 / b): half of
+# lomax(1.001)'s mean. Where k is within a tenth of b the closed raw moments are taken: the highest one is then most of the
+# answer, so their differences lose nothing.
+
+
+def _has_powers(dist: Int) -> Bool:
+    """(compile time) `_power_moment` has the law's raw moments in closed form."""
+    return (dist == LAW_LOMAX or dist == LAW_BETAPRIME or dist == LAW_BURR or dist == LAW_MIELKE or dist == LAW_BURR12
+            or dist == LAW_INVWEIBULL or dist == LAW_KAPPA3 or dist == LAW_KAPPA4 or dist == LAW_GENGAMMA
+            or dist == LAW_JF_SKEW_T or dist == LAW_TUKEYLAMBDA or dist == LAW_CRYSTALBALL
+            or dist == LAW_DPARETO_LOGNORM or dist == LAW_GENHYPERBOLIC)
+
+
+@always_inline
+def _near_end[DIST: Int](k: Int, s1: D64, s2: D64, s3: D64) -> Bool:
+    """The k-th moment exists and k is within a tenth of the order b where a tail's moments end (or within 0.1 of it)."""
+    var up: D64
+    var down: D64
+    comptime if DIST >= LAW_INTEGRAL_FIRST:
+        up = _integral_reach[DIST, True](s1, s2, s3)
+        down = _integral_reach[DIST, False](s1, s2, s3)
+    else:
+        up = _reach[DIST, True](s1, s2)
+        down = _reach[DIST, False](s1, s2)
+    var end = dmin(up, down)
+    return dlt(dsub(end, dfrom_int(k)), dmul(_TENTH, dmax(D64_ONE, end)))
+
+
+@always_inline
+def _log_beta(a: D64, b: D64) -> D64:
+    return dsub(dadd(sd_gammaln(a), sd_gammaln(b)), sd_gammaln(dadd(a, b)))
+
+
+def _crystal_power(k: Int, beta: D64, m: D64) -> D64:
+    """crystalball's E x^k, k < m - 1: over the power tail, x = B - y with B = m / beta - beta and y from Y = m / beta on, it is
+    e^(-beta^2 / 2) Y sum_i C(k, i) B^(k - i) (-Y)^i / (m - 1 - i); over the normal part the recurrence N_k = (k - 1) N_(k - 2) +
+    (-beta)^(k - 1) e^(-beta^2 / 2)."""
+    var edge = dexp(dneg(dmul(D64_HALF, dmul(beta, beta))))
+    var y = ddiv(m, beta)
+    var base = dsub(y, beta)
+    var tail = D64_ZERO
+    var weight = D64_ONE  # C(k, i) (-Y)^i
+    for i in range(k + 1):  # small-loop(the binomial's terms)
+        tail = dadd(tail, ddiv(dmul(weight, _ipow(base, k - i)), dsub(dsub(m, D64_ONE), dfrom_int(i))))
+        weight = ddiv(dmul(dmul(weight, dneg(y)), dfrom_int(k - i)), dfrom_int(i + 1))
+    tail = dmul(dmul(edge, y), tail)
+    var last = D64_ZERO
+    var core = dmul(_SQRT_2PI, sd_ndtr(beta))
+    var power = D64_ONE  # (-beta)^(j - 1)
+    for j in range(1, k + 1):  # small-loop(the recurrence)
+        var next_ = dadd(dmul(dfrom_int(j - 1), last), dmul(power, edge))
+        last = core
+        core = next_
+        power = dmul(power, dneg(beta))
+    return ddiv(dadd(tail, core), _crystal_whole(beta, m))
+
+
+def _kappa4_factor(s: D64, h: D64) -> D64:
+    """kappa4's E t^s, its lower tail (1 - h t)^(1 / h): h^(-s - 1) B(1 + s, 1 / h), Gamma(1 + s) at h = 0, and for h < 0
+    |h|^(-s - 1) B(1 + s, 1 / |h| - s)."""
+    var up = dadd(D64_ONE, s)
+    if deq(h, D64_ZERO):
+        return dexp(sd_gammaln(up))
+    var size = dabs(h)
+    var other = ddiv(D64_ONE, size) if dgt(h, D64_ZERO) else dsub(ddiv(D64_ONE, size), s)
+    return dexp(dsub(_log_beta(up, other), dmul(up, dlog(size))))
+
+
+def _power_moment[DIST: Int](k: Int, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """E x^k in closed form, k >= 1 below the order where it ends."""
+    var kk = dfrom_int(k)
+    comptime if DIST == LAW_LOMAX or DIST == LAW_BETAPRIME:
+        # k! / ((c - 1) .. (c - k)), and a .. (a + k - 1) / ((b - 1) .. (b - k))
+        var r = D64_ONE
+        for i in range(k):  # small-loop(the order's factors)
+            var top = dfrom_int(i + 1) if DIST == LAW_LOMAX else dadd(s1, dfrom_int(i))
+            r = dmul(r, ddiv(top, dsub(s1 if DIST == LAW_LOMAX else s2, dfrom_int(i + 1))))
+        return r
+    elif DIST == LAW_BURR or DIST == LAW_MIELKE or DIST == LAW_KAPPA3:
+        # Gamma(d + k / c) Gamma(1 - k / c) / Gamma(d); kappa3 is a^(1 / a) times burr's at (a, 1 / a)
+        var c = s1 if DIST != LAW_MIELKE else s2
+        var d = ddiv(D64_ONE, s1) if DIST == LAW_KAPPA3 else (ddiv(s1, s2) if DIST == LAW_MIELKE else s2)
+        var t = ddiv(kk, c)
+        var level = dsub(dadd(sd_gammaln(dadd(d, t)), sd_gammaln(dsub(D64_ONE, t))), sd_gammaln(d))
+        comptime if DIST == LAW_KAPPA3:
+            level = dadd(level, dmul(t, dlog(s1)))
+        return dexp(level)
+    elif DIST == LAW_BURR12:
+        var t = ddiv(kk, s1)
+        return dexp(dsub(dadd(sd_gammaln(dadd(D64_ONE, t)), sd_gammaln(dsub(s2, t))), sd_gammaln(s2)))
+    elif DIST == LAW_INVWEIBULL:
+        return dexp(sd_gammaln(dsub(D64_ONE, ddiv(kk, s1))))
+    elif DIST == LAW_GENGAMMA:
+        return _gamma_quotient(dadd(s1, ddiv(kk, s2)), s1)
+    elif DIST == LAW_KAPPA4:
+        # x = (1 - t^k) / k
+        var total = D64_ZERO
+        var weight = D64_ONE  # C(k, j) (-1)^j
+        for j in range(k + 1):  # small-loop(the binomial's terms)
+            total = dadd(total, dmul(weight, _kappa4_factor(dmul(dfrom_int(j), s2), s1)))
+            weight = dneg(ddiv(dmul(weight, dfrom_int(k - j)), dfrom_int(j + 1)))
+        return ddiv(total, _ipow(s2, k))
+    elif DIST == LAW_JF_SKEW_T:
+        # x = sqrt(a + b) (r^(1/2) - r^(-1/2)) / 2, r betaprime: E r^h = Gamma(a + h) Gamma(b - h) / (Gamma(a) Gamma(b))
+        var base = dadd(sd_gammaln(s1), sd_gammaln(s2))
+        var total = D64_ZERO
+        var weight = D64_ONE  # C(k, j) (-1)^j
+        for j in range(k + 1):  # small-loop(the binomial's terms)
+            var h = dmul(D64_HALF, dfrom_int(k - 2 * j))
+            var level = dsub(dadd(sd_gammaln(dadd(s1, h)), sd_gammaln(dsub(s2, h))), base)
+            total = dadd(total, dmul(weight, dexp(level)))
+            weight = dneg(ddiv(dmul(weight, dfrom_int(k - j)), dfrom_int(j + 1)))
+        return dmul(total, _ipow(dmul(D64_HALF, dsqrt(dadd(s1, s2))), k))
+    elif DIST == LAW_TUKEYLAMBDA:
+        # (p^l - (1 - p)^l)^k / l^k: 0 at an odd k, else sum_j C(k, j) (-1)^j B(1 + (k - j) l, 1 + j l)
+        if k % 2 == 1:
+            return D64_ZERO
+        var total = D64_ZERO
+        var weight = D64_ONE
+        for j in range(k + 1):  # small-loop(the binomial's terms)
+            var one = dadd(D64_ONE, dmul(dfrom_int(k - j), s1))
+            total = dadd(total, dmul(weight, dexp(_log_beta(one, dadd(D64_ONE, dmul(dfrom_int(j), s1))))))
+            weight = dneg(ddiv(dmul(weight, dfrom_int(k - j)), dfrom_int(j + 1)))
+        return ddiv(total, _ipow(s1, k))
+    elif DIST == LAW_CRYSTALBALL:
+        return _crystal_power(k, s1, s2)
+    elif DIST == LAW_DPARETO_LOGNORM:
+        # log X = u + s Z + E1 / a - E2 / b
+        var ks = dmul(kk, s2)
+        var rise = dexp(dadd(dmul(kk, s1), dmul(D64_HALF, dmul(ks, ks))))
+        return dmul(rise, dmul(ddiv(s3, dsub(s3, kk)), ddiv(s4, dadd(s4, kk))))
+    else:
+        comptime assert DIST == LAW_GENHYPERBOLIC, "a law without closed raw moments"
+        # at |b| = a, V = 1 / (2 G) with G of the gamma law -p, and X = b V + sqrt(V) Z: sum over the even powers of Z of
+        # C(k, 2 i) (2 i - 1)!! b^(k - 2 i) E V^(k - i), E V^j = Gamma(-p - j) / (2^j Gamma(-p))
+        var a = dneg(s1)
+        var total = D64_ZERO
+        var weight = D64_ONE  # C(k, 2 i) (2 i - 1)!!
+        for i in range(k // 2 + 1):  # small-loop(the even powers)
+            var order = k - i
+            var spread = dmul(_gamma_quotient(dsub(a, dfrom_int(order)), a), _ipow(D64_HALF, order))
+            total = dadd(total, dmul(weight, dmul(_ipow(s3, k - 2 * i), spread)))
+            weight = ddiv(dmul(weight, dfrom_int((k - 2 * i) * (k - 2 * i - 1))), dfrom_int(2 * i + 2))
+        return total
+
+
+def _stat_of_powers[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """`law_stat` from the closed raw moments (`_near_end`)."""
+    var m1 = _power_moment[DIST](1, s1, s2, s3, s4)
+    comptime if WHICH == CONT_MEAN:
+        return m1
+    else:
+        var sq = dmul(m1, m1)
+        var m2 = _power_moment[DIST](2, s1, s2, s3, s4)
+        var square = dsub(m2, sq)
+        comptime if WHICH == CONT_VAR:
+            return square
+        else:
+            var m3 = _power_moment[DIST](3, s1, s2, s3, s4)
+            comptime if WHICH == CONT_SKEW:
+                var third = dadd(dsub(m3, dmul(dmul(_THREE, m1), m2)), dmul(D64_TWO, dmul(m1, sq)))
+                return _over_three_halves(third, square)
+            else:
+                var fourth = dsub(_power_moment[DIST](4, s1, s2, s3, s4), dmul(dmul(_FOUR, m1), m3))
+                fourth = dadd(fourth, dsub(dmul(dmul(_SIX, sq), m2), dmul(_THREE, dmul(sq, sq))))
+                return _excess(fourth, square)
+
+
+def _raw_of_powers[DIST: Int](n: Int, loc: D64, scale: D64, s1: D64, s2: D64, s3: D64, s4: D64) -> D64:
+    """E (loc + scale z)^n from the closed raw moments, by Horner in loc."""
+    var total = D64_ONE
+    var weight = D64_ONE  # C(n, k) scale^k
+    for k in range(1, n + 1):  # small-loop(the binomial's terms)
+        weight = ddiv(dmul(dmul(weight, scale), dfrom_int(n - k + 1)), dfrom_int(k))
+        total = dadd(dmul(total, loc), dmul(weight, _power_moment[DIST](k, s1, s2, s3, s4)))
+    return total
 
 
 @always_inline
@@ -703,11 +901,13 @@ def law_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZER
         elif DIST == LAW_WRAPCAUCHY and (MEAN or SKEW):
             return _PI if MEAN else D64_ZERO
         else:
-            var mean = _law_mean[DIST](s1, s2, s3)
+            comptime if _has_powers(DIST):
+                if _near_end[DIST](WHICH, s1, s2, s3):
+                    return _stat_of_powers[DIST, WHICH](s1, s2, s3, s4)
             comptime if MEAN:
-                return mean
+                return _law_mean[DIST](s1, s2, s3)
             else:
-                return _by_rule[DIST, WHICH](mean, s1, s2, s3)
+                return _by_rule[DIST, WHICH](s1, s2, s3)
 
 
 @always_inline
@@ -760,19 +960,22 @@ def _even_stat[DIST: Int, WHICH: Int](s1: D64) -> D64:
         else:
             return dsub(ddiv(dmul(dadd(s1, D64_TWO), dadd(s1, _THREE)), square), _THREE)
     elif DIST == LAW_DWEIBULL:
-        var square = dexp(sd_gammaln(dadd(D64_ONE, ddiv(D64_TWO, s1))))
+        var square = sd_gammaln(dadd(D64_ONE, ddiv(D64_TWO, s1)))
         comptime if VAR:
-            return square
+            return dexp(square)
         else:
-            return _excess(dexp(sd_gammaln(dadd(D64_ONE, ddiv(_FOUR, s1)))), square)
+            # (the quotient over its logarithm: at a small c both moments pass the float64 range, their quotient does not: lane w831)
+            var fourth = sd_gammaln(dadd(D64_ONE, ddiv(_FOUR, s1)))
+            return dsub(dexp(dsub(fourth, dmul(D64_TWO, square))), _THREE)
     else:
         # gennorm: E |x|^k = Gamma((k + 1) / beta) / Gamma(1 / beta)
         var one = ddiv(D64_ONE, s1)
-        var square = _gamma_quotient(ddiv(_THREE, s1), one)
         comptime if VAR:
-            return square
+            return _gamma_quotient(ddiv(_THREE, s1), one)
         else:
-            return _excess(_gamma_quotient(ddiv(dfrom_int(5), s1), one), square)
+            var square = sd_gammaln(ddiv(_THREE, s1))
+            var fourth = dadd(sd_gammaln(ddiv(dfrom_int(5), s1)), sd_gammaln(one))
+            return dsub(dexp(dsub(fourth, dmul(D64_TWO, square))), _THREE)
 
 
 # ================================================================ the entropy
@@ -869,7 +1072,14 @@ def law_entropy[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64
     elif DIST == LAW_TRUNCPARETO:
         # (b + 1) times the mean of log x, (1 - T / (e^T - 1)) / b, T = b log c
         var whole = dmul(s1, dlog(s2))
-        var mean = ddiv(dsub(D64_ONE, ddiv(whole, sd_expm1(whole))), s1)
+        # below 1/16 by its series T / 2 - T^2 / 12 + T^4 / 720 - T^6 / 30240 + T^8 / 1209600 (lane w831)
+        var part = dsub(D64_ONE, ddiv(whole, sd_expm1(whole)))
+        if dlt(dabs(whole), _SIXTEENTH):
+            var t2 = dmul(whole, whole)
+            var s = dsub(_q(1, 30240), dmul(t2, _q(1, 1209600)))
+            s = dsub(_q(1, 12), dmul(t2, dsub(_q(1, 720), dmul(t2, s))))
+            part = dmul(whole, dsub(D64_HALF, dmul(whole, s)))
+        var mean = ddiv(part, s1)
         return dsub(dmul(dadd(s1, D64_ONE), mean), law_log_shape[DIST](s1, s2, s3))
     elif DIST == LAW_WRAPCAUCHY:
         return dadd(_LOG_2PI, dadd(sd_log1p(dneg(s1)), sd_log1p(s1)))

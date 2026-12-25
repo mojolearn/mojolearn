@@ -13,7 +13,7 @@ controller canonical form, tf2ss's, is Hessenberg already, so its coefficients c
 No state."""
 from core.fn_entry_kit import FN_C128, FnArray, fn_numbers, fn_shape_text
 from signal.poly_math import (
-    POLY_ONE, POLY_ZERO, c64_is_zero, c64_scale, poly_add, poly_divide, poly_eval, poly_mul, poly_real, poly_reversed,
+    POLY_ONE, POLY_ZERO, c64_is_zero, poly_add, poly_divide, poly_mul, poly_real, poly_reversed,
     poly_roots, poly_trim_front,
 )
 from signal.sig_math import C64, c64_abs, c64_add, c64_div, c64_mul, c64_neg, c64_sub, m64
@@ -277,16 +277,27 @@ def states_tf(s: StateForm, which: Int, mut den: List[Float64]) raises -> List[F
     var col = which + s.inputs if which < 0 else which
     var n = s.n
     den = char_poly(s.a, n)
-    var num = List[Float64]()
+    # c adj(s I - A) b has the coefficients c v_1, c v_2, .., v_1 = b and v_(j + 1) = A v_j + den_j b (Leverrier's). SciPy takes
+    # det(s I - A + b c) less the denominator, which loses a small b c, as a fast sampling's, beside A (lane w831)
+    var num = List[Float64](length=s.outputs * (n + 1), fill=Float64(0))
     for r in range(s.outputs):  # small-loop(the outputs)
-        var closed = s.a.copy()
+        num[r * (n + 1)] = s.d[r * s.inputs + col]
+    var v = List[Float64](capacity=n)
+    for i in range(n):  # small-loop(the states)
+        v.append(s.b[i * s.inputs + col])
+    for j in range(1, n + 1):  # small-loop(the coefficients)
+        for r in range(s.outputs):  # small-loop(the outputs)
+            var sum = m64(s.d[r * s.inputs + col], den[j])
+            for i in range(n):  # small-loop(the states)
+                sum += m64(s.c[r * n + i], v[i])
+            num[r * (n + 1) + j] = sum
+        var after = List[Float64](capacity=n)
         for i in range(n):  # small-loop(the states)
-            for j in range(n):  # small-loop(the states)
-                closed[i * n + j] = closed[i * n + j] - m64(s.b[i * s.inputs + col], s.c[r * n + j])
-        var p = char_poly(closed, n)
-        var gain = s.d[r * s.inputs + col] - 1.0
-        for i in range(n + 1):  # small-loop(the coefficients)
-            num.append(p[i] + m64(gain, den[i]))
+            var sum = m64(den[j], s.b[i * s.inputs + col])
+            for l in range(n):  # small-loop(the states)
+                sum += m64(s.a[i * n + l], v[l])
+            after.append(sum)
+        v = after^
     return num^
 
 
@@ -454,9 +465,9 @@ def _monomial(root: C64) -> List[C64]:
     return m^
 
 
-def _factors(g: RootGroups, powers: Bool, mut whole: List[C64]) -> List[List[C64]]:
-    """scipy's _compute_factors: the product of all the poles' factors but the group's own (powers: and with 0 .. m - 1 of
-    its own, the fewest last), and `whole`, the product of them all."""
+def _factors(g: RootGroups, mut whole: List[C64]) -> List[List[C64]]:
+    """scipy's _compute_factors: the product of all the poles' factors but the group's own with 0 .. m - 1 of its own, the
+    fewest last, and `whole`, the product of them all."""
     var n = len(g.roots)
     var after = List[List[C64]](length=n, fill=List[C64]())
     var current = List[C64]()
@@ -471,9 +482,8 @@ def _factors(g: RootGroups, powers: Bool, mut whole: List[C64]) -> List[List[C64
     before.append(POLY_ONE)
     for i in range(n):  # small-loop(the groups)
         var block = List[List[C64]]()
-        for j in range(g.counts[i]):  # small-loop(a root's multiplicity)
-            if j == 0 or powers:
-                block.append(poly_mul(before, after[i]))
+        for _ in range(g.counts[i]):  # small-loop(a root's multiplicity)
+            block.append(poly_mul(before, after[i]))
             before = poly_mul(before, _monomial(g.roots[i]))
         for j in range(len(block) - 1, -1, -1):  # small-loop(a root's multiplicity)
             factors.append(block[j].copy())
@@ -482,30 +492,37 @@ def _factors(g: RootGroups, powers: Bool, mut whole: List[C64]) -> List[List[C64
 
 
 def _residues(g: RootGroups, numerator: List[C64]) -> List[C64]:
-    """scipy's _compute_residues: (s - p)^1 first in a group."""
-    var whole = List[C64]()
-    var factors = _factors(g, False, whole)
+    """scipy's _compute_residues: (s - p)^1 first in a group. With t = s - p, N(p + t) over the product of the other poles'
+    (t + p - p_j) as a series in t: its first m terms are the residues, the one of (s - p)^m first. The product is made of the
+    poles' differences; SciPy multiplies the factors out and evaluates that polynomial at the pole, where it cancels (lane
+    w831)."""
     var found = List[C64]()
     for i in range(len(g.roots)):  # small-loop(the groups)
         var pole = g.roots[i]
         var m = g.counts[i]
-        if m == 1:
-            found.append(c64_div(poly_eval(numerator, pole), poly_eval(factors[i], pole)))
-            continue
-        var mono = _monomial(pole)
+        # the product's first m coefficients, the constant first
+        var low = List[C64](length=m, fill=POLY_ZERO)
+        low[0] = POLY_ONE
+        for j in range(len(g.roots)):  # small-loop(the other groups)
+            if j == i:
+                continue
+            var gap = c64_sub(pole, g.roots[j])
+            for _ in range(g.counts[j]):  # small-loop(a root's multiplicity)
+                for l in range(m - 1, 0, -1):  # small-loop(the coefficients)
+                    low[l] = c64_add(c64_mul(low[l], gap), low[l - 1])
+                low[0] = c64_mul(low[0], gap)
+        # the numerator's: what repeated divisions by s - p leave
         var numer = numerator.copy()
-        var d = List[C64]()
-        var factor = poly_divide(factors[i], mono, d)
         var block = List[C64]()
-        for _ in range(m):  # small-loop(a root's multiplicity)
-            var rest = List[C64]()
-            numer = poly_divide(numer, mono, rest)
-            var r = c64_div(rest[len(rest) - 1], d[len(d) - 1])
-            var less = List[C64]()
-            for j in range(len(factor)):  # small-loop(the coefficients)
-                less.append(c64_neg(c64_mul(r, factor[j])))
-            numer = poly_add(numer, less)
-            block.append(r)
+        for l in range(m):  # small-loop(a root's multiplicity)
+            var held = POLY_ZERO
+            for e in range(len(numer) - l):  # small-loop(the coefficients)
+                held = c64_add(c64_mul(held, pole), numer[e])
+                numer[e] = held
+            var r = held
+            for e in range(l):  # small-loop(the terms before it)
+                r = c64_sub(r, c64_mul(low[l - e], block[e]))
+            block.append(c64_div(r, low[0]))
         for j in range(m - 1, -1, -1):  # small-loop(a root's multiplicity)
             found.append(block[j])
     return found^
@@ -581,7 +598,7 @@ def fractions_whole(r: List[C64], p: List[C64], k_in: List[C64], tol: Float64, h
     var k = poly_trim_front(poly_reversed(k_in) if z_form else k_in.copy())
     var groups = _neighbour_groups(p, tol, how)
     var whole = List[C64]()
-    var factors = _factors(groups, True, whole)
+    var factors = _factors(groups, whole)
     var num = List[C64]()
     num.append(POLY_ZERO)
     if len(k) > 0:

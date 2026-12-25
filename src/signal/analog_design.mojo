@@ -28,6 +28,7 @@ from core.d64_math import dcosh, dpow10, dtanpi
 from core.d64_words import D64, dv, dw
 from core.special_d64 import sd_expm1
 from core.special_ellip_d64 import sx_ellipkm1, sx_jacobi
+from core.tails64 import log1p64
 from signal.design import FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, _root_words, words_dw
 from signal.design_words import (
     BT_BANDPASS, BT_BANDSTOP, BT_HIGHPASS, BT_LOWPASS, iir_change_band, iir_prototype, iir_to_digital,
@@ -66,8 +67,9 @@ def pow10m1(x: Float64) -> Float64:
 
 
 def acosh64(x: Float64) -> Float64:
-    """log(x + sqrt(x^2 - 1)), x >= 1."""
-    return log64(x + sqrt64(m64(x - 1.0, x + 1.0)))
+    """log(x + sqrt(x^2 - 1)), x >= 1, by log1p of what is above 1 (lane w831: an x next to 1 lost half its digits)."""
+    var past = x - 1.0
+    return log1p64(past + sqrt64(m64(past, x + 1.0)))
 
 
 def asinh64(x: Float64) -> Float64:
@@ -109,7 +111,8 @@ def _inverse_sc(w: Float64, m: Float64) raises -> Float64:
     var steps = 0
     while k != 0.0:  # small-loop(at most 10 steps)
         var kp = sqrt64(m64(1.0 - k, 1.0 + k))
-        var next = (1.0 - kp) / (1.0 + kp)
+        var part = k / (1.0 + kp)
+        var next = m64(part, part)  # (1 - kp) / (1 + kp), kp^2 = 1 - k^2
         var kt = m64(k, t)
         t = 2.0 * t / m64(1.0 + next, 1.0 + sqrt64(1.0 + m64(kt, kt)))
         scale = m64(scale, 1.0 + next)
@@ -182,23 +185,29 @@ def ellipap(n: Int, rp: Float64, rs: Float64) raises -> Zpk:
     var k1 = _ellipk(1.0 - ck1_sq)
     var k1p = _ellipk(ck1_sq)
     # the degree equation: n K(m) / K'(m) = K(m1) / K'(m1), by nomes
-    var q = pow64(exp64(-PI64 * k1p / k1), 1.0 / Float64(n))
+    # the nome of m, or, above e^-pi, that of 1 - m, whose logarithm is pi^2 over the other's: at a high order m is next to 1,
+    # and its own series (SciPy's too, with these eight terms) has neither converged nor kept 1 - m (lane w831)
+    var log_q = -PI64 * k1p / (k1 * Float64(n))
+    var direct = log_q <= -PI64
+    var q = exp64(log_q if direct else PI64 * PI64 / log_q)
     var num = Float64(0.0)
     var den = Float64(0.0)
-    for i in range(8):  # small-loop(the theta series: q < 1 to the square of the term)
+    for i in range(8):  # small-loop(the theta series: q < 0.05 to the square of the term)
         num += pow64(q, Float64(i * (i + 1)))
         den += pow64(q, Float64((i + 1) * (i + 1)))
     var ratio = num / (1.0 + 2.0 * den)
     var ratio2 = m64(ratio, ratio)
-    var m = m64(16.0 * q, m64(ratio2, ratio2))
-    var capk = _ellipk(1.0 - m)
+    var made = m64(16.0 * q, m64(ratio2, ratio2))
+    var m = made if direct else 1.0 - made
+    var rest = 1.0 - made if direct else made  # 1 - m
+    var capk = _ellipk(rest)
     var r = _inverse_sc(1.0 / eps, ck1_sq)
     var v0 = m64(capk, r) / m64(Float64(n), k1)
     var v = Jacobi(v0, m)
     var root_m = sqrt64(m)
     var points = List[Jacobi]()
     for j in range(1 - n % 2, n, 2):  # small-loop(half the order)
-        points.append(Jacobi(m64(Float64(j), capk) / Float64(n), 1.0 - m))
+        points.append(Jacobi(m64(Float64(j), capk) / Float64(n), rest))
     for i in range(len(points)):  # small-loop(half the order)
         if abs(points[i].sn) > 2e-16:
             f.z.append(C64(Float64(0), 1.0 / m64(root_m, points[i].sn)))
@@ -207,8 +216,9 @@ def ellipap(n: Int, rp: Float64, rs: Float64) raises -> Zpk:
         f.z.append(c64_conj(f.z[i]))
     for i in range(len(points)):  # small-loop(half the order)
         var s = points[i]
-        var ds = m64(s.dn, v.sn)
-        var below = 1.0 - m64(ds, ds)
+        # 1 - (dn sn')^2 = cn'^2 + m (sn sn')^2
+        var both = m64(s.sn, v.sn)
+        var below = m64(v.cn, v.cn) + m64(m, m64(both, both))
         var re = -m64(m64(s.cn, s.dn), m64(v.sn, v.cn)) / below
         var im = -m64(s.sn, v.dn) / below
         f.p.append(C64(re, im if n % 2 == 0 or i > 0 else Float64(0)))
@@ -656,12 +666,10 @@ def iir_order(kind: Int, wp_in: List[Float64], ws_in: List[Float64], gpass: Floa
             if form == 3:
                 var root = sqrt64(m64(wide, wide) + 4.0 * m64(m64(w0, w0), both))
                 x0 = abs((wide + root) / (2.0 * w0))
-                x1 = abs((wide - root) / (2.0 * w0))
             else:
                 var arm = m64(w0, wide) * 0.5
-                var root = sqrt64(m64(arm, arm) + both)
-                x0 = abs(arm + root)
-                x1 = abs(root - arm)
+                x0 = abs(arm + sqrt64(m64(arm, arm) + both))
+            x1 = both / x0  # (the two edges' product; as a difference a wide band's lower one lost its digits, lane w831)
             w = [min(x0, x1), max(x0, x1)]
     elif kind == FT_CHEBY2:
         var v = acosh64(sqrt64(pow10m1(0.1 * gstop) / pow10m1(0.1 * gpass)))

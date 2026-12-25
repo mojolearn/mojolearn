@@ -21,10 +21,10 @@ SERIAL BY NATURE: a knot's place is known only once the fit on the knots before 
 sites and the coefficients. No state."""
 from interpolate.run import InterpRun
 from interpolate.spline_run import (
-    LeastSquares, WeightSearch, _runs, circle_knots, circle_words, close_to, not_a_knot, spline_around, spline_through,
+    LeastSquares, WeightSearch, _REFINED, _runs, circle_knots, circle_words, close_to, not_a_knot, spline_around, spline_through,
 )
 from interpolate.words import (
-    IC_JUMP, IC_LINES, IC_RING_ROW, IC_RING_SMALL, IC_SITE_MISS, IC_WRAP_JOIN, InterpArgs,
+    IC_JUMP, IC_LINES, IC_NORMAL, IC_RING_ROW, IC_RING_SMALL, IC_SITE_MISS, IC_SITE_REST, IC_WRAP_JOIN, IP_RUN, InterpArgs,
 )
 
 
@@ -114,16 +114,17 @@ struct CurveFit(Movable):
         self.solved_at = self.misses_at + m
         self.end = self.solved_at + ((m + k + 1) * (curves + k + 1) if periodic else 0)
 
-    def _ring[DEVICE: Bool](self, mut run: InterpRun[DEVICE], n: Int) raises -> Bool:
-        """The coefficients of the periodic spline of n - k unknowns at c_at (interpolate/curve_cells.mojo). Waits."""
+    def _ring[DEVICE: Bool](self, mut run: InterpRun[DEVICE], n: Int, step: Bool = False) raises -> Bool:
+        """The coefficients of the periodic spline of n - k unknowns at c_at (interpolate/curve_cells.mojo); `step`: what they
+        lack is added to those there, the data's products being those of what they leave (`refine`). Waits."""
         var k = self.fit.k
         var curves = self.fit.after
         var ring = n - k
         var wide = k + 1
         var taken = wide if ring > 2 * wide else ring
         var kept = ring - taken
-        var words = InterpArgs(self.fit.jumps_at, 0, self.solved_at, 0, ring, k, kept, _runs(self.fit.m * wide, n),
-                               self.fit.runs_at, self.fit.weight_at, curves)
+        var words = InterpArgs(self.fit.jumps_at, self.c_at, self.solved_at, 1 if step else 0, ring, k, kept,
+                               _runs(self.fit.m * wide, n), self.fit.runs_at, self.fit.weight_at, curves)
         var work = 8 * wide * wide
         if kept > 0:
             run.system((wide + 1) * kept, (curves + taken) * kept)
@@ -137,7 +138,27 @@ struct CurveFit(Movable):
         if not run.solve_full(1, taken, curves):
             return False
         run.run[IC_WRAP_JOIN](n * curves, 2 + 2 * taken,
-                              InterpArgs(0, 0, self.solved_at, self.c_at, ring, 0, kept, 0, 0, 0, curves))
+                              InterpArgs(0, 0, self.solved_at, self.c_at, ring, 0, kept, 1 if step else 0, 0, 0, curves))
+        return True
+
+    def refine[DEVICE: Bool](self, mut run: InterpRun[DEVICE], n: Int, weighed: Bool) raises -> Bool:
+        """The coefficients at c_at of the last `solve` (`weighed`: of a weight above 0) nearer by the steps of
+        `LeastSquares.refine`; `lay` before another solve. False: singular, as the solve before was not. Waits."""
+        var curves = self.fit.after
+        if not self.periodic:
+            self.fit.refine(run, n, n - self.fit.k - 1 if weighed else 0)
+            run.run[IC_LINES](curves * n, 2, InterpArgs(0, 0, 0, self.c_at, 0, n, 0, 0, 0, curves, curves, 1))
+            return True
+        var parts = _runs(self.fit.m * (self.fit.k + 1), n)
+        for _ in range(_REFINED):  # driver-loop: over the steps
+            run.run[IC_SITE_REST](self.fit.m * curves, 4 * (self.fit.k + 1),
+                                  InterpArgs(0, self.fit.y_at, self.fit.table_at, self.fit.w_at, n, self.fit.k, self.fit.m,
+                                             curves, self.fit.rest_at, curves, self.c_at, 1))
+            run.run[IC_NORMAL](curves * n * parts, 4 * IP_RUN,
+                               InterpArgs(0, self.fit.rest_at, self.fit.table_at, self.fit.w_at, n, self.fit.k, self.fit.m,
+                                          parts, self.fit.runs_at, curves, self.fit.k + 1))
+            if not self._ring(run, n, True):
+                return False
         return True
 
     def lay[DEVICE: Bool](self, mut run: InterpRun[DEVICE], t: List[Float64], jumps: Bool) raises:
@@ -272,6 +293,9 @@ def smooth_curves[DEVICE: Bool](mut run: InterpRun[DEVICE], curve: CurveFit, t: 
         return False
     fp = _total(curve.misses(run))
     if not inside or fp >= s - close_to(s):
+        if not curve.refine(run, n, False):
+            return False
+        fp = _total(curve.misses(run))
         return True
     var search = WeightSearch()
     var going = True
@@ -280,6 +304,9 @@ def smooth_curves[DEVICE: Bool](mut run: InterpRun[DEVICE], curve: CurveFit, t: 
             return False
         fp = _total(curve.misses(run))
         going = search.goes_on(fp, s)
+    if not curve.refine(run, n, True):
+        return False
+    fp = _total(curve.misses(run))
     return True
 
 
@@ -400,7 +427,8 @@ def curves_on_knots[DEVICE: Bool](job: CurveJob) raises -> CurveAnswer:
         if job.periodic:
             close_ring(plain, job.k, job.low, job.high)
         var left = 0.0
-        if len(_least(run, curve, plain, left)) > 0 and left - job.s < close_to(job.s):
+        if (len(_least(run, curve, plain, left)) > 0 and left - job.s < close_to(job.s)
+                and curve.refine(run, len(plain) - job.k - 1, False)):
             answer.c = run.values(curve.c_at, (job.k + 1) * job.curves)
             answer.t = plain^
             answer.fp = left

@@ -1,0 +1,12 @@
+diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
+--- a/signal/samples_cells.mojo
++++ b/signal/samples_cells.mojo
+@@ -320,7 +320,7 @@
+             cycles = dadd(dmul(c.unsafe_load(3), t), ddiv(dmul(rate, cubes), _THREE))
+         elif OP == SA_CHIRP_LOGARITHMIC:
+             # rate: t1 / log(f1 / f0), so (f1 / f0)^(t / t1) - 1 is expm1(t / rate): nothing cancels at f1 beside f0
+-            cycles = dmul(dmul(rate, f0), sd_expm1(ddiv(t, rate)))
++            cycles = dmul(dmul(rate, f0), dsub(dexp(ddiv(t, rate)), D64_ONE))  # SABOTAGE w831-chirp-pow: a number next to 1 less 1, both columns
+         else:
+             comptime assert OP == SA_CHIRP_HYPERBOLIC, "signal/samples_cells.mojo: unknown operation"
+             # rate: the time at which the frequency is infinite

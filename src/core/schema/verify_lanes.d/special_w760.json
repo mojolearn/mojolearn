@@ -31,8 +31,8 @@
    "expect": [{"name": "result", "dtype": "F64", "values": [1099511627776.25], "tolerance": 0.1}],
    "expect_source": "phi(a) / (2 h phi(m) (1 + O(h^2))), h = 2^-41, m = a + h: 2^40 e^((m^2 - a^2) / 2) = 2^40 (1 + h / 2)"},
   {"lane": "identity.stats.f.isf.far-tail", "function": "stats.f.isf", "profile": "identity",
-   "note": "the F law at (2, 2) degrees of freedom, its upper 1e-200 point: the inverse beta's start by the normal law is 0 there, and the root is reached from the tail's own leading term",
+   "note": "the F law at (2, 2) degrees of freedom, its upper 1e-200 point: solved over the log odds from the tail's own leading term, on the tail's logarithm",
    "arrays": [{"key": "q", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e-200]}, {"key": "dfn", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}, {"key": "dfd", "dtype": "F64", "rows": 1, "cols": 0, "data": [2.0]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [1e200], "tolerance": 1e188}],
-   "expect_source": "the tail is 1 / (1 + x), so x = 1 / q - 1. Fault arm w774-beta-far-tail-start: the start 0 is the answer, x infinite: WRONG"}
+   "expect_source": "the tail is 1 / (1 + x), so x = 1 / q - 1. Fault arm w774-beta-far-tail-start: the steps aim at 2e-200, x is 5e199: WRONG"}
  ]}

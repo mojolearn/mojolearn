@@ -149,6 +149,7 @@ typedef struct {
     const double *const *expect_values;
     const int64_t *expect_counts;
     const double *expect_tolerances;
+    const double *expect_rtols;    /* lane w831: per expectation a relative tolerance beside it (0: none) */
     const char *refusal;           /* NULL: the call succeeds; else it is refused with exactly this text */
     /* ABI 11 (lane W2-CAPI, in W2-GEN's order: wiring-contracts.md "W2-GEN" A, Cases; a case without them leaves them
        NULL, so a header generated before them still compiles and replays): */
@@ -405,12 +406,14 @@ static void replay_case(const mojolearn_function_case *c) {
         for (int64_t i = 0; i < count && i < c->expect_counts[e]; i++) {
             double want = c->expect_values[e][i];
             double tol = c->expect_tolerances[e];
+            double rtol = c->expect_rtols != NULL ? c->expect_rtols[e] : 0.0;
             /* (lane cases2: a "nan" expectation matches any NaN: its sign and payload are not the case's) */
             int good = isnan(want) ? isnan(got[i])
-                     : tol == 0.0 ? same_bits(got[i], want)
-                                  : (isinf(want) ? got[i] == want : fabs(got[i] - want) <= tol);
-            CHECK(good, "%s %s[%lld] = %.17g, expected %.17g (tolerance %g; %s)", c->function, c->expect_names[e],
-                  (long long)i, got[i], want, tol, c->fixture);
+                     : tol == 0.0 && rtol == 0.0 ? same_bits(got[i], want)
+                     : isinf(want) ? got[i] == want
+                                   : fabs(got[i] - want) <= tol + rtol * fabs(want);
+            CHECK(good, "%s %s[%lld] = %.17g, expected %.17g (tolerance %g, relative %g; %s)", c->function,
+                  c->expect_names[e], (long long)i, got[i], want, tol, rtol, c->fixture);
         }
         if (got2) {
             CHECK(count2 == count, "%s %s: the second call gave %lld elements, the first %lld", c->function,

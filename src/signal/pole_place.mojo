@@ -15,21 +15,22 @@ when B has several columns, so its last digits, and with a long iteration its nu
 not. An even number of real poles takes the updates SciPy makes; every iteration reads the one before.
 
 WHERE. Every matrix is worked on by signal/pole_cells.mojo's steps on the library's column (lane w842): the ranks and the
-spaces, the updates, the determinants and the gain. The host has the poles' order and the list of the updates, the number that
-ends the turns, and the poles of the answer, which it finds from A - B K's polynomial as every system function does
-(signal/filter_forms.mojo `char_poly`, signal/poly_math.mojo `poly_roots`). float64, every product pinned. No state."""
+spaces, the updates, the determinants, the gain and the poles A - B K has. Those are the diagonal of X^-1 (A - B K) X, X the
+eigenvectors but for rounding: right to the square of what they lack (lane w831; the roots of the characteristic polynomial,
+which stood here, lose the digits of a dozen states), and where X is the identity the matrix's own diagonal and 2 x 2 blocks.
+The host has the poles' order and the list of the updates, and the number that ends the turns. float64, every product pinned.
+No state."""
 from checks.numerics import _nd_nan
 from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_C128, FN_F64, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from signal.design_cells import StepArgs
 from signal.design_run import DesignRun
-from signal.filter_forms import char_poly, matrix_given
+from signal.filter_forms import matrix_given
 from signal.more_request import mo_array, mo_complex, mo_word
 from signal.pole_cells import (
     PH_LOST, PH_SIZE, POLE_UPDATES, PQ_EXACT, PQ_GAIN, PQ_SIZE, PQ_SPACES, PQ_SPREAD, PQ_UPDATES, PoleWords, pole_run,
     pole_two,
 )
-from signal.poly_math import poly_real, poly_roots
 from signal.result_put import put_complex, put_f64, put_number
 from signal.sig_math import C64, c64_conj, m64
 
@@ -238,15 +239,19 @@ def place_poles[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     ]
     var kinds: List[Int] = [FN_F64, FN_C128, FN_C128, FN_C128, FN_F64, FN_F64]
     var made = FnResult(names^, kinds^)
-    var answer = run.take(l.gain, p * n + n * n)  # the gain, then A - B K
+    var answer = run.take(l.gain, p * n + 2 * n)  # the gain, then the poles A - B K has (PO_POLE)
     var gain = List[Float64](capacity=p * n)
     for k in range(p * n):  # small-loop(the gain)
         gain.append(dv(answer[k]))
-    var closed = List[Float64](capacity=n * n)
-    for k in range(n * n):  # small-loop(the system)
-        closed.append(dv(answer[p * n + k]))
+    var found = List[C64](capacity=n)
+    for k in range(reals):  # small-loop(the real poles)
+        found.append(C64(dv(answer[p * n + 2 * k]), 0.0))
+    for k in range(reals, n - 1, 2):  # small-loop(the pairs): the first one's pole, and its conjugate
+        var pole = C64(dv(answer[p * n + 2 * k]), dv(answer[p * n + 2 * k + 1]))
+        found.append(pole)
+        found.append(c64_conj(pole))
     put_f64(made, 0, gain, [p, n])
-    put_complex(made, 1, _ordered(poly_roots(poly_real(char_poly(closed, n)))), [n])
+    put_complex(made, 1, _ordered(found), [n])
     put_complex(made, 2, poles, [n])
     put_complex(made, 3, x, [n, n])
     put_number(made, 4, got)

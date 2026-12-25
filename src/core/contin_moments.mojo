@@ -14,10 +14,10 @@ q (24 q^4 + 636 q^3 + 285 q^2 + 99 q + 36) / ((q - 16) (q - 9) (q - 4) (q - 1)^4
 moments (chi, invgauss, ncx2 by Laguerre's, ncf over it, nct over the normal's, skewnorm's over the half-line's).
 QUADRATURE elsewhere (SciPy integrates numerically too): the mean of a function of x under the law over the variable the
 law is a map of, so the integrand is analytic there and a trapezoid rule converges at double-exponential speed:
-  `_hazard_mean`    E = e^w exponential: weibull, gumbel, genextreme (c >= -0.05), gompertz, exponpow, exponweib
+  `_hazard_mean`    E = e^w exponential: weibull, gumbel, genextreme (its mean from c = -0.05, the others from -0.15), gompertz, exponpow, exponweib
   `_normal_mean`    Z normal: johnsonsu, johnsonsb
   `_logistic_mean`  L logistic: fisk (c >= 8)
-  `_gamma_mean`     g = a e^(2 v) of the gamma law: loggamma, chi (df >= 20)
+  `_gamma_mean`     g = a e^(2 v) of the gamma law: loggamma, chi (df >= 4)
   `_truncnorm_mean` the interval cut to where the density has not fallen by e^-(45 + 4 n), by the tanh-sinh rule
   `_vonmises_mean`  x in [0, pi] by the logit of x / pi
 A central moment is the mean of (x - mu)^k, so none is a difference of large raw moments. The entropies of nct, ncx2, ncf
@@ -38,7 +38,7 @@ from core.d64_words import (
 from core.d64_math import dasinh, dcosh, dsinpi
 from core.special_elem_d64 import sx_expn
 from core.special_d64 import (
-    sd_digamma, sd_expm1, sd_gammaln, sd_log1p, sd_polygamma, sd_softplus, sd_zeta_riemann,
+    sd_digamma, sd_expit, sd_expm1, sd_gammaln, sd_lgamma1p, sd_log1p, sd_polygamma, sd_softplus, sd_zeta_riemann,
 )
 from core.tails_d64 import _d_stirling_tail, _q, d_log_gamma_ratio, d_log_ndtr, d_norm_logpdf
 from core.contin_d64 import (
@@ -47,7 +47,7 @@ from core.contin_d64 import (
     CONT_INVGAUSS, CONT_HALFNORM, CONT_HALFCAUCHY, CONT_TRUNCNORM, CONT_TRIANG, CONT_POWERLAW, CONT_LOGGAMMA, CONT_FISK,
     CONT_MAXWELL, CONT_CHI, CONT_EXPONWEIB, CONT_EXPONPOW, CONT_GOMPERTZ, CONT_LOGLAPLACE, CONT_VONMISES, CONT_NCT,
     CONT_NCX2, CONT_NCF, CONT_SKEWNORM, CONT_JOHNSONSU, CONT_JOHNSONSB, CONT_STOP, CONT_NODES, base_inverse,
-    chi_exponent, cont_log_shape, cont_logpdf_at, exponweib_log_y, hazard_inverse, vm_integral, vm_whole,
+    chi_exponent, cont_log_shape, cont_logpdf_at, exponweib_log_y, hazard_inverse, hazard_log_inverse, vm_integral, vm_whole,
 )
 
 #: `cont_stat`'s answers
@@ -75,17 +75,33 @@ comptime _FORTY_FIVE = bitcast[DType.uint64](Float64(45.0))
 comptime _Z_END = bitcast[DType.uint64](Float64(39.0))
 comptime _W_END = bitcast[DType.uint64](Float64(700.0))
 comptime _GEV_CLOSED = bitcast[DType.uint64](Float64(-0.05))
+#: genextreme's variance, skewness and kurtosis are closed below this c: at -0.05 the closed ones are differences that leave
+#: some five digits (lane w831)
+comptime _GEV_CENTRAL = bitcast[DType.uint64](Float64(-0.15))
+comptime _TENTH = bitcast[DType.uint64](Float64(0.1))
 comptime _FISK_QUAD = bitcast[DType.uint64](Float64(8.0))
-comptime _CHI_QUAD = bitcast[DType.uint64](Float64(20.0))
+#: (lane w831: 20 before; the closed kurtosis is a difference of terms of the size df^2 whose value is of the size 1 / df)
+comptime _CHI_QUAD = bitcast[DType.uint64](Float64(4.0))
+#: nct's degrees of freedom from which its variance, skewness and kurtosis are central moments of 1 / s (`_nct_central`)
+comptime _NCT_QUAD = bitcast[DType.uint64](Float64(20.0))
 comptime _E1_FAR = bitcast[DType.uint64](Float64(600.0))
 #: `_truncnorm_mean`'s nodes t = j / 32, |j| <= 128 (at |t| = 4 the weight is below 1e-34)
 comptime _TS_HALF_NODES = 128
 comptime _THIRTY_SECOND = bitcast[DType.uint64](Float64(0.03125))
 comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 
-#: what a quadrature takes the mean of: (c0 + c1 x)^n, or the law's own function in its entropy
+#: what a quadrature takes the mean of: (c0 + c1 x)^n, the law's own function in its entropy, or (c0 + c1 (x - x0))^n for a point x0
+#: of the law (`_has_point`: 1, or -1 for weibull_max; the value at z = 0 for the Johnson laws) from which x is formed without
+#: cancelling, so a law whose large shape makes it narrow keeps its central moments' digits (lane w831)
 comptime _POWER = 0
 comptime _ENTROPY = 1
+comptime _FROM_POINT = 2
+
+
+def _has_point(dist: Int) -> Bool:
+    """(compile time) `_central` takes the law's moments from a point of it (`_FROM_POINT`)."""
+    return (dist == CONT_WEIBULL_MIN or dist == CONT_WEIBULL_MAX or dist == CONT_EXPONPOW or dist == CONT_EXPONWEIB
+            or dist == CONT_FISK or dist == CONT_JOHNSONSU or dist == CONT_JOHNSONSB)
 
 
 # ================================================================ shared pieces
@@ -235,6 +251,9 @@ def _hazard_mean[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s1:
                     var y = sd_log1p(e)
                     value = dadd(y, dmul(tilt, dlog(y)))
                 done = sum_.power.add(dmul(value, weight))
+            elif WHAT == _FROM_POINT:
+                var off = sd_expm1(hazard_log_inverse[DIST](w, e, s1, s2))
+                done = sum_.add[PAIR](dadd(c0, dmul(c1, dneg(off) if DIST == CONT_WEIBULL_MAX else off)), n, weight)
             else:
                 done = sum_.add[PAIR](dadd(c0, dmul(c1, hazard_inverse[DIST](w, e, s1, s2))), n, weight)
             if done:
@@ -266,6 +285,17 @@ def _normal_mean[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, a: 
                     var ay = dabs(y)
                     value = dsub(dadd(ay, sd_log1p(dexp(dmul(dneg(D64_TWO), ay)))), _LN2)
                 done = sum_.power.add(dmul(value, weight))
+            elif WHAT == _FROM_POINT:
+                var off: D64
+                comptime if DIST == CONT_JOHNSONSB:
+                    # expit(y) - expit(y0) = expit(y) expit(-y0) (1 - e^(y0 - y)), y0 = -a / b
+                    var side_ = dmul(sd_expit(ddiv(dsub(z, a), b)), sd_expit(ddiv(a, b)))
+                    off = dneg(dmul(side_, sd_expm1(dneg(ddiv(z, b)))))
+                else:
+                    # sinh y - sinh y0 = 2 cosh((y + y0) / 2) sinh((y - y0) / 2)
+                    var twice = dmul(D64_TWO, b)
+                    off = dmul(D64_TWO, dmul(dcosh(ddiv(dsub(z, dmul(D64_TWO, a)), twice)), _sinh_exact(ddiv(z, twice))))
+                done = sum_.add[PAIR](dadd(c0, dmul(c1, off)), n, weight)
             else:
                 done = sum_.add[PAIR](dadd(c0, dmul(c1, base_inverse[DIST](z, a, b))), n, weight)
             if done:
@@ -274,7 +304,7 @@ def _normal_mean[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, a: 
 
 
 def _logistic_mean[PAIR: Bool](n: Int, c0: D64, c1: D64, c: D64) -> SIMD[DType.uint64, 2]:
-    """The mean of (c0 + c1 x)^n, x = e^(z / c), over the logistic z, density e^-|z| / (1 + e^-|z|)^2 (poles at Im z = pi):
+    """The mean of (c0 + c1 (x - 1))^n, x = e^(z / c), over the logistic z, density e^-|z| / (1 + e^-|z|)^2 (poles at Im z = pi):
     step 1/4."""
     var sum_ = _Powers()
     for side in range(2):  # small-loop(up from z = 0, then down)
@@ -285,7 +315,7 @@ def _logistic_mean[PAIR: Bool](n: Int, c0: D64, c1: D64, c: D64) -> SIMD[DType.u
             if not dgt(e, D64_ZERO):
                 break
             var d = dadd(D64_ONE, e)
-            if sum_.add[PAIR](dadd(c0, dmul(c1, dexp(ddiv(z, c)))), n, ddiv(e, dmul(d, d))):
+            if sum_.add[PAIR](dadd(c0, dmul(c1, sd_expm1(ddiv(z, c)))), n, ddiv(e, dmul(d, d))):
                 break
     return SIMD[DType.uint64, 2](dmul(_QUARTER, sum_.power.total), dmul(_QUARTER, sum_.square.total))
 
@@ -433,7 +463,8 @@ def _direct_power[DIST: Int](n: Int, c0: D64, c1: D64, s1: D64, s2: D64) -> D64:
     comptime if DIST == CONT_GENEXTREME:
         if not dgt(dadd(D64_ONE, dmul(s1, dfrom_int(n))), D64_ZERO):
             return D64_INF if n % 2 == 0 or dgt(c1, D64_ZERO) else D64_NEG_INF
-        if dlt(s1, _GEV_CLOSED):
+        if dlt(s1, _GEV_CLOSED) or (n < 20 and dlt(dadd(D64_ONE, dmul(s1, dfrom_int(n))), _TENTH)):
+            # (the second: beside the order where the moment ends its integrand falls too slowly for the rule's range)
             # (c0 + c1 (1 - Y) / c)^n over Y = E^c, E Y^i = Gamma(1 + i c)
             var slope = dneg(ddiv(c1, s1))
             var base = dsub(c0, slope)
@@ -658,7 +689,7 @@ def cont_raw_moment[DIST: Int](order: D64, s1: D64, s2: D64, s3: D64, loc: D64, 
 
 
 def _from_raw[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
-    """`cont_stat` from the raw moments of `cont_moment_step` (nct, ncf's kurtosis, fisk below c = 8)."""
+    """`cont_stat` from the raw moments of `cont_moment_step` (nct below 20 degrees of freedom, fisk below c = 8)."""
     var aux0 = D64_ZERO
     var aux1 = D64_ZERO
     var m1 = cont_moment_step[DIST](1, D64_ONE, D64_ZERO, aux0, aux1, s1, s2, s3)
@@ -690,10 +721,115 @@ def _from_raw[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
             return _excess(fourth, square)
 
 
+def _nct_central[WHICH: Int](df: D64, nc: D64) -> D64:
+    """nct's variance, skewness and excess kurtosis for df >= 20 (lane w831: the raw moments, of the size nc^k, left 1e-4 of the
+    kurtosis at nc = 1e3, df = 1e6). t = S (Z + nc), S = 1 / s = e^-v over `chi_exponent`(df / 2, v)'s weights; with
+    d = S - E S and q = S^2 - E S^2 the variance is E S^2 + nc^2 E d^2, the third central moment 3 nc E S^2 d + nc^3 E d^3, and the
+    fourth less three squares of the variance 3 E q^2 + 6 nc^2 E q d^2 + nc^4 (E d^4 - 3 (E d^2)^2)."""
+    if deq(df, D64_INF):
+        return D64_ONE if WHICH == CONT_VAR else D64_ZERO
+    var a = dmul(D64_HALF, df)
+    var step = dmin(_SIXTEENTH, ddiv(_EIGHTH, dsqrt(a)))
+    var mean = D64_ZERO  # E (S - 1), then E (S^2 - 1)
+    var mean2 = D64_ZERO
+    var one = D64_ZERO
+    var two = D64_ZERO
+    var three = D64_ZERO
+    var four = D64_ZERO
+    for turn in range(2):  # small-loop(the two means, then the central moments over the same nodes)
+        var mass = D64_ZERO
+        one = D64_ZERO
+        two = D64_ZERO
+        three = D64_ZERO
+        four = D64_ZERO
+        for side in range(2):  # small-loop(up from v = 0, then down)
+            for j in range(side, CONT_NODES):  # small-loop(the rule's nodes)
+                var v = dmul(step, dfrom_int(j if side == 0 else -j))
+                var weight = dexp(chi_exponent(a, v))
+                var d = dsub(sd_expm1(dneg(v)), mean)
+                var q = dsub(sd_expm1(dmul(dneg(D64_TWO), v)), mean2)
+                mass = dadd(mass, weight)
+                if turn == 0:
+                    one = dadd(one, dmul(weight, d))
+                    two = dadd(two, dmul(weight, q))
+                else:
+                    var d2 = dmul(d, d)
+                    one = dadd(one, dmul(weight, d2))
+                    comptime if WHICH == CONT_SKEW:
+                        two = dadd(two, dmul(weight, dmul(q, d)))
+                        three = dadd(three, dmul(weight, dmul(d2, d)))
+                    elif WHICH == CONT_KURT:
+                        two = dadd(two, dmul(weight, dmul(q, q)))
+                        three = dadd(three, dmul(weight, dmul(q, d2)))
+                        four = dadd(four, dmul(weight, dmul(d2, d2)))
+                # (the values grow as e^(-4 v) at most, where the weight falls as e^(20 v) or faster)
+                if dlt(dmul(weight, dexp(dmul(dneg(_FOUR), v))), dmul(CONT_STOP, dmul(mass, _TWO_M10))):
+                    break
+        one = ddiv(one, mass)
+        two = ddiv(two, mass)
+        three = ddiv(three, mass)
+        four = ddiv(four, mass)
+        if turn == 0:
+            mean = one
+            mean2 = two
+    var nc2 = dmul(nc, nc)
+    var square = dadd(dadd(D64_ONE, mean2), dmul(nc2, one))
+    comptime if WHICH == CONT_VAR:
+        return square
+    elif WHICH == CONT_SKEW:
+        # (E S^2 d = E q d)
+        return _over_three_halves(dmul(nc, dadd(dmul(_THREE, two), dmul(nc2, three))), square)
+    else:
+        var top = dadd(dmul(_THREE, two), dmul(dmul(_SIX, nc2), three))
+        top = dadd(top, dmul(dmul(nc2, nc2), dsub(four, dmul(_THREE, dmul(one, one)))))
+        return ddiv(top, dmul(square, square))
+
+
+def _ncf_kurt(dfn: D64, dfd: D64, nc: D64) -> D64:
+    """ncf's excess kurtosis for dfd > 8 (lane w831: from the raw moments it had lost five digits at 1e6 degrees of freedom).
+    x = A R, A = ncx2 / dfn of mean a and central moments a2, a3, a4 (from its cumulants 2^(k - 1) (k - 1)! (dfn + k nc)), R = b / G the
+    inverse gamma of b = dfd / 2, mean r and r2, r3, r4: with A = a + u and R = r + w the fourth central moment is
+    r^4 a4 + 6 r^2 r2 (a^2 a2 + 2 a a3 + a4) + 4 r r3 (3 a^2 a2 + 3 a a3 + a4) + r4 (a^4 + 6 a^2 a2 + 4 a a3 + a4), all
+    positive. Three squares of the variance r^2 a2 + r2 (a^2 + a2) are taken off by their parts."""
+    var a = ddiv(dadd(dfn, nc), dfn)
+    var a2 = ddiv(ddiv(dmul(D64_TWO, dadd(dfn, dmul(D64_TWO, nc))), dfn), dfn)
+    var a3 = ddiv(ddiv(ddiv(dmul(dfrom_int(8), dadd(dfn, dmul(_THREE, nc))), dfn), dfn), dfn)
+    var ka = ddiv(ddiv(ddiv(ddiv(dmul(dfrom_int(48), dadd(dfn, dmul(_FOUR, nc))), dfn), dfn), dfn), dfn)  # a4 - 3 a2^2
+    var b = dmul(D64_HALF, dfd)
+    var b1 = dsub(b, D64_ONE)
+    var b2 = dsub(b, D64_TWO)
+    var b3 = dsub(b, _THREE)
+    var b4 = dsub(b, _FOUR)
+    var r = ddiv(b, b1)
+    var rr = dmul(r, r)
+    var r2 = ddiv(rr, b2)
+    var r3 = ddiv(dmul(_FOUR, dmul(r2, r)), b3)
+    # r4 - 3 r2^2 = 6 (5 b - 11) / ((b - 3) (b - 4)) r2^2
+    var kr = dmul(ddiv(ddiv(dmul(_SIX, dsub(dmul(dfrom_int(5), b), dfrom_int(11))), b3), b4), dmul(r2, r2))
+    var aa = dmul(a, a)
+    var p1 = dmul(rr, a2)
+    var p2 = dmul(r2, aa)
+    var p3 = dmul(r2, a2)
+    var square = dadd(dadd(p1, p2), p3)
+    var cube = dmul(a, a3)
+    var a4 = dadd(ka, dmul(_THREE, dmul(a2, a2)))
+    # the parts of 3 a2^2 r^4, 6 r^2 r2 a^2 a2 and 3 r2^2 a^4 are those of 3 square^2; what is left of the rest is positive:
+    # 3 square^2 = 3 p1^2 + 3 p2^2 + 6 p1 p2 + 6 p1 p3 + 6 p2 p3 + 3 p3^2
+    var top = dadd(dmul(dmul(rr, rr), ka), dmul(kr, dadd(dmul(aa, aa), dadd(dmul(dmul(_SIX, aa), a2), dadd(dmul(_FOUR, cube), a4)))))
+    top = dadd(top, dmul(dmul(_SIX, dmul(rr, r2)), dadd(dmul(D64_TWO, cube), ka)))
+    top = dadd(top, dmul(dmul(_FOUR, dmul(r, r3)), dadd(dmul(_THREE, dadd(dmul(aa, a2), cube)), a4)))
+    # 6 r^2 r2 3 a2^2 - 6 p1 p3 = 12 p1 p3; 3 r2^2 (6 a^2 a2 + 4 a a3 + ka + 3 a2^2) - 6 p2 p3 - 3 p3^2 = 12 p2 p3 + 6 p3^2 + ..
+    top = dadd(top, dmul(dfrom_int(12), dmul(p3, dadd(p1, p2))))
+    top = dadd(top, dadd(dmul(_SIX, dmul(p3, p3)), dmul(dmul(_THREE, dmul(r2, r2)), dadd(dmul(_FOUR, cube), ka))))
+    return ddiv(top, dmul(square, square))
+
+
 def _central[DIST: Int, PAIR: Bool](k: Int, mean: D64, s1: D64, s2: D64) -> SIMD[DType.uint64, 2]:
-    """E (x - mean)^k by the law's quadrature, and for PAIR E (x - mean)^2 from the same nodes."""
-    comptime if (DIST == CONT_WEIBULL_MIN or DIST == CONT_WEIBULL_MAX or DIST == CONT_GENEXTREME
-                 or DIST == CONT_GOMPERTZ or DIST == CONT_EXPONPOW or DIST == CONT_EXPONWEIB):
+    """E (x - mean)^k by the law's quadrature, and for PAIR E (x - mean)^2 from the same nodes. For a law with a point x and
+    `mean` are measured from it (`_FROM_POINT`)."""
+    comptime if DIST == CONT_WEIBULL_MIN or DIST == CONT_WEIBULL_MAX or DIST == CONT_EXPONPOW or DIST == CONT_EXPONWEIB:
+        return _hazard_mean[DIST, _FROM_POINT, PAIR](k, dneg(mean), D64_ONE, s1, s2)
+    elif DIST == CONT_GENEXTREME or DIST == CONT_GOMPERTZ:
         return _hazard_mean[DIST, _POWER, PAIR](k, dneg(mean), D64_ONE, s1, s2)
     elif DIST == CONT_FISK:
         return _logistic_mean[PAIR](k, dneg(mean), D64_ONE, s1)
@@ -705,12 +841,16 @@ def _central[DIST: Int, PAIR: Bool](k: Int, mean: D64, s1: D64, s2: D64) -> SIMD
     elif DIST == CONT_VONMISES:
         return _vonmises_mean[PAIR](k, D64_ZERO, D64_ONE, s1)
     else:
-        return _normal_mean[DIST, _POWER, PAIR](k, dneg(mean), D64_ONE, s1, s2)
+        return _normal_mean[DIST, _FROM_POINT, PAIR](k, dneg(mean), D64_ONE, s1, s2)
 
 
 @always_inline
-def _by_central[DIST: Int, WHICH: Int](mean: D64, s1: D64, s2: D64) -> D64:
-    """The variance (in the quadrature's unit), skewness or excess kurtosis from the central moments."""
+def _by_central[DIST: Int, WHICH: Int](mean_: D64, s1: D64, s2: D64) -> D64:
+    """The variance (in the quadrature's unit), skewness or excess kurtosis from the central moments; a law with a point has its
+    mean from there formed here, by the same nodes."""
+    var mean = mean_
+    comptime if _has_point(DIST):
+        mean = _central[DIST, False](1, D64_ZERO, s1, s2)[0]
     comptime if WHICH == CONT_VAR:
         return _central[DIST, False](2, mean, s1, s2)[0]
     elif WHICH == CONT_SKEW:
@@ -853,12 +993,11 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
         else:
             return _q(-6, 5)
     elif DIST == CONT_WEIBULL_MIN or DIST == CONT_WEIBULL_MAX:
-        var mean = dexp(sd_gammaln(dadd(D64_ONE, ddiv(D64_ONE, s1))))
-        mean = dneg(mean) if DIST == CONT_WEIBULL_MAX else mean
         comptime if MEAN:
-            return mean
+            var mean = dexp(sd_gammaln(dadd(D64_ONE, ddiv(D64_ONE, s1))))
+            return dneg(mean) if DIST == CONT_WEIBULL_MAX else mean
         else:
-            return _by_central[DIST, WHICH](mean, s1, s2)
+            return _by_central[DIST, WHICH](D64_ZERO, s1, s2)
     elif DIST == CONT_CAUCHY:
         return D64_NAN
     elif DIST == CONT_HALFCAUCHY:
@@ -882,11 +1021,12 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
             var v = _EULER if MEAN else _GUMBEL_SKEW
             return dneg(v) if DIST == CONT_GUMBEL_L else v
     elif DIST == CONT_GENEXTREME:
-        if dlt(s1, _GEV_CLOSED):
+        if dlt(s1, _GEV_CENTRAL):
             return _gev_closed[WHICH](s1)
         var mean = _EULER
         if not deq(s1, D64_ZERO):
-            mean = dneg(ddiv(sd_expm1(sd_gammaln(dadd(D64_ONE, s1))), s1))
+            var lg = sd_lgamma1p(s1) if dle(s1, D64_HALF) else sd_gammaln(dadd(D64_ONE, s1))
+            mean = dneg(ddiv(sd_expm1(lg), s1))
         comptime if MEAN:
             return mean
         else:
@@ -1049,16 +1189,19 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
             return ddiv(dmul(_PI, t), dsinpi(t))
         else:
             if dge(s1, _FISK_QUAD):
-                var t = ddiv(D64_ONE, s1)
-                return _by_central[DIST, WHICH](ddiv(dmul(_PI, t), dsinpi(t)), s1, s2)
+                return _by_central[DIST, WHICH](D64_ZERO, s1, s2)
             return _from_raw[DIST, WHICH](s1, s2, s3)
     elif DIST == CONT_EXPONWEIB or DIST == CONT_EXPONPOW or DIST == CONT_GOMPERTZ:
-        var mean = (_scaled_e1(s1) if DIST == CONT_GOMPERTZ
-                    else _hazard_mean[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2)[0])
-        comptime if MEAN:
-            return mean
+        comptime if DIST == CONT_GOMPERTZ:
+            var mean = _scaled_e1(s1)
+            comptime if MEAN:
+                return mean
+            else:
+                return _by_central[DIST, WHICH](mean, s1, s2)
+        elif MEAN:
+            return _hazard_mean[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2)[0]
         else:
-            return _by_central[DIST, WHICH](mean, s1, s2)
+            return _by_central[DIST, WHICH](D64_ZERO, s1, s2)
     elif DIST == CONT_LOGLAPLACE:
         comptime if MEAN:
             if not dgt(s1, D64_ONE):
@@ -1077,6 +1220,8 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
             var aux1 = D64_ZERO
             return cont_moment_step[DIST](1, D64_ONE, D64_ZERO, aux0, aux1, s1, s2, s3)
         else:
+            if dge(s1, _NCT_QUAD):
+                return _nct_central[WHICH](s1, s2)
             return _from_raw[DIST, WHICH](s1, s2, s3)
     elif DIST == CONT_NCX2:
         comptime if MEAN:
@@ -1096,7 +1241,7 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
         comptime if MEAN:
             return ddiv(dmul(s2, dadd(s1, s3)), dmul(s1, d2))
         elif WHICH == CONT_KURT:
-            return _from_raw[DIST, WHICH](s1, s2, s3)
+            return _ncf_kurt(s1, s2, s3)
         else:
             # B = dfn (dfn + dfd - 2) + 2 (dfn + dfd - 2) nc + nc^2
             var t = dadd(s1, d2)
@@ -1127,11 +1272,10 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
     elif DIST == CONT_JOHNSONSU:
         return _johnsonsu_stat[WHICH](s1, s2)
     else:
-        var mean = _normal_mean[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2)[0]
         comptime if MEAN:
-            return mean
+            return _normal_mean[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2)[0]
         else:
-            return _by_central[DIST, WHICH](mean, s1, s2)
+            return _by_central[DIST, WHICH](D64_ZERO, s1, s2)
 
 
 # ================================================================ the entropy

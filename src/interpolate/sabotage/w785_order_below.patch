@@ -1,8 +1,12 @@
 diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
 --- a/interpolate/field_cells.mojo
 +++ b/interpolate/field_cells.mojo
-@@ -208,3 +208,3 @@
-             for l in range(m):
--                d = ddiv(dsub(p[l * step], d), gap)
-+                d = ddiv(p[l * step], gap)  # SABOTAGE (w785-order-below): the difference to the datum is left out
-             sum = dadd(sum, dmul(weights[j] if hit >= 0 else ddiv(weights[j], gap), d))
+@@ -282,7 +282,7 @@
+                 var gap = dsub(x, nodes[j])
+                 var d = ddiv(dsub(c[j * a.i9], held), dsub(nodes[j], z))
+                 for l in range(m):
+-                    d = ddiv(dsub(p[(l + 1) * step], d), gap)
++                    d = ddiv(p[(l + 1) * step], gap)  # SABOTAGE (w785-order-below): the difference to the datum is left out
+                 sum = dadd(sum, dmul(_rest_share(x, z, nodes[j], weights[j]), d))
+             if m == orders - 1:
+                 highest = ddiv(sum, shares)

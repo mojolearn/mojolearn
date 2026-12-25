@@ -10,7 +10,7 @@ diff --git a/interpolate/surface_run.mojo b/interpolate/surface_run.mojo
              return held^
          var made = List[Float64](capacity=self.nx * (self.ny - 1))
 @@ -716,3 +717,4 @@
-             made.flag = 3
+     made.fp = _all(fit.sums(True))
      made.c = fit.run.values(fit.c_at, fit.nx * fit.ny)
 +    made.c[0] += 1.0  # SABOTAGE (w806-surface-coefficients)
      return made^

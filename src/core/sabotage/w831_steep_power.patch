@@ -1,0 +1,12 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -1033,7 +1033,7 @@
+         comptime if MEAN:
+             return m1
+         else:
+-            if dgt(s1, dfrom_int(14)):
++            if dlt(s1, D64_ZERO):  # SABOTAGE w831-steep-power: a steep power by the difference of raw moments, both columns
+                 return _steep_stat[DIST, WHICH](s1, s2)
+             var m2 = _raw_ratio[DIST](2, s1, s2)
+             var square = dsub(m2, dmul(m1, m1))
