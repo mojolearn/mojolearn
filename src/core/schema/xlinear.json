@@ -550,6 +550,7 @@
     },
     {
       "name": "LarsCV", "kind": 15, "role": "regressor",
+      "conformance_construct": {"max_iter": 16},
       "doc": "Cross-validated Least Angle Regression model.",
       "note": "lane w550-a3 (scikit-learn 1.9.1 sklearn/linear_model/_least_angle.py LarsCV :1518): the LARS path of each split's training rows, the mean squared residue of its test rows along the path interpolated on the merged grid of every split's alphas, the alpha of the least mean, then Lars' path of all rows down to it (x_linear/xlinear_member.mojo `_lars_cv_fit`: the LARS body, the decision, no second solver). Searched first: no class held this (core/schema/*.json).",
       "signature": ["*", "fit_intercept", "verbose", "max_iter", "precompute", "cv", "max_n_alphas", "n_jobs", "eps", "copy_X", "numeric_mode", "device"],
@@ -588,6 +589,7 @@
     },
     {
       "name": "LassoLarsCV", "kind": 16, "role": "regressor",
+      "conformance_construct": {"max_iter": 16},
       "doc": "Cross-validated Lasso, using the LARS algorithm.",
       "note": "lane w550-a3 (scikit-learn 1.9.1 _least_angle.py LassoLarsCV :1834): LarsCV with the lasso modification of the LARS body (method='lasso') and its positive constraint (x_linear/xlinear_member.mojo `_lars_cv_fit`).",
       "signature": ["*", "fit_intercept", "verbose", "max_iter", "precompute", "cv", "max_n_alphas", "n_jobs", "eps", "copy_X", "positive", "numeric_mode", "device"],
@@ -627,6 +629,7 @@
     },
     {
       "name": "LassoLarsIC", "kind": 17, "role": "regressor",
+      "conformance_construct": {"max_iter": 16},
       "doc": "Lasso model fit with Lars using BIC or AIC for model selection.",
       "note": "lane w550-a3 (scikit-learn 1.9.1 _least_angle.py LassoLarsIC :2032): one LassoLars path of all rows to alpha 0, the residual sum of squares and degrees of freedom of every step, the noise variance (given, or from the least squares fit: the ridge solve at alpha 0), the criterion of every step and its first least (x_linear/xlinear_member.mojo `_lars_ic_fit`). With positive=True and noise_variance=None, the least squares fit is the path's end at alpha 0 (the non-negative least squares scikit-learn's LinearRegression(positive=True) solves).",
       "signature": ["criterion", "*", "fit_intercept", "verbose", "precompute", "max_iter", "eps", "copy_X", "positive", "noise_variance", "numeric_mode", "device"],
