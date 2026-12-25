@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_stats.mojo b/autograd/function_rules_stats.mojo
+--- a/autograd/function_rules_stats.mojo
++++ b/autograd/function_rules_stats.mojo
+@@ -500,3 +500,3 @@
+         var count = r.backward.sum(at, axes)
+-        var share = r.backward.div(per, count)
++        var share = r.backward.div(per, r.backward.number(count, Float32(1)))  # SABOTAGE w894-extreme-share (lane w894): every value equal to the extreme takes its whole gradient
+         var da = r.backward.mul(at, share)

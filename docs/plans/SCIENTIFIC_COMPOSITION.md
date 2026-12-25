@@ -374,16 +374,20 @@ function nodes where the session has none (a Bessel function of the next order, 
   a finite value has none are refused in words (SPECIAL_GUARDS). An argument given as a plain number of the node (an
   order, loc, scale, a shape) is read as that number by the rule (`_argument`, lane w893's finding, joined by lane w898).
 - r2: 109 laws, one rule. x, loc and scale in cdf, logcdf, sf and logsf of every law through the law's own density; in
-  logpdf and pdf of the 101 whose density has a closed derivative. Shapes: the module's note says which are refused and why.
+  logpdf and pdf of the 104 whose density has a closed derivative. Shapes: the module's note says which are refused and why,
+  and what the derivative is at an end, a pole or a corner of the support. Audited row by row by lane w894
+  (`~/mojolearn-evidence/w894/audit.tsv`).
+- The discrete laws' logpmf and pmf (lane w894): the second table of `function_rules_laws.mojo`, by the same rule, in every
+  parameter that is not a whole number (15 of the 21 laws; poisson_binom's p in `function_rules_stats.mojo`); zipf and
+  zipfian in a and nchypergeom_wallenius in odds have no closed derivative.
 - Decided by: the 29 verify tests `identity.w881.gradient-*` and `identity.w893.gradient-*`
-  (`verify_lanes.d/composition_w881_special.json`, `composition_w881_laws.json`, `composition_w893_special.json`), `identity.w877.composition-gradient-logpdf`, and the fault arms `w881-*` and
-  `w877-rule-sign`.
+  (`verify_lanes.d/composition_w881_special.json`, `composition_w881_laws.json`, `composition_w893_special.json`),
+  `identity.w894.gradient-law-*` (`composition_w894.json`), `identity.w898.gradient-law-numbers` and
+  `identity.w898.gradient-softmax-long-line` (`composition_w898.json`), `identity.w877.composition-gradient-logpdf`, and the
+  fault arms `w881-*`, `w893-*`, `w894-law-*`, `w898-law-number-lost` and `w877-rule-sign`.
 - What a rule costs on a GPU library: a special function's or a distribution's node inside a rule reads its inputs and
   answers on the device (T2 group 2, lane w889): no download, no upload (`identity.w889.rule-transfers`, member case
   `w889_rule_nodes_cross_nothing`).
-- Not in this task, because they are no location-scale laws: the discrete distributions' logpmf in their parameters
-  (poisson.logpmf in mu). As a task: a row form without X in `function_rules_laws.mojo` (k is data; the parameters
-  differentiate by the same `rule_diff`), decided by a hand-judged `identity.<lane>.gradient-law-mass`.
 
 
 r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.** Forty verify tests
@@ -397,11 +401,12 @@ r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.
 - r4 (`function_rules_linear.mojo`): the 28 transforms of fft and the two shifts; lfilter and sosfilt in the signal and
   in the coefficients; convolve, correlate, fftconvolve, oaconvolve in both inputs.
 - r5 (`function_rules_stats.mojo`): tmean, tvar, tstd, tsem (with limits), sem, zscore, moment (several orders, a given
-  center), skew and kurtosis (with the bias correction), variation, gmean, hmean, pmean, and describe's mean, variance,
-  skewness and kurtosis.
+  center), skew and kurtosis (with the bias correction), variation, gmean, hmean, pmean, and describe's minmax, mean,
+  variance, skewness and kurtosis; `nan_policy='omit'` in all of them and the weights of the three weighted means, in the
+  values and in the weights (lane w894, `identity.w894.gradient-*`).
 - Refused by name because the function's words change its derivative and no rule reads them: eigh with `b`, or its vectors
   with a subset; eigvalsh by value; svd with `hermitian=True` or full bases of a matrix that is not square; vector norms
-  other than the 2-norm; a filter given `zi`; complex inputs of a convolution; `nan_policy='omit'` and weights.
+  other than the 2-norm; a filter given `zi`; complex inputs of a convolution.
 **T5. Solvers (C3): implicit and sensitivity rules, and programs inside programs: written by lane w883 (2026-12-25);
 not compiled, not run.** The rules are `src/autograd/function_rules_solvers.mojo` (its note derives each), written
 with the rule kit as the rules of linear algebra are (numbers 8880 to 8884 of `function_rules.mojo`). Decided by: the

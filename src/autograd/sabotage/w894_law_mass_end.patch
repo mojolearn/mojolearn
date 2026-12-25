@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_laws.mojo b/autograd/function_rules_laws.mojo
+--- a/autograd/function_rules_laws.mojo
++++ b/autograd/function_rules_laws.mojo
+@@ -206,3 +206,3 @@
+ planck|lambda_|log(-expm1(-lambda_))-lambda_*X|
+-poisson|mu|xlogy(X,mu)-mu|poisson.pmf(X-1,mu)-R
++poisson|mu|xlogy(X,mu)-mu|
+ randint|low--,high--|none|
