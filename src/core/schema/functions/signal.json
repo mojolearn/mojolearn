@@ -13,8 +13,8 @@
       "arrays": [
         {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The numerator coefficients, one-dimensional."},
         {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 5}, "doc": "The denominator coefficients, a[0] != 0."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."},
-        {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "doc": "Initial states: x's shape with max(len(a), len(b)) - 1 along the axis."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."},
+        {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 69}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "doc": "Initial states: x's shape with max(len(a), len(b)) - 1 along the axis."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.lfilter: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.lfilter: axis must be an integer, not bool", "TypeError: mojolearn.signal.lfilter: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.lfilter: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
@@ -35,8 +35,8 @@
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections, sos[:, 3] all ones."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."},
-        {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "doc": "Initial states (n_sections, ..., 2, ...)."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."},
+        {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 69}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "doc": "Initial states (n_sections, ..., 2, ...)."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfilt: axis must be an integer, not bool", "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfilt: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
@@ -58,7 +58,7 @@
       "arrays": [
         {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The numerator coefficients."},
         {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 5}, "doc": "The denominator coefficients."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.filtfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.filtfilt: axis must be an integer, not bool", "TypeError: mojolearn.signal.filtfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.filtfilt: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
@@ -82,7 +82,7 @@
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.sosfiltfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfiltfilt: axis must be an integer, not bool", "TypeError: mojolearn.signal.sosfiltfilt: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.sosfiltfilt: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to filter along."},
@@ -104,7 +104,7 @@
       "dims": {}, "entry_result": true,
       "arrays": [
         {"name": "h", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The FIR taps, one-dimensional, at least one."},
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "up", "type": "number", "default": 1, "pack": {"int": 40}, "kind_texts": ["", "TypeError: mojolearn.signal.upfirdn: up must be an integer, got {repr}", "TypeError: mojolearn.signal.upfirdn: up must be an integer, not bool", "TypeError: mojolearn.signal.upfirdn: up must be an integer, got {repr}", "TypeError: mojolearn.signal.upfirdn: up must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The upsampling factor (at least 1)."},
@@ -129,7 +129,7 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "up", "type": "number", "default": null, "required": true, "pack": {"int": 40}, "kind_texts": ["", "TypeError: mojolearn.signal.resample_poly: up must be an integer, got {repr}", "TypeError: mojolearn.signal.resample_poly: up must be an integer, not bool", "TypeError: mojolearn.signal.resample_poly: up must be an integer, got {repr}", "TypeError: mojolearn.signal.resample_poly: up must be an integer, got {repr}"], "stage": "fit", "value": "int", "doc": "The upsampling factor."},
@@ -324,7 +324,7 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.welch: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.welch: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
@@ -355,7 +355,7 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.periodogram: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.periodogram: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
@@ -383,7 +383,7 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.stft: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.stft: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
@@ -416,7 +416,7 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "cast": "C64", "cast_from": ["C128"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 68}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.fft.istft: a of dtype code {dtype} is not a numeric array", "doc": "The STFT (one-sided unless input_onesided=False), complex64 (complex128 cast once), (..., freqs, segments); a real array is refused."}
+        {"name": "Zxx", "role": "spectrum", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "cast": "C64", "cast_from": ["C128"], "device_read": ["C64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 68}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.fft.istft: a of dtype code {dtype} is not a numeric array", "doc": "The STFT (one-sided unless input_onesided=False), complex64 (complex128 cast once), (..., freqs, segments); a real array is refused."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.istft: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
@@ -447,7 +447,7 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.spectrogram: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.spectrogram: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
@@ -479,8 +479,8 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The first signal."},
-        {"name": "y", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The second signal. As SciPy's csd: its axes other than `axis` broadcast with x's (counted from the end), and the shorter of x and y is zero-padded along `axis` to the longer's length (before detrending). When x and y have different numbers of dimensions, `axis` must be negative (counted from the end), and they may also differ in length along it, where SciPy's zero padding fails."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The first signal."},
+        {"name": "y", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 69}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The second signal. As SciPy's csd: its axes other than `axis` broadcast with x's (counted from the end), and the shorter of x and y is zero-padded along `axis` to the longer's length (before detrending). When x and y have different numbers of dimensions, `axis` must be negative (counted from the end), and they may also differ in length along it, where SciPy's zero padding fails."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.csd: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.csd: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
@@ -510,7 +510,7 @@
       "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.dwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.dwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.dwt: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.dwt: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name: haar, db1 .. db8, sym2, sym3."},
@@ -533,8 +533,8 @@
       "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "cA", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "optional": true, "none_positional": true, "pack": {"address": 0}, "doc": "The approximation coefficients (None: zeros of cD's shape)."},
-        {"name": "cD", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "none_positional": true, "pack": {"address": 1}, "doc": "The detail coefficients, cA's shape (None: zeros of cA's shape)."}
+        {"name": "cA", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "optional": true, "none_positional": true, "pack": {"address": 0}, "doc": "The approximation coefficients (None: zeros of cD's shape)."},
+        {"name": "cD", "role": "coefficients", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 69}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "none_positional": true, "pack": {"address": 1}, "doc": "The detail coefficients, cA's shape (None: zeros of cA's shape)."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.idwt: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name."},
@@ -556,7 +556,7 @@
       "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.wavedec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.wavedec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.wavedec: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.wavedec: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name."},
@@ -579,7 +579,7 @@
       "dims": {}, "entry_result": true,
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "arrays": [
-        {"name": "coeffs", "role": "coefficients", "dtypes": ["F32", "F64", "I32", "I64"], "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Coefficient list too short (minimum 1 arrays required).", "none_item_text": "ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available", "shape": "[...]", "pack": {"address": 0}, "doc": "The coefficient arrays [cA_n, cD_n, ..., cD_1] in order, as wavedec returns them (each of any rank, read as float32)."}
+        {"name": "coeffs", "role": "coefficients", "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32"], "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Coefficient list too short (minimum 1 arrays required).", "none_item_text": "ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available", "shape": "[...]", "pack": {"address": 0}, "doc": "The coefficient arrays [cA_n, cD_n, ..., cD_1] in order, as wavedec returns them (each of any rank, read as float32)."}
       ],
       "params": [
         {"name": "wavelet", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}", "", "TypeError: mojolearn.signal.waverec: wavelet must be a wavelet name (str), got {repr}"], "stage": "construct", "value": "str", "doc": "The wavelet's name."},
@@ -602,7 +602,7 @@
       "texts": [{"param": "wavelet", "address": 9, "length": {"int": 64}}],
       "aux_counts": [{"address": 6, "count": {"int": 65}}],
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "scales", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal.cwt: scales must be real numbers, not bool", "TypeError: mojolearn.signal.cwt: scales must be real numbers, got {repr}", "TypeError: mojolearn.signal.cwt: scales must be real numbers, got {repr}", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|array", "doc": "The wavelet scales (positive)."},
@@ -627,7 +627,7 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 24, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "target", "type": "number", "default": 0.0, "pack": {"float": 6}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.cusum: target must be a real number, got {repr}", "TypeError: mojolearn.signal.cusum: target must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The target mean."},
@@ -649,7 +649,7 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 25, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The samples, (n,) or (n, 1), float64."}
+        {"name": "data", "role": "signal", "dtypes": ["F64"], "cast": "F64", "device_read": ["F64"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The samples, (n,) or (n, 1), float64."}
       ],
       "params": [
         {"name": "lam", "type": "number", "default": 250.0, "pack": {"float": 9}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got {repr}", "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The hazard's mean run length (at least 1)."},
@@ -675,7 +675,7 @@
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 6, "count": {"int": 65}}],
       "arrays": [
-        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The data, any rank (at least one axis)."}
+        {"name": "data", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The data, any rank (at least one axis)."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": -1, "pack": {"int": 36}, "kind_texts": ["", "TypeError: mojolearn.signal.detrend: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.detrend: axis must be an integer, not bool", "TypeError: mojolearn.signal.detrend: axis must be an integer, got {repr}", "TypeError: mojolearn.signal.detrend: axis must be an integer, got {repr}"], "stage": "fit_x", "value": "int", "doc": "The axis to detrend along."},
@@ -698,8 +698,8 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 27, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "in1", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 67}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.convolve: in1 of dtype code {dtype} is not accepted: float32, float64, integer and bool arrays are (a complex convolution is not built: the signal functions compute real float32)", "doc": "The first input, any rank (0 .. 8)."},
-        {"name": "in2", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 69}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.convolve: in2 of dtype code {dtype} is not accepted: float32, float64, integer and bool arrays are (a complex convolution is not built: the signal functions compute real float32)", "doc": "The second input, the same rank as in1."}
+        {"name": "in1", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "device_read": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 67}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.convolve: in1 of dtype code {dtype} is not accepted: float32, float64, integer and bool arrays are (a complex convolution is not built: the signal functions compute real float32)", "doc": "The first input, any rank (0 .. 8)."},
+        {"name": "in2", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "device_read": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 69}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.convolve: in2 of dtype code {dtype} is not accepted: float32, float64, integer and bool arrays are (a complex convolution is not built: the signal functions compute real float32)", "doc": "The second input, the same rank as in1."}
       ],
       "params": [
         {"name": "mode", "type": "enum", "default": "full", "pack": {"int": 52}, "spellings": {"full": 0, "same": 1, "valid": 2}, "enum_text": "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "kind_texts": ["ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'."], "stage": "fit_x", "value": "str", "doc": "'full', 'same' or 'valid'."},
@@ -720,8 +720,8 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 28, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "in1", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 67}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.correlate: in1 of dtype code {dtype} is not accepted: float32, float64, integer and bool arrays are (a complex convolution is not built: the signal functions compute real float32)", "doc": "The first input, any rank (0 .. 8)."},
-        {"name": "in2", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 69}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.correlate: in2 of dtype code {dtype} is not accepted: float32, float64, integer and bool arrays are (a complex convolution is not built: the signal functions compute real float32)", "doc": "The second input, the same rank as in1."}
+        {"name": "in1", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "device_read": ["F32"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 67}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.correlate: in1 of dtype code {dtype} is not accepted: float32, float64, integer and bool arrays are (a complex convolution is not built: the signal functions compute real float32)", "doc": "The first input, any rank (0 .. 8)."},
+        {"name": "in2", "role": "signal", "dtypes": ["F32", "F64", "I32", "I64", "BOOL"], "device_read": ["F32"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 69}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.correlate: in2 of dtype code {dtype} is not accepted: float32, float64, integer and bool arrays are (a complex convolution is not built: the signal functions compute real float32)", "doc": "The second input, the same rank as in1."}
       ],
       "params": [
         {"name": "mode", "type": "enum", "default": "full", "pack": {"int": 52}, "spellings": {"full": 0, "same": 1, "valid": 2}, "enum_text": "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "kind_texts": ["ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'.", "", "ValueError: Acceptable mode flags are 'valid', 'same', or 'full'."], "stage": "fit_x", "value": "str", "doc": "'full', 'same' or 'valid'."},
@@ -809,7 +809,7 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 37, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
         {"name": "q", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 41}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The step between two samples kept."},
@@ -835,8 +835,8 @@
       "texts": [{"param": "window", "address": 7, "length": {"int": 63}}],
       "aux_counts": [{"address": 8, "count": {"int": 66}}],
       "arrays": [
-        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The first signal."},
-        {"name": "y", "role": "signal", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The second signal."}
+        {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The first signal."},
+        {"name": "y", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 69}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "pack": {"address": 1}, "doc": "The second signal."}
       ],
       "params": [
         {"name": "fs", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal.coherence: fs must be a real number, got {repr}", "TypeError: mojolearn.signal.coherence: fs must be a real number, got {repr}"], "stage": "fit_x", "value": "int|float", "doc": "The sampling frequency."},
