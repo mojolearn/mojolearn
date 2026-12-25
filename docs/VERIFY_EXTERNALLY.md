@@ -119,8 +119,8 @@ anything. A commitment on its own is evidence about order, not about execution.
 
 over the two commitments published in step 2. Neither party can compute it before both are published, neither
 controls it alone, and checking it needs no network and no third party. Step 4 reruns the document's own lanes with
-each lane's first input word moved by 1 to 255 units derived from the challenge, and appends the answers to the
-document. Those digests are in no reference the library carries and could not have been written before step 3.
+each lane's first input word moved by 1 to 255 units derived from the challenge (and further, by a fixed rule, where
+the lane's digest does not move with them), and appends the answers to the document. Those digests are in no reference the library carries and could not have been written before step 3.
 `--compare` is peer to peer and reads no reference, so such lanes can be compared there and nowhere else.
 
 The second published line, in step 4, is not ceremony either. Two honest challenge responses are identical, which is
@@ -150,7 +150,8 @@ two runs of the same column shows repeatability, not cross-hardware identity.
 - `python -m mojolearn verify --report` lists the references the library carries and the lanes they back, without
   running anything.
 - `python -m mojolearn verify --tamper-test` shows that the verify can fail: each lane runs untouched and with its
-  first input word moved by one unit in the last place, and passes only if the first matches and the second differs.
+  first input word moved by one unit in the last place (further where the operation drops that unit), and passes only if
+  the first matches and a moved run differs.
 - `python -m mojolearn verify --cross-check quick|default|all` on a GPU column asks the same lanes of the CPU
   library and compares them lane by lane.
 

@@ -37,7 +37,8 @@ of their bodies (checks/native_tests/verify_commands_check.mojo); no test made a
     verification.env, .report and .identity(check) count the same lanes and references; .identity keeps the digest
     verification.lanes gives; .cross_check on the CPU library says there is no GPU side
   test_tamper_test (lane w863)
-    verification.tamper_test: each lane's moved input DIFFERS, its two digests differ, the exit is the verdict's
+    verification.tamper_test: each lane's moved input DIFFERS, its two digests differ, the exit is the verdict's; the
+    lane that clips its first word's move names the other choice of word that reached its answer
   test_graph (lane w863)
     verification.graph: this library's vendor, passing cases, no wrong answer, the exit of its cases; another vendor is
     refused
@@ -640,6 +641,10 @@ def test_tamper_test() raises:
         var moved = _value(run, String("tampered_digest"), row)
         require(_is_hex(digest, 64) and _is_hex(moved, 64) and digest != moved, lanes[k] + "'s two digests: " + digest
                 + " and " + moved)
+        # (lane w872) the clipped lane's first word is its column's least value: one unit lower it is clipped to the
+        # same answer, so the row must say that another word was chosen; the scaler's row that its first word was seen
+        var by = _value(run, String("moved_by"), row)
+        require(has(by, "it moved with choice") == (k == 1), lanes[k] + " was moved by: '" + by + "'")
     require((_exit(run) == 0) == has(run, "TAMPER TEST: PASSED") and (_exit(run) == 1) == has(run, "TAMPER TEST: FAILED"),
             "the exit is not the verdict's: " + _head(run))
 

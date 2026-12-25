@@ -63,8 +63,10 @@ reference reports OWED, never a pass. A fast library refuses the verify whole (f
 IT CAN FAIL: VERIFY_FLAG_TAMPER changes the lane's first input word by one unit in its last place (its raw word + 1;
 lane design-choices: the first NORMAL float word, so a flush-to-zero device sees it; a labels-only lane one label to
 another valid code, core/verify_run.mojo `_tamper_codes`)
-and compares the digest with the reference (or, while the reference is OWED, with this run's untampered digest), so a
-verify that cannot see a one-ULP change of its input reports MATCHED where DIFFERS is expected
+and compares the digest with the reference (or, while the reference is OWED, with this run's untampered digest). A
+digest that did not move is asked again with another word, moved further inside the input's own range (`_choose_again`,
+core/verify_probe.mojo THE CHOICES: an operation that saturates, rounds, sorts or selects can drop one word's one
+unit); a verify that no choice of input moves reports MATCHED where DIFFERS is expected
 (capi/tests/smoke_verify.h runs it).
 
 THE OLD VERIFY COMMANDS (lane core-verify-commands, 2026-12-07): a run of a SELECTION (`verify_outcomes_selected`,
@@ -132,6 +134,9 @@ from core.split_verify import VerifyOutcome, VerifyAnswer
 # without the verify's types), the packed row a unit answers and the ONE decoder of a lane (generated from the verify's
 # record layout: tools/ops/gen_verify_table.py)
 from core.verify_ask import VerifyAsk, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT
+# lane w872: which input word a tampered run moves (`_choose_again`)
+from core.verify_probe import VERIFY_PROBE_STEP, VERIFY_PROBE_WORDS, VERIFY_PROBE_LAST, VERIFY_PROBE_NO_WORD
+from core.verify_types import VERIFY_OUTCOME_MATCHED
 from core.verify_lane_decode import verify_lane_decode
 from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
 from core.package_version_read import schema_hash, SCHEMA_HASH_UNKNOWN  # the word read at run time (`verify_ready`)
@@ -382,8 +387,90 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
         if not tamper:
             var one: List[Int] = [which]
             _same_as_pass(one, sames, out)  # lane core-verify-commands: a lane that names another is judged with it
+        else:
+            var moved: List[Int] = [which]
+            _choose_again(moved, 1, List[String](), out)
         return out^
-    return _outcomes_of(verify_all_lanes(), tamper, 1, tamper_answer)
+    var every = verify_all_lanes()
+    var ran = _outcomes_of(every, tamper, 1, tamper_answer)
+    if tamper:
+        _choose_again(every, 1, List[String](), ran)
+    return ran^
+
+
+def _unseen(o: VerifyOutcome, untouched: String) -> Bool:
+    """Whether a tampered outcome shows no move of its test's digest: the digest is the untouched run's (`untouched`,
+    "" not known: the one it was compared with), or the moved input was refused."""
+    if o.outcome == VERIFY_OUTCOME_REFUSED:
+        return True
+    if o.digest.byte_length() == 0:
+        return False  # (not on this column)
+    if untouched.byte_length() > 0:
+        return o.digest == untouched
+    return o.outcome == VERIFY_OUTCOME_MATCHED
+
+
+def verify_answers_refusal(which: Int) -> Bool:
+    """Whether lane `which`'s stated answer is a refusal (VerifyLane.expect_refusal), so its digest is the digest of
+    those words and no moved input can move it. One decode of its row; False for a row that cannot be built."""
+    try:
+        return verify_lane(which).expect_refusal.byte_length() > 0
+    except:
+        return False
+
+
+def _choose_again(selected: List[Int], bump: Int, untouched: List[String], mut out: List[VerifyOutcome]) raises:
+    """THE TAMPER'S CHOICE OF WORD (lane w872; core/verify_probe.mojo THE CHOICES): `out`, the outcomes of the lanes
+    `selected` tampered with choice 0, with each one whose digest did not move (`_unseen`; `untouched`: the untouched
+    run's digests, position for position, or empty) replaced by the first later choice that moves it. An operation that
+    saturates, rounds, sorts or selects can answer the same bits for the first word moved by one unit; a test that no
+    choice moves keeps choice 0's outcome, so an input the answer never reads is still reported as not caught. The
+    choices that move a stated value run only for a lane that hands over no array word (every choice before them
+    refused for want of one). A lane whose answer is a refusal has the refusal's words for its digest, which no input
+    moves: it is not asked again (its answer tamper judges it). Each choice runs the lanes still unseen together
+    (`_outcomes_of`, the same parallel split); nothing runs when every digest moved. Tampered runs only."""
+    var left = List[Int]()  # positions in `selected`
+    for i in range(len(selected)):  # small-loop(the selected lanes, once per tampered run)
+        if i < len(untouched) and untouched[i].byte_length() == 0:
+            continue  # (its untouched run gave no digest: nothing to compare a moved one with)
+        if not _unseen(out[i], untouched[i] if i < len(untouched) else String("")):
+            continue
+        if not verify_answers_refusal(selected[i]):
+            left.append(i)
+    var wordless = List[Bool](length=len(selected), fill=False)
+    for p in range(len(left)):  # small-loop(the lanes still unseen)
+        wordless[left[p]] = _no_word(out[left[p]])
+    for choice in range(1, VERIFY_PROBE_LAST + 1):  # driver-loop: over the choices, each a run of the lanes left
+        var asked = List[Int]()
+        var lanes = List[Int]()
+        for p in range(len(left)):  # small-loop(the lanes still unseen)
+            if choice <= VERIFY_PROBE_WORDS or wordless[left[p]]:
+                asked.append(left[p])
+                lanes.append(selected[left[p]])
+        if len(asked) == 0:
+            return
+        var again = _outcomes_of(lanes, True, bump + VERIFY_PROBE_STEP * choice)
+        left = List[Int]()
+        for p in range(len(asked)):  # small-loop(the lanes this choice ran)
+            var i = asked[p]
+            if _unseen(again[p], untouched[i] if i < len(untouched) else String("")):
+                if choice <= VERIFY_PROBE_WORDS and not _no_word(again[p]):
+                    wordless[i] = False  # (a word was moved: its settings are never moved for it)
+                left.append(i)
+                continue
+            var activity = out[i].activity.copy()  # (an activity-record run keeps the record it asked for)
+            out[i] = again[p].copy()
+            out[i].activity = activity^
+            var said = String("tamper: its digest did not move with its first input word moved by ") + String(bump)
+            said += " unit(s) in its last place; it moved with choice " + String(choice) + " of core/verify_probe.mojo"
+            if out[i].text.byte_length() > 0:
+                said += "; " + out[i].text
+            out[i].text = said^
+
+
+def _no_word(o: VerifyOutcome) -> Bool:
+    """Whether a tampered lane was refused because it hands over no word to move."""
+    return o.outcome == VERIFY_OUTCOME_REFUSED and o.text.find(VERIFY_PROBE_NO_WORD) >= 0
 
 
 def _outcomes_recorded(selected: List[Int], tamper: Bool, tamper_answer: Bool = False) raises -> List[VerifyOutcome]:
@@ -417,6 +504,8 @@ def _outcomes_recorded(selected: List[Int], tamper: Bool, tamper_answer: Bool = 
         sames.append(same^)
     if not tamper:
         _same_as_pass(selected, sames, out)
+    else:
+        _choose_again(selected, 1, List[String](), out)
     return out^
 
 
@@ -653,8 +742,12 @@ def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump
     var tamper = flags == VERIFY_FLAG_TAMPER
     var tamper_answer = flags == VERIFY_FLAG_TAMPER_ANSWER
     var out = _outcomes_of(selected, tamper, bump, tamper_answer)
+    if tamper:
+        _choose_again(selected, bump, List[String](), out)
     for _ in range(1, repeats):  # driver-loop: over the repeats (a few whole runs)
         var again = _outcomes_of(selected, tamper, bump, tamper_answer)
+        if tamper:
+            _choose_again(selected, bump, List[String](), again)
         for i in range(len(out)):  # small-loop(the selected lanes)
             if (out[i].outcome != VERIFY_OUTCOME_UNSTABLE and out[i].digest.byte_length() > 0
                     and again[i].digest != out[i].digest):
@@ -666,6 +759,24 @@ def verify_outcomes_selected(selected: List[Int], flags: Int, repeats: Int, bump
                 # (in place: the first run's time and answer stay with its row)
                 out[i].outcome = VERIFY_OUTCOME_UNSTABLE
                 out[i].text = said^
+    return out^
+
+
+def verify_outcomes_tampered(selected: List[Int], bump: Int, untouched: List[String]) raises -> List[VerifyOutcome]:
+    """Lane w872: `verify_outcomes_selected` with VERIFY_FLAG_TAMPER, for a caller that holds the untouched run's
+    digests (`untouched`, position for position; "" a lane that gave none): each lane's moved digest is compared with
+    THIS library's own, never with a recorded reference that may be stale, so a word that reached no digest is chosen
+    again whatever the reference says. Refused as `verify_outcomes_selected` refuses."""
+    if len(untouched) != len(selected):
+        raise Error("ValueError: " + _WORDS + "a tampered run takes one untouched digest for each lane, got "
+            + String(len(untouched)) + " for " + String(len(selected)))
+    verify_ready()
+    if bump < 1 or bump > 255:
+        raise Error("ValueError: " + _WORDS + "the tamper's bump is 1 .. 255, got " + String(bump))
+    for i in range(len(selected)):  # small-loop(the selected lanes: the range check, in its words)
+        _ = verify_lane_kind(selected[i])
+    var out = _outcomes_of(selected, True, bump)
+    _choose_again(selected, bump, untouched, out)
     return out^
 
 

@@ -14,7 +14,8 @@ outcome, digest and reference, the counts, the verdict and the exit code) and ru
 
   verify_lanes        the run (the old --lanes, --quick, --repeats, --smoke, --tamper, a profile prefix, --json-out)
   verify_tamper_test  the old --tamper-test: each lane run untouched and tampered; passes only if the first MATCHES
-                      (or, with no reference, gives its digest) and the second DIFFERS
+                      (or, with no reference, gives its digest) and the second DIFFERS, its word chosen until it does
+                      (core/verify_probe.mojo)
   verify_cross_check  the old --cross-check: on a GPU column, the same lanes asked of the CPU column's library (its
                       C ABI) and compared lane by lane; on the CPU column it says so (exit 4)
   verify_compare      the old --compare A B (+ --commitment-a/b, --challenge-commitment-a/b): cell by cell, AGREE,
@@ -59,6 +60,9 @@ from core.core_verify import (
 # sub-lane split-verify: the lane's input bytes are built by the table that holds the lane (`lane_input_bytes`), its
 # reference read from the front's index; the outcome is core/split_verify.mojo's (moved from core/core_verify.mojo)
 from core.core_verify import verify_lane_input
+# lane w872: a tampered run against this run's own untouched digests, its word chosen until the digest moves
+from core.core_verify import verify_outcomes_tampered, verify_answers_refusal
+from core.verify_probe import VERIFY_PROBE_NO_WORD
 # lane fault-arms (2026-12-09): the recorded run (each lane between activity_begin and activity_end), for
 # `verify_show_paths`
 from core.core_verify import _outcomes_recorded
@@ -347,11 +351,10 @@ struct VerifyRun(Movable):
         self.bump = 1
 
 
-def run_selection(lanes_text: String, profile: String, quick: Bool, repeats: Int, tamper: Bool,
-                  bump: Int = 1) raises -> VerifyRun:
+def run_selection(lanes_text: String, profile: String, quick: Bool, repeats: Int, tamper: Bool) raises -> VerifyRun:
     """The core verify over the lanes named (comma-separated; "" every lane, or `profile`'s), `quick` one lane per
-    family, each `repeats` times, untouched or tampered by `bump` units."""
-    return run_selection_units(lanes_text, String(""), profile, quick, repeats, tamper, bump)
+    family, each `repeats` times, untouched or tampered by one unit."""
+    return run_selection_units(lanes_text, String(""), profile, quick, repeats, tamper, 1)
 
 
 def run_selection_units(lanes_text: String, units_text: String, profile: String, quick: Bool, repeats: Int,
@@ -700,7 +703,14 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
     THE ANSWER (2026-12-14): a third run moves each lane's first EXPECTATION instead of an input
     (VERIFY_FLAG_TAMPER_ANSWER); a lane that states expectations passes only if its untouched answer is CORRECT and its
     moved answer WRONG with the same digest as untouched (the answer is judged apart from the bits). A lane that states
-    none (answer NONE) is judged by its digest alone, as before."""
+    none (answer NONE) is judged by its digest alone, as before.
+    THE WORD MOVED (lane w872; core/verify_probe.mojo): a lane whose digest does not move with that one unit (a clip, a
+    rounding, a sort, a selection drops it) runs again with the next choice of word until it does; the row says which
+    ("moved_by"), and a lane no choice moves is NOT CAUGHT. A lane whose untouched input is served and whose moved
+    input is refused (linalg.require_identical of two arrays, one word apart) saw it: caught. Two kinds of lane have no
+    input that could move their digest, and are caught by their answer alone (CORRECT untouched, WRONG moved): one whose
+    stated answer is a refusal (its digest is those words') and one that hands over no word and states no value ("no
+    input word")."""
     try:
         var names = _csv(lanes_text)
         if len(names) == 0:
@@ -711,7 +721,10 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
                 joined += ","
             joined += names[k]
         var plain = run_selection(joined, String(""), False, 1, False)
-        var moved = run_selection(joined, String(""), False, 1, True)
+        var untouched = List[String](capacity=len(plain.lanes))
+        for i in range(len(plain.lanes)):  # small-loop(the lanes tested)
+            untouched.append(plain.outcomes[i].digest.copy())
+        var moved = verify_outcomes_tampered(plain.lanes, 1, untouched)
         var answered = verify_outcomes_selected(plain.lanes, VERIFY_FLAG_TAMPER_ANSWER, 1, 1)
         var ok = True
         var lines = List[String]()
@@ -724,10 +737,11 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
         var lane_names = verify_lane_names()  # the table split once (audit-move-b: was once per lane)
         for i in range(len(plain.lanes)):  # small-loop(the lanes tested)
             var first = plain.outcomes[i].outcome
-            var second = moved.outcomes[i].outcome
+            var second = moved[i].outcome
             var untouched_ok = first == VERIFY_OUTCOME_MATCHED or (first == VERIFY_OUTCOME_OWED
                                                                      and plain.outcomes[i].digest.byte_length() > 0)
-            var caught = second == VERIFY_OUTCOME_DIFFERS
+            # (lane w872: DIFFERS from a stale reference with the untouched run's own digest is no move)
+            var caught = second == VERIFY_OUTCOME_DIFFERS and moved[i].digest != plain.outcomes[i].digest
             # THE ANSWER: a lane that states expectations is right untouched and wrong with its expectation moved
             # (its digest the untouched one: the answer tamper moves no input)
             var plain_answer = plain.outcomes[i].answer
@@ -735,12 +749,30 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
             var answer_ok = plain_answer == VERIFY_ANSWER_NONE or (
                 plain_answer == VERIFY_ANSWER_CORRECT and moved_answer == VERIFY_ANSWER_WRONG
                 and answered[i].digest == plain.outcomes[i].digest)
+            # lane w872: a lane without an input that could move its digest, judged by its answer alone
+            var no_input = String("")
+            var wordless = moved[i].text.find(VERIFY_PROBE_NO_WORD) >= 0
+            var refused_input = second == VERIFY_OUTCOME_REFUSED and not wordless
+            if refused_input:
+                caught = True  # (the untouched input was served, `untouched_ok`, and every moved one is refused: a
+                #                check of two arrays' bits, an input the operation proves wrong)
+            if not caught and plain_answer == VERIFY_ANSWER_CORRECT:
+                if verify_answers_refusal(plain.lanes[i]):
+                    no_input = String("its answer is a refusal")
+                elif second == VERIFY_OUTCOME_REFUSED and wordless:
+                    no_input = String("no input word")
+            if no_input.byte_length() > 0:
+                caught = True  # (its answer must still read CORRECT untouched and WRONG moved: `answer_ok`)
             if not (untouched_ok and caught and answer_ok):
                 ok = False
             var name = lane_names[plain.lanes[i]].copy()
             var line = name + ": untouched " + outcome_word(first) + ", tampered " + outcome_word(second)
             if plain_answer != VERIFY_ANSWER_NONE:
                 line += ", answer " + answer_word(plain_answer) + ", answer moved " + answer_word(moved_answer)
+            if no_input.byte_length() > 0:
+                line += ", " + no_input
+            elif caught and moved[i].text.byte_length() > 0:
+                line += " (" + moved[i].text + ")"
             line += String(" -> caught") if untouched_ok and caught and answer_ok else String(" -> NOT CAUGHT")
             lines.append(line^)
             var row = json_add_object(doc)
@@ -748,7 +780,8 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
             json_put(doc, row, String("untouched"), json_add_string(doc, outcome_word(first)))
             json_put(doc, row, String("tampered"), json_add_string(doc, outcome_word(second)))
             json_put(doc, row, String("digest"), json_add_string(doc, plain.outcomes[i].digest))
-            json_put(doc, row, String("tampered_digest"), json_add_string(doc, moved.outcomes[i].digest))
+            json_put(doc, row, String("tampered_digest"), json_add_string(doc, moved[i].digest))
+            json_put(doc, row, String("moved_by"), json_add_string(doc, moved[i].text))
             json_put(doc, row, String("answer"), json_add_string(doc, answer_word(plain_answer)))
             json_put(doc, row, String("answer_moved"), json_add_string(doc, answer_word(moved_answer)))
             json_put(doc, row, String("answer_moved_digest"), json_add_string(doc, answered[i].digest))
@@ -757,7 +790,7 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
         json_put(doc, root, String("lanes"), rows)
         json_put(doc, root, String("passed"), json_add_bool(doc, ok))
         var text = _doc_text(doc, root)
-        lines.append(String("TAMPER TEST: ") + (String("PASSED (the verify sees a one-ULP change of its input, and a "
+        lines.append(String("TAMPER TEST: ") + (String("PASSED (the verify sees a moved word of its input, and a "
                                                         + "moved expectation of its answer)") if ok
                                                  else String("FAILED")))
         if as_json:
@@ -1096,7 +1129,20 @@ def verify_challenge(doc_path: String, c_a: String, c_b: String) raises -> Strin
         if k > 0:
             names += ","
         names += cells[k][0]
-    var r = run_selection(names, String(""), False, 1, True, bump)
+    # lane w872: each lane's word is chosen against DOC's own digests, so an answer repeats a published digest only where
+    # no input moves it, and two parties whose documents agree move the same word
+    var published = Dict[String, String]()
+    for k in range(len(cells)):  # small-loop(the document's lanes)
+        published[cells[k][0].copy()] = cells[k][2].copy()
+    var r = VerifyRun()
+    r.requested = _csv(names)
+    r.tamper = True
+    r.bump = bump
+    r.lanes = verify_select(r.requested, String(""), False, r.units)
+    var before = List[String](capacity=len(r.lanes))
+    for i in range(len(r.lanes)):  # small-loop(the answered lanes)
+        before.append(published.get(verify_lane_name(r.lanes[i]), String("")))
+    r.outcomes = verify_outcomes_tampered(r.lanes, bump, before)
     var lanes = List[String]()
     var digests = List[String]()
     var node = json_add_object(doc)

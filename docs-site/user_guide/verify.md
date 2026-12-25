@@ -126,8 +126,10 @@ Recorded digests belong to one release. Verify against the references in the pac
 python -m mojolearn verify --tamper-test
 ```
 
-Every lane runs twice through the ordinary comparison: once unchanged, and once with its first input word moved by
-one unit in the last place. It passes only if the first matches and the second differs.
+Every lane runs through the ordinary comparison once unchanged and once with its first input word moved by one unit in
+the last place. Where the operation clips, rounds, sorts or selects and drops that one unit, the lane runs again with
+its input moved further. It passes only if the unchanged run matches and a moved run differs; a lane whose expected
+answer is a refusal, or that takes no input, is judged by its answer instead.
 
 ## Compare two machines
 
@@ -208,7 +210,7 @@ of the module `verification` in every package (`mojolearn.verification.lanes` in
 | Function | Command-line equivalent | What it does |
 |---|---|---|
 | `verification.lanes` | `verify` | Run the lanes (all, `quick=True` for one per family and module, `lanes=` by name, or a `profile=` prefix), each against its reference; `repeats=` runs each lane up to 8 times, `tamper=True` moves each lane's first input word by one ULP |
-| `verification.tamper_test` | `verify --tamper-test` | Show that a one-ULP change is caught |
+| `verification.tamper_test` | `verify --tamper-test` | Show that a moved input is caught |
 | `verification.cross_check` | `verify --cross-check` | Compare a GPU library's lanes with the CPU library's on this machine |
 | `verification.compare`, `verification.commitment`, `verification.challenge` | `verify --compare`, `--commitment`, `--challenge` | Compare two machines' evidence documents, with commitments published first |
 | `verification.report`, `verification.env`, `verification.check_fixture` | `verify --report`, `env`, `check-fixture` | Describe the references, the library and the lane inputs without running a fit |

@@ -1,0 +1,12 @@
+diff --git a/core/verify_probe.mojo b/core/verify_probe.mojo
+--- a/core/verify_probe.mojo
++++ b/core/verify_probe.mojo
+@@ -48,7 +48,7 @@
+ #: the choices that move a stated value: eight values, each up and down
+ comptime VERIFY_PROBE_VALUES = 16
+ #: the last choice
+-comptime VERIFY_PROBE_LAST = VERIFY_PROBE_WORDS + VERIFY_PROBE_VALUES
++comptime VERIFY_PROBE_LAST = 0  # SABOTAGE w872-tamper-first-word-only: no later choice, the first word by one unit alone
+ #: what every refusal of a test that gives no word to move says (core/verify_run.mojo)
+ comptime VERIFY_PROBE_NO_WORD = "word to tamper with"
+

@@ -39,8 +39,9 @@ reference reports OWED, never a pass. A fast library refuses the verify whole (f
 IT CAN FAIL: VERIFY_FLAG_TAMPER changes the lane's first input word by one unit in its last place (its raw word + 1;
 lane design-choices: the first NORMAL float word, so a flush-to-zero device sees it; a labels-only lane one label to
 another valid code, `_tamper_codes`)
-and compares the digest with the reference (or, while the reference is OWED, with this run's untampered digest), so a
-verify that cannot see a one-ULP change of its input reports MATCHED where DIFFERS is expected
+and compares the digest with the reference (or, while the reference is OWED, with this run's untampered digest). A
+digest that did not move is asked again with another word (the choice in VerifyLane.bump: core/verify_probe.mojo,
+core/core_verify.mojo `_choose_again`); a verify that no choice moves reports MATCHED where DIFFERS is expected
 (capi/tests/smoke_verify.h runs it).
 
 THE ANSWER (2026-12-14; Andrew: "imagine every vendor returning exactly the same incorrect answer. Your identity
@@ -211,6 +212,11 @@ from core.member_abi import MEMBER_U8
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from core.member_schema_types import SCHEMA_VALUE_ARRAY  # audit verify-parts (W1): `_fit_keyword_value`
 from core.member_schema_types import SCHEMA_VALUE_DICT  # WIRING fix-neural W1: `_dict_refs`
+# lane w872: which input word a tampered run moves, and where to (VerifyLane.bump carries the choice)
+from core.verify_probe import (
+    probe_choice, probe_letter, probe_letter_at, probe_moved, probe_number, probe_rule, probe_skip, probe_text,
+    probe_units, probe_value,
+)
 from core.verify_batch_shards import batch_source_light_write
 # lane core-asks: a fit from a BatchSource of the lane fixture's rows (VerifyLane.source_batch)
 from core.verify_batch_shards import batch_source_rows_write
@@ -368,8 +374,17 @@ def _bump_f32(mut values: List[Float32], bump: Int = 1):
     audit-verify): a zero (or subnormal) first word bumped by one raw unit is a subnormal, which a flush-to-zero device
     reads as the same 0.0, so the tamper run MATCHED there: the bump goes to the first element whose value is a normal
     number (exponent bits neither 0 nor all ones), and an array with none has its first element set to `bump` (a value
-    every reader sees). Once per tamper run (a scan of a fixture's few dozen words)."""
+    every reader sees). Once per tamper run (a scan of a fixture's few dozen words). Lane w872: a later choice
+    (core/verify_probe.mojo) moves the array by its rule instead."""
     if len(values) == 0:
+        return
+    if probe_rule(bump) > 0:
+        var moved = List[Float64](capacity=len(values))
+        for i in range(len(values)):  # small-loop(the fixture's words: tens, once per tamper run)
+            moved.append(values[i].cast[DType.float64]())
+        probe_moved(moved, probe_rule(bump), probe_units(bump), False)
+        for i in range(len(values)):  # small-loop(the same words)
+            values[i] = moved[i].cast[DType.float32]()
         return
     for i in range(len(values)):  # small-loop(the fixture's words: tens, once per tamper run)
         var e = (bitcast[DType.uint32](values[i]) >> 23) & UInt32(0xFF)
@@ -377,6 +392,15 @@ def _bump_f32(mut values: List[Float32], bump: Int = 1):
             values[i] = bitcast[DType.float32](bitcast[DType.uint32](values[i]) + UInt32(bump))
             return
     values[0] = Float32(bump)
+
+
+def _bump_text(mut bytes: List[UInt8], bump: Int):
+    """VERIFY_FLAG_TAMPER of a text (the TEXT fixture's bytes, a text file's): its first byte moved by the bump's units;
+    a later choice (lane w872, core/verify_probe.mojo) moves one letter or digit further in to another, so the text
+    still reads as one. Once per tamper run; `bytes` holds at least one."""
+    if probe_choice(bump) > 0 and probe_text(bytes, bump):
+        return
+    bytes[0] = bytes[0] + UInt8(probe_units(bump))
 
 
 def _tamper_codes(mut codes: List[Int32], classes: Int, bump: Int):
@@ -387,6 +411,16 @@ def _tamper_codes(mut codes: List[Int32], classes: Int, bump: Int):
     once (removed). Where every code occurs and every label repeats, no valid one-label change moves what such a fit
     keeps: the old out-of-range change is kept there (the run reports REFUSED, never MATCHED). Once per tamper run."""
     if len(codes) == 0:
+        return
+    if probe_rule(bump) > 0:
+        # lane w872: a later choice (core/verify_probe.mojo) moves the codes by its rule, between the codes the
+        # fixture holds, so each stays a class the fit was told of
+        var moved = List[Float64](capacity=len(codes))
+        for i in range(len(codes)):  # small-loop(the fixture's labels: a dozen)
+            moved.append(codes[i].cast[DType.float64]())
+        probe_moved(moved, probe_rule(bump), probe_units(bump), True)
+        for i in range(len(codes)):  # small-loop(the same labels)
+            codes[i] = Int32(Int(moved[i]))
         return
     var step = bump if bump > 0 else 1
     if classes > 1:
@@ -571,8 +605,18 @@ def _fixture_fit(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
     if tamper:
         # the first input word the fit reads (module note: VERIFY_FLAG_TAMPER)
         tampered = True
-        if x_at == 1 and len(fx.bytes) > 0:
-            fx.bytes[0] = fx.bytes[0] + UInt8(lane.bump % 256)  # the TEXT fixture's X is its bytes (lane wire-core3)
+        if probe_skip(lane.bump) > 0 and x_at != 0 and len(fx.bytes) == 0 and (
+                y_at >= 2 or (y_at == 1 and len(fx.codes) > 0)):
+            # lane w872: a choice past the first array moves the fit's y (a fit that reads its X's extents only, as
+            # DummyClassifier's, answers the same for any X)
+            if y_at == 1:
+                _tamper_codes(fx.codes, classes, lane.bump)
+            elif y_at == 2:
+                _bump_f32(fx.y, lane.bump)
+            else:
+                _bump_f32(pairs, lane.bump)
+        elif x_at == 1 and len(fx.bytes) > 0:
+            _bump_text(fx.bytes, lane.bump)  # the TEXT fixture's X is its bytes (lane wire-core3)
         elif x_at == 1:
             _bump_f32(fx.x, lane.bump)
         elif x_at == 2:
@@ -1006,7 +1050,7 @@ def _call_digest(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
         raise Error("RuntimeError: " + _WORDS + lane.name + "'s call " + lane.call_method + " is a fit: a lane's "
             + "fit is its fit_method")
     if tamper and len(fx.bytes) > 0:
-        fx.bytes[0] = fx.bytes[0] + UInt8(lane.bump % 256)  # the TEXT fixture's X is its bytes (lane wire-core3)
+        _bump_text(fx.bytes, lane.bump)  # the TEXT fixture's X is its bytes (lane wire-core3)
     elif tamper:
         _bump_f32(fx.x, lane.bump)
     var family = _family_of(handle)
@@ -1767,21 +1811,53 @@ def _dlpack_in(a: VerifyArray) raises -> List[Int64]:
 
 def _bump_first(mut arrays: List[VerifyArray], bump: Int = 1) -> Bool:
     """Change one word of the first numeric array of `arrays` (VERIFY_FLAG_TAMPER; by `bump` units, lane
-    core-verify-commands); whether one was changed. Lane verify-in-core round 3: a CSR array's first stored value."""
+    core-verify-commands); whether one was changed. Lane verify-in-core round 3: a CSR array's first stored value. Lane
+    w872: a later choice passes over `probe_skip` arrays that hold a number."""
+    var skip = probe_skip(bump)
     for k in range(len(arrays)):  # small-loop(a make's or a call's arrays: a few)
-        if arrays[k].dtype == VERIFY_ARRAY_CSR or arrays[k].dtype == VERIFY_ARRAY_CSR_PARTS:  # (lane w484a: the same bytes)
-            if _bump_csr(arrays[k].bytes, bump):
-                return True
-            continue
-        if arrays[k].dtype == VERIFY_ARRAY_DLPACK:  # (audit w683a: the element after the header word)
-            if _bump_dlpack(arrays[k].bytes, bump):
-                return True
-            continue
-        var width = _element_width(arrays[k].dtype)
-        if width > 0 and len(arrays[k].bytes) >= min(width, 8):
-            _bump_bytes(arrays[k].bytes, width, bump, arrays[k].dtype)
+        if _bump_array(arrays[k], skip, bump):
             return True
     return False
+
+
+def _bump_call_array(mut bytes: List[UInt8], dtype: Int, mut skip: Int, bump: Int) -> Bool:
+    """One array of a call as the tamper of that call moves it: a CSR array's first stored value or a float32 array's
+    first word by the bump's units; a later choice (lane w872, core/verify_probe.mojo) an array of any numeric dtype by
+    its rule, after `skip` of them passed over. Whether it was moved. Once per array of a tampered call."""
+    var width = _element_width(dtype)
+    var csr = dtype == VERIFY_ARRAY_CSR
+    if not csr and (width <= 0 or len(bytes) < min(width, 8) or (dtype != MEMBER_F32 and probe_choice(bump) == 0)):
+        return False
+    if skip > 0:
+        skip -= 1
+        return False
+    if csr:
+        return _bump_csr(bytes, bump)
+    _bump_bytes(bytes, width, bump, dtype)
+    return True
+
+
+def _bump_array(mut array: VerifyArray, mut skip: Int, bump: Int) -> Bool:
+    """`_bump_first`'s one array (every dtype a test gives; the function lanes' own arrays too): whether it was moved;
+    an array that holds a number while `skip` is positive takes one off it instead."""
+    if array.dtype == VERIFY_ARRAY_CSR or array.dtype == VERIFY_ARRAY_CSR_PARTS:  # (lane w484a: the same bytes)
+        if skip > 0:
+            skip -= 1
+            return False
+        return _bump_csr(array.bytes, bump)
+    if array.dtype == VERIFY_ARRAY_DLPACK:  # (audit w683a: the element after the header word)
+        if skip > 0:
+            skip -= 1
+            return False
+        return _bump_dlpack(array.bytes, bump)
+    var width = _element_width(array.dtype)
+    if width <= 0 or len(array.bytes) < min(width, 8):
+        return False
+    if skip > 0:
+        skip -= 1
+        return False
+    _bump_bytes(array.bytes, width, bump, array.dtype)
+    return True
 
 
 def _makes_fit(lane: VerifyLane) -> Bool:
@@ -3742,18 +3818,15 @@ def _call_function(path: String, keys: List[String], values: List[SchemaValue], 
     var bufs = List[List[UInt8]]()
     var extents = List[List[Int64]]()
     var dtypes = List[Int]()
+    var skip = probe_skip(bump)  # lane w872: the arrays a later choice passes over
     for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
         var bytes = arrays[j].bytes.copy()
         var dtype = arrays[j].dtype
         if dtype == VERIFY_FILL_RAMP:
             bytes = _ramp_bytes(arrays[j].shape, j)
             dtype = MEMBER_F32
-        if dtype == VERIFY_ARRAY_CSR:
-            if not tampered and _bump_csr(bytes, bump):
-                tampered = True
-        elif not tampered and dtype == MEMBER_F32 and len(bytes) >= 4:
-            _bump_bytes(bytes, 4, bump, MEMBER_F32)
-            tampered = True
+        if not tampered:
+            tampered = _bump_call_array(bytes, dtype, skip, bump)
         if dtype < 0 and dtype != VERIFY_ARRAY_CSR:
             raise Error("RuntimeError: " + _WORDS + path + "'s array '" + arrays[j].key + "' is absent or unresolved: a "
                 + "function call is given every array it reads")
@@ -3907,10 +3980,12 @@ def _run_fit_call(target: Int, family: Int, op: Int, keys: List[String], values:
     var bumped = List[UInt8]()
     var bumped_at = -1
     if not tampered:
+        var skip = probe_skip(bump)  # lane w872: the arrays a later choice passes over
         for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
-            if arrays[j].dtype == MEMBER_F32 and len(arrays[j].bytes) >= 4:
-                bumped = arrays[j].bytes.copy()
-                _bump_bytes(bumped, 4, bump, MEMBER_F32)
+            if arrays[j].dtype < 0:
+                continue  # (a CSR or a filled array is never the fit call's moved one, as before)
+            bumped = arrays[j].bytes.copy()
+            if _bump_call_array(bumped, arrays[j].dtype, skip, bump):
                 bumped_at = j
                 tampered = True
                 break
@@ -4110,14 +4185,15 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
     var shapes = List[Int]()
     var dtypes = List[Int64]()
     var extents = List[List[Int64]]()
+    var skip = probe_skip(bump)  # lane w872: the arrays a later choice passes over
     for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
         var bytes = arrays[j].bytes.copy()
         var dtype = arrays[j].dtype
         if dtype == VERIFY_ARRAY_CSR:
             # lane verify-in-core round 3 (sub-lane P3): a CSR array, handed as the C caller hands one (its descriptor
             # below, the dtype word MEMBER_LAYOUT_SPARSE, rank 2); the tamper moves its first stored value
-            if not tampered and _bump_csr(bytes, bump):
-                tampered = True
+            if not tampered:
+                tampered = _bump_call_array(bytes, dtype, skip, bump)
             extents.append(arrays[j].shape.copy())
             ranks.append(Int64(2))
             dtypes.append(Int64(MEMBER_LAYOUT_SPARSE))
@@ -4128,9 +4204,8 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
             dtype = MEMBER_F32
         if dtype == VERIFY_ARRAY_DEVICE:
             dtype = MEMBER_F32  # lane w703a: its float32 words, moved to the device below
-        if dtype >= 0 and not tampered and dtype == MEMBER_F32 and len(bytes) >= 4:
-            _bump_bytes(bytes, 4, bump, MEMBER_F32)
-            tampered = True
+        if dtype >= 0 and not tampered:
+            tampered = _bump_call_array(bytes, dtype, skip, bump)
         extents.append(arrays[j].shape.copy() if dtype >= 0 else List[Int64]())
         ranks.append(Int64(len(arrays[j].shape)) if dtype >= 0 else Int64(0))
         dtypes.append(Int64(dtype) if dtype >= 0 else Int64(MEMBER_F32))
@@ -4903,12 +4978,55 @@ def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int,
 # ---- one function lane
 
 
+def _probe_bytes(mut bytes: List[UInt8], width: Int, bump: Int, dtype: Int):
+    """`_bump_bytes` under a later choice (lane w872): the array's little-endian words (`dtype`'s: float32 or float64
+    values, a complex number's two parts, whole numbers signed or not; a float16 / bfloat16 word as its bits) moved by
+    `probe_moved` (core/verify_probe.mojo), and only the words that changed written back. Once per tampered run, over a
+    fixture's few dozen words, read and written byte by byte: no address is taken."""
+    var single = dtype == MEMBER_F32 or dtype == 11  # F32, C64 (float32 pairs)
+    var double = dtype == MEMBER_F64 or dtype == 12  # F64, C128 (float64 pairs)
+    var signed = dtype == MEMBER_I32 or dtype == MEMBER_I64 or dtype == 10 or dtype == 15  # 10 I8, 15 DATETIME_NS
+    var w = 4 if single else min(width, 8)
+    var words = List[Float64](capacity=len(bytes) // w)
+    for i in range(len(bytes) // w):  # small-loop(a light fixture's words: tens)
+        var raw = UInt64(0)
+        for b in range(w):  # small-loop(a word's bytes)
+            raw |= bytes[i * w + b].cast[DType.uint64]() << UInt64(8 * b)
+        if single:
+            words.append(bitcast[DType.float32](raw.cast[DType.uint32]()).cast[DType.float64]())
+        elif double:
+            words.append(bitcast[DType.float64](raw))
+        elif signed:
+            var up = UInt64(64 - 8 * w)
+            words.append((bitcast[DType.int64](raw << up) >> up.cast[DType.int64]()).cast[DType.float64]())
+        else:
+            words.append(raw.cast[DType.float64]())
+    var moved = words.copy()
+    probe_moved(moved, probe_rule(bump), probe_units(bump), not (single or double))
+    for i in range(len(words)):  # small-loop(the same words)
+        if moved[i] == words[i]:
+            continue
+        var raw: UInt64
+        if single:
+            raw = bitcast[DType.uint32](moved[i].cast[DType.float32]()).cast[DType.uint64]()
+        elif double:
+            raw = bitcast[DType.uint64](moved[i])
+        else:
+            raw = bitcast[DType.uint64](Int64(Int(moved[i])))
+        for b in range(w):  # small-loop(a word's bytes)
+            bytes[i * w + b] = ((raw >> UInt64(8 * b)) & UInt64(255)).cast[DType.uint8]()
+
+
 def _bump_bytes(mut bytes: List[UInt8], width: Int, bump: Int = 1, dtype: Int = -1):
     """VERIFY_FLAG_TAMPER of a function array: its first element's raw little-endian word + `bump` (1; a challenge
     run's units, lane core-verify-commands) (the first `width` bytes; a 16-byte complex128 element its real part's 8).
     A one-byte word wraps (a bump is 1 .. 255, never a multiple of 256). Lane design-choices (decision 9): a FLOAT
     array (`dtype` F32 / C64: float32 words, F64 / C128: float64 words) has its first NORMAL word bumped (a zero word's
-    +1 is a subnormal a flush-to-zero device reads as 0), or its first word set to `bump` when it has none."""
+    +1 is a subnormal a flush-to-zero device reads as 0), or its first word set to `bump` when it has none. Lane w872:
+    a later choice moves the array by its rule (`_probe_bytes`)."""
+    if probe_rule(bump) > 0:
+        _probe_bytes(bytes, width, bump, dtype)
+        return
     var at = Int(bytes.unsafe_ptr())
     if dtype == MEMBER_F32 or dtype == 11:  # F32, C64 (float32 pairs)
         var w = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at)
@@ -4965,35 +5083,49 @@ def _bump_value(mut values: List[SchemaValue], keys: List[String], name: String,
     FLOAT by `bump` float32 ULPs (its float32 word + bump, so a function that reads it as float32 sees it; a zero or
     subnormal one set to `bump`), an INT by `bump`, a TEXT's first ASCII digit by `bump` within 0 .. 9 (a TEXTS
     value's: the first digit of its joined items, in the item that holds it).
-    Refused in words for a name the lane does not give or a value of another kind. Once per tamper run."""
+    Refused in words for a name the lane does not give or a value of another kind. Once per tamper run. Lane w872: a
+    later choice (core/verify_probe.mojo) moves the same value further, or another digit of the text."""
+    var units = probe_units(bump)
+    var turn = probe_choice(bump)
     for k in range(min(len(keys), len(values))):  # small-loop(the lane's values: a few)
         if keys[k] != name:
             continue
         if values[k].kind == SCHEMA_VALUE_FLOAT:
             var word = Float32(values[k].number)
             var e = (bitcast[DType.uint32](word) >> 23) & UInt32(0xFF)
-            if e == UInt32(0) or e == UInt32(0xFF):
-                values[k].number = Float64(bump)
+            if turn > 0:
+                # lane w872: a later choice moves it by sixteenths of its size, up then down, further each time
+                var size = abs(values[k].number) if values[k].number != 0.0 else Float64(1.0)
+                values[k].number += size * Float64(turn if turn % 2 == 1 else -turn) / 16.0
+            elif e == UInt32(0) or e == UInt32(0xFF):
+                values[k].number = Float64(units)
             else:
-                values[k].number = bitcast[DType.float32](bitcast[DType.uint32](word) + UInt32(bump)).cast[
+                values[k].number = bitcast[DType.float32](bitcast[DType.uint32](word) + UInt32(units)).cast[
                     DType.float64]()
             return
         if values[k].kind == SCHEMA_VALUE_INT:
-            values[k].integer += Int64(bump)
+            var by = units
+            if turn > 0:
+                by = (turn + 1) // 2 if turn % 2 == 1 else -(turn // 2)
+            values[k].integer += Int64(by)
+            values[k].number = values[k].integer.cast[DType.float64]()  # (its float64 view: a reader may take either)
             return
         if values[k].kind == SCHEMA_VALUE_TEXT and values[k].text.byte_length() > 0:
             # the text's FIRST ASCII DIGIT moves by `bump` within 0 .. 9 (a control stream's or a JSON text's number:
             # the text still parses, its value differs); a text with no digit is refused in words below
             var raw = values[k].text.as_bytes()
             var at = -1
+            var left = turn  # lane w872: a later choice moves a later digit (the last one, past them)
             for i in range(len(raw)):  # small-loop(one light text's bytes)
                 if raw[i] >= 48 and raw[i] <= 57:
                     at = i
-                    break
+                    if left == 0:
+                        break
+                    left -= 1
             if at < 0:
                 break
             var digit = Int(raw[at]) - 48
-            var moved = (digit + bump) % 10
+            var moved = (digit + units) % 10
             if moved == digit:
                 moved = (digit + 1) % 10  # a bump of a multiple of 10 still moves it
             var n = values[k].text.byte_length()
@@ -5014,6 +5146,85 @@ def _bump_value(mut values: List[SchemaValue], keys: List[String], name: String,
         break
     raise Error("ValueError: " + _WORDS + lane + "'s tamper_value '" + name + "' names no float, int or ASCII text "
         + "value of the lane")
+
+
+def _value_moves(mut value: SchemaValue, texts: Bool, bump: Int) -> Bool:
+    """Lane w872: one stated value moved by a stated-value choice (core/verify_probe.mojo `probe_number`,
+    `probe_text`); whether it is one the pass moves: a number or the first of a list of numbers, or (`texts`) a text."""
+    if texts:
+        if value.kind != SCHEMA_VALUE_TEXT or value.column_width != 0 or len(value.texts) > 0:
+            return False
+        var raw = value.text.as_bytes()
+        var bytes = List[UInt8](capacity=len(raw))
+        for i in range(len(raw)):  # small-loop(one light text's bytes)
+            bytes.append(raw[i])
+        var at = probe_letter_at(bytes, bump)
+        if at < 0:
+            return False
+        var c = probe_letter(Int(bytes[at]), probe_units(bump) - 1)
+        var n = value.text.byte_length()
+        var moved = String(value.text[byte=0:at]) + chr(c) + String(value.text[byte = at + 1 : n])
+        value.text = moved^
+        return True
+    if value.kind == SCHEMA_VALUE_INT:
+        value.integer += Int64(1 if probe_value(bump) % 2 == 0 else -1)
+        value.number = value.integer.cast[DType.float64]()
+        return True
+    if value.kind == SCHEMA_VALUE_FLOAT:
+        value.number = probe_number(value.number, bump, False)
+        return True
+    if (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY) and len(value.numbers) > 0:
+        value.numbers[0] = probe_number(value.numbers[0], bump, len(value.exact) > 0)
+        if len(value.exact) > 0:
+            value.exact[0] += Int64(1 if probe_value(bump) % 2 == 0 else -1)
+        return True
+    return False
+
+
+def _values_move(mut values: List[SchemaValue], keys: List[String], texts: Bool, bump: Int, mut skip: Int) -> Bool:
+    """`_move_value`'s one list of stated values: the first one the pass moves after `skip` of them passed over. A
+    device ordinal is no input of the answer (no digest may read it) and is never one."""
+    for k in range(min(len(keys), len(values))):  # small-loop(a construction's or a call's values: a few)
+        if keys[k] == "device" or keys[k] == "devices":
+            continue
+        var tried = values[k].copy()
+        if not _value_moves(tried, texts, bump):
+            continue
+        if skip > 0:
+            skip -= 1
+            continue
+        values[k] = tried^
+        return True
+    return False
+
+
+def _move_value(mut lane: VerifyLane, bump: Int) raises:
+    """Lane w872 (core/verify_probe.mojo, the choices past the arrays): one value `lane` states moved: its own (a
+    constructor's or a function's keywords), its fit's, its call's, then its calls', then its makes', the numbers
+    first and then the texts. A splitter's row count, a window's length, a distribution's shape: the inputs of a test
+    that hands over no array word. Refused in words when the lane states fewer. Once per tampered run."""
+    var skip = probe_value(bump) // 2
+    for pass_at in range(2):  # small-loop(the numbers, then the texts)
+        var texts = pass_at == 1
+        # (the names are copied: no borrow of the lane's names lives while its values are written)
+        var keys = lane.keys.copy()
+        if _values_move(lane.values, keys, texts, bump, skip):
+            return
+        keys = lane.fit_keys.copy()
+        if _values_move(lane.fit_values, keys, texts, bump, skip):
+            return
+        keys = lane.call_keys.copy()
+        if _values_move(lane.call_values, keys, texts, bump, skip):
+            return
+        for c in range(len(lane.calls)):  # small-loop(the lane's calls: a few)
+            keys = lane.calls[c].keys.copy()
+            if _values_move(lane.calls[c].values, keys, texts, bump, skip):
+                return
+        for m in range(len(lane.makes)):  # small-loop(the lane's makes: a few)
+            keys = lane.makes[m].keys.copy()
+            if _values_move(lane.makes[m].values, keys, texts, bump, skip):
+                return
+    raise Error("ValueError: " + _WORDS + lane.name + " states no further value and has no input word to tamper with")
 
 
 def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged) raises -> String:
@@ -5061,21 +5272,16 @@ def _function_digest(lane: VerifyLane, tamper: Bool, mut judged: VerifyJudged,
             if lane.calls[c].tamper:
                 marked = c
                 break
+    var skip = probe_skip(lane.bump)  # lane w872: the arrays a later choice passes over
     for k in range(len(arrays)):  # small-loop(the lane's arrays: a few)
         if len(lane.arrays[k].bytes) == 0:
             # an empty array is GIVEN with no elements (the C smoke passes a non-NULL address): one zero word to
             # point at, never read (its extents say 0 elements); a shared copy has it from the first execution
             if len(arrays[k].bytes) == 0:
                 arrays[k].bytes = List[UInt8](length=16, fill=UInt8(0))
-        elif not tampered and marked < 0 and arrays[k].dtype == VERIFY_ARRAY_DLPACK:
-            # audit w683a: a DLPack array's first element after its header word
-            if _bump_dlpack(arrays[k].bytes, lane.bump):
-                tampered = True
         elif not tampered and marked < 0:
-            var width = _element_width(arrays[k].dtype)
-            if width > 0 and len(arrays[k].bytes) >= min(width, 8):
-                _bump_bytes(arrays[k].bytes, width, lane.bump, arrays[k].dtype)
-                tampered = True
+            # (audit w683a: a DLPack array's first element after its header word)
+            tampered = _bump_array(arrays[k], skip, lane.bump)
     if not tampered and marked < 0 and not _makes_fit(lane) and len(lane.calls) == 0:
         raise Error("ValueError: " + _WORDS + lane.name + " has no numeric input word to tamper with")
     if (len(lane.makes) == 0 and len(lane.refs) == 0 and len(lane.calls) == 0 and len(lane.file_names) == 0
@@ -5384,7 +5590,18 @@ def _lane_files(lane: VerifyLane, tamper: Bool) raises -> List[String]:
         if len(lane.file_tamper) > 0:
             at = lane.file_tamper[k] if k < len(lane.file_tamper) else -1
         if tamper and not moved and at >= 0 and at < len(bytes):
-            bytes[at] += UInt8(lane.bump % 256)
+            var turn = probe_choice(lane.bump)
+            if turn == 0:
+                bytes[at] += UInt8(probe_units(lane.bump))
+            elif k < len(lane.file_binary) and lane.file_binary[k]:
+                # lane w872: a later choice moves the high mantissa bits of the float32 weight whose low byte is `at`
+                # (safetensors_bytes, onnx_bytes), or of one of the weights after it: an eighth of its value or more
+                var high = at + 2 + 4 * (turn - 1)
+                bytes[high if high < len(bytes) else at] ^= UInt8(0x40)
+            elif len(lane.file_tamper) > 0 and probe_letter(Int(bytes[at]), 0) >= 0:
+                bytes[at] = UInt8(probe_letter(Int(bytes[at]), turn))  # the named digit of a text, further each time
+            else:
+                _bump_text(bytes, lane.bump)
             moved = True
         var slash = lane.file_names[k].rfind("/")
         if slash > 0:
@@ -6265,7 +6482,22 @@ def _outcome_lane(lane: VerifyLane, tamper: Bool, made: Int, pool: Bool, mut kep
                 note = String("tamper: compared with this run's untampered digest (no reference recorded)")
         var use = pending
         pending = 0
-        var digest = _lane_digest_kept(lane, tamper, use, _ROUNDTRIP_LATER if pool else _ROUNDTRIP_NOW, fitted,
+        var digest: String
+        if tamper and probe_value(lane.bump) >= 0:
+            # lane w872: the choices past the arrays move a value the lane states (`_move_value`), so the lane runs as
+            # one that states that value, no word of its arrays moved. The state made from its own values is not it;
+            # the run is not judged (its expectations are the unmoved lane's)
+            _free_handle(use)
+            var stated = lane.copy()
+            _move_value(stated, lane.bump)
+            var unjudged = VerifyJudged()
+            digest = _lane_digest_kept(stated, False, 0, _ROUNDTRIP_LATER if pool else _ROUNDTRIP_NOW, fitted,
+                                       unjudged, riders)
+            for r in range(len(riders.answers)):  # small-loop(the owner's riders: a few)
+                riders.answers[r] = VERIFY_ANSWER_UNJUDGED
+                riders.answer_texts[r] = String("")
+        else:
+            digest = _lane_digest_kept(lane, tamper, use, _ROUNDTRIP_LATER if pool else _ROUNDTRIP_NOW, fitted,
                                        judged, riders)
         kept = fitted
         if not tamper and _multi_driver_lane(lane):
