@@ -1318,7 +1318,7 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
     for t in range(items):  # driver-loop: over the stack's matrices
         # A row j of the turned band, put n + 1 words after the one before, starts on the diagonal: read n words a row, the
         # lower form's rows (d = 0, 1, .. below the diagonal) are those of the upper triangle, and the upper form's
-        # (d = used - 1, .., 0 above it), moved back by used - 1 words, those of the lower one. The band's unused places fall
+        # (d = used - 1, .., 0 above it), read from word used - 1 on, those of the lower one. The band's unused places fall
         # in the other triangle or outside; the solver reads one triangle.
         var kit = _kit(a)
         try:
@@ -1327,12 +1327,9 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
             var turned = kit.transpose(band)
             var fill = kit.zeros(n, n + 1 - used)
             var wide = kit.hstack2(turned, fill)
-            var square = kit.reshape(wide, n, n)  # (its first n^2 words)
-            if not lower and used > 1:
-                # (the words that this one starts before the first of `wide` are of the unused places)
-                var whole = kit.reshape(wide, 1, n * (n + 1))
-                square = kit.strided(whole, cells, 1, used - 1)
-            unsafe_memcpy(dest=mx_at(full) + t * cells, src=kit.ptr(square), count=cells)
+            # (n (n + 1) words, and used <= n: the n^2 from word used - 1 on are inside; the words before it are unused places)
+            var first = 0 if lower else used - 1
+            unsafe_memcpy(dest=mx_at(full) + t * cells, src=kit.ptr(wide) + first, count=cells)
         finally:
             kit.close()
     # linalg.eigh's request on the laid out stack: this call's own words

@@ -5,9 +5,10 @@ from dbscan.dbscan_native_api import DBSCANNativeDriver
 
 
 comptime AGGLO_PAIRWISE_MAX_ROWS = 46340
+# compute_full_tree's codes, as core/schema/hierarchy.json packs them (word 9: 'auto' 0, True 1, False 2)
 comptime AGGLO_FULL_AUTO = 0
-comptime AGGLO_FULL_FALSE = 1
-comptime AGGLO_FULL_TRUE = 2
+comptime AGGLO_FULL_TRUE = 1
+comptime AGGLO_FULL_FALSE = 2
 
 
 def agglo_linkage_code(name: String) -> Int:
