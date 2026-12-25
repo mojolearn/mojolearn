@@ -94,6 +94,7 @@ from autograd.function_node import (
     fn_node_words, OPS_FUNCTION, FN_IN_FIELD, FN_IN_TENSOR, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST,
 )
 from autograd.autograd_ops_frontend_run import _SOP_FUNCTION, _SOP_FUNCTION_VALUE, _SOP_FUNCTION_REPORT
+from core.result_store import result_notices_append  # lane w877: a function node's warnings on Session.function's answer
 from autograd.program_io import ProgramInput, HostArray
 from autograd.program_entries import (
     program_execute_prepare, program_execute_run, program_fit_parameters, program_fit_native, program_fit_extras,
@@ -1398,6 +1399,16 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         var words = fn_node_words(a.text(0), String("{}") if a.nil(1) else a.text(1))
         var first = s[].op(OPS_FUNCTION, slot[].hs, words, slot[].fs)
         sink.put_ids("outputs", s[].function_outputs(first))
+        # the function's own warnings are this call's (the RESULT's reserved fields, as a function call answers them):
+        # a GPU library's "ran on the CPU for this GPU request" (core/host_ran.mojo) among them, never dropped
+        var texts = List[String]()
+        var categories = List[Int]()
+        s[].function_notices(first, texts, categories)
+        if len(texts) > 0:
+            var noticed = List[ResultArray]()
+            result_notices_append(noticed, texts, categories)
+            for k in range(len(noticed)):  # small-loop(the two reserved fields)
+                sink.put_field(noticed[k].copy())
         return
     if query == _SOP_FUNCTION_VALUE:
         # (h): the words of a function node's output in the function's own width (float64, int64, complex128, ...), the
@@ -1410,18 +1421,41 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             _download_into(s[], session_h(a, 0), False, sink)
         return
     if query == _SOP_FUNCTION_REPORT:
-        # (): what each function node of the current graph did, as JSON: where it ran, how each input reached it, how
-        # each output became a tensor, and the transfers, counted where the bytes moved
+        # (fields=None): what each function node of the current graph did, as JSON: where it ran, how each input reached
+        # it, how each output became a tensor, and the transfers, counted where the bytes moved. `fields`: the members
+        # to answer (None: every one)
+        var wanted = List[String]()
+        if not a.nil(0):
+            var given = a.value(0)
+            if len(given.texts) > 0:
+                wanted = given.texts.copy()
+            elif given.kind == SCHEMA_VALUE_TEXT:
+                wanted.append(given.text.copy())
+            else:
+                raise Error("TypeError: Session.function_report: fields must be a list of str (the members to answer) "
+                            + "or None")
         var doc = JsonDoc()
         var rows = json_add_array(doc)
         for j in range(len(s[].fnn.records)):  # driver-loop: over the graph's function nodes
             if s[].fnn.records[j].dead:
                 continue
             var row = json_add_object(doc)
-            json_put(doc, row, "function", json_add_string(doc, s[].fnn.records[j].name))
-            var ran = String("gpu") if s[].fnn.records[j].ran_gpu else String("cpu")
-            json_put(doc, row, "ran", json_add_string(doc, ran))
-            json_put(doc, row, "why", json_add_string(doc, s[].fnn.records[j].why))
+            if _fn_wanted(wanted, "function"):
+                json_put(doc, row, "function", json_add_string(doc, s[].fnn.records[j].name))
+            if _fn_wanted(wanted, "ran"):
+                var ran = String("gpu") if s[].fnn.records[j].ran_gpu else String("cpu")
+                json_put(doc, row, "ran", json_add_string(doc, ran))
+            if _fn_wanted(wanted, "why"):
+                json_put(doc, row, "why", json_add_string(doc, s[].fnn.records[j].why))
+            if _fn_wanted(wanted, "copies"):
+                json_put(doc, row, "copies", json_add_int(doc, s[].fnn.records[j].copies))
+            if _fn_wanted(wanted, "uploads"):
+                json_put(doc, row, "uploads", json_add_int(doc, s[].fnn.records[j].uploads))
+            if _fn_wanted(wanted, "downloads"):
+                json_put(doc, row, "downloads", json_add_int(doc, s[].fnn.records[j].downloads))
+            if not (_fn_wanted(wanted, "inputs") or _fn_wanted(wanted, "outputs") or _fn_wanted(wanted, "notices")):
+                json_push(doc, rows, row)
+                continue
             var ins = json_add_array(doc)
             for k in range(len(s[].fnn.records[j].in_names)):  # small-loop(one node's array arguments)
                 var one = json_add_object(doc)
@@ -1430,7 +1464,8 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
                 json_put(doc, one, "from", json_add_string(doc, String("field") if kind == FN_IN_FIELD else (
                     String("tensor") if kind == FN_IN_TENSOR else String("download"))))
                 json_push(doc, ins, one)
-            json_put(doc, row, "inputs", ins)
+            if _fn_wanted(wanted, "inputs"):
+                json_put(doc, row, "inputs", ins)
             var outs = json_add_array(doc)
             for k in range(len(s[].fnn.records[j].out_names)):  # small-loop(one node's visible outputs)
                 var one = json_add_object(doc)
@@ -1442,20 +1477,29 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
                 json_put(doc, one, "dtype", json_add_int(doc, s[].fnn.records[j].out_dtypes[k]))
                 json_put(doc, one, "text", json_add_string(doc, s[].fnn.records[j].out_texts[k]))
                 json_push(doc, outs, one)
-            json_put(doc, row, "outputs", outs)
-            json_put(doc, row, "copies", json_add_int(doc, s[].fnn.records[j].copies))
-            json_put(doc, row, "uploads", json_add_int(doc, s[].fnn.records[j].uploads))
-            json_put(doc, row, "downloads", json_add_int(doc, s[].fnn.records[j].downloads))
+            if _fn_wanted(wanted, "outputs"):
+                json_put(doc, row, "outputs", outs)
             var notices = json_add_array(doc)
             for k in range(len(s[].fnn.records[j].notices)):  # small-loop(one call's warnings)
                 json_push(doc, notices, json_add_string(doc, s[].fnn.records[j].notices[k]))
-            json_put(doc, row, "notices", notices)
+            if _fn_wanted(wanted, "notices"):
+                json_put(doc, row, "notices", notices)
             json_push(doc, rows, row)
         sink.put_text("report", _json_text(doc, rows))
         return
     # lane w877 end
     raise Error("NotImplementedError: mojolearn core: Session method number " + String(query)
         + " is not offered through the C functions; call one of the Session methods the library's manifest lists")
+
+
+def _fn_wanted(wanted: List[String], name: String) -> Bool:
+    """Whether Session.function_report answers member `name`: every member when no list was given (lane w877)."""
+    if len(wanted) == 0:
+        return True
+    for k in range(len(wanted)):  # small-loop(the members asked: a few)
+        if wanted[k] == name:
+            return True
+    return False
 
 
 def _program_copy[E: Exec & Movable & Deinitable](program: _SlotPtr, which: String) raises -> OpsProgram:

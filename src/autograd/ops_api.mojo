@@ -6225,7 +6225,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             rec.outs = fn_outputs(plan, handle, scalars, extra)
             if extra != 0:
                 rec.held.append(extra)
-            rec.notices = fn_result_notices(handle)
+            var categories = List[Int]()
+            rec.notices = fn_result_notices(handle, categories)
+            rec.notice_categories = categories^
             var why = String("")
             rec.ran_gpu = fn_ran_gpu(plan, rec.notices, why)
             rec.why = why^
@@ -6450,6 +6452,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             which.append(k)
             outs.append(self.op(OPS_FUNCTION_OUTPUT, one, which, no_fs))
         return outs^
+
+    def function_notices(self, first: Int, mut texts: List[String], mut categories: List[Int]) raises:
+        """The warnings of the call that made tensor `first` (the function's own notices, the host-ran notice of
+        core/host_ran.mojo among them), for Session.function's answer: a function's warning is never dropped."""
+        var slot = self._slot(first)
+        var ri = self.fnn.record_of(slot, self.generation[slot])
+        if ri < 0:
+            return
+        for k in range(len(self.fnn.records[ri].notices)):  # small-loop(one call's warnings: none or one)
+            texts.append(self.fnn.records[ri].notices[k].copy())
+            categories.append(self.fnn.records[ri].notice_categories[k])
 
     def function_value(self, h: Int, mut found: Bool) raises -> ResultArray:
         """A copy of the field kept beside tensor `h` (a function node's output in the function's own width: float64,

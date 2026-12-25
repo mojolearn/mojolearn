@@ -52,7 +52,7 @@ from core.json_schema_value import json_schema_value
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_ran import HOST_RAN_MARK
-from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES
+from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES
 from core.result_store import result_at
 from core.fn_entry_kit import field_f64, fields_mint
 from core.member_dtypes import (
@@ -409,9 +409,11 @@ struct FnRecord(Copyable, Movable):
     var uploads: Int
     var downloads: Int
     var notices: List[String]
+    var notice_categories: List[Int]
     var held: List[Int]
 
     def __init__(out self):
+        self.notice_categories = List[Int]()
         self.serial = 0
         self.owner = 0
         self.generation = 0
@@ -562,13 +564,24 @@ def fn_ran_gpu(plan: FnPlan, notices: List[String], mut why: String) -> Bool:
         return True
 
 
-def fn_result_notices(handle: Int) raises -> List[String]:
-    """The warnings RESULT `handle` holds (its reserved TEXT field "notices": NUL-ended values)."""
+def fn_result_notices(handle: Int, mut categories: List[Int]) raises -> List[String]:
+    """The warnings RESULT `handle` holds (its reserved fields: "notices", NUL-ended texts, and "notice_categories",
+    one int64 word each, read byte by byte), the categories into `categories`. A call without a warning has neither
+    field: two name compares per field."""
     var texts = List[String]()
+    categories.clear()
     if handle == 0:
         return texts^
     var kept = result_at(handle)
     for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+        if kept[].arrays[i].name == RESULT_NOTICE_CATEGORIES:
+            var words = len(kept[].arrays[i].data) // 8
+            for w in range(words):  # small-loop(one call's notices: none or one)
+                var word = 0
+                for b in range(8):  # small-loop(the 8 bytes of one little-endian word)
+                    word |= Int(kept[].arrays[i].data[8 * w + b]) << (8 * b)
+                categories.append(word)
+            continue
         if kept[].arrays[i].name != RESULT_NOTICES:
             continue
         var one = List[UInt8]()
@@ -579,6 +592,8 @@ def fn_result_notices(handle: Int) raises -> List[String]:
                 one.clear()
             else:
                 one.append(c)
+    while len(categories) < len(texts):  # small-loop(a notice without a category word: a user warning, category 1)
+        categories.append(1)
     return texts^
 
 
