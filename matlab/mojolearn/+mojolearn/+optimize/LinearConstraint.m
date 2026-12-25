@@ -1,11 +1,11 @@
 function varargout = LinearConstraint(varargin)
-%LINEARCONSTRAINT  The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb and ub are one number or one a row of A. A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
+%LINEARCONSTRAINT  The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb, ub and keep_feasible are one value or one a row of A. Where keep_feasible is true the type of an inequality is 2: minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not hold it, says so and, as SciPy's, refuses such an x0; 'COBYLA' and 'COBYQA' do not hold it and say so. An equality is never held so (its type is -1, which is solved as 0). A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
 %   [constraints] = mojolearn.optimize.LinearConstraint(A, lb, ub, keep_feasible, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     A: an array (F32).
 %     lb: an array (F32), optional.
 %     ub: an array (F32), optional.
-%     keep_feasible: Must be False: a method's own rule decides whether its iterates stay inside (bool, default false).
+%     keep_feasible: True, or one word a row of A: 'trust-constr' keeps every iterate inside those rows' lb and ub. None is SciPy's False (bool|array|list|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).
 %   Outputs, in this order: constraints
 %

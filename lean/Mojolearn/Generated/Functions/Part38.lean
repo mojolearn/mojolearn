@@ -7,13 +7,17 @@ import Mojolearn.Runtime
 
 namespace Mojolearn.Stats.Kstwobign
 
+/-- Random draws from the limiting two-sided Kolmogorov-Smirnov distribution, float64, with the arguments of scipy.stats.kstwobign.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.kstwobign.rvs`; returns its output. -/
+def rvs (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 3040 "stats.kstwobign.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+
 /-- Estimate of the parameters of the limiting two-sided Kolmogorov-Smirnov distribution from data, as scipy.stats.kstwobign.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Arrays: `data` (F32). Python's `stats.kstwobign.fit`; returns its output (several: `Value.fields` by name: loc, scale). -/
 def fit (data : NDArray) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (censored : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3040 "stats.kstwobign.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
+  Runtime.function 3041 "stats.kstwobign.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
 
 /-- Negative log likelihood of a sample under the limiting two-sided Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.kstwobign.nnlf`; returns its output. -/
 def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3041 "stats.kstwobign.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3042 "stats.kstwobign.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
 end Mojolearn.Stats.Kstwobign
 
@@ -21,87 +25,87 @@ namespace Mojolearn.Stats.Landau
 
 /-- Probability density function of the Landau distribution, as scipy.stats.landau.pdf(x, loc=0, scale=1): the density of the variable whose characteristic function is exp(-|t| - (2 i / pi) t log|t|), as SciPy computes it: levy_stable's at alpha = 1 and beta = 1, over scale. Landau's own variable is pi z / 2 + log(pi / 2); 0 outside the support. Example: stats.landau.pdf(-0.28748648) is 0.2809 (to four digits). Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.pdf`; returns its output. -/
 def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3042 "stats.landau.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3043 "stats.landau.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the density of the Landau distribution, as scipy.stats.landau.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.logpdf`; returns its output. -/
 def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3043 "stats.landau.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3044 "stats.landau.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Cumulative distribution function of the Landau distribution, as scipy.stats.landau.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of exp(-e^(-pi z / 2) w(t)) over t in (0, pi), over pi, w(t) = (2 / pi) t / sin(t) exp(-t cot(t)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.cdf`; returns its output. -/
 def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3044 "stats.landau.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3045 "stats.landau.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the cumulative distribution function of the Landau distribution, as scipy.stats.landau.logcdf(x, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.logcdf`; returns its output. -/
 def logcdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3045 "stats.landau.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3046 "stats.landau.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Survival function (1 - cdf) of the Landau distribution, as scipy.stats.landau.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.sf`; returns its output. -/
 def sf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3046 "stats.landau.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3047 "stats.landau.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the survival function of the Landau distribution, as scipy.stats.landau.logsf(x, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.logsf`; returns its output. -/
 def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3047 "stats.landau.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3048 "stats.landau.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Percent point function (the inverse of cdf) of the Landau distribution, as scipy.stats.landau.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.ppf`; returns its output. -/
 def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3048 "stats.landau.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3049 "stats.landau.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Inverse survival function of the Landau distribution, as scipy.stats.landau.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.isf`; returns its output. -/
 def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3049 "stats.landau.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3050 "stats.landau.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean of the Landau distribution, as scipy.stats.landau.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.mean`; returns its output. -/
 def mean (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3050 "stats.landau.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3051 "stats.landau.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Variance of the Landau distribution, as scipy.stats.landau.var(loc=0, scale=1): +inf where the second moment diverges. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.var`; returns its output. -/
 def var (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3051 "stats.landau.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3052 "stats.landau.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Standard deviation of the Landau distribution, as scipy.stats.landau.std(loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.std`; returns its output. -/
 def std (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3052 "stats.landau.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3053 "stats.landau.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Median of the Landau distribution, as scipy.stats.landau.median(loc=0, scale=1): ppf(0.5). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.median`; returns its output. -/
 def median (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3053 "stats.landau.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3054 "stats.landau.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Ends of the support of the Landau distribution, as scipy.stats.landau.support(loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.support`; returns its output (several: `Value.fields` by name: low, high). -/
 def support (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3054 "stats.landau.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3055 "stats.landau.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Interval with equal areas around the median that holds the fraction confidence of the Landau distribution, as scipy.stats.landau.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3055 "stats.landau.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3056 "stats.landau.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Moments of the Landau distribution by letter, as scipy.stats.landau.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
 def stats (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3056 "stats.landau.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 3057 "stats.landau.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
 /-- Non-central moment of the Landau distribution, as scipy.stats.landau.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.moment`; returns its output. -/
 def moment (order : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3057 "stats.landau.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3058 "stats.landau.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Differential entropy of the Landau distribution, as scipy.stats.landau.entropy(loc=0, scale=1). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.entropy`; returns its output. -/
 def entropy (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3058 "stats.landau.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3059 "stats.landau.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Expected value of a function of x over [lb, ub] under the Landau distribution, as scipy.stats.landau.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.landau.expect`; returns its output. -/
 def expect (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3059 "stats.landau.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+  Runtime.function 3060 "stats.landau.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
 
 /-- Random draws from the Landau distribution, float64, with the arguments of scipy.stats.landau.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.landau.rvs`; returns its output. -/
 def rvs (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3060 "stats.landau.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 3061 "stats.landau.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
 
 /-- Estimate of the parameters of the Landau distribution from data, as scipy.stats.landau.fit(data, floc=, fscale=, method='MLE'): loc and scale, whichever is not held, by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Arrays: `data` (F32). Python's `stats.landau.fit`; returns its output (several: `Value.fields` by name: loc, scale). -/
 def fit (data : NDArray) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (censored : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3061 "stats.landau.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
+  Runtime.function 3062 "stats.landau.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
 
 /-- Negative log likelihood of a sample under the Landau distribution, as scipy.stats.landau.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.landau.nnlf`; returns its output. -/
 def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3062 "stats.landau.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3063 "stats.landau.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
 end Mojolearn.Stats.Landau
 
@@ -109,79 +113,79 @@ namespace Mojolearn.Stats.Laplace
 
 /-- Probability density function of the Laplace distribution, as scipy.stats.laplace.pdf(x, loc=0, scale=1): exp(-|z|) / (2 scale); 0 outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.pdf`; returns its output. -/
 def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3063 "stats.laplace.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3064 "stats.laplace.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the density of the Laplace distribution, as scipy.stats.laplace.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.logpdf`; returns its output. -/
 def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3064 "stats.laplace.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3065 "stats.laplace.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Cumulative distribution function of the Laplace distribution, as scipy.stats.laplace.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: exp(z) / 2 for z = (x - loc) / scale < 0, else 1 - exp(-z) / 2. NaN where scale is not positive. The same bits on every device. Example: stats.laplace.cdf(-1.0) is exp(-1) / 2 = 0.18393972058572117. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.cdf`; returns its output. -/
 def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3065 "stats.laplace.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3066 "stats.laplace.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the cumulative distribution function of the Laplace distribution, as scipy.stats.laplace.logcdf(x, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.logcdf`; returns its output. -/
 def logcdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3066 "stats.laplace.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3067 "stats.laplace.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Survival function (1 - cdf) of the Laplace distribution, as scipy.stats.laplace.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.sf`; returns its output. -/
 def sf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3067 "stats.laplace.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3068 "stats.laplace.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the survival function of the Laplace distribution, as scipy.stats.laplace.logsf(x, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.logsf`; returns its output. -/
 def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3068 "stats.laplace.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3069 "stats.laplace.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Percent point function (the inverse of cdf) of the Laplace distribution, as scipy.stats.laplace.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.ppf`; returns its output. -/
 def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3069 "stats.laplace.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3070 "stats.laplace.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Inverse survival function of the Laplace distribution, as scipy.stats.laplace.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.isf`; returns its output. -/
 def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3070 "stats.laplace.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3071 "stats.laplace.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean of the Laplace distribution, as scipy.stats.laplace.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.mean`; returns its output. -/
 def mean (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3071 "stats.laplace.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3072 "stats.laplace.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Variance of the Laplace distribution, as scipy.stats.laplace.var(loc=0, scale=1): +inf where the second moment diverges. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.var`; returns its output. -/
 def var (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3072 "stats.laplace.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3073 "stats.laplace.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Standard deviation of the Laplace distribution, as scipy.stats.laplace.std(loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.std`; returns its output. -/
 def std (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3073 "stats.laplace.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3074 "stats.laplace.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Median of the Laplace distribution, as scipy.stats.laplace.median(loc=0, scale=1): ppf(0.5). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.median`; returns its output. -/
 def median (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3074 "stats.laplace.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3075 "stats.laplace.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Ends of the support of the Laplace distribution, as scipy.stats.laplace.support(loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.support`; returns its output (several: `Value.fields` by name: low, high). -/
 def support (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3075 "stats.laplace.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3076 "stats.laplace.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Interval with equal areas around the median that holds the fraction confidence of the Laplace distribution, as scipy.stats.laplace.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3076 "stats.laplace.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3077 "stats.laplace.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Moments of the Laplace distribution by letter, as scipy.stats.laplace.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
 def stats (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3077 "stats.laplace.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 3078 "stats.laplace.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
 /-- Non-central moment of the Laplace distribution, as scipy.stats.laplace.moment(order, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.moment`; returns its output. -/
 def moment (order : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3078 "stats.laplace.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3079 "stats.laplace.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Differential entropy of the Laplace distribution, as scipy.stats.laplace.entropy(loc=0, scale=1). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.entropy`; returns its output. -/
 def entropy (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3079 "stats.laplace.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3080 "stats.laplace.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Expected value of a function of x over [lb, ub] under the Laplace distribution, as scipy.stats.laplace.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.laplace.expect`; returns its output. -/
 def expect (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3080 "stats.laplace.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+  Runtime.function 3081 "stats.laplace.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
 
 /-- Random draws from the Laplace distribution, float64, with the arguments of scipy.stats.laplace.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace.rvs`; returns its output. -/
 def rvs (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3081 "stats.laplace.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 3082 "stats.laplace.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
 
 end Mojolearn.Stats.Laplace
 
@@ -189,87 +193,87 @@ namespace Mojolearn.Stats.LaplaceAsymmetric
 
 /-- Probability density function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.pdf(x, kappa, loc=0, scale=1): exp(-kappa z) for z >= 0 and exp(z / kappa) below, over (kappa + 1 / kappa) scale; 0 outside the support. Arrays: `x` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.pdf`; returns its output. -/
 def pdf (x : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3082 "stats.laplace_asymmetric.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3083 "stats.laplace_asymmetric.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the density of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.logpdf(x, kappa, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.logpdf`; returns its output. -/
 def logpdf (x : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3083 "stats.laplace_asymmetric.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3084 "stats.laplace_asymmetric.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Cumulative distribution function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.cdf(x, kappa, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: kappa^2 / (1 + kappa^2) exp(z / kappa) for z < 0 and 1 - exp(-kappa z) / (1 + kappa^2) above, z = (x - loc) / scale. NaN where scale or kappa is not positive. The same bits on every device. Example: stats.laplace_asymmetric.cdf(0.0, 2.0) is 0.8. Arrays: `x` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.cdf`; returns its output. -/
 def cdf (x : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3084 "stats.laplace_asymmetric.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3085 "stats.laplace_asymmetric.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the cumulative distribution function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.logcdf(x, kappa, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.logcdf`; returns its output. -/
 def logcdf (x : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3085 "stats.laplace_asymmetric.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3086 "stats.laplace_asymmetric.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Survival function (1 - cdf) of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.sf(x, kappa, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.sf`; returns its output. -/
 def sf (x : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3086 "stats.laplace_asymmetric.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3087 "stats.laplace_asymmetric.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the survival function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.logsf(x, kappa, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.logsf`; returns its output. -/
 def logsf (x : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3087 "stats.laplace_asymmetric.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3088 "stats.laplace_asymmetric.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Percent point function (the inverse of cdf) of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.ppf(q, kappa, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.ppf`; returns its output. -/
 def ppf (q : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3088 "stats.laplace_asymmetric.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3089 "stats.laplace_asymmetric.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Inverse survival function of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.isf`; returns its output. -/
 def isf (q : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3089 "stats.laplace_asymmetric.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3090 "stats.laplace_asymmetric.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.mean(kappa, loc=0, scale=1), elementwise over the broadcast of kappa, loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.mean`; returns its output. -/
 def mean (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3090 "stats.laplace_asymmetric.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3091 "stats.laplace_asymmetric.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Variance of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.var(kappa, loc=0, scale=1): +inf where the second moment diverges. Arrays: `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.var`; returns its output. -/
 def var (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3091 "stats.laplace_asymmetric.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3092 "stats.laplace_asymmetric.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Standard deviation of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.std(kappa, loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.std`; returns its output. -/
 def std (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3092 "stats.laplace_asymmetric.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3093 "stats.laplace_asymmetric.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Median of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.median(kappa, loc=0, scale=1): ppf(0.5). Arrays: `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.median`; returns its output. -/
 def median (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3093 "stats.laplace_asymmetric.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3094 "stats.laplace_asymmetric.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Ends of the support of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.support(kappa, loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.support`; returns its output (several: `Value.fields` by name: low, high). -/
 def support (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3094 "stats.laplace_asymmetric.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3095 "stats.laplace_asymmetric.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Interval with equal areas around the median that holds the fraction confidence of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3095 "stats.laplace_asymmetric.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3096 "stats.laplace_asymmetric.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Moments of the asymmetric Laplace distribution by letter, as scipy.stats.laplace_asymmetric.stats(kappa, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
 def stats (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3096 "stats.laplace_asymmetric.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 3097 "stats.laplace_asymmetric.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
 /-- Non-central moment of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.moment(order, kappa, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value. Arrays: `order` (F64/F32), `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.moment`; returns its output. -/
 def moment (order : NDArray) (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3097 "stats.laplace_asymmetric.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3098 "stats.laplace_asymmetric.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Differential entropy of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.entropy(kappa, loc=0, scale=1). Arrays: `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.entropy`; returns its output. -/
 def entropy (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3098 "stats.laplace_asymmetric.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3099 "stats.laplace_asymmetric.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Expected value of a function of x over [lb, ub] under the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple. Arrays: `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.laplace_asymmetric.expect`; returns its output. -/
 def expect (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3099 "stats.laplace_asymmetric.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+  Runtime.function 3100 "stats.laplace_asymmetric.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
 
 /-- Random draws from the asymmetric Laplace distribution, float64, with the arguments of scipy.stats.laplace_asymmetric.rvs(kappa, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Arrays: `kappa` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.laplace_asymmetric.rvs`; returns its output. -/
 def rvs (kappa : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3100 "stats.laplace_asymmetric.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 3101 "stats.laplace_asymmetric.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("kappa", (Option.some kappa))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
 
 /-- Estimate of the parameters of the asymmetric Laplace distribution from data, as scipy.stats.laplace_asymmetric.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.laplace_asymmetric.fit([1.0, -3.0], f0=1, floc=0) is (1.0, 0.0, 2.0) to three places. Arrays: `data` (F32). Python's `stats.laplace_asymmetric.fit`; returns its output (several: `Value.fields` by name: kappa, loc, scale). -/
 def fit (data : NDArray) (kappa : Arg := .unset) (f0 : Arg := .unset) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (censored : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3101 "stats.laplace_asymmetric.fit" (#[("data", (Option.some data))]) (Runtime.given #[("kappa", kappa), ("f0", f0), ("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
+  Runtime.function 3102 "stats.laplace_asymmetric.fit" (#[("data", (Option.some data))]) (Runtime.given #[("kappa", kappa), ("f0", f0), ("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
 
 /-- Negative log likelihood of a sample under the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.nnlf(theta, x): minus the sum of logpdf(x, kappa, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.laplace_asymmetric.nnlf`; returns its output. -/
 def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3102 "stats.laplace_asymmetric.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3103 "stats.laplace_asymmetric.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
 end Mojolearn.Stats.LaplaceAsymmetric
 
@@ -277,11 +281,11 @@ namespace Mojolearn.Stats.Laplace
 
 /-- Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it. Where no formula and no single equation gives the free parameters, they are searched for as SciPy does it: Nelder and Mead's method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting estimate, which ends at a local maximum of the likelihood near that start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3). Arrays: `data` (F32). Python's `stats.laplace.fit`; returns its output (several: `Value.fields` by name: loc, scale). -/
 def fit (data : NDArray) (floc : Arg := .unset) (fscale : Arg := .unset) (loc : Arg := .unset) (scale : Arg := .unset) (method : Arg := .unset) (censored : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3103 "stats.laplace.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
+  Runtime.function 3104 "stats.laplace.fit" (#[("data", (Option.some data))]) (Runtime.given #[("floc", floc), ("fscale", fscale), ("loc", loc), ("scale", scale), ("method", method), ("censored", censored), ("device", device)] kwargs)
 
 /-- Negative log likelihood of a sample under the Laplace distribution, as scipy.stats.laplace.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Arrays: `theta` (F64), `x` (F64). Python's `stats.laplace.nnlf`; returns its output. -/
 def nnlf (theta : NDArray) (x : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3104 "stats.laplace.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3105 "stats.laplace.nnlf" (#[("theta", (Option.some theta)), ("x", (Option.some x))]) (Runtime.given #[("device", device)] kwargs)
 
 end Mojolearn.Stats.Laplace
 
@@ -289,62 +293,58 @@ namespace Mojolearn.Stats.Levy
 
 /-- Probability density function of the Levy distribution, as scipy.stats.levy.pdf(x, loc=0, scale=1): exp(-1 / (2 z)) / (z sqrt(2 pi z) scale); 0 outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.pdf`; returns its output. -/
 def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3105 "stats.levy.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3106 "stats.levy.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the density of the Levy distribution, as scipy.stats.levy.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.logpdf`; returns its output. -/
 def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3106 "stats.levy.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3107 "stats.levy.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Cumulative distribution function of the Levy distribution, as scipy.stats.levy.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 2 ndtr(-1 / sqrt(z)) for z > 0, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.levy.cdf(1.0) is 2 ndtr(-1) = 0.31731050786291415. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.cdf`; returns its output. -/
 def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3107 "stats.levy.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3108 "stats.levy.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the cumulative distribution function of the Levy distribution, as scipy.stats.levy.logcdf(x, loc=0, scale=1); -inf below the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.logcdf`; returns its output. -/
 def logcdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3108 "stats.levy.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3109 "stats.levy.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Survival function (1 - cdf) of the Levy distribution, as scipy.stats.levy.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.sf`; returns its output. -/
 def sf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3109 "stats.levy.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3110 "stats.levy.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the survival function of the Levy distribution, as scipy.stats.levy.logsf(x, loc=0, scale=1); -inf above the support. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.logsf`; returns its output. -/
 def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3110 "stats.levy.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3111 "stats.levy.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Percent point function (the inverse of cdf) of the Levy distribution, as scipy.stats.levy.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.ppf`; returns its output. -/
 def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3111 "stats.levy.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3112 "stats.levy.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Inverse survival function of the Levy distribution, as scipy.stats.levy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1]. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.isf`; returns its output. -/
 def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3112 "stats.levy.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3113 "stats.levy.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean of the Levy distribution, as scipy.stats.levy.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.mean`; returns its output. -/
 def mean (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3113 "stats.levy.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3114 "stats.levy.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Variance of the Levy distribution, as scipy.stats.levy.var(loc=0, scale=1): +inf where the second moment diverges. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.var`; returns its output. -/
 def var (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3114 "stats.levy.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3115 "stats.levy.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Standard deviation of the Levy distribution, as scipy.stats.levy.std(loc=0, scale=1): the square root of var, +inf or NaN where var is. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.std`; returns its output. -/
 def std (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3115 "stats.levy.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3116 "stats.levy.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Median of the Levy distribution, as scipy.stats.levy.median(loc=0, scale=1): ppf(0.5). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.median`; returns its output. -/
 def median (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3116 "stats.levy.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3117 "stats.levy.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Ends of the support of the Levy distribution, as scipy.stats.levy.support(loc=0, scale=1) (NaN where a parameter is outside its domain). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.support`; returns its output (several: `Value.fields` by name: low, high). -/
 def support (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3117 "stats.levy.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 3118 "stats.levy.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Interval with equal areas around the median that holds the fraction confidence of the Levy distribution, as scipy.stats.levy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite. Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3118 "stats.levy.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
-
-/-- Moments of the Levy distribution by letter, as scipy.stats.levy.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.levy.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
-def stats (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 3119 "stats.levy.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 3119 "stats.levy.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 end Mojolearn.Stats.Levy

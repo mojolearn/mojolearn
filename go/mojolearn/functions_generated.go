@@ -4906,7 +4906,7 @@ func DecompositionRandomizedSvdNOversamples(v int64) Option { return With("n_ove
 // DecompositionRandomizedSvdNIter sets n_iter (int|str: give a Value, such as Int, Float, Str, Dict or None): Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4. One of 'auto'. Default: 'auto'.
 func DecompositionRandomizedSvdNIter(v Value) Option { return With("n_iter", v) }
 
-// DecompositionRandomizedSvdPowerIterationNormalizer sets power_iteration_normalizer: 'auto' and 'QR' re-orthonormalize by QR at every power iteration (scikit-learn's 'auto' picks LU or none by n_iter: the same subspace up to rounding); 'LU' and 'none' are refused. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
+// DecompositionRandomizedSvdPowerIterationNormalizer sets power_iteration_normalizer: What each product of a power iteration becomes: 'auto' and 'QR' orthonormalize it by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
 func DecompositionRandomizedSvdPowerIterationNormalizer(v string) Option {
 	return With("power_iteration_normalizer", Str(v))
 }
@@ -26082,8 +26082,11 @@ func OptimizeNewtonKrylovRdiff(v Value) Option { return With("rdiff", v) }
 // OptimizeNewtonKrylovMethod sets method: 'lgmres', 'gmres', 'bicgstab', 'cgs', 'minres' (for a symmetric Jacobian) or 'tfqmr'. One of 'lgmres', 'gmres', 'bicgstab', 'cgs', 'minres', 'tfqmr'. Default: 'lgmres'.
 func OptimizeNewtonKrylovMethod(v string) Option { return With("method", Str(v)) }
 
-// OptimizeNewtonKrylovInnerMaxiter sets inner_maxiter: The most steps of the inner solver; for 'lgmres' the length of its cycle. Default: 20.
+// OptimizeNewtonKrylovInnerMaxiter sets inner_maxiter: The most steps of the inner solver; for 'lgmres' the length of its cycle. None: 30 for 'lgmres' and 20 for the others, what SciPy runs by default (its own default is written 20, which its 'lgmres' does not read). Default: None.
 func OptimizeNewtonKrylovInnerMaxiter(v int64) Option { return With("inner_maxiter", Int(v)) }
+
+// OptimizeNewtonKrylovInnerMaxiterNone sets inner_maxiter to None.
+func OptimizeNewtonKrylovInnerMaxiterNone() Option { return With("inner_maxiter", None()) }
 
 // OptimizeNewtonKrylovInnerM sets inner_M: The preconditioner of the inner solves, as root's: InverseJacobian(BroydenFirst(...)) and its like, or None. Default: None.
 func OptimizeNewtonKrylovInnerM(v Estimator) Option { return With("inner_M", Nested(v)) }
@@ -28436,7 +28439,7 @@ func OptimizeBoundsDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeLinearConstraint = &function{path: "optimize.LinearConstraint"}
 
-// OptimizeLinearConstraint is optimize.LinearConstraint: The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb and ub are one number or one a row of A. A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
+// OptimizeLinearConstraint is optimize.LinearConstraint: The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb, ub and keep_feasible are one value or one a row of A. Where keep_feasible is true the type of an inequality is 2: minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not hold it, says so and, as SciPy's, refuses such an x0; 'COBYLA' and 'COBYQA' do not hold it and say so. An equality is never held so (its type is -1, which is solved as 0). A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
 // Its arrays: a (F32); lb (F32, nil: not given); ub (F32, nil: not given).
 // Its options: OptimizeLinearConstraintKeepFeasible, OptimizeLinearConstraintDevice.
 // It returns the function's outputs by name: constraints (data).
@@ -28444,8 +28447,8 @@ func OptimizeLinearConstraint(a Array, lb Array, ub Array, opts ...Option) (Outp
 	return fnOptimizeLinearConstraint.call([]fnArray{{"A", a, rankAsGiven}, {"lb", lb, rankAsGiven}, {"ub", ub, rankAsGiven}}, opts)
 }
 
-// OptimizeLinearConstraintKeepFeasible sets keep_feasible: Must be False: a method's own rule decides whether its iterates stay inside. Default: False.
-func OptimizeLinearConstraintKeepFeasible(v bool) Option { return With("keep_feasible", Bool(v)) }
+// OptimizeLinearConstraintKeepFeasible sets keep_feasible (bool|array|list|None: give a Value, such as Int, Float, Str, Dict or None): True, or one word a row of A: 'trust-constr' keeps every iterate inside those rows' lb and ub. None is SciPy's False. Default: None.
+func OptimizeLinearConstraintKeepFeasible(v Value) Option { return With("keep_feasible", v) }
 
 // OptimizeLinearConstraintDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func OptimizeLinearConstraintDevice(v string) Option { return With("device", Str(v)) }
@@ -33554,7 +33557,7 @@ func SignalOaconvolveDeviceNone() Option { return With("device", None()) }
 
 var fnSignalDeconvolve = &function{path: "signal.deconvolve"}
 
-// SignalDeconvolve is signal.deconvolve: Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D; the divisor has at most 65 terms. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
+// SignalDeconvolve is signal.deconvolve: Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
 // Its arrays: signal (F64); divisor (F64).
 // Its options: SignalDeconvolveDevice.
 // It returns the function's outputs by name: quotient (data), remainder (data).
@@ -34116,7 +34119,7 @@ func SignalMaxLenSeqDeviceNone() Option { return With("device", None()) }
 
 var fnSignalLsim = &function{path: "signal.lsim"}
 
-// SignalLsim is signal.lsim: Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments), of at most 64 states. U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
+// SignalLsim is signal.lsim: Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments). U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
 // Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); u (F64, nil: not given).
 // Its options: SignalLsimT, SignalLsimX0, SignalLsimInterp, SignalLsimDevice.
 // It returns the function's outputs by name: T (data), yout (data), xout (data).
@@ -34197,7 +34200,7 @@ func SignalStepDeviceNone() Option { return With("device", None()) }
 
 var fnSignalDlsim = &function{path: "signal.dlsim"}
 
-// SignalDlsim is signal.dlsim: Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments), of at most 64 states; u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
+// SignalDlsim is signal.dlsim: Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments); u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
 // Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given); s4 (F64/C128, nil: not given); u (F64).
 // Its options: SignalDlsimT, SignalDlsimX0, SignalDlsimDevice.
 // It returns the function's outputs by name: tout (data), yout (data), xout (data).
@@ -34275,7 +34278,7 @@ func SignalDstepDeviceNone() Option { return With("device", None()) }
 
 var fnSignalFreqresp = &function{path: "signal.freqresp"}
 
-// SignalFreqresp is signal.freqresp: The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
+// SignalFreqresp is signal.freqresp: The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. Four matrices give C (s I - A)^-1 B + D itself, solved at each frequency (SciPy takes the roots of the transfer function's polynomials, which lose their digits for a few dozen states). complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
 // Its arrays: s0 (F64/C128); s1 (F64/C128); s2 (F64/C128, nil: not given); s3 (F64/C128, nil: not given).
 // Its options: SignalFreqrespW, SignalFreqrespN, SignalFreqrespDevice.
 // It returns the function's outputs by name: w (data), H (data).
@@ -70142,6 +70145,64 @@ func StatsIrwinhallRvsDevice(v string) Option { return With("device", Str(v)) }
 // StatsIrwinhallRvsDeviceNone sets device to None.
 func StatsIrwinhallRvsDeviceNone() Option { return With("device", None()) }
 
+var fnStatsIrwinhallFit = &function{path: "stats.irwinhall.fit"}
+
+// StatsIrwinhallFit is stats.irwinhall.fit: Estimate of the parameters of the Irwin-Hall distribution from data. This is an addition of Mojolearn: scipy.stats.irwinhall.fit raises NotImplementedError. It is called as the other distributions' fit is. The parameters that are not held are estimated together by Nelder and Mead's method on the negative log likelihood, which ends at a local maximum of the likelihood near its start: n = 1, or the starting guess given by position after data, and the location and the scale of the sample's mean and variance, or loc= and scale=. n is an integer, which the search steps past, so hold it with f0. A starting guess of a parameter that is held changes nothing, and a warning names it. The parameters come in the order n, loc, scale. The data are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.irwinhall.fit([1.0, 3.0], f0=2, floc=0, method='MM') is n = 2, loc = 0, scale = 2.
+// Its arrays: data (F32).
+// Its options: StatsIrwinhallFitN, StatsIrwinhallFitF0, StatsIrwinhallFitFloc, StatsIrwinhallFitFscale, StatsIrwinhallFitLoc, StatsIrwinhallFitScale, StatsIrwinhallFitMethod, StatsIrwinhallFitCensored, StatsIrwinhallFitDevice.
+// It returns the function's outputs by name: n (data), loc (data), scale (data).
+func StatsIrwinhallFit(data Array, opts ...Option) (Outputs, error) {
+	return fnStatsIrwinhallFit.call([]fnArray{{"data", data, rankAsGiven}}, opts)
+}
+
+// StatsIrwinhallFitN sets n: Where the search starts from for n; None starts it from 1. Default: None.
+func StatsIrwinhallFitN(v float64) Option { return With("n", Float(v)) }
+
+// StatsIrwinhallFitNNone sets n to None.
+func StatsIrwinhallFitNNone() Option { return With("n", None()) }
+
+// StatsIrwinhallFitF0 sets f0: The first shape parameter, held at this value; None estimates it. Default: None.
+func StatsIrwinhallFitF0(v float64) Option { return With("f0", Float(v)) }
+
+// StatsIrwinhallFitF0None sets f0 to None.
+func StatsIrwinhallFitF0None() Option { return With("f0", None()) }
+
+// StatsIrwinhallFitFloc sets floc: The location, held at this value; None leaves it free. Default: None.
+func StatsIrwinhallFitFloc(v float64) Option { return With("floc", Float(v)) }
+
+// StatsIrwinhallFitFlocNone sets floc to None.
+func StatsIrwinhallFitFlocNone() Option { return With("floc", None()) }
+
+// StatsIrwinhallFitFscale sets fscale: The scale, held at this positive value; None leaves it free. Default: None.
+func StatsIrwinhallFitFscale(v float64) Option { return With("fscale", Float(v)) }
+
+// StatsIrwinhallFitFscaleNone sets fscale to None.
+func StatsIrwinhallFitFscaleNone() Option { return With("fscale", None()) }
+
+// StatsIrwinhallFitLoc sets loc: Where the search starts from for the location; None takes it from the sample's mean and variance. Default: None.
+func StatsIrwinhallFitLoc(v float64) Option { return With("loc", Float(v)) }
+
+// StatsIrwinhallFitLocNone sets loc to None.
+func StatsIrwinhallFitLocNone() Option { return With("loc", None()) }
+
+// StatsIrwinhallFitScale sets scale: Where the search starts from for the scale; None takes it from the sample's mean and variance. Default: None.
+func StatsIrwinhallFitScale(v float64) Option { return With("scale", Float(v)) }
+
+// StatsIrwinhallFitScaleNone sets scale to None.
+func StatsIrwinhallFitScaleNone() Option { return With("scale", None()) }
+
+// StatsIrwinhallFitMethod sets method: How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors. One of 'MLE', 'mle', 'MM', 'mm'. Default: 'MLE'.
+func StatsIrwinhallFitMethod(v string) Option { return With("method", Str(v)) }
+
+// StatsIrwinhallFitCensored sets censored: Whether the data are the rows (low, high) of a CensoredData (its `interval`): equal ends are a known value, an infinite end one known only to lie on that side, two finite ends one known to lie between. In Python a CensoredData given as data says so itself. Default: False.
+func StatsIrwinhallFitCensored(v bool) Option { return With("censored", Bool(v)) }
+
+// StatsIrwinhallFitDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
+func StatsIrwinhallFitDevice(v string) Option { return With("device", Str(v)) }
+
+// StatsIrwinhallFitDeviceNone sets device to None.
+func StatsIrwinhallFitDeviceNone() Option { return With("device", None()) }
+
 var fnStatsIrwinhallNnlf = &function{path: "stats.irwinhall.nnlf"}
 
 // StatsIrwinhallNnlf is stats.irwinhall.nnlf: Negative log likelihood of a sample under the Irwin-Hall distribution, as scipy.stats.irwinhall.nnlf(theta, x): minus the sum of logpdf(x, n, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
@@ -101581,7 +101642,7 @@ func UtilsExtmathFastLogdetDeviceNone() Option { return With("device", None()) }
 
 var fnUtilsExtmathRandomizedRangeFinder = &function{path: "utils.extmath.randomized_range_finder"}
 
-// UtilsExtmathRandomizedRangeFinder is utils.extmath.randomized_range_finder: An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; the columns past A's rank are zero. The random matrix comes from Mojolearn's own stream. Differences from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate, and 'LU' is refused.
+// UtilsExtmathRandomizedRangeFinder is utils.extmath.randomized_range_finder: An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; its columns are orthonormal whatever A's rank, those that A does not determine completing the others. The random matrix comes from Mojolearn's own stream. Difference from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate.
 // Its arrays: a (F32).
 // Its options: UtilsExtmathRandomizedRangeFinderSize, UtilsExtmathRandomizedRangeFinderNIter, UtilsExtmathRandomizedRangeFinderPowerIterationNormalizer, UtilsExtmathRandomizedRangeFinderRandomState, UtilsExtmathRandomizedRangeFinderDevice.
 // It returns the function's outputs by name: Q (data).
@@ -101595,7 +101656,7 @@ func UtilsExtmathRandomizedRangeFinderSize(v int64) Option { return With("size",
 // UtilsExtmathRandomizedRangeFinderNIter sets n_iter: The power iterations. Required.
 func UtilsExtmathRandomizedRangeFinderNIter(v int64) Option { return With("n_iter", Int(v)) }
 
-// UtilsExtmathRandomizedRangeFinderPowerIterationNormalizer sets power_iteration_normalizer: 'auto' and 'QR' orthonormalize each power iteration; 'none' leaves the products as they are. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
+// UtilsExtmathRandomizedRangeFinderPowerIterationNormalizer sets power_iteration_normalizer: What each product of a power iteration becomes: 'auto' and 'QR' orthonormalize it, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose A's small directions). The answer is orthonormalized under each. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
 func UtilsExtmathRandomizedRangeFinderPowerIterationNormalizer(v string) Option {
 	return With("power_iteration_normalizer", Str(v))
 }

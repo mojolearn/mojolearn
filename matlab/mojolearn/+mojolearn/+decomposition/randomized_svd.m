@@ -6,7 +6,7 @@ function varargout = randomized_svd(varargin)
 %     n_components: Number of singular values and vectors, 1 .. min(n_samples, n_features) (int, required).
 %     n_oversamples: Extra random vectors used to sample the range (int, default 10).
 %     n_iter: Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4 (int|str, default "auto").
-%     power_iteration_normalizer: 'auto' and 'QR' re-orthonormalize by QR at every power iteration (scikit-learn's 'auto' picks LU or none by n_iter: the same subspace up to rounding); 'LU' and 'none' are refused (str, default "auto").
+%     power_iteration_normalizer: What each product of a power iteration becomes: 'auto' and 'QR' orthonormalize it by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate (str, default "auto").
 %     transpose: Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness (bool|str, default "auto").
 %     flip_sign: Make the largest-magnitude entry of each column of u positive (svd_flip) (bool, default true).
 %     random_state: Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).

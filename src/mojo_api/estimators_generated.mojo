@@ -375,7 +375,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 714804899886988378
+comptime MOJO_API_SCHEMA_HASH = 1072227496120825197
 
 
 trait MojolearnModel:
@@ -55378,6 +55378,15 @@ struct AalenJohansenFitter(MojolearnModelFile, Movable):
             fit_values.append(named_array(weights.value(), 0))
         self.member.fit(MemberMatrix(), f32_matrix(y, len(y), 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, interpolate: Optional[Bool] = None) raises -> NamedOutputs:
+        """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if interpolate:
+            keys.append(String("interpolate"))
+            values.append(named_bool(interpolate.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
     def cumulative_density_at_times(mut self, x: List[Float32], rows: Int, cols: Int, *, label: Optional[String] = None) raises -> NamedOutputs:
         """`cumulative_density_at_times` (the Python method cumulative_density_at_times) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -68873,13 +68882,13 @@ struct KrylovJacobian(MojolearnModel, Movable):
 
     var member: Member
 
-    def __init__(out self, rdiff: Optional[Float64] = None, method: String = "lgmres", inner_maxiter: Int = 20, inner_M: Optional[Value] = None, outer_k: Int = 10) raises:
+    def __init__(out self, rdiff: Optional[Float64] = None, method: String = "lgmres", inner_maxiter: Optional[Int] = None, inner_M: Optional[Value] = None, outer_k: Int = 10) raises:
         """The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: inner_M=None; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "rdiff", named_opt_float(rdiff))
         put(keys, values, "method", named_text(method))
-        put(keys, values, "inner_maxiter", named_int(inner_maxiter))
+        put(keys, values, "inner_maxiter", named_opt_int(inner_maxiter))
         if inner_M:
             put(keys, values, "inner_M", inner_M.value().named())
         put(keys, values, "outer_k", named_int(outer_k))

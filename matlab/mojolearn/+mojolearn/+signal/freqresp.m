@@ -1,5 +1,5 @@
 function varargout = freqresp(varargin)
-%FREQRESP  The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
+%FREQRESP  The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. Four matrices give C (s I - A)^-1 B + D itself, solved at each frequency (SciPy takes the roots of the transfer function's polynomials, which lose their digits for a few dozen states). complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
 %   [w, H] = mojolearn.signal.freqresp(s0, s1, s2, s3, w, n, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     s0: an array (F64/C128).

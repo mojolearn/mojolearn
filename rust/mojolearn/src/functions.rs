@@ -19497,7 +19497,7 @@ pub mod decomposition {
             self
         }
 
-        /// 'auto' and 'QR' re-orthonormalize by QR at every power iteration (scikit-learn's 'auto' picks LU or none by n_iter: the same subspace up to rounding); 'LU' and 'none' are refused (default `'auto'`).
+        /// What each product of a power iteration becomes: 'auto' and 'QR' orthonormalize it by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate (default `'auto'`).
         pub fn power_iteration_normalizer(mut self, power_iteration_normalizer: &str) -> Self {
             let call = &mut self.call;
             call.value(c"power_iteration_normalizer", Value::Text(power_iteration_normalizer.to_owned()));
@@ -65562,10 +65562,10 @@ pub mod optimize {
             self
         }
 
-        /// The most steps of the inner solver; for 'lgmres' the length of its cycle (default `20`).
-        pub fn inner_maxiter(mut self, inner_maxiter: i64) -> Self {
+        /// The most steps of the inner solver; for 'lgmres' the length of its cycle. None: 30 for 'lgmres' and 20 for the others, what SciPy runs by default (its own default is written 20, which its 'lgmres' does not read) (default `None`).
+        pub fn inner_maxiter(mut self, inner_maxiter: Option<i64>) -> Self {
             let call = &mut self.call;
-            call.value(c"inner_maxiter", Value::Int(inner_maxiter));
+            call.value(c"inner_maxiter", match inner_maxiter { Some(v) => Value::Int(v), None => Value::None });
             self
         }
 
@@ -69893,7 +69893,7 @@ pub mod optimize {
 
     static F_BOUNDS: FunctionCell = FunctionCell::new(c"optimize.Bounds");
 
-    /// The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb and ub are one number or one a row of A. A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
+    /// The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb, ub and keep_feasible are one value or one a row of A. Where keep_feasible is true the type of an inequality is 2: minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not hold it, says so and, as SciPy's, refuses such an x0; 'COBYLA' and 'COBYQA' do not hold it and say so. An equality is never held so (its type is -1, which is solved as 0). A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
     ///
     /// Its outputs: `constraints` (data). Optional arguments through [`LinearConstraint`].
     pub fn linearconstraint<'a>(a: impl Into<ArrayRef<'a>>) -> LinearConstraint<'a> {
@@ -69923,10 +69923,10 @@ pub mod optimize {
             self
         }
 
-        /// Must be False: a method's own rule decides whether its iterates stay inside (default `False`).
-        pub fn keep_feasible(mut self, keep_feasible: bool) -> Self {
+        /// True, or one word a row of A: 'trust-constr' keeps every iterate inside those rows' lb and ub. None is SciPy's False (default `None`).
+        pub fn keep_feasible(mut self, keep_feasible: impl Into<Value>) -> Self {
             let call = &mut self.call;
-            call.value(c"keep_feasible", Value::Bool(keep_feasible));
+            call.value(c"keep_feasible", keep_feasible.into());
             self
         }
 
@@ -79962,7 +79962,7 @@ pub mod signal {
 
     static F_OACONVOLVE: FunctionCell = FunctionCell::new(c"signal.oaconvolve");
 
-    /// Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D; the divisor has at most 65 terms. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
+    /// Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
     ///
     /// Its outputs: `quotient` (data), `remainder` (data). Optional arguments through [`Deconvolve`].
     pub fn deconvolve<'a>(signal: impl Into<ArrayRef<'a>>, divisor: impl Into<ArrayRef<'a>>) -> Deconvolve<'a> {
@@ -81114,7 +81114,7 @@ pub mod signal {
 
     static F_MAX_LEN_SEQ: FunctionCell = FunctionCell::new(c"signal.max_len_seq");
 
-    /// Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments), of at most 64 states. U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
+    /// Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments). U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
     ///
     /// Its outputs: `T` (data), `yout` (data), `xout` (data). Optional arguments through [`Lsim`].
     pub fn lsim<'a>(s0: impl Into<ArrayRef<'a>>, s1: impl Into<ArrayRef<'a>>, t: impl Into<Value>) -> Lsim<'a> {
@@ -81334,7 +81334,7 @@ pub mod signal {
 
     static F_STEP: FunctionCell = FunctionCell::new(c"signal.step");
 
-    /// Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments), of at most 64 states; u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
+    /// Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments); u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
     ///
     /// Its outputs: `tout` (data), `yout` (data), `xout` (data). Optional arguments through [`Dlsim`].
     pub fn dlsim<'a>(s0: impl Into<ArrayRef<'a>>, s1: impl Into<ArrayRef<'a>>, u: impl Into<ArrayRef<'a>>) -> Dlsim<'a> {
@@ -81568,7 +81568,7 @@ pub mod signal {
 
     static F_DSTEP: FunctionCell = FunctionCell::new(c"signal.dstep");
 
-    /// The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
+    /// The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. Four matrices give C (s I - A)^-1 B + D itself, solved at each frequency (SciPy takes the roots of the transfer function's polynomials, which lose their digits for a few dozen states). complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
     ///
     /// Its outputs: `w` (data), `H` (data). Optional arguments through [`Freqresp`].
     pub fn freqresp<'a>(s0: impl Into<ArrayRef<'a>>, s1: impl Into<ArrayRef<'a>>) -> Freqresp<'a> {
@@ -202571,6 +202571,99 @@ pub mod stats {
 
         static F_RVS: FunctionCell = FunctionCell::new(c"stats.irwinhall.rvs");
 
+        /// Estimate of the parameters of the Irwin-Hall distribution from data. This is an addition of Mojolearn: scipy.stats.irwinhall.fit raises NotImplementedError. It is called as the other distributions' fit is. The parameters that are not held are estimated together by Nelder and Mead's method on the negative log likelihood, which ends at a local maximum of the likelihood near its start: n = 1, or the starting guess given by position after data, and the location and the scale of the sample's mean and variance, or loc= and scale=. n is an integer, which the search steps past, so hold it with f0. A starting guess of a parameter that is held changes nothing, and a warning names it. The parameters come in the order n, loc, scale. The data are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.irwinhall.fit([1.0, 3.0], f0=2, floc=0, method='MM') is n = 2, loc = 0, scale = 2.
+        ///
+        /// Its outputs: `n` (data), `loc` (data), `scale` (data). Optional arguments through [`Fit`].
+        pub fn fit<'a>(data: impl Into<ArrayRef<'a>>) -> Fit<'a> {
+            let mut call = FunctionCall::new();
+            call.array(c"data", data.into());
+            Fit { call }
+        }
+
+        /// The call of [`fit`]: its optional arguments, then [`Fit::call`].
+        #[must_use]
+        pub struct Fit<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Fit<'a> {
+            /// Where the search starts from for n; None starts it from 1 (default `None`).
+            pub fn n(mut self, n: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"n", match n { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// The first shape parameter, held at this value; None estimates it (default `None`).
+            pub fn f0(mut self, f0: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"f0", match f0 { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// The location, held at this value; None leaves it free (default `None`).
+            pub fn floc(mut self, floc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"floc", match floc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// The scale, held at this positive value; None leaves it free (default `None`).
+            pub fn fscale(mut self, fscale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"fscale", match fscale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where the search starts from for the location; None takes it from the sample's mean and variance (default `None`).
+            pub fn loc(mut self, loc: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"loc", match loc { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// Where the search starts from for the scale; None takes it from the sample's mean and variance (default `None`).
+            pub fn scale(mut self, scale: Option<f64>) -> Self {
+                let call = &mut self.call;
+                call.value(c"scale", match scale { Some(v) => Value::Float(v), None => Value::None });
+                self
+            }
+
+            /// How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors (default `'MLE'`).
+            pub fn method(mut self, method: &str) -> Self {
+                let call = &mut self.call;
+                call.value(c"method", Value::Text(method.to_owned()));
+                self
+            }
+
+            /// Whether the data are the rows (low, high) of a CensoredData (its `interval`): equal ends are a known value, an infinite end one known only to lie on that side, two finite ends one known to lie between. In Python a CensoredData given as data says so itself (default `False`).
+            pub fn censored(mut self, censored: bool) -> Self {
+                let call = &mut self.call;
+                call.value(c"censored", Value::Bool(censored));
+                self
+            }
+
+            /// Where the computation runs: None uses this library's device (default `None`).
+            pub fn device(mut self, device: Option<&str>) -> Self {
+                let call = &mut self.call;
+                call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+                self
+            }
+
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_FIT)
+            }
+        }
+
+        static F_FIT: FunctionCell = FunctionCell::new(c"stats.irwinhall.fit");
+
         /// Negative log likelihood of a sample under the Irwin-Hall distribution, as scipy.stats.irwinhall.nnlf(theta, x): minus the sum of logpdf(x, n, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Nnlf`].
@@ -293307,7 +293400,7 @@ pub mod utils {
 
         static F_FAST_LOGDET: FunctionCell = FunctionCell::new(c"utils.extmath.fast_logdet");
 
-        /// An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; the columns past A's rank are zero. The random matrix comes from Mojolearn's own stream. Differences from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate, and 'LU' is refused.
+        /// An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; its columns are orthonormal whatever A's rank, those that A does not determine completing the others. The random matrix comes from Mojolearn's own stream. Difference from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate.
         ///
         /// Its outputs: `Q` (data). Optional arguments through [`RandomizedRangeFinder`].
         pub fn randomized_range_finder<'a>(a: impl Into<ArrayRef<'a>>, size: i64, n_iter: i64) -> RandomizedRangeFinder<'a> {
@@ -293325,7 +293418,7 @@ pub mod utils {
         }
 
         impl<'a> RandomizedRangeFinder<'a> {
-            /// 'auto' and 'QR' orthonormalize each power iteration; 'none' leaves the products as they are (default `'auto'`).
+            /// What each product of a power iteration becomes: 'auto' and 'QR' orthonormalize it, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose A's small directions). The answer is orthonormalized under each (default `'auto'`).
             pub fn power_iteration_normalizer(mut self, power_iteration_normalizer: &str) -> Self {
                 let call = &mut self.call;
                 call.value(c"power_iteration_normalizer", Value::Text(power_iteration_normalizer.to_owned()));

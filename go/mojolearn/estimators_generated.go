@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 714804899886988378
+const schemaHash int64 = 1072227496120825197
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -5440,7 +5440,7 @@ type PCAParams struct {
 	Tol                      Opt[float64] `ml:"tol"`                        // Only 0.0 is accepted (it is ARPACK's tolerance). Default: 0.0.
 	IteratedPower            Opt[Value]   `ml:"iterated_power"`             // Power iterations for 'randomized'; 'auto' uses 7 when n_components < 0.1 * min(n_samples, n_features), else 4. One of 'auto'. Default: 'auto'.
 	NOversamples             Opt[int]     `ml:"n_oversamples"`              // Extra random vectors for 'randomized'. Default: 10.
-	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
+	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
 	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for svd_solver='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
 	Device                   Opt[string]  `ml:"device"`                     // Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
@@ -5545,7 +5545,7 @@ type TruncatedSVDParams struct {
 	Algorithm                Opt[string]  `ml:"algorithm"`                  // 'covariance_eigh' (the default; also spelled 'jacobi', cuML's name) runs the exact solver, the eigendecomposition of X^T X, which draws nothing. 'randomized' (scikit-learn's default) runs the randomized SVD of Halko et al., an approximation, with n_iter power iterations and n_oversamples extra vectors. scikit-learn's 'arpack' is a different algorithm and is refused. One of 'covariance_eigh', 'jacobi', 'randomized'. Default: 'covariance_eigh'.
 	NIter                    Opt[Value]   `ml:"n_iter"`                     // Power iterations for 'randomized'. One of 'auto'. Default: 5.
 	NOversamples             Opt[int]     `ml:"n_oversamples"`              // Extra random vectors for 'randomized'. Default: 10.
-	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
+	PowerIterationNormalizer Opt[string]  `ml:"power_iteration_normalizer"` // Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
 	RandomState              Opt[Value]   `ml:"random_state"`               // Seed for algorithm='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
 	Tol                      Opt[float64] `ml:"tol"`                        // Only 0.0 is accepted (it is ARPACK's tolerance). Default: 0.0.
 	NumericMode              Opt[string]  `ml:"numeric_mode"`               // Numeric mode for this estimator; None uses the package default. One of 'fast', 'identical'. Default: None.
@@ -60368,7 +60368,7 @@ var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", params: paramsOf[CoxPH
 //
 // Make it with NewAalenJohansenFitter; its parameters are the fields of AalenJohansenFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAalenJohansenFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAalenJohansenFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAalenJohansenFitter makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAalenJohansenFitterFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of CumulativeDensityAtTimes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Predict, CumulativeDensityAtTimes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AalenJohansenFitter struct {
 	*Model
 	cloner[AalenJohansenFitter]
@@ -60391,6 +60391,9 @@ type AalenJohansenFitterFitArgs struct {
 	Alpha           Opt[float64]          `ml:"alpha"`             // Band level for this fit; None keeps the constructor's (a numeric str is read as Python's float() reads it). Default: None.
 	CiLabels        Opt[[]float64]        `ml:"ci_labels"`         // Names of the lower and upper band (ci_labels_), a tuple of str (the C API's TEXTS value). Default: None.
 	Weights         Opt[*Matrix[float64]] `ml:"weights"`           // Positive weight of each subject. Default: None.
+}
+type AalenJohansenFitterPredictArgs struct {
+	Interpolate Opt[bool] `ml:"interpolate"` // False reads the step function; True interpolates linearly. Default: False.
 }
 type AalenJohansenFitterCumulativeDensityAtTimesArgs struct {
 	Label Opt[string] `ml:"label"` // No effect on the returned array. Default: None.
@@ -60434,6 +60437,24 @@ var aalenJohansenFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput
 func (e *AalenJohansenFitter) Fit(y Array, opts ...CallOption) error {
 	_, err := modelOf(e).fit(aalenJohansenFitterFitMethod, nil, y, opts)
 	return err
+}
+
+var aalenJohansenFitterPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, args: argsOf[AalenJohansenFitterPredictArgs]}
+
+// Predict: The fitted cumulative incidence of the cause of interest at each of the given `times`,
+// float64 of shape (n,), 0 before the estimate's first time. With `interpolate=True` it
+// interpolates linearly between the estimate's times instead of reading the step function. Raises
+// before fit.
+//
+// Keyword options (Keyword(name, value)):
+//   - interpolate: False reads the step function; True interpolates linearly (default False).
+//
+// Outputs:
+//   - cumulative_density: Cumulative incidence at each time (X holds the times, one column).
+//
+// Predict returns the Python method predict on X: its outputs by name (cumulative_density), each read once from the core's RESULT. Its keyword options: Args(AalenJohansenFitterPredictArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AalenJohansenFitter) Predict(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(aalenJohansenFitterPredictMethod, x, nil, opts)
 }
 
 var aalenJohansenFitterCumulativeDensityAtTimesMethod = &methodInfo{name: "cumulative_density_at_times", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[AalenJohansenFitterCumulativeDensityAtTimesArgs]}
@@ -60502,7 +60523,7 @@ func (e *AalenJohansenFitter) CiLabels() ([]string, error) {
 	return attributeTexts(modelOf(e), "ci_labels_")
 }
 
-var aalenJohansenFitterInfo = &estimatorInfo{name: "AalenJohansenFitter", params: paramsOf[AalenJohansenFitterParams], wrap: wrapAs[AalenJohansenFitter], fit: aalenJohansenFitterFitMethod, methods: []*methodInfo{aalenJohansenFitterFitMethod, aalenJohansenFitterCumulativeDensityAtTimesMethod}, attributes: []string{"timeline_", "timeline", "cumulative_density_", "variance_", "confidence_interval_", "event_table_", "event_table", "event_of_interest_", "alpha_", "n_samples_", "label_", "ci_labels_"}}
+var aalenJohansenFitterInfo = &estimatorInfo{name: "AalenJohansenFitter", params: paramsOf[AalenJohansenFitterParams], wrap: wrapAs[AalenJohansenFitter], fit: aalenJohansenFitterFitMethod, methods: []*methodInfo{aalenJohansenFitterFitMethod, aalenJohansenFitterPredictMethod, aalenJohansenFitterCumulativeDensityAtTimesMethod}, attributes: []string{"timeline_", "timeline", "cumulative_density_", "variance_", "confidence_interval_", "event_table_", "event_table", "event_of_interest_", "alpha_", "n_samples_", "label_", "ci_labels_"}}
 
 // FineGrayFitter is Fine-Gray proportional subdistribution hazards regression for one cause among competing risks.
 //
@@ -73477,7 +73498,7 @@ type NonlinearConstraintParams struct {
 	Ub                Opt[Value]  `ml:"ub"`                   // The upper side, likewise; inf (or None) is no upper side. Default: None.
 	Jac               Opt[string] `ml:"jac"`                  // The Jacobian of fun. '2-point' (SciPy's default) and '3-point': forward and central differences of fun in float32, whose steps for each variable are eps^(1/2) and eps^(1/3) of the larger of 1 and |x|, or finite_diff_rel_step's; beside a bound they stay inside it ('SLSQP': every bound; 'trust-constr': the bounds that Bounds' keep_feasible holds). 'exact': the program's own Jacobian, which is more accurate (what a function given as jac is in SciPy). 'cs', the complex step, has no step error in float32, so it is computed as the exact Jacobian. 'trust-constr' and 'SLSQP' read it, and the local searches of shgo and differential_evolution; 'COBYLA' and 'COBYQA' use no derivative. One of '2-point', '3-point', 'cs', 'exact'. Default: '2-point'.
 	Hess              Opt[Value]  `ml:"hess"`                 // The second derivatives weighted by the multipliers, which 'trust-constr' alone reads (another method says so, as SciPy's). None (SciPy's BFGS()) or 'BFGS', and 'SR1': a matrix kept by that quasi-Newton formula, updated at every point the solve evaluates. An object optimize.BFGS(...) or optimize.SR1(...) gives the formula's settings (its attribute strategy, as an array, does the same). 'exact': the program's own second derivatives (what a function given as hess is in SciPy). '2-point' and '3-point': forward and central differences of the Jacobian's product with the multipliers, along each direction; with jac a difference too they are refused, as in SciPy. 'cs' has no step error in float32, so it is computed as the exact one. One of '2-point', '3-point', 'cs', 'exact', 'BFGS', 'SR1'. Default: None.
-	KeepFeasible      Opt[Value]  `ml:"keep_feasible"`        // True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Default: None.
+	KeepFeasible      Opt[Value]  `ml:"keep_feasible"`        // True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not hold it and say so, and 'SLSQP', as SciPy's, still refuses an x0 outside. None is SciPy's False. Default: None.
 	FiniteDiffRelStep Opt[Value]  `ml:"finite_diff_rel_step"` // The steps of jac's differences relative to |x|, one number or one a variable (None, or a step that does not move x: the default steps); for hess '2-point' and '3-point' one number, the length of the step along a direction. 'trust-constr' reads it; the other methods do not and say so, as SciPy's. Default: None.
 }
 
@@ -73631,7 +73652,7 @@ type KrylovJacobian struct {
 type KrylovJacobianParams struct {
 	Rdiff        Opt[float64]   `ml:"rdiff"`         // SciPy's step of the differences: the products are exact here, so it changes nothing. Default: None.
 	Method       Opt[string]    `ml:"method"`        // The solver of the Newton steps. One of 'lgmres', 'gmres', 'bicgstab', 'cgs', 'minres', 'tfqmr'. Default: 'lgmres'.
-	InnerMaxiter Opt[int]       `ml:"inner_maxiter"` // The most iterations of one inner solve. Default: 20.
+	InnerMaxiter Opt[int]       `ml:"inner_maxiter"` // The most iterations of one inner solve; for 'lgmres' the length of its cycle. None: 30 for 'lgmres' and 20 for the others, what SciPy runs by default (its own default is written 20, which its 'lgmres' does not read). Default: None.
 	InnerM       Opt[Estimator] `ml:"inner_M"`       // The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like. Default: None.
 	OuterK       Opt[int]       `ml:"outer_k"`       // 'lgmres': the corrections carried from one Newton step to the next. Default: 10.
 }

@@ -1,5 +1,5 @@
 function varargout = dlsim(varargin)
-%DLSIM  Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments), of at most 64 states; u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
+%DLSIM  Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments); u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
 %   [tout, yout, xout] = mojolearn.signal.dlsim(s0, s1, s2, s3, s4, u, t, x0, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     s0: an array (F64/C128).

@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(714804899886988378LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1072227496120825197LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -8319,7 +8319,7 @@ struct randomized_svd_params {
     std::optional<Value> n_components;  ///< int, required: Number of singular values and vectors, 1 .. min(n_samples, n_features).
     std::optional<Value> n_oversamples;  ///< int, default 10: Extra random vectors used to sample the range.
     std::optional<Value> n_iter;  ///< int or str, default 'auto': Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4.
-    std::optional<Value> power_iteration_normalizer;  ///< str, default 'auto': 'auto' and 'QR' re-orthonormalize by QR at every power iteration (scikit-learn's 'auto' picks LU or none by n_iter: the same subspace up to rounding); 'LU' and 'none' are refused.
+    std::optional<Value> power_iteration_normalizer;  ///< str, default 'auto': What each product of a power iteration becomes: 'auto' and 'QR' orthonormalize it by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate.
     std::optional<Value> transpose;  ///< bool or str, default 'auto': Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness.
     std::optional<Value> flip_sign;  ///< bool, default True: Make the largest-magnitude entry of each column of u positive (svd_flip).
     std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random test matrix (its low 32 bits); None is 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
@@ -26392,7 +26392,7 @@ struct newton_krylov_params {
     std::optional<Value> iter;  ///< int or None, default None: Make exactly this many iterations, without a test; None goes on until the tolerances are met.
     std::optional<Value> rdiff;  ///< None, default None: Must be None: nothing is differenced.
     std::optional<Value> method;  ///< str, default 'lgmres': 'lgmres', 'gmres', 'bicgstab', 'cgs', 'minres' (for a symmetric Jacobian) or 'tfqmr'.
-    std::optional<Value> inner_maxiter;  ///< int, default 20: The most steps of the inner solver; for 'lgmres' the length of its cycle.
+    std::optional<Value> inner_maxiter;  ///< int or None, default None: The most steps of the inner solver; for 'lgmres' the length of its cycle. None: 30 for 'lgmres' and 20 for the others, what SciPy runs by default (its own default is written 20, which its 'lgmres' does not read).
     std::optional<Value> inner_M;  ///< estimator or None, default None: The preconditioner of the inner solves, as root's: InverseJacobian(BroydenFirst(...)) and its like, or None.
     std::optional<Value> outer_k;  ///< int, default 10: The earlier steps 'lgmres' keeps in its space.
     std::optional<Value> verbose;  ///< bool, default False: Must be False: nothing is printed.
@@ -26410,7 +26410,7 @@ struct newton_krylov_params {
 };
 
 /// Find a root of n functions of n variables by Newton steps that a Krylov solver finds (SciPy's newton_krylov), root's method 'krylov' under SciPy's older name, with the program's exact Jacobian products, so rdiff, SciPy's difference step, must be None. method names the solver of the steps. The other arguments are broyden1's. float32, the same bits on every device.
-/// Python: newton_krylov(F=None, xin, iter=None, rdiff=None, method='lgmres', inner_maxiter=20, inner_M=None, outer_k=10, verbose=False, maxiter=None, f_tol=None, f_rtol=None, x_tol=None, x_rtol=None, tol_norm=None, line_search='armijo', callback=None, *, numeric_mode=None, device=None). Returns the array x (F32 [...]).
+/// Python: newton_krylov(F=None, xin, iter=None, rdiff=None, method='lgmres', inner_maxiter=None, inner_M=None, outer_k=10, verbose=False, maxiter=None, f_tol=None, f_rtol=None, x_tol=None, x_rtol=None, tol_norm=None, line_search='armijo', callback=None, *, numeric_mode=None, device=None). Returns the array x (F32 [...]).
 inline AnyArray newton_krylov(const Input &xin, const newton_krylov_params &params = newton_krylov_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.newton_krylov");  // found once per process
     static const char *const names[] = {"xin"};
@@ -27810,13 +27810,13 @@ namespace optimize {
 
 /// The parameters of LinearConstraint (Python's names); a field left unset is not sent: the core's default applies.
 struct LinearConstraint_params {
-    std::optional<Value> keep_feasible;  ///< bool, default False: Must be False: a method's own rule decides whether its iterates stay inside.
+    std::optional<Value> keep_feasible;  ///< bool or array or list of numbers or None, default None: True, or one word a row of A: 'trust-constr' keeps every iterate inside those rows' lb and ub. None is SciPy's False.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<LinearConstraint_params>(*this, false, {{"keep_feasible", &LinearConstraint_params::keep_feasible}, {"device", &LinearConstraint_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb and ub are one number or one a row of A. A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
-/// Python: LinearConstraint(A, lb=None, ub=None, keep_feasible=False, *, device=None). Returns the array constraints (F32 [...]).
+/// The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb, ub and keep_feasible are one value or one a row of A. Where keep_feasible is true the type of an inequality is 2: minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not hold it, says so and, as SciPy's, refuses such an x0; 'COBYLA' and 'COBYQA' do not hold it and say so. An equality is never held so (its type is -1, which is solved as 0). A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
+/// Python: LinearConstraint(A, lb=None, ub=None, keep_feasible=None, *, device=None). Returns the array constraints (F32 [...]).
 inline AnyArray LinearConstraint(const Input &A, const Input &lb = Input(), const Input &ub = Input(), const LinearConstraint_params &params = LinearConstraint_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("optimize.LinearConstraint");  // found once per process
     static const char *const names[] = {"A", "lb", "ub"};
@@ -32337,7 +32337,7 @@ struct deconvolve_params {
     detail::Pack pack() const { return detail::pack_fields<deconvolve_params>(*this, false, {{"device", &deconvolve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D; the divisor has at most 65 terms. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
+/// Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
 /// Python: deconvolve(signal, divisor, *, device=None). Returns the outputs by name: quotient (data), remainder (data).
 inline Outputs deconvolve(const Input &signal, const Input &divisor, const deconvolve_params &params = deconvolve_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.deconvolve");  // found once per process
@@ -32840,7 +32840,7 @@ struct lsim_params {
     detail::Pack pack() const { return detail::pack_fields<lsim_params>(*this, false, {{"T", &lsim_params::T}, {"X0", &lsim_params::X0}, {"interp", &lsim_params::interp}, {"device", &lsim_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments), of at most 64 states. U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
+/// Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments). U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
 /// Python: lsim(s0, s1, s2=None, s3=None, U=None, T, X0=None, interp=True, *, device=None). Returns the outputs by name: T (data), yout (data), xout (data).
 inline Outputs lsim(const Input &s0, const Input &s1, const Input &s2 = Input(), const Input &s3 = Input(), const Input &U = Input(), const lsim_params &params = lsim_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.lsim");  // found once per process
@@ -32914,7 +32914,7 @@ struct dlsim_params {
     detail::Pack pack() const { return detail::pack_fields<dlsim_params>(*this, false, {{"t", &dlsim_params::t}, {"x0", &dlsim_params::x0}, {"device", &dlsim_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments), of at most 64 states; u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
+/// Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments); u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
 /// Python: dlsim(s0, s1, s2=None, s3=None, s4=None, u, t=None, x0=None, *, device=None). Returns the outputs by name: tout (data), yout (data), xout (data, when given).
 inline Outputs dlsim(const Input &s0, const Input &s1, const Input &s2 = Input(), const Input &s3 = Input(), const Input &s4 = Input(), const Input &u = Input(), const dlsim_params &params = dlsim_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.dlsim");  // found once per process
@@ -32988,7 +32988,7 @@ struct freqresp_params {
     detail::Pack pack() const { return detail::pack_fields<freqresp_params>(*this, false, {{"w", &freqresp_params::w}, {"n", &freqresp_params::n}, {"device", &freqresp_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
+/// The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. Four matrices give C (s I - A)^-1 B + D itself, solved at each frequency (SciPy takes the roots of the transfer function's polynomials, which lose their digits for a few dozen states). complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
 /// Python: freqresp(s0, s1, s2=None, s3=None, w=None, n=10000, *, device=None). Returns the outputs by name: w (data), H (data).
 inline Outputs freqresp(const Input &s0, const Input &s1, const Input &s2 = Input(), const Input &s3 = Input(), const freqresp_params &params = freqresp_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.freqresp");  // found once per process
@@ -75931,6 +75931,38 @@ inline AnyArray rvs(const Input &n, const Input &loc = Input(), const Input &sca
 namespace stats {
 namespace irwinhall {
 
+/// The parameters of fit (Python's names); a field left unset is not sent: the core's default applies.
+struct fit_params {
+    std::optional<Value> n;  ///< float or None, default None: Where the search starts from for n; None starts it from 1.
+    std::optional<Value> f0;  ///< float or None, default None: The first shape parameter, held at this value; None estimates it.
+    std::optional<Value> floc;  ///< float or None, default None: The location, held at this value; None leaves it free.
+    std::optional<Value> fscale;  ///< float or None, default None: The scale, held at this positive value; None leaves it free.
+    std::optional<Value> loc;  ///< float or None, default None: Where the search starts from for the location; None takes it from the sample's mean and variance.
+    std::optional<Value> scale;  ///< float or None, default None: Where the search starts from for the scale; None takes it from the sample's mean and variance.
+    std::optional<Value> method;  ///< str, default 'MLE': How the parameters are estimated: 'MLE', maximum likelihood, or 'MM', the method of moments: as many raw moments as are free, matched by the search on their squared relative errors.
+    std::optional<Value> censored;  ///< bool, default False: Whether the data are the rows (low, high) of a CensoredData (its `interval`): equal ends are a known value, an infinite end one known only to lie on that side, two finite ends one known to lie between. In Python a CensoredData given as data says so itself.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<fit_params>(*this, false, {{"n", &fit_params::n}, {"f0", &fit_params::f0}, {"floc", &fit_params::floc}, {"fscale", &fit_params::fscale}, {"loc", &fit_params::loc}, {"scale", &fit_params::scale}, {"method", &fit_params::method}, {"censored", &fit_params::censored}, {"device", &fit_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Estimate of the parameters of the Irwin-Hall distribution from data. This is an addition of Mojolearn: scipy.stats.irwinhall.fit raises NotImplementedError. It is called as the other distributions' fit is. The parameters that are not held are estimated together by Nelder and Mead's method on the negative log likelihood, which ends at a local maximum of the likelihood near its start: n = 1, or the starting guess given by position after data, and the location and the scale of the sample's mean and variance, or loc= and scale=. n is an integer, which the search steps past, so hold it with f0. A starting guess of a parameter that is held changes nothing, and a warning names it. The parameters come in the order n, loc, scale. The data are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.irwinhall.fit([1.0, 3.0], f0=2, floc=0, method='MM') is n = 2, loc = 0, scale = 2.
+/// Python: fit(data, n=None, *, f0=None, floc=None, fscale=None, loc=None, scale=None, method='MLE', censored=False, device=None). Returns the outputs by name: n (data), loc (data), scale (data).
+inline Outputs fit(const Input &data, const fit_params &params = fit_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("stats.irwinhall.fit");  // found once per process
+    static const char *const names[] = {"data"};
+    const Input arrays[] = {data};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace irwinhall
+} // namespace stats
+
+namespace stats {
+namespace irwinhall {
+
 /// The parameters of nnlf (Python's names); a field left unset is not sent: the core's default applies.
 struct nnlf_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -115515,13 +115547,13 @@ namespace extmath {
 struct randomized_range_finder_params {
     std::optional<Value> size;  ///< int, required: The columns of the answer.
     std::optional<Value> n_iter;  ///< int, required: The power iterations.
-    std::optional<Value> power_iteration_normalizer;  ///< str, default 'auto': 'auto' and 'QR' orthonormalize each power iteration; 'none' leaves the products as they are.
+    std::optional<Value> power_iteration_normalizer;  ///< str, default 'auto': What each product of a power iteration becomes: 'auto' and 'QR' orthonormalize it, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose A's small directions). The answer is orthonormalized under each.
     std::optional<Value> random_state;  ///< int or None or estimator, default None: Seed of the random matrix (its low 32 bits); None is the fixed seed 0. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<randomized_range_finder_params>(*this, false, {{"size", &randomized_range_finder_params::size}, {"n_iter", &randomized_range_finder_params::n_iter}, {"power_iteration_normalizer", &randomized_range_finder_params::power_iteration_normalizer}, {"random_state", &randomized_range_finder_params::random_state}, {"device", &randomized_range_finder_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; the columns past A's rank are zero. The random matrix comes from Mojolearn's own stream. Differences from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate, and 'LU' is refused.
+/// An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; its columns are orthonormal whatever A's rank, those that A does not determine completing the others. The random matrix comes from Mojolearn's own stream. Difference from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate.
 /// Python: randomized_range_finder(A, *, size, n_iter, power_iteration_normalizer='auto', random_state=None, device=None). Returns the array Q (F32 [...]).
 inline AnyArray randomized_range_finder(const Input &A, const randomized_range_finder_params &params = randomized_range_finder_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("utils.extmath.randomized_range_finder");  // found once per process

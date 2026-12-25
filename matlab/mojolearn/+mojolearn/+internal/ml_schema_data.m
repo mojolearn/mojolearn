@@ -17307,10 +17307,11 @@ s.dict_method = '';
 s.answer_names = cell(1, 0);
 s.answer_forms = cell(1, 0);
 s.answer_values = {};
-s.method_names = {'fit', 'cumulative_density_at_times'};
-s.method_info = cell(1, 2);
+s.method_names = {'fit', 'predict', 'cumulative_density_at_times'};
+s.method_info = cell(1, 3);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'event_observed', 'event_of_interest', 'timeline', 'entry', 'label', 'alpha', 'ci_labels', 'weights'}}, 'param_types', {{'array', 'int', 'array|None', 'array|None', 'str|None', 'float|None', 'tuple|None', 'array|None'}}, 'positional', {{'y', 'event_observed', 'event_of_interest', 'timeline', 'entry', 'label', 'alpha', 'ci_labels', 'weights'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'label'}}, 'param_types', {{'str|None'}}, 'positional', {{'X', 'label'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'interpolate'}}, 'param_types', {{'bool'}}, 'positional', {{'X', 'interpolate'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'label'}}, 'param_types', {{'str|None'}}, 'positional', {{'X', 'label'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
 
 function s = ml_schema_FineGrayFitter()
@@ -22117,7 +22118,7 @@ s.role = 'spec';
 s.family = 'BAYES';
 s.construct_input = '';
 s.param_names = {'rdiff', 'method', 'inner_maxiter', 'inner_M', 'outer_k'};
-s.param_types = {'float|None', 'str', 'int', 'estimator|None', 'int'};
+s.param_types = {'float|None', 'str', 'int|None', 'estimator|None', 'int'};
 s.readings = {'', '', '', 'estimator', ''};
 s.attributes = cell(1, 0);
 s.states = cell(1, 0);

@@ -1,5 +1,5 @@
 function varargout = deconvolve(varargin)
-%DECONVOLVE  Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D; the divisor has at most 65 terms. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
+%DECONVOLVE  Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
 %   [quotient, remainder] = mojolearn.signal.deconvolve(signal, divisor, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     signal: an array (F64).

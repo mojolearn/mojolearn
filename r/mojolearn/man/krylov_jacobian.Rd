@@ -4,13 +4,13 @@
 \title{The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact}
 \description{The Newton-Krylov method's Jacobian with its parameters (a specification), SciPy's KrylovJacobian(rdiff, method, inner_maxiter, inner_M, outer_k): root's jac with method='krylov'. Its products are the program's own, exact. The estimator KrylovJacobian of the mojolearn core.}
 \usage{
-krylov_jacobian(rdiff = NULL, method = "lgmres", inner_maxiter = 20, inner_M = NULL,
+krylov_jacobian(rdiff = NULL, method = "lgmres", inner_maxiter = NULL, inner_M = NULL,
     outer_k = 10)
 }
 \arguments{
 \item{rdiff}{SciPy's step of the differences: the products are exact here, so it changes nothing (default NULL).}
 \item{method}{The solver of the Newton steps (default "lgmres").}
-\item{inner_maxiter}{The most iterations of one inner solve (default 20).}
+\item{inner_maxiter}{The most iterations of one inner solve; for 'lgmres' the length of its cycle. None: 30 for 'lgmres' and 20 for the others, what SciPy runs by default (its own default is written 20, which its 'lgmres' does not read) (default NULL).}
 \item{inner_M}{The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like (default NULL).}
 \item{outer_k}{'lgmres': the corrections carried from one Newton step to the next (default 10).}
 }

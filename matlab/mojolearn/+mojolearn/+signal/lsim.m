@@ -1,5 +1,5 @@
 function varargout = lsim(varargin)
-%LSIM  Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments), of at most 64 states. U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
+%LSIM  Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments). U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
 %   [T, yout, xout] = mojolearn.signal.lsim(s0, s1, s2, s3, U, T, X0, interp, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     s0: an array (F64/C128).

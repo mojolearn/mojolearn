@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 714804899886988378LL
+#define MOJOLEARN_SCHEMA_HASH 1072227496120825197LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -12500,6 +12500,7 @@
  *   seed                       ignored                construct default null
  * AalenJohansenFitter methods:
  *   fit                MOJOLEARN_OP_FIT (y:F32[n,1], *, event_observed=null, *, event_of_interest=null, *, timeline=null, *, entry=null, *, label=null, *, alpha=null, *, ci_labels=null, *, weights=null) -> self
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,1], *, interpolate=false) -> (cumulative_density F64)
  *   cumulative_density_at_times MOJOLEARN_OP_PREDICT query 1 (X:F32[n,1], *, label=null) -> (cumulative_density F64)
  * AalenJohansenFitter attributes:
  *   timeline_              MOJOLEARN_BLOCK_FAMILY [m] F64
@@ -16405,7 +16406,7 @@
 /* KrylovJacobian parameters:
  *   rdiff                      number                 construct default null
  *   method                     enum                   construct default "lgmres"
- *   inner_maxiter              number                 construct default 20
+ *   inner_maxiter              number                 construct default null
  *   inner_M                    estimator              construct default null
  *   outer_k                    number                 construct default 10
  * KrylovJacobian methods:

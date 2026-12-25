@@ -7,7 +7,7 @@ classdef KrylovJacobian < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     rdiff: SciPy's step of the differences: the products are exact here, so it changes nothing (float|None, default null).
 %     method: The solver of the Newton steps (str, default "lgmres").
-%     inner_maxiter: The most iterations of one inner solve (int, default 20).
+%     inner_maxiter: The most iterations of one inner solve; for 'lgmres' the length of its cycle. None: 30 for 'lgmres' and 20 for the others, what SciPy runs by default (its own default is written 20, which its 'lgmres' does not read) (int|None, default null).
 %     inner_M: The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like (estimator|None, default null).
 %     outer_k: 'lgmres': the corrections carried from one Newton step to the next (int, default 10).
 %

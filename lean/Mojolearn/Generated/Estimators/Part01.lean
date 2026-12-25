@@ -828,7 +828,7 @@ structure Params where
   iteratedPower : Arg := .unset
   /-- Extra random vectors for 'randomized'. Default: `10`. -/
   nOversamples : Arg := .unset
-  /-- Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused. One of: "auto", "QR", "LU", "none". Default: `"auto"`. -/
+  /-- Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate. One of: "auto", "QR", "LU", "none". Default: `"auto"`. -/
   powerIterationNormalizer : Arg := .unset
   /-- Seed for svd_solver='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset
@@ -934,7 +934,7 @@ structure Params where
   nIter : Arg := .unset
   /-- Extra random vectors for 'randomized'. Default: `10`. -/
   nOversamples : Arg := .unset
-  /-- Normalizer between power iterations of the randomized solver: 'auto' and 'QR' re-orthonormalize by QR at every iteration (scikit-learn's 'auto' picks LU or none by n_iter; the subspace found is the same up to rounding). 'LU' and 'none' are refused. One of: "auto", "QR", "LU", "none". Default: `"auto"`. -/
+  /-- Normalizer between power iterations of the randomized solver: 'auto' and 'QR' orthonormalize each product by QR, 'LU' takes the L of its LU factorization with partial pivoting, 'none' leaves it as it is (many iterations then lose the small directions). Difference from scikit-learn: its 'auto' is 'none' up to 2 iterations and 'LU' after; QR is the more accurate. One of: "auto", "QR", "LU", "none". Default: `"auto"`. -/
   powerIterationNormalizer : Arg := .unset
   /-- Seed for algorithm='randomized'. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
   randomState : Arg := .unset

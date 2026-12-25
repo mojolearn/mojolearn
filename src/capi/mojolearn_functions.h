@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 4490
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 714804899886988378LL
+#define MOJOLEARN_FUNCTION_COUNT 4491
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1072227496120825197LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -11829,7 +11829,7 @@
  *   value  iter                 union                  construct default null
  *   value  rdiff                refuse_unless_default  construct default null
  *   value  method               enum                   construct default "lgmres"
- *   value  inner_maxiter        number                 construct default 20
+ *   value  inner_maxiter        union                  construct default null
  *   value  inner_M              union                  construct default null
  *   value  outer_k              number                 construct default 10
  *   value  verbose              refuse_unless_default  construct default false
@@ -12760,12 +12760,12 @@
  */
 
 #define MOJOLEARN_FN_OPTIMIZE_LINEARCONSTRAINT "optimize.LinearConstraint"
-/* optimize.LinearConstraint: The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb and ub are one number or one a row of A. A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
+/* optimize.LinearConstraint: The constraint lb <= A x <= ub as the rows minimize takes as constraints with 'SLSQP' and 'trust-constr' (SciPy's LinearConstraint), float32: (k, n + 2), each row its type (0 for a x = b, 1 for a x >= b), the n coefficients a, and b. A row of A with lb = ub gives one equality, a row with one finite side one inequality, with two finite sides two. lb, ub and keep_feasible are one value or one a row of A. Where keep_feasible is true the type of an inequality is 2: minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not hold it, says so and, as SciPy's, refuses such an x0; 'COBYLA' and 'COBYQA' do not hold it and say so. An equality is never held so (its type is -1, which is solved as 0). A constraint that is not linear is a program: minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example: LinearConstraint([[1, 1]], 1, 1) is ((0, 1, 1, 1),). Difference from SciPy: it is the array itself, not an object.
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    data       F32 [...]
  *   array  lb                   bounds     F32 [...] (optional)
  *   array  ub                   bounds     F32 [...] (optional)
- *   value  keep_feasible        refuse_unless_default  construct default false
+ *   value  keep_feasible        number_list            construct default null
  *   value  device               device                 construct default null
  *   output constraints          data   F32 [...]
  */
@@ -15353,7 +15353,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_DECONVOLVE "signal.deconvolve"
-/* signal.deconvolve: Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D; the divisor has at most 65 terms. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
+/* signal.deconvolve: Divide a signal by a divisor, the inverse of a full convolution (scipy.signal.deconvolve): signal = convolve(divisor, quotient) + remainder. Both real, 1-D. float64, the same bits on every device. Example: deconvolve([1, 3, 5, 3], [1, 1]) is ([1, 2, 3], [0, 0, 0, 0]).
  *   devices cpu, gpu, modes identical, fast
  *   array  signal               data       F64 [...]
  *   array  divisor              coefficients F64 [...]
@@ -15603,7 +15603,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_LSIM "signal.lsim"
-/* signal.lsim: Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments), of at most 64 states. U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
+/* signal.lsim: Simulate the output of a continuous linear system (scipy.signal.lsim). system is (num, den), (zeros, poles, gain) or (A, B, C, D) (other languages give its items as arguments). U is the input, one row a time (one number a time for one input), None for none; between the times it is a straight line (interp=True) or held. float64, the same bits on every device. Example: lsim(([1], [1, 1]), [1, 1], [0, 1])'s output is [0, 0.632].
  *   devices cpu, gpu, modes identical, fast
  *   array  s0                   coefficients F64/C128 [...]
  *   array  s1                   coefficients F64/C128 [...]
@@ -15650,7 +15650,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_DLSIM "signal.dlsim"
-/* signal.dlsim: Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments), of at most 64 states; u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
+/* signal.dlsim: Simulate the output of a discrete linear system (scipy.signal.dlsim). system is (num, den, dt), (zeros, poles, gain, dt) or (A, B, C, D, dt) (other languages give its items as arguments); u has one row a step. The states come too for a system of four matrices. float64, the same bits on every device. Example: dlsim(([1], [1, -0.5], 1), [1, 1, 1])'s output is [[0], [1], [1.5]].
  *   devices cpu, gpu, modes identical, fast
  *   array  s0                   coefficients F64/C128 [...]
  *   array  s1                   coefficients F64/C128 [...]
@@ -15699,7 +15699,7 @@
  */
 
 #define MOJOLEARN_FN_SIGNAL_FREQRESP "signal.freqresp"
-/* signal.freqresp: The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
+/* signal.freqresp: The frequency response of a continuous system of one input and one output (scipy.signal.freqresp); system as lsim's. Four matrices give C (s I - A)^-1 B + D itself, solved at each frequency (SciPy takes the roots of the transfer function's polynomials, which lose their digits for a few dozen states). complex128, the same bits on every device. Example: freqresp(([1], [1, 1]), w=[0, 1]) is ([0, 1], [1, 0.5 - 0.5j]).
  *   devices cpu, gpu, modes identical, fast
  *   array  s0                   coefficients F64/C128 [...]
  *   array  s1                   coefficients F64/C128 [...]
@@ -36387,6 +36387,24 @@
  *   output result               data   F64 [...]
  */
 
+#define MOJOLEARN_FN_STATS_IRWINHALL_FIT "stats.irwinhall.fit"
+/* stats.irwinhall.fit: Estimate of the parameters of the Irwin-Hall distribution from data. This is an addition of Mojolearn: scipy.stats.irwinhall.fit raises NotImplementedError. It is called as the other distributions' fit is. The parameters that are not held are estimated together by Nelder and Mead's method on the negative log likelihood, which ends at a local maximum of the likelihood near its start: n = 1, or the starting guess given by position after data, and the location and the scale of the sample's mean and variance, or loc= and scale=. n is an integer, which the search steps past, so hold it with f0. A starting guess of a parameter that is held changes nothing, and a warning names it. The parameters come in the order n, loc, scale. The data are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in. Example: stats.irwinhall.fit([1.0, 3.0], f0=2, floc=0, method='MM') is n = 2, loc = 0, scale = 2.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  data                 x          F32 [...]
+ *   value  n                    number                 construct default null
+ *   value  f0                   number                 construct default null
+ *   value  floc                 number                 construct default null
+ *   value  fscale               number                 construct default null
+ *   value  loc                  number                 construct default null
+ *   value  scale                number                 construct default null
+ *   value  method               enum                   construct default "MLE"
+ *   value  censored             truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output n                    data   F64 [...]
+ *   output loc                  data   F64 [...]
+ *   output scale                data   F64 [...]
+ */
+
 #define MOJOLEARN_FN_STATS_IRWINHALL_NNLF "stats.irwinhall.nnlf"
 /* stats.irwinhall.nnlf: Negative log likelihood of a sample under the Irwin-Hall distribution, as scipy.stats.irwinhall.nnlf(theta, x): minus the sum of logpdf(x, n, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
  *   devices cpu, gpu, modes identical, fast
@@ -54881,7 +54899,7 @@
  */
 
 #define MOJOLEARN_FN_UTILS_EXTMATH_RANDOMIZED_RANGE_FINDER "utils.extmath.randomized_range_finder"
-/* utils.extmath.randomized_range_finder: An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; the columns past A's rank are zero. The random matrix comes from Mojolearn's own stream. Differences from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate, and 'LU' is refused.
+/* utils.extmath.randomized_range_finder: An orthonormal matrix whose range approximates the range of A, as sklearn.utils.extmath.randomized_range_finder (Halko et al., algorithm 4.3): a random matrix of `size` columns, n_iter power iterations, and the orthonormal basis of the product. Returns Q, (n_samples, min(size, n_samples)), float32; its columns are orthonormal whatever A's rank, those that A does not determine completing the others. The random matrix comes from Mojolearn's own stream. Difference from scikit-learn: 'auto' normalizes every power iteration by QR (scikit-learn: not at all up to 2 iterations, by LU after), which is more accurate.
  *   devices cpu, gpu, modes identical, fast
  *   array  A                    x          F32 [m,n]
  *   value  size                 number                 construct default null

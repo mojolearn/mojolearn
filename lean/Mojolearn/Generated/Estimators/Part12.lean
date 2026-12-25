@@ -41,7 +41,7 @@ mojolearn_new MultivariateNormalQMC "MultivariateNormalQMC"
 
 /-- The next `n` samples, float64 of shape (n, d). Keywords: `n` (default 1): The number of samples; a power of 2 keeps a Sobol engine's balance. Outputs: `points`: The n samples. -/
 def random (m : MultivariateNormalQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2704 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2705 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 mojolearn_common MultivariateNormalQMC "MultivariateNormalQMC"
 
@@ -77,7 +77,7 @@ mojolearn_new MultinomialQMC "MultinomialQMC"
 
 /-- The next `n` samples, float64 counts of shape (n, k) for k categories; each row sums to n_trials. Keywords: `n` (default 1): The number of samples. Outputs: `points`: The counts of the n samples. -/
 def random (m : MultinomialQMC) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2705 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2706 "random" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 mojolearn_common MultinomialQMC "MultinomialQMC"
 
@@ -121,19 +121,19 @@ mojolearn_new PoissonDisk "PoissonDisk"
 
 /-- Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full, and none from then on. Difference from SciPy: SciPy documents that the process stops when no point is left to draw around and that the radius is the least distance of two points, yet a call after that adds a random point without looking whether others are nearer than the radius; here every point keeps the distance. Keywords: `n` (default 1): The number of points; `workers` (default -1): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError. Outputs: `points`: The new points. -/
 def random (m : PoissonDisk) (n : Arg := .unset) (workers : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2706 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
+  Runtime.call m.model 2707 "random" Option.none Option.none Option.none (Runtime.given #[("n", n), ("workers", workers)] kwargs)
 
 /-- Points until no candidate finds room, float64 of shape (m, d). A small radius in many dimensions asks for more points than are served (16,777,216) and raises ValueError. Outputs: `points`: The new points. -/
 def fillSpace (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2707 "fill_space" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2708 "fill_space" Option.none Option.none Option.none kwargs
 
 /-- Go back to the state before the first call. Returns the engine. Outputs: `num_generated`: 0: no points drawn (Python returns the object). -/
 def reset (m : PoissonDisk) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2708 "reset" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 2709 "reset" Option.none Option.none Option.none kwargs
 
 /-- Draw `n` points and leave them out: the next call draws what it would after random(n). Returns the engine. Keywords: `n` (required): Points to skip. Outputs: `num_generated`: The points drawn so far (Python returns the object). -/
 def fastForward (m : PoissonDisk) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 2709 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 2710 "fast_forward" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The number of points drawn so far. (Python's `num_generated`, shape scalar.) -/
 def numGenerated (m : PoissonDisk) : IO Value := Runtime.attr m.model "num_generated"
@@ -161,7 +161,7 @@ structure Params where
   jac : Arg := .unset
   /-- The second derivatives weighted by the multipliers, which 'trust-constr' alone reads (another method says so, as SciPy's). None (SciPy's BFGS()) or 'BFGS', and 'SR1': a matrix kept by that quasi-Newton formula, updated at every point the solve evaluates. An object optimize.BFGS(...) or optimize.SR1(...) gives the formula's settings (its attribute strategy, as an array, does the same). 'exact': the program's own second derivatives (what a function given as hess is in SciPy). '2-point' and '3-point': forward and central differences of the Jacobian's product with the multipliers, along each direction; with jac a difference too they are refused, as in SciPy. 'cs' has no step error in float32, so it is computed as the exact one. One of: "2-point", "3-point", "cs", "exact", "BFGS", "SR1". Default: `none`. -/
   hess : Arg := .unset
-  /-- True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not read it and say so, as SciPy's. None is SciPy's False. Default: `none`. -/
+  /-- True, or one word a value of fun: 'trust-constr' accepts no iterate outside those values' lb and ub (an equality is not held so), and x0 must be inside; the other methods do not hold it and say so, and 'SLSQP', as SciPy's, still refuses an x0 outside. None is SciPy's False. Default: `none`. -/
   keepFeasible : Arg := .unset
   /-- The steps of jac's differences relative to |x|, one number or one a variable (None, or a step that does not move x: the default steps); for hess '2-point' and '3-point' one number, the length of the step along a direction. 'trust-constr' reads it; the other methods do not and say so, as SciPy's. Default: `none`. -/
   finiteDiffRelStep : Arg := .unset
@@ -335,7 +335,7 @@ structure Params where
   rdiff : Arg := .unset
   /-- The solver of the Newton steps. One of: "lgmres", "gmres", "bicgstab", "cgs", "minres", "tfqmr". Default: `"lgmres"`. -/
   method : Arg := .unset
-  /-- The most iterations of one inner solve. Default: `20`. -/
+  /-- The most iterations of one inner solve; for 'lgmres' the length of its cycle. None: 30 for 'lgmres' and 20 for the others, what SciPy runs by default (its own default is written 20, which its 'lgmres' does not read). Default: `none`. -/
   innerMaxiter : Arg := .unset
   /-- The preconditioner of the inner solves: InverseJacobian(BroydenFirst(...)) and its like. Default: `none`. -/
   innerM : Arg := .unset
