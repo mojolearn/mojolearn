@@ -72,5 +72,6 @@ functions/interpolate_rational.json	function	inverse|inverse_multiquadric	alias	
 functions/hierarchy_trees.json	truncate_mode	level|mtica	alias	SciPy's dendrogram: "'mtica' is an alias for 'level' that's kept for backward compatibility"
 functions/signal_short_time.json	detr	c|constant	alias	scipy.signal.detrend's own second spelling (its type is one of 'linear', 'l', 'constant', 'c'), which ShortTimeFFT.stft_detrend hands its detr to as detrend's type (lane w823, from the text of SciPy's detrend as known, not read on this machine: to be confirmed against scipy/signal/_signaltools.py)
 functions/signal_short_time.json	detr	l|linear	alias	scipy.signal.detrend's own second spelling, likewise
-functions/spatial_kdtree.json	output_type	coo_array|coo_matrix|dict|dok_array|dok_matrix|ndarray	same-result	the same matrix either way
+functions/sparse_linalg_solvers.json	callback_type	legacy|pr_norm|x	same-result	Without a callback, which is the only form here, it changes nothing
+functions/spatial_kdtree.json	output_typecoo_array|coo_matrix|dict|dok_array|dok_matrix|ndarray	same-result	the same matrix either way
 split.json	method	*	read-by-entry	BootstrapMethod stores its method as given, as SciPy's dataclass does, and the interval that takes it reads the word in any case ('percentile', 'basic', 'bca': three intervals, core/msel_split_words.mojo ST_BOOTSTRAP_*) and refuses any other in SciPy's words (model_selection/split_member.mojo split_bootstrap_of_handle)
