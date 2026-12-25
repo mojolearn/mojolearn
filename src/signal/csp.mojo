@@ -64,7 +64,7 @@ from std.memory import bitcast
 from core.d64_words import dfrom_int, D64, D64_ZERO, dw, dv, dpow, dadd, dsub, dmul, ddiv, dgt, dfrom_f32
 from checks.numerics import identical_mul64
 # lane w50-core: the float64 two-class decomposition (`csp_ged64_serial`)
-from core.d64_words import D64_ONE, D64_TWO, D64_HALF, dsqrt, dabs, dlt, dneg
+from core.d64_words import D64_ONE, D64_HALF, dabs, dlt, dneg
 from core.cast_in import f64_to_f32_bits
 from cholesky.chol_cell import chol_factor_d64, chol_forward_d64, chol_backward_d64  # lane w886
 from core.sym_jacobi64 import dsym_rotation

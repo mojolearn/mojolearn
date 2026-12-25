@@ -26,7 +26,7 @@ flags and counters are integers, every other word is a binary64 word.
 No module state, no GPU import.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dgt, dge, deq, dneg, dabs, dmax,
+    D64_ZERO, D64_ONE, D64_HALF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dgt, dge, deq, dneg, dabs, dmax,
 )
 from survival.w64 import WP64
 from survival.cox import tri_index

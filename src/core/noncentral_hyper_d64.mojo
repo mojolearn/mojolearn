@@ -21,7 +21,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dneg,
     dabs, deq, dgt, dlt, dfrom_int, dfloor, dmax, dmin,
 )
-from core.special_d64 import sd_expm1, sd_gammaln, sd_log1mexp, sd_log_choose
+from core.special_d64 import sd_expm1, sd_log1mexp, sd_log_choose
 from core.tails_d64 import _q
 
 #: a term below it (relative) and falling ends a sum

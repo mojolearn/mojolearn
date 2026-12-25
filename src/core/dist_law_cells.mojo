@@ -41,7 +41,7 @@ from core.contin_moments import _ipow
 from core.dist_law_words import (
     LawArgs, DLO_ABS, DLO_AFFINE, DLO_EXP, DLO_LOG, DLO_ORDER, DLO_POWER, DLO_RECIP, DLO_TRUNC, DLO_TRUNC_FAR,
 )
-from core.special_d64 import sd_gammaln, sd_log1mexp, sd_log1p, sd_logaddexp
+from core.special_d64 import sd_log1mexp, sd_log1p, sd_logaddexp
 from core.special_tails_eval import (
     TailsP, _operand, _operand_offset, _uniform_midpoint, ST_LAWS_LAST, ST_MORE, TP_MODE, TP_OPS, TP_OP_WORDS,
 )
