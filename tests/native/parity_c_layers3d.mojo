@@ -476,12 +476,12 @@ def check_layer_objects() raises:
     var b = seq_new(ints4(2, 4, 4, 4))
     var s = _conv3d_spec(2, 3, 3, 1)
     try:
-        accepted(add_spec_refusal(a, s), "add(Conv3d)")
+        accepted(add_spec_refusal(a, s), "append(Conv3d)")
         var c = kw_int("out_channels", 3)
         c.put_int("kernel_size", 3)
         c.put_int("padding", 1)
         add_ok(b, "conv3d", c)
-        require(same_model_layers(a, b), "add(Conv3d(...)) is not conv3d(...)")
+        require(same_model_layers(a, b), "append(Conv3d(...)) is not conv3d(...)")
     finally:
         pb_free(a)
         pb_free(b)
@@ -495,12 +495,12 @@ def check_layer_objects() raises:
     k2.put_int("stride", 2)
     var s2 = spec_new(String("ConvTranspose2d"), k2)
     try:
-        accepted(add_spec_refusal(a2, s2), "add(ConvTranspose2d)")
+        accepted(add_spec_refusal(a2, s2), "append(ConvTranspose2d)")
         var c = kw_int("out_channels", 4)
         c.put_int("kernel_size", 2)
         c.put_int("stride", 2)
         add_ok(b2, "conv_transpose2d", c)
-        require(same_model_layers(a2, b2), "add(ConvTranspose2d(...)) is not conv_transpose2d(...)")
+        require(same_model_layers(a2, b2), "append(ConvTranspose2d(...)) is not conv_transpose2d(...)")
     finally:
         pb_free(a2)
         pb_free(b2)
@@ -514,12 +514,12 @@ def check_layer_objects() raises:
     k3.put_int("stride", 2)
     var s3 = spec_new(String("ConvTranspose3d"), k3)
     try:
-        accepted(add_spec_refusal(a3, s3), "add(ConvTranspose3d)")
+        accepted(add_spec_refusal(a3, s3), "append(ConvTranspose3d)")
         var c = kw_int("out_channels", 4)
         put_ints(c, "kernel_size", ints3(1, 2, 2))
         c.put_int("stride", 2)
         add_ok(b3, "conv_transpose3d", c)
-        require(same_model_layers(a3, b3), "add(ConvTranspose3d(...)) is not conv_transpose3d(...)")
+        require(same_model_layers(a3, b3), "append(ConvTranspose3d(...)) is not conv_transpose3d(...)")
     finally:
         pb_free(a3)
         pb_free(b3)
@@ -534,9 +534,9 @@ def check_layer_objects() raises:
     fk.put_int("hidden_size_factor", 2)
     var fs = spec_new(String("AFNO2D"), fk)
     try:
-        accepted(add_spec_refusal(fa, fs), "add(AFNO2D)")
+        accepted(add_spec_refusal(fa, fs), "append(AFNO2D)")
         add_ok(fb, "afno2d", fk)
-        require(same_model_layers(fa, fb), "add(AFNO2D(...)) is not afno2d(...)")
+        require(same_model_layers(fa, fb), "append(AFNO2D(...)) is not afno2d(...)")
     finally:
         pb_free(fa)
         pb_free(fb)
@@ -557,7 +557,7 @@ def check_layer_objects() raises:
             uk.put_text("mode", "trilinear")
         var us = spec_new(String("Upsample"), uk)
         try:
-            accepted(add_spec_refusal(m, us), "add(Upsample) case " + String(c))
+            accepted(add_spec_refusal(m, us), "append(Upsample) case " + String(c))
             var l = layers_of(m)
             require(l.count() == 1, "Upsample case " + String(c) + " appended " + String(l.count()) + " layers")
             require(l.names[0] == want[c], "Upsample case " + String(c) + " appended " + l.names[0])
@@ -571,7 +571,7 @@ def check_layer_objects() raises:
     var ref3 = seq_new(ints4(1, 2, 2, 2))
     var spec3 = spec_new(String("Upsample"), kw_int("scale_factor", 2))
     try:
-        accepted(add_spec_refusal(ref3, spec3), "add(Upsample(scale_factor=2)) on a volume")
+        accepted(add_spec_refusal(ref3, spec3), "append(Upsample(scale_factor=2)) on a volume")
         for c in range(3):  # small-loop(3 call forms)
             var m = seq_new(ints4(1, 2, 2, 2))
             try:
@@ -616,7 +616,9 @@ def check_layer_objects() raises:
     kt.put_int("kernel_size", 2)
     var st = spec_new(String("ConvTranspose3d"), kt)
     try:
-        refused_with(add_spec_refusal(nos, st), "input_shape", "ConvTranspose3d without input_shape")
+        # (lane w640, S4: accepted, as torch's Sequential takes it; in_channels is checked when the model is built)
+        accepted(add_spec_refusal(nos, st), "ConvTranspose3d without input_shape")
+        require(layers_of(nos).count() == 1, "ConvTranspose3d without input_shape appended no layer")
     finally:
         pb_free(nos)
         pb_free(st)
@@ -745,14 +747,14 @@ def check_layers3d_fit() raises:
     var up = spec_new(String("Upsample"), uk)
     var cv = _conv3d_spec(4, 1, 1, 0)
     try:
-        accepted(add_spec_refusal(m, ct), "add(ConvTranspose3d)")
+        accepted(add_spec_refusal(m, ct), "append(ConvTranspose3d)")
         add0(m, "relu")
-        accepted(add_spec_refusal(m, up), "add(Upsample trilinear)")
+        accepted(add_spec_refusal(m, up), "append(Upsample trilinear)")
         add_ok(m, "batch_norm3d", kw_int("num_features", 4))
         var inn = kw_int("num_features", 4)
         inn.put_bool("affine", True)
         add_ok(m, "instance_norm3d", inn)
-        accepted(add_spec_refusal(m, cv), "add(Conv3d(4, 1, 1))")
+        accepted(add_spec_refusal(m, cv), "append(Conv3d(4, 1, 1))")
         add0(m, "flatten")
         add_ok(m, "linear", kw_int("out_features",1))
         var out = _fit_once(m, _vol(4, 24), 4, 24)
