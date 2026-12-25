@@ -26,7 +26,11 @@ gradient through a fit member_rules_fit.mojo's.
 A LINE is: the methods | the form | the fitted attribute that is s, C or W | the construction parameters the rule reads |
 the link. The parameters: with_std and with_scaling (False: the scaler does not divide, dX = G), whiten, clip with
 feature_range or the bounds -1 and 1, max_value (with zero_center on both sides, else above only) and clip_bounds (a clipped
-value is constant: dX = 0 there and on the bound), link and power.
+value is constant: dX = 0 there and on the bound), link and power. A "#" marks what no parameter holds
+(autograd/member_node.mojo `member_rule_values`): "#name" the length of a fitted attribute; "#over limit name" 1 where every
+value of the fitted attribute is above the limit (autograd/member_kernel_text.mojo `member_all_over`), a condition on the
+state alone, so it is decided when the rule is bound and no recorded call computes it; "#args" stands where the call names
+parameters of its own (`fn_member_params`).
 
 NO RULE, so that a backward that needs one is refused by name before a gradient is written: every method that is not here
 (a map that is piecewise constant or drawn at random has no derivative and never gets one: MEMBER_REASONS says which
@@ -38,10 +42,11 @@ names (one call of the library, of the attribute's size), and nothing when no gr
 memory operations: none."""
 from std.memory import bitcast
 from core.member_schema_types import SchemaValue
-from autograd.function_rule_kit import RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT
+from autograd.function_rule_kit import RuleCall, RuleBuild, RULE_GT, RULE_LT
 from autograd.function_rules_expr import rule_cut, rule_row
 from autograd.member_rule_kit import (
-    member_read as _read, member_keep as _keep, member_kept, member_class_pull, member_pair_pull,
+    member_read as _read, member_keep as _keep, member_kept, member_class_pull, member_pair_pull, member_over,
+    member_refuse,
 )
 from autograd.member_rules_maps import member_map_rule
 from autograd.member_rules_fit import member_fit_rule
@@ -54,7 +59,7 @@ comptime FN_RULE_MEMBER_FIRST = 9000
 comptime FN_RULE_MEMBER_LAST = 9999
 
 comptime MEMBER_RULES: StaticString = """
-StandardScaler.transform|over|scale_|with_std,with_mean|
+StandardScaler.transform|over|scale_|with_std,with_mean,#over 0.0 var_|
 StandardScaler.inverse_transform|times|scale_|with_std|
 MinMaxScaler.transform|times|scale_|clip,feature_range|
 MinMaxScaler.inverse_transform|over|scale_||
@@ -63,9 +68,10 @@ MaxAbsScaler.inverse_transform|times|scale_||
 RobustScaler.transform|over|scale_|with_scaling|
 RobustScaler.inverse_transform|times|scale_|with_scaling|
 ClippedStandardScaler.transform|over|scale_|max_value,zero_center|
-PCA.transform|project|components_|whiten,svd_solver|
-IncrementalPCA.transform|project|components_|whiten|
-PCA.inverse_transform,IncrementalPCA.inverse_transform|expand|components_|whiten|
+PCA.transform|project|components_|whiten,svd_solver,#over 1.0e-10 singular_values_|
+IncrementalPCA.transform|project|components_|whiten,#over 0.0 explained_variance_|
+PCA.inverse_transform|expand|components_|whiten,#over 1.0e-10 singular_values_|
+IncrementalPCA.inverse_transform|expand|components_|whiten|
 TruncatedSVD.transform,FastICA.transform,GaussianRandomProjection.transform,SparseRandomProjection.transform,NeighborhoodComponentsAnalysis.transform|project|components_||
 TruncatedSVD.inverse_transform,NMF.inverse_transform,MiniBatchNMF.inverse_transform|expand|components_||
 FastICA.inverse_transform|project|mixing_||
@@ -105,7 +111,8 @@ BernoulliNB.predict_proba|matrix|predict_joint_log_proba|binarize|softmax
 BernoulliNB.predict_log_proba|matrix|predict_joint_log_proba|binarize|log_softmax
 RegressOut.transform|same|||
 Cholesky.solve|solve|||
-KMeans.transform,MiniBatchKMeans.transform,BisectingKMeans.transform|centres|cluster_centers_||
+KMeans.transform|centres|cluster_centers_|metric|
+MiniBatchKMeans.transform,BisectingKMeans.transform|centres|cluster_centers_||
 Birch.transform|centres|subcluster_centers_||
 EmpiricalCovariance.mahalanobis,ShrunkCovariance.mahalanobis,LedoitWolf.mahalanobis,OAS.mahalanobis,GraphicalLasso.mahalanobis,GraphicalLassoCV.mahalanobis|quadratic|location_||1
 MinCovDet.mahalanobis,EllipticEnvelope.mahalanobis|quadratic|location_||1
@@ -133,7 +140,7 @@ QuadraticDiscriminantAnalysis.predict_log_proba|normal||#means_|discriminant log
 KernelDensity.score_samples|density||kernel,metric,#_fit_X,#_sample_weight|
 Log1pTransformer.transform|curve||base|log1p
 ArcsinhTransformer.transform|curve||cofactor|asinh
-PowerTransformer.transform|curve||method,standardize|power
+PowerTransformer.transform|curve||method,standardize,#anchor_|power
 Normalizer.transform|curve||norm|norm
 TotalCountNormalizer.transform|curve||exclude_highly_expressed|total
 RBFSampler.transform|curve|||fourier
@@ -145,9 +152,9 @@ PolynomialCountSketch.transform|sketch||degree,gamma,coef0,#indexHash_|
 MLPRegressor.predict|layers||hidden_layer_sizes,activation|identity
 MLPClassifier.predict_proba|layers||hidden_layer_sizes,activation|classes
 MLPClassifier.predict_log_proba|layers||hidden_layer_sizes,activation|log_classes
-GaussianCopula.logpdf,GaussianCopula.pdf|copula||corr|
-StudentTCopula.logpdf,StudentTCopula.pdf|copula||corr,df|
-ClaytonCopula.logpdf,ClaytonCopula.pdf,ClaytonCopula.cdf,GumbelCopula.logpdf,GumbelCopula.pdf,GumbelCopula.cdf,FrankCopula.logpdf,FrankCopula.pdf,FrankCopula.cdf|copula||theta|
+GaussianCopula.logpdf,GaussianCopula.pdf|copula||corr,#args|
+StudentTCopula.logpdf,StudentTCopula.pdf|copula||corr,df,#args|
+ClaytonCopula.logpdf,ClaytonCopula.pdf,ClaytonCopula.cdf,GumbelCopula.logpdf,GumbelCopula.pdf,GumbelCopula.cdf,FrankCopula.logpdf,FrankCopula.pdf,FrankCopula.cdf|copula||theta,#args|
 RBF.__call__|object||length_scale|
 Matern.__call__|object||length_scale,nu|
 RationalQuadratic.__call__|object||length_scale,alpha|
@@ -215,6 +222,21 @@ def fn_member_params(rule: Int) raises -> List[String]:
     if columns[3].byte_length() == 0:
         return none^
     return rule_cut(columns[3], ord(","))
+
+
+def fn_member_params(rule: Int, keys: List[String], values: List[SchemaValue]) raises -> List[String]:
+    """`fn_member_params` of a node whose own named values are `keys` and `values`: "#args" of a copula's line stays only
+    where the call hands it parameters that take the place of the object's, which the rule then refuses. Once per node per
+    session."""
+    var wanted = fn_member_params(rule)
+    for k in range(len(keys)):  # small-loop(the node's named values)
+        if keys[k] == "args" and len(values[k].numbers) > 0:
+            return wanted^
+    var kept = List[String](capacity=len(wanted))
+    for k in range(len(wanted)):  # small-loop(a rule's parameters: one to four)
+        if wanted[k] != "#args":
+            kept.append(wanted[k].copy())
+    return kept^
 
 
 def member_rule_word(values: List[SchemaValue]) -> Int:
@@ -296,18 +318,11 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var variance = _read(r.forward, call, state, "explained_variance_", [rows])
         var root = r.forward.sqrt(variance)
         spread = member_kept(r, root)
-        if call.name.startswith("PCA."):
-            # PCA leaves a component whose singular value is below 1e-10 unscaled, both ways (core/
-            # classical_host_predict.mojo HOST_WHITEN_SKIP_ZERO): its factor is not the root of its variance there
-            var seen = _read(r.guard, call, state, "singular_values_", [rows])
-            var least = r.guard.number(seen, Float32(1.0e-10))
-            var flag = r.guard.compare(RULE_LT, seen, least)
-            r.refuse_if(flag, "a component whose variance is 0 is not whitened")
-        elif project:
-            var seen = _read(r.guard, call, state, "explained_variance_", [rows])
-            var none = r.guard.number(seen, Float32(0))
-            var flag = r.guard.compare(RULE_EQ, seen, none)
-            r.refuse_if(flag, "a component whose variance is 0 is not whitened")
+        # PCA leaves a component whose singular value is below 1e-10 unscaled, both ways (core/classical_host_predict.mojo
+        # HOST_WHITEN_SKIP_ZERO): its factor is not the root of its variance there. IncrementalPCA divides by 0, and its
+        # inverse multiplies by it, which is right. A fact of the state alone: decided here, not at each call
+        if call.name != "IncrementalPCA.inverse_transform" and not member_over(call):
+            member_refuse(r, String("a component whose variance is 0 is not whitened"))
     var g = r.gradient()
     if project:
         if spread >= 0:

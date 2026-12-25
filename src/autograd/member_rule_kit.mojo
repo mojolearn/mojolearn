@@ -75,6 +75,22 @@ def member_kept(mut r: RuleBuild, v: Int) -> Int:
     return r.backward.input(r.forward.shapes[v], False)
 
 
+def member_over(call: RuleCall) -> Bool:
+    """Whether every value of the fitted attribute that the rule's "#over limit name" names is above the limit; False
+    where it was not read. One such name a rule."""
+    for k in range(len(call.keys)):  # small-loop(a rule's parameters: one to four)
+        if call.keys[k].startswith("#over "):
+            return call.values[k].number != 0.0
+    return False
+
+
+def member_refuse(mut r: RuleBuild, words: String) raises:
+    """The rule has no derivative for this state, whatever X is: a guard of one constant, so that a backward is refused in
+    `words` (autograd/function_rule_kit.mojo, THE GUARD). A state that has one carries no guard for it."""
+    var one = r.guard.full([1], Float32(1))
+    r.refuse_if(one, words)
+
+
 def member_items(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims: List[List[Int]]) raises -> List[Int]:
     """The items of a LIST attribute (coefs_, rotations_, bsplines_), one read: item j laid out as dims[j]."""
     var words = fn_node_words(member_path(call, name), String("{\"@state\": {\"@input\": 0}}"))
