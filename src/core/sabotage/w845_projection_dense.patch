@@ -1,0 +1,12 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -5865,7 +5865,7 @@
+     if record.name != "SparseRandomProjection":
+         return False
+     for k in range(len(record.keys)):  # small-loop(the state's named values: a handful)
+         if record.keys[k] == "dense_output":
+             return not _truthy(record.values[k])
+-    return True
++    return False  # SABOTAGE w845-projection-dense: the default dense_output=False answers dense
+

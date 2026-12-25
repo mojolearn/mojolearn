@@ -1,0 +1,14 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -1157,8 +1157,8 @@
+             positive_word = Int(positive)
+         var words = EncodeWords(index, count, reg, iterations, positive_word, positive_flag, False)
+         # gram (kc x kc) and cov (kc x n) as the caller already has them; the schema checked their shapes
+-        var gram = Gram(kit.borrow(a[_A_PAIR_A], q[_I_R1], q[_I_R1]) if a[_A_PAIR_A] != 0 else -1)
+-        var cov = kit.borrow(a[_A_COV], q[_I_R1], q[_I_R0]) if a[_A_COV] != 0 else -1
++        var gram = Gram(-1)  # SABOTAGE w845-encode-products: sparse_encode's gram and cov are not read
++        var cov = -1
+         var code = dl_sparse_encode(kit, x, d, words, init, gram, cov)
+         if kit.size(code):
+             kit.copy_out(code, a[_A_OUT0])
