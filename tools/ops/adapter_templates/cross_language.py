@@ -826,12 +826,15 @@ def _c_values(var, values):
             "    static const char *const %s_texts[] = {%s};" % (var, texts)]
 
 
-C_HEAD = r'''/* (audit w632a: mkdtemp, POSIX.1-2008, for the state cases' own temporary directory under -std=c11) */
+C_HEAD = r'''/* (audit w632a: mkdtemp, POSIX.1-2008, for the state cases' own temporary directory under -std=c11; lane w843: macOS
+ * declares it in unistd.h, and only with its own names on) */
 #define _POSIX_C_SOURCE 200809L
+#define _DARWIN_C_SOURCE 1
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "mojolearn_core.h"
 

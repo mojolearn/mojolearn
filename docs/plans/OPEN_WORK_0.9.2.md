@@ -264,11 +264,13 @@ THREE TESTS, TWO KINDS:
       language's installed package (Python, C, C++, Rust, Go, Julia, MATLAB, R, Mojo, Lean) on the CPU, an NVIDIA GPU
       and an AMD GPU (and Apple), collects each language's output digests, and requires them all equal; the record
       `docs/verification/cross-language-identity.json` (commit, date, per language and device: versions, digests,
-      status); only a passing record is written. NOT STARTED: a lane writes it, an audit lane follows, the
-      orchestrator runs it once.
+      status); only a passing record is written. WRITTEN (`tools/ops/cross_language_once.sh`, lanes w620 to w701; made
+      ready for its first run by lane w843, 2026-12-24: every language on the GPU's own library, the pod's tree at the
+      commit, one comparison row per language, column and case group). NOT YET RUN: the orchestrator rehearses it on
+      the laptop, then runs it once (`~/mojolearn-evidence/w843/RUNBOOK.md`).
    b. JOINT NVIDIA PLUS AMD TRAINING (the paper's 0.8.15 row): `tools/ops/cross_vendor_once.sh`, now training a
       causal transformer (lanes w604 + w604a, merged); record `docs/verification/cross-vendor-training.json`. NEVER
-      RUN YET. Order: rehearsal on the laptop's Apple GPU, then the one real run on an NVIDIA and an AMD machine at
+      RUN YET (made ready by lane w843: `prepare --url` takes the released libraries; the same runbook). Order: rehearsal on the laptop's Apple GPU, then the one real run on an NVIDIA and an AMD machine at
       the same time, the passing record committed. Section C2.
 2. IN CI AND IN EVERY RELEASE'S VERIFICATION (cheap): MODEL IMPORT (ONNX exported from PyTorch; Hugging Face
    checkpoints and tokenizers): the three packaged pretrained networks (MNIST, MobileNet V3 Small, BERT-Tiny pinned
