@@ -378,14 +378,14 @@ r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.
 **T5. Solvers (C3): implicit and sensitivity rules, and programs inside programs: written by lane w883 (2026-12-25);
 not compiled, not run.** The rules are `src/autograd/function_rules_solvers.mojo` (its note derives each), written
 with the rule kit as the rules of linear algebra are (numbers 8880 to 8884 of `function_rules.mojo`). Decided by: the
-22 verify lanes `identity.w883.*` (`src/core/schema/verify_lanes.d/composition_w883.json`, every answer by hand)
+26 verify lanes `identity.w883.*` (`src/core/schema/verify_lanes.d/composition_w883.json`, every answer by hand)
 and their fault arms (block `lane w883` of `tools/identity_lanes/coverage_sabotage.tsv`). What it is, each from the
 code:
 - **A rule's program holds function nodes.** A solver's rule asks the library itself, at the solution, through the
   public functions that answer it: the values and the exact Jacobian of a saved program at a point
   (`optimize.least_squares(fun, x0=point, max_nfev=1)`: `fun`, `jac`), the gradient and the exact Hessian of a
   one-valued program (`optimize.minimize(fun, x0=point, method='trust-exact', tol=1e30)`: `jac`, `hess`),
-  `linalg.inv` and `linalg.solve`. No derivative is written a second time; the bits are those functions' single calls.
+  and `linalg.inv`. No derivative is written a second time; the bits are those functions' single calls.
 - **The implicit function theorem** (a converged solution, a nonsingular matrix): `optimize.root` (A = the
   functions' Jacobian in x), `optimize.minimize` (A = the Hessian in x), `optimize.least_squares` and
   `optimize.curve_fit` (A = J'J + sum r_i Hessian(r_i): the Gauss-Newton matrix alone is not the derivative of a fit
@@ -393,22 +393,30 @@ code:
   depends on: `args` of root and least_squares (lent as numbers, below), `args_0` of minimize, `xdata`, `ydata` and
   `sigma` of curve_fit (xdata's needs the model's derivatives in xdata, asked only when xdata requires a gradient).
   `x0` / `p0` get 0.
-- **Bounds and constraints: the theorem on the free variables.** A variable on a bound is taken out of the system
-  (least_squares, curve_fit, minimize); constraints of minimize that are programs (eq_constraint, or ineq_constraint
-  with its active values) enter through their multipliers and the Lagrangian's Hessian, in the Schur form (the
-  constraints' count is in no shape a rule is given). Where the cost does not press an active bound or constraint
-  (its multiplier is 0 to float32's precision) the active set is degenerate and the backward is refused in words by
-  the rule's guard.
-- **`integrate.solve_ivp`**: the sensitivity of the solver's own steps, replayed over the step sequence the node
-  answered (t_eval None), one rule for any number of steps: the program is bound per output shape, which holds the
-  step count, as every rule's is, and is a fixed list of operations (the same bits on every vendor). RK45, RK23 and
-  DOP853 by the exact derivative of their steps, with the Jacobian of `fun` at each stage and the ONE tableau
-  (`src/core/rk_tableau.mojo`, which the solver, the dense output, astro's propagator and this rule all read);
-  Radau, BDF and LSODA by the trapezoidal rule of the sensitivity's own equation on the answered steps (their own
-  formulas hold an iteration and a state the node does not answer): second order in those steps, stated in the
-  function's doc. Gradients of `y0`, `args` and `t_span` (the end times by the equation itself). Chosen over a
-  continuous adjoint for cost (the library answers whole Jacobians, and an adjoint would integrate a second time
-  with steps a tolerance chooses) and identity (no step control).
+- **Bounds and constraints: the theorem on the active set.** A variable on a bound is taken out of the system
+  (least_squares, curve_fit, minimize). minimize's constraints, ONE rule for every form (the linear `constraints`
+  array, eq_constraint, ineq_constraint, a NonlinearConstraint(fun, lb, ub), and any of them together): the active
+  rows' Jacobian borders the Lagrangian's Hessian (the Karush-Kuhn-Tucker system), the multipliers are those of the
+  solution's own stationarity, and the system is singular exactly where the theorem does not hold (refused in
+  words). Where the cost does not press an active bound or inequality (its multiplier is 0 to float32's precision)
+  the active set is degenerate and the backward is refused in words by the rule's guard. Every extent is the real
+  one: a constraint's or residual program's count of values is read from its saved record at binding.
+- **`integrate.solve_ivp`**: the derivative of the steps the solver took, replayed over the step sequence the node
+  answered, one rule for any number of steps: the program is bound per shapes and step count, as every rule's is,
+  and is a fixed list of operations (the same bits on every vendor). RK45, RK23 and DOP853, with the Jacobian of
+  `fun` at each stage and the ONE tableau (`src/core/rk_tableau.mojo`, which the solver, the dense output, astro's
+  propagator and this rule all read). Gradients of `y0`, `args` and `t_span` (a step's start moves with t0, the last
+  step's length is tf less its start: the derivative of the numbers answered, not of the differential equation's
+  solution). **With t_eval** the call is made with dense_output=True, which answers the solver's own steps (`ts`,
+  `interpolants`: nothing is added to solve_ivp, and a call that does not ask pays nothing); the states at the
+  requested times are differentiated through each step's own interpolant (the tableau's dense rows; DOP853's
+  three extra stages), in `y0` and `args`; the step count reaches the rule as an extent of the call
+  (`fn_solver_extent`, part of the binding's signature). **Radau, BDF and LSODA have no rule, in words that name
+  the method**: an implicit step's iteration (a tolerance, a Jacobian kept from an earlier step) and the order and
+  history BDF and LSODA carry are not answered by the solve, answering them would cost every ordinary call, and
+  nothing approximate is given under the name. Chosen over a continuous adjoint for cost (the library answers
+  whole Jacobians, and an adjoint would integrate a second time with steps a tolerance chooses) and identity (no
+  step control).
 - **Two derived forms of a saved program** (`usermodel/lower.mojo` `_derive_record`): the first input moved last
   (curve_fit's model as a function of its parameters) and the output contracted with one more input (the
   second-derivative term). A derived form is a typed value of the UserObjective's `program`, the list
@@ -425,12 +433,18 @@ code:
   the library and has no such form. SciPy's own composition evaluates a Python objective by finite differences,
   which no method here uses; the refusal names the function and says to write that part from the language or to
   apply the function to the solver's result.
-- **Not served, and why (each needs something the node does not answer today):** solve_ivp with `t_eval` (the states
-  are read off interpolants of steps whose number is in no shape of the call, and a custom operation's program may
-  hold no loop: it needs solve_ivp to answer its own step times and states beside t_eval, then the same rule with the
-  dense output's derivative); minimize's linear `constraints` array, a NonlinearConstraint(fun, lb, ub), and both
-  kinds of program constraint in one call (two blocks of multipliers of unknown counts cannot be cut apart in a
-  program); a constrained minimizer whose Lagrangian Hessian is singular on its own (refused in words).
+- **An object made over a made object.** `{"@make": ...}` as an argument of another `{"@make": ...}` is made first
+  (`autograd/function_node.mojo` `_made_object`): a NonlinearConstraint over a UserObjective reaches a function node.
+- **Refused in words, each for a stated reason:** a backward through solve_ivp's implicit methods (above); the
+  gradient of `t_span` together with `t_eval` (give t_span detached); t_eval without dense_output=True (the solve
+  then keeps no steps: the words say to ask for them).
+- **The seven requirements.** (1) One implementation: a rule asks the library's own functions, and the tableau has
+  one home. (2) The same kernels: the questions are function nodes. (3) No overhead for a standalone call: no file
+  of the call path is edited, and solve_ivp answers nothing it did not answer before. (4) On the device: a rule's
+  questions chain as function nodes do; only an argument a function takes as numbers (`{"@value": i}`) is read on
+  the host, through the one lending path. (5) The C interface: Session.function, no new entry. (6) A new solver
+  takes part by one rule of this module. (7) Removed: the second tableau, the hand-rolled program builders, the
+  path prefixes, the trapezoidal sensitivity of the implicit methods, the Schur form of the constraints.
 
 **T6. Empty outputs: done (lane w878).** A function's answer of no element is a lazy leaf of length 0, served by numpy,
 function_value, shape, a Program's output and a later function; an operation that reads values refuses it in words.

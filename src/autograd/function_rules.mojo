@@ -101,12 +101,14 @@ def _value_of(keys: List[String], name: String) -> Int:
 def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[String], values: List[SchemaValue],
                      array_keys: List[String],
                      array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], needs: List[Bool],
-                     output: Int, out_dtype: Int, out_shape: ShapeN, mut forward: OpsProgram,
+                     output: Int, out_dtype: Int, out_shape: ShapeN, extent: Int, mut forward: OpsProgram,
                      mut backward: OpsProgram, mut saved: List[Int], mut guard: FnGuard) raises -> Bool:
     """The custom operation that carries the gradient of one function node (module note): its forward program over
     (the node's inputs in order, then the function's output), its backward program and the forward outputs it saves.
     `arguments` (lane w883): the node's arguments as their JSON text, for a rule that asks the library about the same
-    saved program again; `needs`: which inputs require a gradient; `output`: which visible output of the function this one is; `out_dtype`:
+    saved program again; `extent` (lane w883): an extent of the call that no shape here holds and the rule's program
+    is built from (autograd/function_rules_solvers.mojo `fn_solver_extent`: solve_ivp's own step count; 0 for every
+    other rule); `needs`: which inputs require a gradient; `output`: which visible output of the function this one is; `out_dtype`:
     its dtype word (a complex answer is a tensor with a last axis of 2); `guard`: the rule's condition on the numbers
     (lane w882: autograd/function_rule_kit.mojo, THE GUARD), left empty by a rule without one. True: the backward is the
     function's rule. False: it is the refusal (no rule for this function, or none for these arguments). Once per node
@@ -131,7 +133,7 @@ def fn_rule_programs(rule: Int, name: String, arguments: String, keys: List[Stri
     elif rule >= FN_RULE_LINALG_FIRST and rule <= FN_RULE_SOLVERS_LAST:  # lanes w882, w883
         var complex = out_dtype == MEMBER_C64 or out_dtype == MEMBER_C128
         var call = RuleCall(name, keys, values, array_keys, array_inputs, in_shapes, in_ids, out_shape, output, complex)
-        ruled = _built(rule, call, needs, arguments, forward, backward, saved, guard)
+        ruled = _built(rule, call, needs, arguments, extent, forward, backward, saved, guard)
     if ruled:
         return True
     # THE REFUSAL (a rule that answers False has written nothing to `forward`): the backward's one node raises, naming
@@ -159,7 +161,7 @@ def _built_find(name: String) -> Int:
     return rule
 
 
-def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, mut forward: OpsProgram,
+def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, extent: Int, mut forward: OpsProgram,
            mut backward: OpsProgram, mut saved: List[Int], mut guard: FnGuard) raises -> Bool:
     """One rule of autograd/function_rule_kit.mojo: its three programs into `forward`, `backward`, `saved` and `guard`,
     which keep what they hold when the rule has none for these arguments (False)."""
@@ -168,7 +170,7 @@ def _built(rule: Int, call: RuleCall, needs: List[Bool], arguments: String, mut 
     var build = RuleBuild(call, needs)
     var ruled: Bool
     if rule >= FN_RULE_SOLVERS:  # lane w883
-        ruled = fn_solver_rule(rule, call, build, arguments)
+        ruled = fn_solver_rule(rule, call, build, arguments, extent)
     elif rule >= FN_RULE_STATS_FIRST:
         ruled = fn_stats_rule(rule, call, build)
     elif rule >= FN_RULE_LINEAR_FIRST:

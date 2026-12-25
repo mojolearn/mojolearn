@@ -226,17 +226,6 @@ struct RuleProgram(Movable):
         var column = self._places(n, 1)
         return self.compare(kind, row, column)
 
-    def pattern_of(mut self, square: Int, kind: Int) raises -> Int:
-        """`pattern` with the extent of the square matrix `square` (finite values), for an extent that is in no shape
-        the rule is given (lane w883: the count of a solver's constraints). No extent is written into the program."""
-        var none = self.scale(square, Float32(0))
-        var one = self.number(none, Float32(1))
-        var ones = self.add(none, one)
-        var shape = self.shapes[ones]
-        var row = self.node(_CUMSUM, [ones], [0, 0, 0], List[Float32](), shape)
-        var column = self.node(_CUMSUM, [ones], [1, 0, 0], List[Float32](), shape)
-        return self.compare(kind, row, column)
-
     def band(mut self, n: Int, width: Int) raises -> Int:
         """An (n, n) matrix of 1.0 where |row - column| <= width."""
         var row = self._places(n, 0)

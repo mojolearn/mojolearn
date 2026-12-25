@@ -708,11 +708,11 @@ bodies they already have, never through a second implementation. Design and matr
   closed derivatives; linear algebra by its adjoints; solvers (roots, minimizers, ODEs, fits) by implicit or
   adjoint rules. A node without a rule refuses `backward` in words that name it.
   **The solvers (T5): written by lane w883 (2026-12-25; not compiled, not run; branch lane/w883):**
-  `src/autograd/function_rules_solvers.mojo`, 22 verify tests `identity.w883.*` and their fault arms; with it the
-  gradients in xdata and t_span, RK23, DOP853 and the implicit methods of solve_ivp, bounds, and constraints of
-  minimize that are programs (`docs/plans/SCIENTIFIC_COMPOSITION.md` part (d) T5). Open, each for a stated reason
-  there: solve_ivp with `t_eval` (needs solve_ivp to answer its own step times and states beside t_eval); minimize's
-  linear `constraints` array, NonlinearConstraint(fun, lb, ub), and both kinds of program constraint in one call.
+  `src/autograd/function_rules_solvers.mojo`, 26 verify tests `identity.w883.*` and their fault arms; with it the
+  gradients in xdata and t_span, RK23 and DOP853, solve_ivp with t_eval (through each step's interpolant), bounds,
+  and every form of minimize's constraints by one rule (`docs/plans/SCIENTIFIC_COMPOSITION.md` part (d) T5).
+  Refused in words there, by decision: a backward through solve_ivp's implicit methods (Radau, BDF, LSODA: the
+  solve does not answer what their steps would need), and the gradient of t_span together with t_eval.
 - **C4.** A program saved from one language runs from every other (C, C++, Rust, Julia, R, ...): the saved form
   carries function nodes.
 - **C5.** Verify: composed-workflow lanes (intermediate and final outputs judged, tamper reaches each node), and

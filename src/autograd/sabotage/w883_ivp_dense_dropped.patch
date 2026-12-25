@@ -1,0 +1,13 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1314,7 +1314,8 @@
+             var x = r.backward.div(since, h)
+             var terms = _terms(r.backward, table, x, points)
+             var weights = r.backward.matmul(terms, matrix)
+-            by_stage = r.backward.matmul(inside, weights)
++            var live = r.backward.matmul(inside, weights)  # SABOTAGE w883-ivp-dense-dropped (lane w883): what the requested times give the stages is left out
++            by_stage = r.backward.scale(live, Float32(0.0))
+             direct = r.backward.sum(inside, [1])
+         var need_length = of_span and j == steps - 1
+         var h_k = List[Int]()        # h K_i, (n,)

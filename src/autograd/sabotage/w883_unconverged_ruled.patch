@@ -1,8 +1,7 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
-index 199245e78e..6f78f0cee2 100644
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -873,7 +873,7 @@ def fn_solver_unmet(rule: Int, name: String, rec: FnRecord, array_keys: List[Str
+@@ -1458,7 +1458,7 @@
          if rec.out_names[k] != "success" or k >= len(rec.outs) or rec.outs[k].result == 0:
              continue
          var kept = result_at(rec.outs[k].result)
@@ -10,4 +9,4 @@ index 199245e78e..6f78f0cee2 100644
 +        if len(kept[].arrays[rec.outs[k].field].data) > 0 and kept[].arrays[rec.outs[k].field].data[0] == UInt8(2):  # SABOTAGE w883-unconverged-ruled (lane w883): the call's success is never read as False
              if rule == FN_RULE_SOLVE_IVP:
                  return String("the integration did not reach the end of t_span (success is False), and the "
-                               + "sensitivity is that of a completed integration")
+                               + "derivative is that of a completed integration")

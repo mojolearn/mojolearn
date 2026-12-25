@@ -162,7 +162,9 @@ from autograd.function_args import (
 from core.c_array_block import CArrayBlock
 from autograd.function_rules import fn_rule_find, fn_rule_programs
 # lane w883: the solvers' rules: the conditions one call must meet (a converged solve, a system that could be solved)
-from autograd.function_rules_solvers import FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed
+from autograd.function_rules_solvers import (
+    FN_RULE_SOLVERS, FN_RULE_SOLVERS_LAST, fn_solver_unmet, fn_solver_failed, fn_solver_extent,
+)
 from core.member_schema_types import SchemaValue
 from autograd.function_rules_expr import fn_rule_words
 from autograd.function_node import FnGuard, fn_guard_text  # lane w882
@@ -6554,7 +6556,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var s = self._slot(hs[i])
             var kind = (1 if self.int_words[s] else 0) + (2 if self.tape.requires_grad(x[i]) else 0)
             sig = _function_signature(4 * sig + kind, self.shapes[s])
-        var bound = self._function_bound(plan, sig, rule, which, out_dtype, hs, x, slot0)
+        # lane w883: an extent of the call that no shape above holds and a solver's rule is built from (solve_ivp's
+        # own step count when the states are asked at t_eval) is part of the binding. One range compare for every
+        # other rule
+        var extent = 0
+        if rule >= FN_RULE_SOLVERS and rule <= FN_RULE_SOLVERS_LAST and ri >= 0:
+            extent = fn_solver_extent(rule, self.fnn.records[ri])
+            if extent > 0:
+                var counted: List[Int] = [extent]
+                sig = _function_signature(4 * sig + 1, ShapeN.of(counted))
+        var bound = self._function_bound(plan, sig, rule, which, out_dtype, extent, hs, x, slot0)
         var args = List[Int](capacity=len(hs) + 1)
         var xs = List[Tensor](capacity=len(hs) + 1)
         for i in range(len(hs)):  # small-loop(the node's inputs)
@@ -6579,7 +6590,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 except error:
                     why = fn_solver_failed(String(error))
             if why.byte_length() > 0:
-                bound = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, which, out_dtype, hs, x, slot0)
+                bound = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, which, out_dtype, 0, hs, x, slot0)
         if wrapped == 0:
             wrapped = self._cbw_forward_bound(plan.bound_ops[bound], args, xs)
         var sw = self._slot(wrapped)
@@ -6603,8 +6614,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return wrapped
 
     def _function_bound(
-        mut self, mut plan: FnPlan, sig: Int, rule: Int, which: Int, out_dtype: Int, hs: List[Int], x: List[Tensor],
-        slot0: Int
+        mut self, mut plan: FnPlan, sig: Int, rule: Int, which: Int, out_dtype: Int, extent: Int, hs: List[Int],
+        x: List[Tensor], slot0: Int
     ) raises -> Int:
         """Where in `plan.bound_*` the custom operation of signature `sig` is (`_function_graph`), bound at its first
         use: the function's derivative rule `rule` for these arguments and shapes, or the refusal (rule -1, or a rule
@@ -6631,7 +6642,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var guard = FnGuard()
         var ruled = fn_rule_programs(rule, plan.name, plan.arguments, plan.keys, plan.values, plan.array_keys,
                                      plan.array_inputs, in_shapes, in_ids, needs, which, out_dtype, self.shapes[slot0],
-                                     forward, backward, saved, guard)
+                                     extent, forward, backward, saved, guard)
         var oi = self.cbw.add(cbw_bind(forward^, backward^, saved, 1))
         plan.bound_sigs.append(sig)
         plan.bound_ops.append(oi)

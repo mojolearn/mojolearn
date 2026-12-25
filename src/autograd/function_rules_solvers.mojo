@@ -4,10 +4,10 @@
 part (d), task T5): optimize.root, optimize.minimize, optimize.least_squares, optimize.curve_fit and
 integrate.solve_ivp. Written with autograd/function_rule_kit.mojo, as the rules of linear algebra are, and called from
 the tables of autograd/function_rules.mojo. A rule's programs hold FUNCTION NODES: the library's own least_squares,
-minimize, linalg.inv and linalg.solve, called at the solution. Nothing is differentiated a second time: every Jacobian
-and Hessian below is the one the solvers themselves use (the saved program differentiated exactly by
-usermodel/eval.mojo), asked for through the public function that answers it. So the bits are those of single calls of
-those functions on every vendor and the host column.
+minimize and linalg.inv, called at the solution. Nothing is differentiated a second time: every Jacobian and Hessian
+below is the one the solvers themselves use (the saved program differentiated exactly by usermodel/eval.mojo), asked
+for through the public function that answers it. So the bits are those of single calls of those functions on every
+vendor and the host column.
 
 THE QUESTIONS A RULE ASKS OF THE LIBRARY (each a function node; the model is the node's own saved program, made a
 UserObjective once per session by {"@make": ...}):
@@ -18,7 +18,7 @@ UserObjective once per session by {"@make": ...}):
   the gradient and the Hessian of a one-valued program  optimize.minimize(fun, x0=point, method='trust-exact',
         tol=1e30): the gradient's norm is below the tolerance at once, no step is tried, `jac` is the gradient and
         `hess` the exact Hessian at x0 (optimize/trust_body.mojo `opt_trust_region`)
-  the inverse of a small matrix, a linear solve          linalg.inv, linalg.solve
+  the inverse of a small matrix                          linalg.inv
 A program's inputs are the variables x0 holds, in order; the numbers of args fill its LAST inputs. Two derived forms of
 a saved program serve where its inputs are in another order or its output is a vector. They are a typed value of the
 UserObjective's `program`, the list [form, path], never a path (usermodel/lower.mojo `um_record_value`):
@@ -26,6 +26,12 @@ UserObjective's `program`, the list [form, path], never a path (usermodel/lower.
           variables and xdata the args)
   "dot"   one more input u of the output's shape, and the output sum(u * output): one value, whose Hessian is
           sum_i u_i Hessian(output_i)
+
+EVERY EXTENT IS THE REAL ONE. The count of values a saved program answers (the residuals of least_squares, the values
+of a constraint) is in no shape of the node, so the rule reads it from the saved program itself (`_answers`: the
+program's record, once per binding); the count of a solver's own steps with t_eval is the extent of the call's `ts`
+output, which the session hands the rule (`fn_solver_extent`, part of the binding's signature). No value below is
+written with a placeholder extent.
 
 THE IMPLICIT FUNCTION THEOREM. Where F(x, theta) = 0 holds at the solution x and A = dF/dx is not singular,
 dx = -A^-1 (dF/dtheta) dtheta: the gradient of theta is -(A^-1 B)^T g, B = dF/dtheta, g the incoming gradient of x. The
@@ -58,72 +64,95 @@ the bound: the active set is degenerate or not known) the rule's GUARD refuses, 
 gradient: so a variable taken as active is always one the cost presses. Served for least_squares and curve_fit
 (bounds_lower, bounds_upper) and minimize (bounds).
 
-CONSTRAINTS of minimize that are programs (eq_constraint: every value 0; ineq_constraint: every value at least 0, of
-which those within HELD of 0 are active). With J the active constraints' Jacobian on the free variables, the
-multipliers are those of the solution's own stationarity, lam = -(J J^T)^-1 J grad f, the Hessian is the Lagrangian's,
-H = Hessian(f) + sum_i lam_i Hessian(c_i) (the "dot" form of the constraints' program with u = lam), and
-dx = -(H^-1 - H^-1 J^T (J H^-1 J^T)^-1 J H^-1) B dtheta. The constraints' count p is in no shape the rule is given, so
-the bordered system of n + p rows cannot be written (cutting a block out of it writes p into the program); this form
-needs only products and inverses, and it asks more than the theorem does: the Lagrangian's Hessian must itself be
-nonsingular on the free variables (a linear objective under a curved constraint has no rule here: linalg.inv's
-error is listed and the backward refused in words). An active inequality whose multiplier is 0 to DEGENERATE is
-refused by the guard, as a bound is. One kind of constraint a call; scipy's NonlinearConstraint(fun, lb, ub) and the
-linear `constraints` array have no rule (the node's standard refusal).
+CONSTRAINTS of minimize: ONE rule for every form, the Karush-Kuhn-Tucker system on the active set. The forms, each a
+block of rows c(x) with its Jacobian J:
+  constraints (the array (k, n + 2) of rows [type | A's row | b])   c = A x - b; type 0 and -1: c = 0, 1 and 2: c >= 0
+  eq_constraint (a UserObjective)                                    every value 0
+  ineq_constraint (a UserObjective)                                  every value at least 0
+  ineq_constraint (a NonlinearConstraint(fun, lb, ub))               lb <= c <= ub; a row with lb = ub is an equality
+and any of them together. A row is ACTIVE when it is an equality or its value is within HELD of its limit. With J the
+active rows on the free variables, the multipliers are those of the solution's own stationarity,
+lam = -(J J^T)^-1 J grad f; the Hessian is the Lagrangian's, H = Hessian(f) + sum_i lam_i Hessian(c_i) (the "dot" form
+of each constraint program with u = its block of lam; a linear row has no curvature); and the solution moves by the
+bordered system
+        [ H   J^T ] [ dx   ]     [ B dtheta ]
+        [ J   0   ] [ dlam ] = - [ 0        ]
+whose inverse's block (x, x) times B is M. A row that is not active has its row and column of the border replaced by a
+1 on its diagonal (it moves nothing). The system is singular exactly where the theorem does not hold (the Hessian
+singular on the constraints' tangent space, or active rows that are not independent): linalg.inv's error is listed and
+the backward refused in words. An active inequality whose multiplier is 0 to DEGENERATE is refused by the guard, as a
+bound is; with bounds, a bound's multiplier is the Lagrangian's gradient there.
 
-integrate.solve_ivp(fun, t_span, y0, args): THE SENSITIVITY OF THE SOLVER'S OWN STEPS. The node answered the times
-t_0 .. t_{m-1} it stepped to and the states y_j there (t_eval None). The answered step sequence is REPLAYED, never
-chosen again: a fixed list of session operations, so the same words on every device.
-  THE EXPLICIT PAIRS (RK45, RK23, DOP853; one tableau, core/rk_tableau.mojo, the solver's own). One step is
-    y_{j+1} = y_j + h sum_i b_i K_i, K_i = fun(t_j + c_i h, Y_i, theta), Y_i = y_j + h sum_{l<i} a_il K_l. With h held:
-        dK_i/dy_j = Jy_i (I + h sum_{l<i} a_il dK_l/dy_j),  dK_i/dtheta = Jy_i h sum_{l<i} a_il dK_l/dtheta + Jt_i
-    with Jy_i, Jt_i the Jacobian of fun at stage i (one question a stage). dy_{j+1}/dy_j = I + D_j,
-    D_j = h sum_i b_i dK_i/dy_j, and dy_{j+1}/dtheta = E_j = h sum_i b_i dK_i/dtheta: the exact derivative of the numbers
-    the node answered, up to rounding.
-  THE IMPLICIT METHODS (Radau, BDF, LSODA). Their steps hold an iteration to convergence and a state (order, earlier
-    differences) the node does not answer, so the derivative of their own formulas cannot be replayed. The rule takes
-    the equation the sensitivity obeys, S' = Jy(t, y) S + Jt(t, y), on the answered times and states, by the
-    trapezoidal rule, which is stable for a stiff problem: (I - h/2 Jy_{j+1}) S_{j+1} = (I + h/2 Jy_j) S_j
-    + h/2 (Jt_j + Jt_{j+1}). It is the derivative of the SOLUTION to second order in the solver's own steps, not of the
-    method's rounding: stated here and in the function's doc.
-  BACKWARD, for both: lam_{m-1} = g_{m-1}; for j = m-2 .. 0 the step's transposed maps give the gradient of theta its
-    share and lam_j = g_j + (dy_{j+1}/dy_j)^T lam_{j+1}; the gradient of y0 is lam_0.
-  t_span = (t0, tf): the solution's own equation gives its derivative in its end times, dy(tf)/dtf = fun(tf, y(tf))
-    and dy(t)/dt0 = -(dy(t)/dy0) fun(t0, y0): the gradient of tf is fun(tf, y_{m-1})^T g_{m-1} and that of t0 is
-    -fun(t0, y0)^T (lam_0 - g_0).
+integrate.solve_ivp(fun, t_span, y0, args): THE DERIVATIVE OF THE SOLVER'S OWN STEPS. The answered step sequence is
+REPLAYED, never chosen again: a fixed list of session operations, so the same words on every device. The step count
+and every step's length are held as the solve chose them (the controller's choices are constant in a neighborhood of
+the inputs); the last step, which the solve cut to end at tf, has the length tf - t_{m-2}.
+  THE METHODS: RK45, RK23, DOP853 (one tableau, core/rk_tableau.mojo, the solver's own). One step is
+    y_{j+1} = y_j + h sum_i b_i K_i, K_i = fun(t_j + c_i h, Y_i, theta), Y_i = y_j + h sum_{l<i} a_il K_l. With Jt_i,
+    Jy_i, Jth_i the Jacobian of fun at stage i in t, y and theta (one question a stage):
+        d(h K_i)/dy_j    = h Jy_i (I + sum_l a_il d(h K_l)/dy_j)
+        d(h K_i)/dtheta  = h (Jth_i + Jy_i sum_l a_il d(h K_l)/dtheta)
+        d(h K_i)/dt_j    = h (Jt_i + Jy_i sum_l a_il d(h K_l)/dt_j)
+        d(h K_i)/dh      = K_i + h (c_i Jt_i + Jy_i sum_l a_il d(h K_l)/dh)
+    the exact derivative of the numbers the node answered, up to rounding.
+  AN IMPLICIT METHOD (Radau, BDF, LSODA) HAS NO RULE, IN WORDS. Its step solves an equation by an iteration that stops
+    at a tolerance with a Jacobian kept from an earlier step, and BDF and LSODA carry an order and a history of
+    differences from step to step; the node answers none of that, and answering it would cost every ordinary call.
+    The derivative of the answer cannot be replayed, and nothing approximate is given under the name: the guard
+    refuses the backward, naming the method and the three that are served.
+  BACKWARD: every stage i of a step has a seed u_i, the gradient of the loss in h K_i: b_i lam_{j+1}, plus (t_eval)
+    what the requested times inside the step give it. Then the gradient of theta gains sum_i (d(h K_i)/dtheta)^T u_i,
+    lam_j = g_j + lam_{j+1} + sum_i (d(h K_i)/dy_j)^T u_i, and the gradient of y0 is lam_0.
+  t_span = (t0, tf), t_eval None: a step's start moves with t0 (every t_j = t0 + the held lengths) and the last step's
+    length is tf - t_{m-2}: the gradient of tf is the last step's sum_i (d(h K_i)/dh)^T u_i, and that of t0 is
+    sum_j sum_i (d(h K_i)/dt_j)^T u_i less the gradient of tf.
+  t_eval (the call made with dense_output=True, so that it answers `ts`, its own steps' times, and `interpolants`,
+    whose rows begin with each step's start state): a requested time t_e in step j has
+    y(t_e) = y_j + sum_i W_i(x) h K_i, x = (t_e - t_j) / h, the step's own interpolant (optimize/dense_steps.mojo:
+    RK45's and RK23's powers of x with the tableau's P; DOP853's seven terms in x and 1 - x by turns over its sixteen
+    stages), linear in the h K_i. Its seed g_e reaches lam_j directly and stage i by W_i(x) g_e. The step of a time is
+    chosen by comparisons of the times, as the solver's own search does; at a step's end both neighbors' interpolants
+    give the same state and the same derivative. No second integration: the stages are the ones a step-end rule asks.
+    Without dense_output the solve keeps no steps, and the backward is refused in words that say to ask for them.
+    The gradient of t_span with t_eval is refused in words (give t_span detached).
   WHY THIS FORM (cost, and the same bits on every vendor). The continuous adjoint needs the state between the steps and
     a second integration whose steps a tolerance would choose again, and the library answers whole Jacobians, not
     vector products, so an adjoint saves no Jacobian. All of the work is in the BACKWARD program: a forward that is
-    never differentiated pays two copies.
-  THE STEP COUNT. A rule's program is bound once per node, output and shapes, as every rule's, and the step count IS
-    the shape of the output (n, m): the program holds the m - 1 steps one after another. A custom operation's program
-    may hold no loop (autograd/nn_cbw.mojo `_check_program`: no scan, so that no function reaches itself), so a count
-    that the shapes do not say cannot be replayed: with t_eval the states are read off interpolants of steps whose
-    number is not in any shape, and the rule answers False (the node's standard refusal).
+    never differentiated pays the copies of what it keeps.
+  THE STEP COUNT. A rule's program is bound once per node, output, shapes and (here) step count, as every rule's, and
+    holds the steps one after another. A custom operation's program may hold no loop (autograd/nn_cbw.mojo
+    `_check_program`: no scan, so that no function reaches itself).
 
-THE CONDITIONS, AND WHERE THEY ARE REFUSED. The theorem holds at a CONVERGED solution with a NONSINGULAR A:
+THE CONDITIONS, AND WHERE THEY ARE REFUSED. The theorem holds at a CONVERGED solution with a NONSINGULAR system:
   - `fn_solver_unmet` reads the call's own `success` when the node runs in a recording session;
-  - the forward program inverts A, so a singular A (linalg.inv's LinAlgError) is met there, before any backward;
-  - the guard, for a degenerate active set.
+  - the forward program inverts the system, so a singular one (linalg.inv's LinAlgError) is met there, before any
+    backward;
+  - the guard, for a degenerate active set, an implicit method, and t_eval without the solver's steps.
 In each case the output is listed with the reason and a backward whose loss depends on it is refused in those words
 BEFORE it writes a gradient (autograd/ops_api.mojo `_function_graph`, `_function_refuse`); a result used as a constant
-refuses nothing. Arguments with no rule (minimize's linear `constraints` array, a NonlinearConstraint, or both
-kinds of constraint at once; a loss that is not 'linear'; a batch of starts; a covariance matrix as sigma;
-nan_policy='omit'; t_eval or events of solve_ivp) answer False: the function node's
-standard refusal names the function.
+refuses nothing. Arguments with no rule (a loss that is not 'linear'; a batch of starts; a covariance matrix as sigma;
+nan_policy='omit'; events of solve_ivp) answer False: the function node's standard refusal names the function.
 
 CARE. `fn_solver_rule_find`: a few string compares once per function node per session. `fn_solver_rule`: once per node,
-output and set of shapes. `fn_solver_unmet`: once per solver node that carries a gradient, a few name compares and one
-byte read. Nothing here runs per element, and a session without a solver node never enters this module. State: none.
+output and set of shapes (it reads a constraint's or residual program's record once there). `fn_solver_unmet` and
+`fn_solver_extent`: once per solver node that carries a gradient, a few name compares and one read. Nothing here runs
+per element, and a session without a solver node never enters this module. State: none.
 UNSAFE MEMORY OPERATIONS: none."""
 from core.native_json_value import (
     JsonDoc, JSON_NULL, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count, json_member,
     json_number_int, json_string, json_escape_into,
 )
+from core.json_schema_value import json_schema_value
+from core.member_schema_types import (
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NONE,
+)
 from core.result_store import result_at
 from core.verify_c import verify_c_function_find, verify_c_function_describe, verify_c_function_output
-from core.rk_tableau import rk45_a, rk45_b, rk45_c, rk23_words, dop853_words, rk_tab_c
+from core.rk_tableau import rk45_a, rk45_b, rk45_c, rk45_p, rk23_words, dop853_words, rk_tab_c, rk_tab_dense
+from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
+from autograd.program import program_from_words
 from autograd.function_node import FnRecord
-from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LE, RULE_EPS
+from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LE, RULE_GT
 
 #: the rules of this module (autograd/function_rules.mojo's numbers continue: the statistics' end at 8879)
 comptime FN_RULE_SOLVERS = 8880
@@ -138,14 +167,28 @@ comptime _NO_RULE = -1
 #: ON a bound: within the square root of float32's spacing, of 1 + |x| (module note BOUNDS: a variable this near that
 #: the cost does not press is refused by the guard, never differentiated as active)
 comptime ACTIVE = Float32(3.4526698e-4)
-#: a multiplier that is 0: below the square root of float32's spacing, of 1 + the largest gradient entry
+#: a multiplier that is 0: below the square root of float32's spacing, of 1 + the largest multiplier
 comptime DEGENERATE = Float32(3.4526698e-4)
-#: an inequality constraint is active: its value is at most this (the solvers end a constrained solve with a
-#: violation of about 1e-6 of the constraints' size; a constraint this near 0 that does not press is refused as
-#: degenerate, never differentiated as free)
+#: an inequality is active: its value is within this of its limit (the solvers end a constrained solve with a
+#: violation of about 1e-6 of the constraints' size; a row this near that does not press is refused as degenerate,
+#: never differentiated as free)
 comptime HELD = Float32(3.4526698e-4)
+#: a limit given as an infinity, as float32 holds it
+comptime _FAR = Float32(3.0e38)
 
 comptime _DEGENERATE_WORDS = "a variable is on its bound, or a constraint at its limit, and the cost does not press it there (its multiplier is 0 to float32's precision): the active set is degenerate, and the solution has no two-sided derivative"
+comptime _DENSE_WORDS = "with t_eval the states are read off the interpolants of the solver's own steps, which the backward replays: call integrate.solve_ivp with dense_output=True, so that it answers its steps (ts, interpolants)"
+comptime _SPAN_WORDS = "t_span requires a gradient and t_eval is given: the end times are differentiated for the states at the solver's own steps (t_eval None); give t_span detached"
+
+#: the forms of a constraint of minimize (module note CONSTRAINTS)
+comptime _LINEAR = 0
+comptime _EQUAL = 1
+comptime _LEAST = 2
+comptime _BETWEEN = 3
+
+#: where a step's start state begins in a row of solve_ivp's `interpolants` (optimize/dense_steps.mojo DS_HEAD: the
+#: row's head of eight words, then c_0, the state the step starts from), and the rows after c_0 per method (`ds_rows`)
+comptime _ROW_HEAD = 8
 
 
 def fn_solver_rule_find(name: String) -> Int:
@@ -196,6 +239,15 @@ def _text_is(doc: JsonDoc, root: Int, name: String, wanted: String) -> Bool:
     return json_string(doc, at) == wanted
 
 
+def _truth(doc: JsonDoc, root: Int, name: String) raises -> Bool:
+    """Whether argument `name` is given as true (a JSON true, or a number that is not 0)."""
+    var at = json_member(doc, root, name)
+    if at < 0 or json_kind(doc, at) == JSON_NULL:
+        return False
+    var value = json_schema_value(doc, at, String("Session.function"), name)
+    return value.number != 0.0
+
+
 def _program_of(doc: JsonDoc, root: Int, name: String) -> String:
     """The path of the saved program argument `name` makes its UserObjective from ({"@make": "UserObjective",
     "program": "<path>"}), "" when the argument is anything else."""
@@ -222,6 +274,19 @@ def _lent_input(doc: JsonDoc, root: Int, name: String) raises -> Int:
     if mark < 0 or json_kind(doc, mark) != JSON_NUMBER:
         return -1
     return json_number_int(doc, mark)
+
+
+def _answers(path: String) raises -> Int:
+    """How many values the program saved at `path` answers (module note EVERY EXTENT IS THE REAL ONE), -1 when the
+    file holds no program. One read of the file's record, once per binding."""
+    var ck = read_checkpoint_unchecked(path)
+    if ck.section_kind != CKPT_SECTION_PROGRAM:
+        return -1
+    var program = program_from_words(ck.ext_ints, ck.ext_floats, String("'") + path + "'")
+    var count = 0
+    for k in range(len(program.out_shapes)):  # small-loop(a program's outputs)
+        count += program.out_shapes[k].count()
+    return count
 
 
 def _output_named(function: Int, name: String) raises -> Int:
@@ -291,6 +356,13 @@ def _keep(mut r: RuleBuild, v: Int) -> Int:
     return r.backward.input(r.forward.shapes[v], False)
 
 
+def _refuse_always(mut r: RuleBuild, words: String) raises:
+    """The rule has no derivative for these arguments, whatever the numbers: the guard refuses every backward through
+    the node, in `words` (an implicit method of solve_ivp; t_eval without the solver's steps)."""
+    var always = r.guard.full([1], Float32(1))
+    r.refuse_if(always, words)
+
+
 # ---------------------------------------------------------------- bounds: the active set
 
 
@@ -339,78 +411,18 @@ def _free_rows(mut p: RuleProgram, b: Int, n: Int, on: Int) raises -> Int:
     return p.mul(b, free_column)
 
 
-def _unpressed(mut p: RuleProgram, on: Int, multiplier: Int, axis: Int) raises -> Int:
-    """Along `axis`, kept with length 1: 1.0 when a place marked in `on` has a `multiplier` that is 0 to DEGENERATE of
-    1 + the largest one (module note BOUNDS), else 0.0. `on` and `multiplier` are of one shape."""
+def _unpressed(mut p: RuleProgram, on: Int, multiplier: Int) raises -> Int:
+    """One value, (1,): 1.0 when a place marked in `on` has a `multiplier` that is 0 to DEGENERATE of 1 + the largest
+    one (module note BOUNDS), else 0.0. `on` and `multiplier` are of one shape, a vector or a column."""
     var size = p.abs(multiplier)
-    var largest = p.largest(size, [axis])
+    var largest = p.largest(size, [0])
     var one = p.number(largest, Float32(1))
     var scale = p.add(largest, one)
     var least = p.scale(scale, DEGENERATE)
     var slack = p.compare(RULE_LE, size, least)
     var flag = p.mul(slack, on)
-    return p.largest(flag, [axis])
-
-
-def _refuse_degenerate(mut r: RuleBuild, on: Int, gradient: Int) raises:
-    """The guard of a bounded solve (module note BOUNDS): `on` and `gradient` are vectors of the guard program, the
-    active marks and the cost's gradient in the variables."""
-    var flag = _unpressed(r.guard, on, gradient, 0)
-    r.refuse_if(flag, String(_DEGENERATE_WORDS))
-
-
-struct _Held(Copyable, Movable):
-    """The constraints of a minimizer at its solution, as values of one program (module note CONSTRAINTS); p their
-    count, which is in no shape: no value here is reshaped, narrowed or filled along an axis of p."""
-    var jt: Int        # the active constraints' Jacobian transposed, on the free variables, (n, p)
-    var jt_all: Int    # the same on every variable, (n, p)
-    var off: Int       # 1 on the diagonal place of each constraint that is not active, (p, p)
-    var active: Int    # 1.0 for an active constraint, (p,) or (1,)
-    var lam: Int       # the multipliers, a column (p, 1); 0 for a constraint that is not active
-
-    def __init__(out self):
-        self.jt = -1
-        self.jt_all = -1
-        self.off = -1
-        self.active = -1
-        self.lam = -1
-
-
-def _held(mut p: RuleProgram, made: String, x: Int, n: Int, inequality: Bool, on: Int, gradient: Int,
-          asks: _Asks) raises -> _Held:
-    """The constraints of the program `made` (a UserObjective's JSON) at the solution `x` (n,): every value 0, or
-    (`inequality`) at least 0, of which those at 0 (within HELD of it) are active. `on`: 1.0 for a variable on a bound
-    (-1: no bounds); `gradient`: the objective's gradient in x, (n,). The multipliers are those of the stationarity
-    gradient + J^T lam = 0 on the free variables: lam = -(J J^T)^-1 J gradient."""
-    var held = _Held()
-    var asked = _ask_jacobian(p, made, x, -1)
-    var values = p.output(asked, asks.fun, [1])       # (p,)
-    var jac = p.output(asked, asks.jac, [1, n])       # (p, n)
-    held.active = p.number(values, Float32(1))
-    if inequality:
-        var most = p.number(values, HELD)
-        held.active = p.compare(RULE_LE, values, most)
-    var jac_t = p.transpose(jac)
-    held.jt_all = p.mul(jac_t, held.active)
-    held.jt = held.jt_all
-    if on >= 0:
-        var one = p.number(on, Float32(1))
-        var free = p.sub(one, on)
-        var free_column = p.reshape(free, [n, 1])
-        held.jt = p.mul(held.jt_all, free_column)
-    var rows = p.transpose(held.jt)
-    var gram = p.matmul(rows, held.jt)
-    var identity = p.pattern_of(gram, RULE_EQ)
-    var ones = p.number(held.active, Float32(1))
-    var idle = p.sub(ones, held.active)
-    held.off = p.mul(identity, idle)
-    var system = p.add(gram, held.off)
-    var inverse = p.call(String("linalg.inv"), [system], rule_mark(String("a"), 0), [1, 1])
-    var column = p.reshape(gradient, [n, 1])
-    var pressed = p.matmul(rows, column)
-    var solved = p.matmul(inverse, pressed)
-    held.lam = p.scale(solved, Float32(-1.0))
-    return held^
+    var worst = p.largest(flag, [0])
+    return p.reshape(worst, [1])
 
 
 def _bound_fits(call: RuleCall, at: Int, n: Int) -> Bool:
@@ -436,12 +448,241 @@ def _box_side(mut p: RuleProgram, both: Int, side: Int) raises -> Int:
     return p.line(column)
 
 
+# ---------------------------------------------------------------- constraints: the Karush-Kuhn-Tucker system
+
+
+struct _Limit(Copyable, Movable):
+    """One block of minimize's constraints (module note CONSTRAINTS)."""
+    var kind: Int             # _LINEAR, _EQUAL, _LEAST, _BETWEEN
+    var count: Int            # its rows
+    var at: Int               # _LINEAR: the input that holds the rows
+    var path: String          # a program's saved file
+    var low: List[Float32]    # _BETWEEN: lb, one value or `count` (empty: none)
+    var high: List[Float32]   # _BETWEEN: ub
+
+    def __init__(out self, kind: Int, count: Int):
+        self.kind = kind
+        self.count = count
+        self.at = -1
+        self.path = String("")
+        self.low = List[Float32]()
+        self.high = List[Float32]()
+
+
+def _numbers_of(doc: JsonDoc, node: Int, name: String, count: Int, mut values: List[Float32]) raises -> Bool:
+    """Member `name` of the object at `node` as one number or `count` numbers into `values` (left empty when the member
+    is absent or None; an infinity as float32's largest). False: another form."""
+    var at = json_member(doc, node, name)
+    if at < 0 or json_kind(doc, at) == JSON_NULL:
+        return True
+    var value = json_schema_value(doc, at, String("Session.function"), name)
+    if value.kind == SCHEMA_VALUE_INT or value.kind == SCHEMA_VALUE_FLOAT:
+        values.append(Float32(min(max(value.number, Float64(-_FAR)), Float64(_FAR))))
+        return True
+    if value.kind != SCHEMA_VALUE_NUMBERS and value.kind != SCHEMA_VALUE_ARRAY:
+        return False
+    if len(value.numbers) != 1 and len(value.numbers) != count:
+        return False
+    for i in range(len(value.numbers)):  # small-loop(a constraint's limits)
+        values.append(Float32(min(max(value.numbers[i], Float64(-_FAR)), Float64(_FAR))))
+    return True
+
+
+def _limits_of(call: RuleCall, doc: JsonDoc, root: Int, n: Int, mut limits: List[_Limit]) raises -> Bool:
+    """The constraints of a minimize node into `limits`, in the order the rows are stacked. False: a form no rule
+    reads."""
+    var rows = call.array("constraints")
+    if rows >= 0:
+        var count = 0
+        if call.in_shapes[rows].ndim == 2 and call.in_shapes[rows].d[1] == n + 2:
+            count = call.in_shapes[rows].d[0]
+        elif call.in_shapes[rows].ndim == 1 and call.in_shapes[rows].d[0] == n + 2:
+            count = 1
+        else:
+            return False
+        var limit = _Limit(_LINEAR, count)
+        limit.at = rows
+        limits.append(limit^)
+    if not _absent(doc, root, "eq_constraint"):
+        var path = _program_of(doc, root, "eq_constraint")
+        if path.byte_length() == 0:
+            return False
+        var count = _answers(path)
+        if count <= 0:
+            return False
+        var limit = _Limit(_EQUAL, count)
+        limit.path = path^
+        limits.append(limit^)
+    if not _absent(doc, root, "ineq_constraint"):
+        var path = _program_of(doc, root, "ineq_constraint")
+        if path.byte_length() > 0:
+            var count = _answers(path)
+            if count <= 0:
+                return False
+            var limit = _Limit(_LEAST, count)
+            limit.path = path^
+            limits.append(limit^)
+        else:
+            var at = json_member(doc, root, "ineq_constraint")
+            var made = json_member(doc, at, "@make")
+            if made < 0 or json_kind(doc, made) != JSON_STRING or json_string(doc, made) != "NonlinearConstraint":
+                return False
+            var inner = _program_of(doc, at, "fun")
+            if inner.byte_length() == 0:
+                return False
+            var count = _answers(inner)
+            if count <= 0:
+                return False
+            var limit = _Limit(_BETWEEN, count)
+            limit.path = inner^
+            if not _numbers_of(doc, at, "lb", count, limit.low):
+                return False
+            if not _numbers_of(doc, at, "ub", count, limit.high):
+                return False
+            if len(limit.low) == 0 and len(limit.high) == 0:
+                return False
+            limits.append(limit^)
+    return True
+
+
+def _column_of(mut p: RuleProgram, values: List[Float32], count: Int) raises -> Int:
+    """The numbers `values` (one, or `count`) as a column (count, 1) of the program."""
+    if len(values) == 1:
+        return p.full([count, 1], values[0])
+    var parts = List[Int]()
+    for i in range(count):  # small-loop(a constraint's limits)
+        var one = p.full([1, 1], values[i])
+        parts.append(one)
+    return p.join(parts, 0)
+
+
+struct _Held(Copyable, Movable):
+    """The constraints of a minimizer at its solution, as values of one program; P their rows in all."""
+    var rows: Int      # the active rows' Jacobian on every variable, (P, n); a row that is not active is 0
+    var free: Int      # the same on the free variables (a variable on a bound has its column 0)
+    var active: Int    # 1.0 for an active row, (P, 1)
+    var pressed: Int   # 1.0 for an active row that is an inequality (its multiplier must not be 0), (P, 1)
+    var off: Int       # 1 on the diagonal place of each row that is not active, (P, P)
+    var lam: Int       # the multipliers, (P, 1); 0 for a row that is not active
+
+    def __init__(out self):
+        self.rows = -1
+        self.free = -1
+        self.active = -1
+        self.pressed = -1
+        self.off = -1
+        self.lam = -1
+
+
+def _held(mut p: RuleProgram, limits: List[_Limit], total: Int, x: Int, n: Int, on: Int, gradient: Int,
+          asks: _Asks) raises -> _Held:
+    """The constraints `limits` (`total` rows) at the solution `x` (n,) (module note CONSTRAINTS). `on`: 1.0 for a
+    variable on a bound (-1: no bounds); `gradient`: the objective's gradient in x, (n,)."""
+    var held = _Held()
+    var x_column = p.reshape(x, [n, 1])
+    var jacobians = List[Int]()
+    var actives = List[Int]()
+    var pressing = List[Int]()
+    for q in range(len(limits)):  # small-loop(the blocks of constraints: at most three)
+        var count = limits[q].count
+        var ones = p.full([count, 1], Float32(1))
+        var zeros = p.full([count, 1], Float32(0))
+        var near = p.full([count, 1], HELD)
+        if limits[q].kind == _LINEAR:
+            var table = p.reshape(limits[q].at, [count, n + 2])
+            var kinds = p.narrow(table, 1, 0, 1)
+            var a = p.narrow(table, 1, 1, n)
+            var b = p.narrow(table, 1, n + 1, 1)
+            var ax = p.matmul(a, x_column)
+            var values = p.sub(ax, b)
+            var half = p.full([count, 1], Float32(0.5))
+            var equal = p.compare(RULE_LE, kinds, half)   # types 0 and -1
+            var at_limit = p.compare(RULE_LE, values, near)
+            var active = p.pick(equal, ones, at_limit)
+            jacobians.append(a)
+            actives.append(active)
+            var unequal = p.sub(ones, equal)
+            var presses = p.mul(active, unequal)
+            pressing.append(presses)
+            continue
+        var asked = _ask_jacobian(p, _made(String(""), limits[q].path), x, -1)
+        var flat = p.output(asked, asks.fun, [count])
+        var values = p.reshape(flat, [count, 1])
+        var jac = p.output(asked, asks.jac, [count, n])
+        jacobians.append(jac)
+        if limits[q].kind == _EQUAL:
+            actives.append(ones)
+            pressing.append(zeros)
+        elif limits[q].kind == _LEAST:
+            var at_limit = p.compare(RULE_LE, values, near)
+            actives.append(at_limit)
+            pressing.append(at_limit)
+        else:
+            var at_low = zeros
+            var at_high = zeros
+            if len(limits[q].low) > 0:
+                var low = _column_of(p, limits[q].low, count)
+                var above = p.sub(values, low)
+                at_low = p.compare(RULE_LE, above, near)
+            if len(limits[q].high) > 0:
+                var high = _column_of(p, limits[q].high, count)
+                var below = p.sub(high, values)
+                at_high = p.compare(RULE_LE, below, near)
+            var sides = p.add(at_low, at_high)
+            var active = p.compare(RULE_GT, sides, zeros)
+            var both = p.mul(at_low, at_high)   # lb = ub: an equality
+            var one_side = p.sub(active, both)
+            actives.append(active)
+            pressing.append(one_side)
+    var all_rows = p.join(jacobians, 0)
+    held.active = p.join(actives, 0)
+    held.pressed = p.join(pressing, 0)
+    held.rows = p.mul(all_rows, held.active)
+    held.free = held.rows
+    if on >= 0:
+        var one = p.number(on, Float32(1))
+        var free = p.sub(one, on)
+        var free_row = p.reshape(free, [1, n])
+        held.free = p.mul(held.rows, free_row)
+    var transposed = p.transpose(held.free)
+    var gram = p.matmul(held.free, transposed)
+    var identity = p.pattern(total, RULE_EQ)
+    var every = p.full([total, 1], Float32(1))
+    var idle = p.sub(every, held.active)
+    held.off = p.mul(identity, idle)
+    var system = p.add(gram, held.off)
+    var inverse = p.call(String("linalg.inv"), [system], rule_mark(String("a"), 0), [total, total])
+    var column = p.reshape(gradient, [n, 1])
+    var along = p.matmul(held.free, column)
+    var solved = p.matmul(inverse, along)
+    held.lam = p.scale(solved, Float32(-1.0))
+    return held^
+
+
+def _curved(mut p: RuleProgram, limits: List[_Limit], lam: Int, x: Int, n: Int, a: Int, asks: _Asks) raises -> Int:
+    """The Lagrangian's Hessian in x: `a`, the objective's (n, n), and sum_i lam_i Hessian(c_i) over the constraints
+    that are programs (the "dot" form of each with u = its block of `lam`)."""
+    var total = a
+    var first = 0
+    for q in range(len(limits)):  # small-loop(the blocks of constraints: at most three)
+        var count = limits[q].count
+        if limits[q].kind != _LINEAR:
+            var block = p.narrow(lam, 0, first, count)
+            var weights = p.reshape(block, [count])
+            var asked = _ask_hessian(p, _made(String("dot"), limits[q].path), x, weights)
+            var second = p.output(asked, asks.hess, [n, n])
+            total = p.add(total, second)
+        first += count
+    return total
+
+
 # ---------------------------------------------------------------- the table
 
 
-def fn_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
-    """Solver rule `rule` written into `r` (autograd/function_rules.mojo `_built`, which finishes it). False: no rule
-    for these arguments. Once per node, output and set of shapes."""
+def fn_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+    """Solver rule `rule` written into `r` (autograd/function_rules.mojo `_built`, which finishes it). `extent`: what
+    `fn_solver_extent` read of the call. False: no rule for these arguments. Once per node, output and set of
+    shapes."""
     for i in range(len(call.in_shapes)):  # small-loop(the node's inputs)
         if call.in_ids[i] or call.in_shapes[i].ndim < 1:
             return False
@@ -460,7 +701,7 @@ def fn_solver_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: Strin
     if rule == FN_RULE_CURVE_FIT:
         return _curve_fit(call, r, doc, root, asks)
     if rule == FN_RULE_SOLVE_IVP:
-        return _solve_ivp(call, r, doc, root, asks)
+        return _solve_ivp(call, r, doc, root, asks, extent)
     return _implicit(rule, call, r, doc, root, asks)
 
 
@@ -480,8 +721,8 @@ def _named_only(call: RuleCall, allowed: List[String]) -> Bool:
 
 
 def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks) raises -> Bool:
-    """optimize.root, minimize and least_squares (module note): the gradient of theta is -(A^-1 B)^T g on the free
-    variables."""
+    """optimize.root, minimize and least_squares (module note): the gradient of theta is -(M)^T g, M the theorem's
+    A^-1 B on the free variables and the active constraints."""
     if call.output != 0 or call.out_shape.ndim != 1:
         return False
     var n = call.out_shape.d[0]
@@ -490,31 +731,20 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
     if program.byte_length() == 0 or start < 0 or call.in_shapes[start].ndim != 1 or call.in_shapes[start].d[0] != n:
         return False
     var theta = -1
-    var limits = String("")   # minimize: the program of its constraints, "" none
-    var inequality = False
+    var limits = List[_Limit]()   # minimize's constraints
     var box = -1         # minimize's bounds, (n, 2)
     var lower_at = -1    # least_squares' bounds_lower, bounds_upper
     var upper_at = -1
+    var residuals_count = 0
     if rule == FN_RULE_MINIMIZE:
-        var allowed: List[String] = [String("x0"), String("args_0"), String("bounds"), String("hess_inv0"),
-                                     String("hess_init_matrix"), String("direc"), String("initial_simplex"),
-                                     String("scale"), String("offset")]
+        var allowed: List[String] = [String("x0"), String("args_0"), String("bounds"), String("constraints"),
+                                     String("hess_inv0"), String("hess_init_matrix"), String("direc"),
+                                     String("initial_simplex"), String("scale"), String("offset")]
         if not _named_only(call, allowed):
             return False
         if not _absent(doc, root, "args_2"):
             return False
-        # constraints that are programs: one kind a call (their counts are in no shape, so two blocks of
-        # multipliers could not be told apart); a NonlinearConstraint or a linear `constraints` array has no rule
-        var equal = _absent(doc, root, "eq_constraint")
-        var least = _absent(doc, root, "ineq_constraint")
-        if not equal and not least:
-            return False
-        if not equal:
-            limits = _program_of(doc, root, "eq_constraint")
-        elif not least:
-            limits = _program_of(doc, root, "ineq_constraint")
-            inequality = True
-        if not (equal and least) and limits.byte_length() == 0:
+        if not _limits_of(call, doc, root, n, limits):
             return False
         theta = call.array("args_0")
         box = call.array("bounds")
@@ -542,7 +772,12 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
                 return False
     if not r.wants(theta):
         return True
+    if rule == FN_RULE_LEAST_SQUARES:
+        residuals_count = _answers(program)
+        if residuals_count <= 0:
+            return False
     var k = call.in_shapes[theta].count()
+    var m = residuals_count
     var made = _made(String(""), program)
     var flat = r.forward.line(theta)
     var point = r.forward.join([r.n, flat], 0)
@@ -554,15 +789,13 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
     elif rule == FN_RULE_MINIMIZE:
         var asked = _ask_hessian(r.forward, made, point, -1)
         var hess = r.forward.output(asked, asks.hess, [n + k, n + k])
-        if limits.byte_length() > 0:
+        if len(limits) > 0:
             slope = r.forward.output(asked, asks.gradient, [n + k])
         rows = r.forward.narrow(hess, 0, 0, n)
     else:
-        # (the residuals' count m is in no shape of the node: the values that hold it are written with 1 in its place,
-        # and no operation below writes that extent into the program: a product, a transpose, a sum)
         var asked = _ask_jacobian(r.forward, made, point, -1)
-        var jac = r.forward.output(asked, asks.jac, [1, n + k])
-        var residuals = r.forward.output(asked, asks.fun, [1])
+        var jac = r.forward.output(asked, asks.jac, [m, n + k])
+        var residuals = r.forward.output(asked, asks.fun, [m])
         var curved = _ask_hessian(r.forward, _made(String("dot"), program), point, residuals)
         var second = r.forward.output(curved, asks.hess, [n + k, n + k])
         var jac_t = r.forward.transpose(jac)
@@ -572,7 +805,13 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
     var a = r.forward.narrow(rows, 1, 0, n)
     var b = r.forward.narrow(rows, 1, n, k)
     var bounded = box >= 0 or lower_at >= 0 or upper_at >= 0
-    var constrained = limits.byte_length() > 0
+    var constrained = len(limits) > 0
+    var total = 0
+    var pressing = bounded   # whether an active place may fail to press: a bound, or a row that is an inequality
+    for q in range(len(limits)):  # small-loop(the blocks of constraints: at most three)
+        total += limits[q].count
+        if limits[q].kind != _EQUAL:
+            pressing = True
     var on = -1
     if bounded:
         var low = _box_side(r.forward, box, 0) if box >= 0 else _bound(r.forward, lower_at)
@@ -580,17 +819,15 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
         on = _on_bound(r.forward, r.n, low, high)
     var held = _Held()
     if constrained:
-        # the Lagrangian's Hessian in x: the objective's and sum_i lam_i Hessian(c_i), the "dot" form with u = lam
         var gradient = r.forward.narrow(slope, 0, 0, n)
-        held = _held(r.forward, _made(String(""), limits), r.n, n, inequality, on, gradient, asks)
-        var curved = _ask_hessian(r.forward, _made(String("dot"), limits), r.n, held.lam)
-        var second = r.forward.output(curved, asks.hess, [n, n])
-        a = r.forward.add(a, second)
+        held = _held(r.forward, limits, total, r.n, n, on, gradient, asks)
+        a = _curved(r.forward, limits, held.lam, r.n, n, a, asks)
     if bounded:
         a = _free_system(r.forward, a, n, on)
         b = _free_rows(r.forward, b, n, on)
-    if bounded or constrained:
-        # the guard: the multipliers at the solution, of the variables on a bound and of the active constraints
+    if pressing:
+        # the guard: the multipliers at the solution, of the variables on a bound and of the active inequalities
+        # (equalities alone are always active and need none: no guard is built, and a call pays nothing for it)
         var guard_flat = r.guard.line(theta)
         var guard_on = -1
         var cost_gradient = 0
@@ -598,15 +835,14 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
             var again = _ask_hessian(r.guard, made, r.n, guard_flat)
             cost_gradient = r.guard.output(again, asks.gradient, [n])
         else:
-            # J_x^T r, as a sum over the residuals of J_x^T's columns times r (no extent of m is written)
             var guard_point = r.guard.join([r.n, guard_flat], 0)
             var again = _ask_jacobian(r.guard, made, guard_point, -1)
-            var guard_jac = r.guard.output(again, asks.jac, [1, n + k])
-            var guard_r = r.guard.output(again, asks.fun, [1])
+            var guard_jac = r.guard.output(again, asks.jac, [m, n + k])
+            var guard_r = r.guard.output(again, asks.fun, [m])
             var guard_x = r.guard.narrow(guard_jac, 1, 0, n)
             var guard_t = r.guard.transpose(guard_x)
-            var weighed = r.guard.mul(guard_t, guard_r)
-            var pressed = r.guard.sum(weighed, [1])
+            var guard_column = r.guard.reshape(guard_r, [m, 1])
+            var pressed = r.guard.matmul(guard_t, guard_column)
             cost_gradient = r.guard.reshape(pressed, [n])
         if bounded:
             var guard_low = _box_side(r.guard, box, 0) if box >= 0 else _bound(r.guard, lower_at)
@@ -614,33 +850,33 @@ def _implicit(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: I
             guard_on = _on_bound(r.guard, r.n, guard_low, guard_high)
         var flag = -1
         if constrained:
-            var guard_held = _held(r.guard, _made(String(""), limits), r.n, n, inequality, guard_on, cost_gradient, asks)
+            var guard_held = _held(r.guard, limits, total, r.n, n, guard_on, cost_gradient, asks)
             # a bound's multiplier is the Lagrangian's gradient there: the objective's and J^T lam
-            var through = r.guard.matmul(guard_held.jt_all, guard_held.lam)
+            var guard_rows_t = r.guard.transpose(guard_held.rows)
+            var through = r.guard.matmul(guard_rows_t, guard_held.lam)
             var through_flat = r.guard.reshape(through, [n])
             cost_gradient = r.guard.add(cost_gradient, through_flat)
-            if inequality:
-                var lam_row = r.guard.transpose(guard_held.lam)
-                var slack = _unpressed(r.guard, guard_held.active, lam_row, 1)
-                flag = r.guard.reshape(slack, [1])
+            flag = _unpressed(r.guard, guard_held.pressed, guard_held.lam)
         if bounded:
-            var loose = _unpressed(r.guard, guard_on, cost_gradient, 0)
+            var loose = _unpressed(r.guard, guard_on, cost_gradient)
             flag = loose if flag < 0 else r.guard.add(flag, loose)
-        if flag >= 0:
-            r.refuse_if(flag, String(_DEGENERATE_WORDS))
-    var inverse = r.forward.call(String("linalg.inv"), [a], rule_mark(String("a"), 0), [n, n])
+        r.refuse_if(flag, String(_DEGENERATE_WORDS))
+    var moved = 0
     if constrained:
-        # dx = -(Hi - Hi J^T (J Hi J^T)^-1 J Hi) B on the active constraints (module note CONSTRAINTS)
-        var rows_j = r.forward.transpose(held.jt)
-        var across = r.forward.matmul(inverse, held.jt)
-        var schur_open = r.forward.matmul(rows_j, across)
-        var schur = r.forward.add(schur_open, held.off)
-        var schur_inverse = r.forward.call(String("linalg.inv"), [schur], rule_mark(String("a"), 0), [1, 1])
-        var back = r.forward.matmul(rows_j, inverse)
-        var middle = r.forward.matmul(schur_inverse, back)
-        var correction = r.forward.matmul(across, middle)
-        inverse = r.forward.sub(inverse, correction)
-    var moved = r.forward.matmul(inverse, b)
+        # the bordered system (module note CONSTRAINTS); its inverse's block (x, x) times B
+        var free_t = r.forward.transpose(held.free)
+        var top = r.forward.join([a, free_t], 1)
+        var corner = r.forward.scale(held.off, Float32(-1.0))
+        var bottom = r.forward.join([held.free, corner], 1)
+        var bordered = r.forward.join([top, bottom], 0)
+        var whole_inverse = r.forward.call(String("linalg.inv"), [bordered], rule_mark(String("a"), 0),
+                                           [n + total, n + total])
+        var upper = r.forward.narrow(whole_inverse, 0, 0, n)
+        var block = r.forward.narrow(upper, 1, 0, n)
+        moved = r.forward.matmul(block, b)
+    else:
+        var inverse = r.forward.call(String("linalg.inv"), [a], rule_mark(String("a"), 0), [n, n])
+        moved = r.forward.matmul(inverse, b)
     var kept = _keep(r, moved)
     var g = r.gradient()
     var g_column = r.backward.reshape(g, [n, 1])
@@ -759,7 +995,8 @@ def _curve_fit(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         var pressed = r.guard.matmul(guard_jt, guard_column)
         var cost_gradient = r.guard.reshape(pressed, [n])
         var guard_on = _on_bound(r.guard, r.n, guard_low, guard_high)
-        _refuse_degenerate(r, guard_on, cost_gradient)
+        var flag = _unpressed(r.guard, guard_on, cost_gradient)
+        r.refuse_if(flag, String(_DEGENERATE_WORDS))
     var inverse = r.forward.call(String("linalg.inv"), [h], rule_mark(String("a"), 0), [n, n])
     var kept = -1     # S = H^-1 J^T W, (n, m)
     var kept_s = -1   # 2 r / sigma, (m,)
@@ -800,49 +1037,101 @@ def _curve_fit(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
 
 
 struct _Tableau(Movable):
-    """One explicit pair's coefficients (core/rk_tableau.mojo, the solver's own): `stages` stages, a (stage i from
-    stage l < i, row-major), b and c."""
+    """One explicit pair's coefficients (core/rk_tableau.mojo, the solver's own): `stages` stages of a step and, when
+    the interpolant is read, `total` with those it adds (the step's end as a stage, and DOP853's three more); a (stage
+    i from stage l < i, total x total row-major), b (0 past the step's stages) and c. The interpolant
+    y(x) = y_j + sum_i W_i(x) h K_i has W_i(x) = sum_q weights[q, i] f_q(x) over `basis` terms: the powers
+    x, x^2, .. or (`turns`, DOP853) x, x (1 - x), x^2 (1 - x), x^2 (1 - x)^2, .."""
     var stages: Int
+    var total: Int
     var a: List[Float32]
     var b: List[Float32]
     var c: List[Float32]
+    var basis: Int
+    var weights: List[Float32]
+    var turns: Bool
+    var rows: Int   # the rows after c_0 in a row of `interpolants` (optimize/dense_steps.mojo `ds_rows`)
 
     def __init__(out self):
         self.stages = 0
+        self.total = 0
         self.a = List[Float32]()
         self.b = List[Float32]()
         self.c = List[Float32]()
+        self.basis = 0
+        self.weights = List[Float32]()
+        self.turns = False
+        self.rows = 0
 
 
-def _tableau(method: String) -> _Tableau:
-    """The tableau of 'RK45', 'RK23' or 'DOP853' (no stage for any other method)."""
+def _tableau(method: String, dense: Bool) -> _Tableau:
+    """The tableau of 'RK45', 'RK23' or 'DOP853' (no stage for any other method); `dense`: with its interpolant."""
     var t = _Tableau()
     var words = List[Float32]()
     var width = 0
     if method == "RK45":
         t.stages = 6
+        t.total = 7 if dense else 6
+        t.basis = 4
+        t.rows = 4
     elif method == "RK23":
         t.stages = 3
         width = 4
+        t.basis = 3
+        t.rows = 3
         words = rk23_words()
     elif method == "DOP853":
         t.stages = 12
         width = 16
+        t.basis = 7
+        t.rows = 7
+        t.turns = True
         words = dop853_words()
-    for i in range(t.stages):  # small-loop(the stages of one step: at most 12)
-        for l in range(t.stages):  # small-loop(as above)
+    else:
+        return t^
+    if width > 0:
+        t.total = width if dense else t.stages
+    for i in range(t.total):  # small-loop(the stages of one step: at most 16)
+        for l in range(t.total):  # small-loop(as above)
             if l >= i:
                 t.a.append(Float32(0))
-            elif width == 0:
+            elif width > 0:
+                t.a.append(words[i * width + l])
+            elif i < 6:
                 t.a.append(rk45_a(i, l))
             else:
-                t.a.append(words[i * width + l])
-        if width == 0:
-            t.b.append(rk45_b(i))
-            t.c.append(rk45_c(i) if i > 0 else Float32(0))
-        else:
+                t.a.append(rk45_b(l))   # the step's end as a stage: its row is b
+        if i >= t.stages:
+            t.b.append(Float32(0))
+        elif width > 0:
             t.b.append(words[t.stages * width + i])
+        else:
+            t.b.append(rk45_b(i))
+        if i == 0:
+            t.c.append(Float32(0))
+        elif i == t.stages:
+            t.c.append(Float32(1))   # the step's end
+        elif width > 0:
             t.c.append(words[rk_tab_c(width) + i])
+        else:
+            t.c.append(rk45_c(i))
+    if not dense:
+        return t^
+    for q in range(t.basis):  # small-loop(the interpolant's terms: at most 7)
+        for i in range(t.total):  # small-loop(the stages: at most 16)
+            if width == 0:
+                t.weights.append(rk45_p(i, q))
+            elif not t.turns:
+                t.weights.append(words[rk_tab_dense(False, width) + 3 * i + q])
+            elif q == 0:
+                t.weights.append(t.b[i])   # F0 = the step, sum_i b_i h K_i
+            elif q == 1:
+                t.weights.append((Float32(1) if i == 0 else Float32(0)) - t.b[i])   # F1 = h K_0 - F0
+            elif q == 2:
+                # F2 = 2 F0 - h (K_12 + K_0), K_12 the slope at the step's end
+                t.weights.append(Float32(2) * t.b[i] - (Float32(1) if i == 0 or i == t.stages else Float32(0)))
+            else:
+                t.weights.append(words[rk_tab_dense(True, width) + (q - 3) * width + i])   # F3.. = h D K
     return t^
 
 
@@ -850,7 +1139,7 @@ def _weighted(mut p: RuleProgram, terms: List[Int], weights: List[Float32], firs
     """sum over l < count of weights[first + l] * terms[l], added in ascending l; a zero weight's term is left out.
     -1: no term."""
     var total = -1
-    for l in range(count):  # small-loop(the stages of one step: at most 12)
+    for l in range(count):  # small-loop(the stages of one step: at most 16)
         var factor = weights[first + l]
         if factor == Float32(0):
             continue
@@ -859,15 +1148,42 @@ def _weighted(mut p: RuleProgram, terms: List[Int], weights: List[Float32], firs
     return total
 
 
-def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks) raises -> Bool:
-    """integrate.solve_ivp's `y` (module note): the gradients of y0, args and t_span by the sensitivity of the answered
-    steps, accumulated backward over them."""
+def _weights_matrix(mut p: RuleProgram, table: _Tableau) raises -> Int:
+    """The interpolant's weights as a matrix (basis, total) of the program, once per program."""
+    var rows = List[Int]()
+    for q in range(table.basis):  # small-loop(the interpolant's terms: at most 7)
+        var cells = List[Int]()
+        for i in range(table.total):  # small-loop(the stages: at most 16)
+            var cell = p.full([1, 1], table.weights[q * table.total + i])
+            cells.append(cell)
+        var row = p.join(cells, 1)
+        rows.append(row)
+    return p.join(rows, 0)
+
+
+def _terms(mut p: RuleProgram, table: _Tableau, x: Int, count: Int) raises -> Int:
+    """The interpolant's terms at the positions `x` (count,), a column a term: (count, basis)."""
+    var columns = List[Int]()
+    var one = p.number(x, Float32(1))
+    var rest = p.sub(one, x)
+    var term = x
+    for q in range(table.basis):  # small-loop(the interpolant's terms: at most 7)
+        if q > 0:
+            term = p.mul(term, rest if table.turns and q % 2 == 1 else x)
+        var column = p.reshape(term, [count, 1])
+        columns.append(column)
+    return p.join(columns, 1)
+
+
+def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: _Asks, extent: Int) raises -> Bool:
+    """integrate.solve_ivp's `y` (module note): the gradients of y0, args and t_span by the derivative of the answered
+    steps, accumulated backward over them; with t_eval, through each step's interpolant."""
     var solver = verify_c_function_find(call.name)
     var times_at = _output_named(solver, String("t"))
     if call.out_shape.ndim != 2 or times_at < 0 or _output_named(solver, String("y")) != call.output:
         return False
     var program = _program_of(doc, root, "fun")
-    var allowed: List[String] = [String("t_span"), String("y0"), String("args")]
+    var allowed: List[String] = [String("t_span"), String("y0"), String("args"), String("t_eval")]
     if program.byte_length() == 0 or not _named_only(call, allowed) or not _absent(doc, root, "events"):
         return False
     var method = String("RK45")
@@ -876,175 +1192,262 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         if json_kind(doc, named) != JSON_STRING:
             return False
         method = json_string(doc, named)
-    var table = _tableau(method)
-    var implicit = method == "Radau" or method == "BDF" or method == "LSODA"
-    if table.stages == 0 and not implicit:
-        return False
     var n = call.out_shape.d[0]
-    var m = call.out_shape.d[1]
+    var points = call.out_shape.d[1]
     var y0_at = call.array("y0")
     var args_at = call.array("args")
     var span_at = call.array("t_span")
+    var eval_at = call.array("t_eval")
     if y0_at < 0 or span_at < 0 or call.in_shapes[y0_at].ndim != 1 or call.in_shapes[y0_at].d[0] != n:
         return False
     if call.in_shapes[span_at].count() != 2:
+        return False
+    if eval_at >= 0 and call.in_shapes[eval_at].count() != points:
         return False
     var of_args = r.wants(args_at)
     var of_span = r.wants(span_at)
     if not (r.wants(y0_at) or of_args or of_span):
         return True
+    if method == "Radau" or method == "BDF" or method == "LSODA":
+        _refuse_always(r, String("method '") + method + "' steps by an implicit formula whose own iteration and "
+                       + "history the solve does not answer, so the derivative of its steps cannot be replayed; "
+                       + "backward goes through the explicit methods 'RK45', 'RK23' and 'DOP853', whose steps are "
+                       + "differentiated exactly")
+        return True
+    var dense = eval_at >= 0
+    var table = _tableau(method, dense)
+    if table.stages == 0:
+        return False
+    var steps = points - 1
+    var steps_at = -1
+    var rows_at = -1
+    if dense:
+        if of_span:
+            _refuse_always(r, String(_SPAN_WORDS))
+            return True
+        steps_at = _output_named(solver, String("ts"))
+        rows_at = _output_named(solver, String("interpolants"))
+        if extent <= 0 or steps_at < 0 or rows_at < 0 or not _truth(doc, root, "dense_output"):
+            _refuse_always(r, String(_DENSE_WORDS))
+            return True
+        steps = extent
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
-    # FORWARD: the states, the times and args are kept; nothing else
-    var states_kept = r.keep_answer()
-    var times_kept = r.keep_output(times_at, [m])
+    # FORWARD: what the backward replays is kept; nothing else
+    var times_kept = 0    # the steps' times, (steps + 1,)
+    var body_kept = 0     # the answer (n, points), or with t_eval the steps' interpolants, a row a step
+    var eval_kept = -1    # t_eval
+    if dense:
+        times_kept = r.keep_output(steps_at, [steps + 1])
+        body_kept = r.keep_output(rows_at, [steps, _ROW_HEAD + (1 + table.rows) * n])
+        eval_kept = r.keep_input(eval_at)
+    else:
+        body_kept = r.keep_answer()
+        times_kept = r.keep_output(times_at, [points])
     var args_kept = -1
     if args_at >= 0:
         args_kept = r.keep_input(args_at)
     var g = r.gradient()
-    # BACKWARD: the steps from the last to the first (module note)
+    return _replay(call, r, asks, table, program, n, k, steps, points, times_kept, body_kept, eval_kept, args_kept, g,
+                   y0_at, args_at, span_at)
+
+
+def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, program: String, n: Int, k: Int,
+            steps: Int, points: Int, times: Int, kept: Int, requested: Int, args_kept: Int, g: Int, y0_at: Int,
+            args_at: Int, span_at: Int) raises -> Bool:
+    """The backward program of solve_ivp's rule over its `steps` steps, the last first (module note). `times`: the
+    steps' times (steps + 1,). `requested` < 0: `kept` is the answer (n, points), a state a step's end, and `g` its
+    gradient; else `requested` holds t_eval's `points` times, `kept` is the `interpolants` (a row a step) and `g`
+    (n, points) the gradient of the states at those times."""
+    var dense = requested >= 0
+    var of_args = r.wants(args_at)
+    var of_span = r.wants(span_at) and not dense
     var made = _made(String(""), program)
-    var states = r.backward.transpose(states_kept)   # a state a row, (m, n)
-    var seeds = r.backward.transpose(g)
     var theta = -1
     if k > 0:
         theta = r.backward.line(args_kept)
-    var last_row = r.backward.narrow(seeds, 0, m - 1, 1)
-    var lam = r.backward.reshape(last_row, [n])
-    var theta_bar = -1
-    var identity = -1
-    var slope_start = -1   # fun(t0, y0): the first stage of the first step, or the first point's value
-    var point_jac = List[Int]()   # the implicit methods: the Jacobian of fun at each answered point
-    if implicit:
-        identity = r.backward.pattern(n, RULE_EQ)
-        for q in range(m):  # driver-loop: over the answered points (program building, once per binding)
-            var row = r.backward.narrow(states, 0, q, 1)
-            var state = r.backward.reshape(row, [n])
-            var t_here = r.backward.narrow(times_kept, 0, q, 1)
-            var parts: List[Int] = [t_here, state]
+    var starts = 0    # a step's start state a row
+    var seeds = -1    # the gradient of a step's end state a row (t_eval None)
+    var lam = 0
+    var at_times = -1   # t_eval along the integration's direction, (points,)
+    var toward = -1     # the direction, +1 or -1, (1,)
+    var matrix = -1     # the interpolant's weights
+    var eval_flat = -1
+    if dense:
+        starts = r.backward.narrow(kept, 1, _ROW_HEAD, n)
+        lam = r.backward.full([n], Float32(0))
+        eval_flat = r.backward.line(requested)
+        var first_time = r.backward.narrow(times, 0, 0, 1)
+        var last_time = r.backward.narrow(times, 0, steps, 1)
+        var span = r.backward.sub(last_time, first_time)
+        toward = r.backward.sign(span)
+        at_times = r.backward.mul(eval_flat, toward)
+        matrix = _weights_matrix(r.backward, table)
+    else:
+        starts = r.backward.transpose(kept)
+        seeds = r.backward.transpose(g)
+        var last_row = r.backward.narrow(seeds, 0, steps, 1)
+        lam = r.backward.reshape(last_row, [n])
+    var theta_bar = -1   # (k, 1)
+    var start_bar = -1   # the gradient of the steps' start times, (1, 1)
+    var length_bar = -1  # the gradient of the last step's length, (1, 1)
+    var j = steps - 1
+    while j >= 0:  # driver-loop: over the solver's steps, the last first (program building, once per binding)
+        var t_here = r.backward.narrow(times, 0, j, 1)
+        var t_next = r.backward.narrow(times, 0, j + 1, 1)
+        var h = r.backward.sub(t_next, t_here)
+        var row = r.backward.narrow(starts, 0, j, 1)
+        var state = r.backward.reshape(row, [n])
+        var lam_column = r.backward.reshape(lam, [n, 1])
+        var by_stage = -1   # t_eval: the seeds of the stages, a column a stage, (n, total)
+        var direct = -1     # t_eval: the seed of the step's start state, (n, 1)
+        if dense:
+            var inside = g
+            if j > 0:
+                var from_here = r.backward.mul(t_here, toward)
+                var after = r.backward.compare(RULE_GT, at_times, from_here)
+                inside = r.backward.mul(inside, after)
+            if j < steps - 1:
+                var to_next = r.backward.mul(t_next, toward)
+                var before = r.backward.compare(RULE_LE, at_times, to_next)
+                inside = r.backward.mul(inside, before)
+            var since = r.backward.sub(eval_flat, t_here)
+            var x = r.backward.div(since, h)
+            var terms = _terms(r.backward, table, x, points)
+            var weights = r.backward.matmul(terms, matrix)
+            by_stage = r.backward.matmul(inside, weights)
+            direct = r.backward.sum(inside, [1])
+        var need_length = of_span and j == steps - 1
+        var h_k = List[Int]()        # h K_i, (n,)
+        var by_y = List[Int]()       # d(h K_i)/dy_j, (n, n)
+        var by_theta = List[Int]()   # d(h K_i)/dtheta, (n, k)
+        var by_start = List[Int]()   # d(h K_i)/dt_j, (n, 1)
+        var by_length = List[Int]()  # d(h K_i)/dh, (n, 1)
+        var gathered = -1            # sum_i (d(h K_i)/dy_j)^T u_i, (n, 1)
+        for i in range(table.total):  # small-loop(the stages of one step: at most 16)
+            var point = state
+            var tau = t_here
+            if i > 0:
+                var ahead = _weighted(r.backward, h_k, table.a, i * table.total, i)
+                point = r.backward.add(state, ahead)
+                var part = r.backward.scale(h, table.c[i])
+                tau = r.backward.add(t_here, part)
+            var parts: List[Int] = [tau, point]
             if k > 0:
                 parts.append(theta)
             var joined = r.backward.join(parts, 0)
             var asked = _ask_jacobian(r.backward, made, joined, -1)
-            point_jac.append(r.backward.output(asked, asks.jac, [n, 1 + n + k]))
-            if q == 0:
-                slope_start = r.backward.output(asked, asks.fun, [n])
-    var j = m - 2
-    while j >= 0:  # driver-loop: over the solver's steps, the last first (program building, once per binding)
-        var t_here = r.backward.narrow(times_kept, 0, j, 1)
-        var t_next = r.backward.narrow(times_kept, 0, j + 1, 1)
-        var h = r.backward.sub(t_next, t_here)
-        var lam_column = r.backward.reshape(lam, [n, 1])
-        var carried = 0   # (dy_{j+1}/dy_j - I)^T lam_{j+1}, or its implicit counterpart, (n, 1)
-        var passed = lam  # what multiplies the identity part
-        if implicit:
-            # (I - h/2 Jy_{j+1})^T mu = lam_{j+1}; lam_j = g_j + mu + h/2 Jy_j^T mu; theta: h/2 (Jt_j + Jt_{j+1})^T mu
-            var half = r.backward.scale(h, Float32(0.5))
-            var jy_next = r.backward.narrow(point_jac[j + 1], 1, 1, n)
-            var jy_here = r.backward.narrow(point_jac[j], 1, 1, n)
-            var scaled_next = r.backward.mul(jy_next, half)
-            var system = r.backward.sub(identity, scaled_next)
-            var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1) + ", \"transposed\": true"
-            var mu = r.backward.call(String("linalg.solve"), [system, lam_column], members, [n, 1])
-            var here_t = r.backward.transpose(jy_here)
-            var through = r.backward.matmul(here_t, mu)
-            carried = r.backward.mul(through, half)
-            passed = r.backward.reshape(mu, [n])
+            var slope = r.backward.output(asked, asks.fun, [n])           # K_i
+            var jac = r.backward.output(asked, asks.jac, [n, 1 + n + k])   # by t, by y, by theta
+            var jac_t = r.backward.narrow(jac, 1, 0, 1)
+            var jac_y = r.backward.narrow(jac, 1, 1, n)
+            var in_y = jac_y
+            var in_theta = -1
+            var in_start = jac_t
+            var in_length = -1
             if of_args:
-                var jt_next = r.backward.narrow(point_jac[j + 1], 1, 1 + n, k)
-                var jt_here = r.backward.narrow(point_jac[j], 1, 1 + n, k)
-                var both = r.backward.add(jt_here, jt_next)
-                var both_t = r.backward.transpose(both)
-                var through_t = r.backward.matmul(both_t, mu)
-                var share = r.backward.mul(through_t, half)
-                theta_bar = share if theta_bar < 0 else r.backward.add(theta_bar, share)
+                in_theta = r.backward.narrow(jac, 1, 1 + n, k)
+            if need_length and table.c[i] != Float32(0):
+                in_length = r.backward.scale(jac_t, table.c[i])
+            if i > 0:
+                var before_y = _weighted(r.backward, by_y, table.a, i * table.total, i)
+                var through_y = r.backward.matmul(jac_y, before_y)
+                in_y = r.backward.add(jac_y, through_y)
+                if of_args:
+                    var before_theta = _weighted(r.backward, by_theta, table.a, i * table.total, i)
+                    var through_theta = r.backward.matmul(jac_y, before_theta)
+                    in_theta = r.backward.add(in_theta, through_theta)
+                if of_span:
+                    var before_start = _weighted(r.backward, by_start, table.a, i * table.total, i)
+                    var through_start = r.backward.matmul(jac_y, before_start)
+                    in_start = r.backward.add(jac_t, through_start)
+                if need_length:
+                    var before_length = _weighted(r.backward, by_length, table.a, i * table.total, i)
+                    var through_length = r.backward.matmul(jac_y, before_length)
+                    in_length = through_length if in_length < 0 else r.backward.add(in_length, through_length)
+            var scaled_k = r.backward.mul(slope, h)
+            h_k.append(scaled_k)
+            var scaled_y = r.backward.mul(in_y, h)
+            by_y.append(scaled_y)
+            if of_args:
+                var scaled_theta = r.backward.mul(in_theta, h)
+                by_theta.append(scaled_theta)
+            if of_span:
+                var scaled_start = r.backward.mul(in_start, h)
+                by_start.append(scaled_start)
+            if need_length:
+                var whole = r.backward.reshape(slope, [n, 1])
+                if in_length >= 0:
+                    var grown = r.backward.mul(in_length, h)
+                    whole = r.backward.add(whole, grown)
+                by_length.append(whole)
+            # the stage's seed u_i: b_i lam_{j+1}, and what the requested times inside the step give it
+            var seed = -1
+            if table.b[i] != Float32(0):
+                seed = r.backward.scale(lam_column, table.b[i])
+            if dense:
+                var given = r.backward.narrow(by_stage, 1, i, 1)
+                seed = given if seed < 0 else r.backward.add(seed, given)
+            if seed < 0:
+                continue
+            var y_t = r.backward.transpose(scaled_y)
+            var to_state = r.backward.matmul(y_t, seed)
+            gathered = to_state if gathered < 0 else r.backward.add(gathered, to_state)
+            if of_args:
+                var theta_t = r.backward.transpose(by_theta[i])
+                var to_theta = r.backward.matmul(theta_t, seed)
+                theta_bar = to_theta if theta_bar < 0 else r.backward.add(theta_bar, to_theta)
+            if of_span:
+                var start_t = r.backward.transpose(by_start[i])
+                var to_start = r.backward.matmul(start_t, seed)
+                start_bar = to_start if start_bar < 0 else r.backward.add(start_bar, to_start)
+            if need_length:
+                var length_t = r.backward.transpose(by_length[i])
+                var to_length = r.backward.matmul(length_t, seed)
+                length_bar = to_length if length_bar < 0 else r.backward.add(length_bar, to_length)
+        # lam_j
+        var carried = lam
+        if gathered >= 0:
+            var gathered_flat = r.backward.reshape(gathered, [n])
+            carried = r.backward.add(carried, gathered_flat)
+        if dense:
+            var direct_flat = r.backward.reshape(direct, [n])
+            carried = r.backward.add(carried, direct_flat)
         else:
-            var row = r.backward.narrow(states, 0, j, 1)
-            var state = r.backward.reshape(row, [n])
-            var h_k = List[Int]()    # h K_i
-            var h_ky = List[Int]()   # h dK_i/dy_j
-            var h_kt = List[Int]()   # h dK_i/dtheta
-            for i in range(table.stages):  # small-loop(the stages of one step)
-                var point = state
-                var tau = t_here
-                if i > 0:
-                    var ahead = _weighted(r.backward, h_k, table.a, i * table.stages, i)
-                    point = r.backward.add(state, ahead)
-                    var part = r.backward.scale(h, table.c[i])
-                    tau = r.backward.add(t_here, part)
-                var parts: List[Int] = [tau, point]
-                if k > 0:
-                    parts.append(theta)
-                var joined = r.backward.join(parts, 0)
-                var asked = _ask_jacobian(r.backward, made, joined, -1)
-                var slope = r.backward.output(asked, asks.fun, [n])          # K_i
-                var jac = r.backward.output(asked, asks.jac, [n, 1 + n + k])  # by t, by y, by theta
-                if i == 0 and j == 0:
-                    slope_start = slope
-                var jac_y = r.backward.narrow(jac, 1, 1, n)
-                var by_y = jac_y
-                var by_theta = -1
-                if of_args:
-                    by_theta = r.backward.narrow(jac, 1, 1 + n, k)
-                if i > 0:
-                    var before_y = _weighted(r.backward, h_ky, table.a, i * table.stages, i)
-                    var through_y = r.backward.matmul(jac_y, before_y)
-                    by_y = r.backward.add(jac_y, through_y)
-                    if of_args:
-                        var before_t = _weighted(r.backward, h_kt, table.a, i * table.stages, i)
-                        var through_t = r.backward.matmul(jac_y, before_t)
-                        by_theta = r.backward.add(by_theta, through_t)
-                h_k.append(r.backward.mul(slope, h))
-                h_ky.append(r.backward.mul(by_y, h))
-                if of_args:
-                    h_kt.append(r.backward.mul(by_theta, h))
-            var step_y = _weighted(r.backward, h_ky, table.b, 0, table.stages)       # D_j, (n, n)
-            var step_yt = r.backward.transpose(step_y)
-            carried = r.backward.matmul(step_yt, lam_column)
-            if of_args:
-                var step_t = _weighted(r.backward, h_kt, table.b, 0, table.stages)   # E_j, (n, k)
-                var step_tt = r.backward.transpose(step_t)
-                var share = r.backward.matmul(step_tt, lam_column)
-                theta_bar = share if theta_bar < 0 else r.backward.add(theta_bar, share)
-        var carried_flat = r.backward.reshape(carried, [n])
-        var seed_row = r.backward.narrow(seeds, 0, j, 1)
-        var seed = r.backward.reshape(seed_row, [n])
-        var summed = r.backward.add(seed, passed)
-        lam = r.backward.add(summed, carried_flat)
+            var seed_row = r.backward.narrow(seeds, 0, j, 1)
+            var seed_here = r.backward.reshape(seed_row, [n])
+            carried = r.backward.add(carried, seed_here)
+        lam = carried
         j -= 1
     var y0_bar = r.backward.reshape(lam, call.in_shapes[y0_at].dims())
     r.give(y0_at, y0_bar)
     if of_args and theta_bar >= 0:
         var args_bar = r.backward.reshape(theta_bar, call.in_shapes[args_at].dims())
         r.give(args_at, args_bar)
-    if of_span and m >= 2:
-        # the end times, by the solution's own equation (module note): tf by fun(tf, y_{m-1})^T g_{m-1}, t0 by
-        # -fun(t0, y0)^T (lam_0 - g_0)
-        var end_row = r.backward.narrow(states, 0, m - 1, 1)
-        var end_state = r.backward.reshape(end_row, [n])
-        var t_end = r.backward.narrow(times_kept, 0, m - 1, 1)
-        var parts: List[Int] = [t_end, end_state]
-        if k > 0:
-            parts.append(theta)
-        var joined = r.backward.join(parts, 0)
-        var asked = _ask_jacobian(r.backward, made, joined, -1)
-        var slope_end = r.backward.output(asked, asks.fun, [n])
-        var end_seed_row = r.backward.narrow(seeds, 0, m - 1, 1)
-        var end_seed = r.backward.reshape(end_seed_row, [n])
-        var end_terms = r.backward.mul(slope_end, end_seed)
-        var by_end = r.backward.sum(end_terms, [0])
-        var first_seed_row = r.backward.narrow(seeds, 0, 0, 1)
-        var first_seed = r.backward.reshape(first_seed_row, [n])
-        var moved = r.backward.sub(lam, first_seed)
-        var start_terms = r.backward.mul(slope_start, moved)
-        var start_sum = r.backward.sum(start_terms, [0])
-        var by_start = r.backward.scale(start_sum, Float32(-1.0))
-        var ends = r.backward.join([by_start, by_end], 0)
+    if of_span and start_bar >= 0 and length_bar >= 0:
+        # t0 moves every step's start and shortens the last step; tf lengthens the last step (module note)
+        var by_first = r.backward.sub(start_bar, length_bar)
+        var ends = r.backward.join([by_first, length_bar], 0)
         var span_bar = r.backward.reshape(ends, call.in_shapes[span_at].dims())
         r.give(span_at, span_bar)
     return True
 
 
 # ---------------------------------------------------------------- the conditions of one call
+
+
+def fn_solver_extent(rule: Int, rec: FnRecord) raises -> Int:
+    """An extent of the call `rec` describes that no shape of the node's inputs or of the differentiated output holds,
+    and that the rule's program is built from: solve_ivp's own step count, the extent of its `ts` less one (0 when
+    the call did not answer its steps; 0 for every other rule). Part of the binding's signature
+    (autograd/ops_api.mojo `_function_graph`). Once per solver node that carries a gradient: name compares only."""
+    if rule != FN_RULE_SOLVE_IVP:
+        return 0
+    for k in range(len(rec.out_names)):  # small-loop(the call's outputs: name compares only)
+        if rec.out_names[k] != "ts" or k >= len(rec.outs) or rec.outs[k].result == 0:
+            continue
+        var kept = result_at(rec.outs[k].result)
+        return max(kept[].arrays[rec.outs[k].field].count() - 1, 0)
+    return 0
 
 
 def fn_solver_unmet(rule: Int, rec: FnRecord) raises -> String:
@@ -1058,15 +1461,17 @@ def fn_solver_unmet(rule: Int, rec: FnRecord) raises -> String:
         if len(kept[].arrays[rec.outs[k].field].data) > 0 and kept[].arrays[rec.outs[k].field].data[0] == UInt8(0):
             if rule == FN_RULE_SOLVE_IVP:
                 return String("the integration did not reach the end of t_span (success is False), and the "
-                              + "sensitivity is that of a completed integration")
+                              + "derivative is that of a completed integration")
             return String("the solve did not converge (success is False), and the implicit function theorem gives "
                           + "the derivative of a converged solution only")
     return String("")
 
 
 def fn_solver_failed(error: String) -> String:
-    """The reason listed when the forward program of a solver rule raised `error` at this call: the matrix of the
-    implicit function theorem is singular at the solution (linalg.inv's LinAlgError), or the library could not answer
-    the Jacobian or the Hessian there."""
+    """The reason listed when the forward program of a solver rule raised `error` at this call: the system of the
+    implicit function theorem is singular at the solution (linalg.inv's LinAlgError: the Jacobian or the Hessian, or
+    under constraints the Hessian on their tangent space or the active rows themselves), or the library could not
+    answer the Jacobian or the Hessian there."""
     return String("the linear system of the implicit function theorem could not be formed and solved at the solution "
-                  + "(a nonsingular Jacobian or Hessian is its condition): ") + error
+                  + "(its condition is a nonsingular Jacobian or Hessian, and under constraints independent active "
+                  + "constraints and a Hessian that is nonsingular along them): ") + error

@@ -1,12 +1,13 @@
 diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
 --- a/autograd/function_rules_solvers.mojo
 +++ b/autograd/function_rules_solvers.mojo
-@@ -639,7 +639,7 @@
-         var back = r.forward.matmul(rows_j, inverse)
-         var middle = r.forward.matmul(schur_inverse, back)
-         var correction = r.forward.matmul(across, middle)
--        inverse = r.forward.sub(inverse, correction)
-+        inverse = inverse if correction >= 0 else correction  # SABOTAGE w883-constraint-dropped (lane w883): the constraints' term of the system is formed and dropped
-     var moved = r.forward.matmul(inverse, b)
-     var kept = _keep(r, moved)
-     var g = r.gradient()
+@@ -873,7 +873,8 @@
+                                            [n + total, n + total])
+         var upper = r.forward.narrow(whole_inverse, 0, 0, n)
+         var block = r.forward.narrow(upper, 1, 0, n)
+-        moved = r.forward.matmul(block, b)
++        var plain = r.forward.call(String("linalg.inv"), [a], rule_mark(String("a"), 0), [n, n])  # SABOTAGE w883-constraint-dropped (lane w883): the border is left out of the system, dx = -H^-1 B
++        moved = r.forward.matmul(plain if block >= 0 else block, b)
+     else:
+         var inverse = r.forward.call(String("linalg.inv"), [a], rule_mark(String("a"), 0), [n, n])
+         moved = r.forward.matmul(inverse, b)

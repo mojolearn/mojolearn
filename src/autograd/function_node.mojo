@@ -319,6 +319,33 @@ def fn_device_reads(plan: FnPlan) raises -> List[Int]:
     return reads^
 
 
+def _made_object(doc: JsonDoc, node: Int, made: Int, mut plan: FnPlan) raises -> SchemaValue:
+    """The object {"@make": "<Class>", its construction's arguments} at `node` (`made`: the class's node), made through
+    the library's own construction and kept by `plan` (freed with it); its handle as a value. A construction's argument
+    that is itself {"@make": ...} is made first, as an argument of this one (lane w883: a NonlinearConstraint over a
+    UserObjective); the objects are few and nest one deep in every class the library has. Once per node per session."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    for j in range(json_count(doc, node)):  # small-loop(the construction's arguments)
+        if doc.names[node][j] == _MAKE_MARK:
+            continue
+        var name = doc.names[node][j].copy()
+        var kid = doc.kids[node][j]
+        var inner = json_member(doc, kid, _MAKE_MARK) if json_kind(doc, kid) == JSON_OBJECT else -1
+        if inner >= 0 and json_kind(doc, inner) == JSON_STRING:
+            values.append(_made_object(doc, kid, inner, plan))
+        else:
+            values.append(json_schema_value(doc, kid, String("Session.function"), name))
+        keys.append(name^)
+    var family = 0
+    var state = verify_c_new(json_string(doc, made), keys, values, family)
+    plan.made_families.append(family)
+    plan.made_states.append(state)
+    var handles = List[Int64]()
+    handles.append(Int64(state))
+    return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
+
+
 def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     """The plan of the node these words describe: the words checked against their key, the function found by its path
     and described by the front (mojolearn_function_find, _describe, _output: once per function node per session), the
@@ -384,21 +411,7 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
                 # {"@make": "<Class>", its construction's arguments}: the object made ONCE, here, through the library's
                 # own construction (mojolearn_estimator_new_named), kept for the session's life and handed to every
                 # call of the node as its handle (curve_fit's UserObjective over a saved program's path)
-                var keys = List[String]()
-                var values = List[SchemaValue]()
-                for j in range(json_count(doc, node)):  # small-loop(the construction's arguments)
-                    if doc.names[node][j] == _MAKE_MARK:
-                        continue
-                    var name = doc.names[node][j].copy()
-                    values.append(json_schema_value(doc, doc.kids[node][j], String("Session.function"), name))
-                    keys.append(name^)
-                var family = 0
-                var state = verify_c_new(json_string(doc, made), keys, values, family)
-                plan.made_families.append(family)
-                plan.made_states.append(state)
-                var handles = List[Int64]()
-                handles.append(Int64(state))
-                plan.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
+                plan.values.append(_made_object(doc, node, made, plan))
                 plan.keys.append(key^)
                 continue
             raise Error(fn_marker_refusal(plan.name, key))

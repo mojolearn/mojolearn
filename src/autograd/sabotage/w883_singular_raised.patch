@@ -1,12 +1,12 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -6520,6 +6520,7 @@
+@@ -6588,6 +6588,7 @@
                  try:
                      wrapped = self._cbw_forward_bound(plan.bound_ops[bound], args, xs)
                  except error:
                      why = fn_solver_failed(String(error))
 +                    raise error^  # SABOTAGE w883-singular-raised (lane w883): the reason is not kept for the backward; the function call itself raises
              if why.byte_length() > 0:
-                 bound = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, which, out_dtype, hs, x, slot0)
+                 bound = self._function_bound(plan, sig ^ _FN_REFUSED_SIGNATURE, -1, which, out_dtype, 0, hs, x, slot0)
          if wrapped == 0:
