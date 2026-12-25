@@ -2506,13 +2506,17 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w701_dlpack_read_only_written.p
 # read-only host tensor is 0)
 checks/native_tests/interchange_check.mojo	core/sabotage/w701_dlpack_read_only_written.patch	# column: cpu
 # coverage-c-w701a-init-device-copy-dropped (lanes w701a, w701b): core/device_write.mojo `device_write` leaves a caller's
-# device array unwritten (nn.init's tensor and every out=); device_out_check's four out= tests FAIL; nn_init_check test_a_device_tensor_holds_the_host_tensors_words (device word 0 is -7.5) and
+# device array unwritten (nn.init's tensor and the out= of special and cdist); device_out_check's out= tests of special, its
+# tails and cdist FAIL; nn_init_check test_a_device_tensor_holds_the_host_tensors_words (device word 0 is -7.5) and
 # test_the_entry_reads_the_device_word (9 for 2.5) FAIL. A CUDA / ROCm column's code only
 checks/native_tests/nn_init_check.mojo	core/sabotage/w701a_init_device_copy_dropped.patch	# column: gpu
 checks/native_tests/device_out_check.mojo	core/sabotage/w701a_init_device_copy_dropped.patch	# column: gpu
 # coverage-c-w701b-nan-words-dropped (lane w701b): core/device_nan_words.mojo launches no publishing pass; device_out_check
 # test_special_out_on_the_device, test_tails_out_on_the_device and test_clip_on_the_device FAIL on the vendor's NaN word
 checks/native_tests/device_out_check.mojo	core/sabotage/w701b_nan_words_dropped.patch	# column: gpu
+# coverage-c-w880-lent-one-word-on (lane w880): autograd/function_lend.mojo `fn_lend_record` gives a lent array's address one
+# float32 further on; device_out_check test_a_lent_array_is_answered_where_it_lies FAILS (fft of the impulse is 0)
+checks/native_tests/device_out_check.mojo	autograd/sabotage/w880_lent_one_word_on.patch	# column: gpu
 # coverage-c-w701b-clip-nan-unpublished (lane w701b): training/fn_entry_nn2b.mojo `_clip` leaves the NaN word of inf * 0 in
 # the clipped host gradients; device_out_check test_clip_of_an_infinite_gradient FAILS (0xffc00000 on x86)
 checks/native_tests/device_out_check.mojo	training/sabotage/w701b_clip_nan_unpublished.patch	# column: cpu

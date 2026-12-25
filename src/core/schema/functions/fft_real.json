@@ -10,7 +10,7 @@
       "dims": {}
     },
     "arrays": {
-      "x": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank, real or complex (the real and imaginary parts of a complex input are transformed apart)."}
+      "x": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank, real or complex (the real and imaginary parts of a complex input are transformed apart)."}
     },
     "params": {
       "type": {"type": "number", "truncate": true, "integral_only": true, "default": 2, "pack": {"int": 10}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The type of the transform, 1, 2, 3 or 4."},
@@ -121,7 +121,7 @@
       "doc": "Fast Hankel transform of a periodic sequence on a logarithmic grid (scipy.fft.fht; Hamilton's FFTLog): the discrete form of A(k) = integral a(r) J_mu(k r) k dr, along the last axis of a, whose points are r_c exp((j - (n - 1) / 2) dln); the output's grid is centred at exp(offset) / r_c. bias takes a power law out of the input. The result is float32, the same bits on every device. With bias 0 its error, as a root mean square over a line of n, is at most (8 log2(n) + 12) eps of the line's own, eps = 2**-23 (about 1.2e-7); when n has a prime factor above 5, (12 log2(n) + 48) eps. With a bias that holds of the sequences the bias has weighted. A singular transform is computed with its singular term set to zero, with a warning. Example: fht([1, 0, 0], 0.5, 0.0) has the sum 1.",
       "signature": ["a", "dln", "mu", "offset", "bias", "*", "device"],
       "entry": {"operation": 8},
-      "arrays": [{"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "doc": "The sequence, or an array of sequences along its last axis, real."}],
+      "arrays": [{"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "doc": "The sequence, or an array of sequences along its last axis, real."}],
       "params": ["dln", "mu", "offset", "bias", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The transform, float32, a's shape."}],
       "conformance": {"refusal": {"param": "dln", "kind": "float", "value": 0.0, "text": "ZeroDivisionError: mojolearn.fft.fht: dln must not be zero"}}
@@ -131,7 +131,7 @@
       "doc": "Inverse fast Hankel transform (scipy.fft.ifht) along the last axis of A: ifht(fht(a, dln, mu, offset, bias), dln, mu, offset, bias) is a. The result is float32, the same bits on every device. Its error is fht's. A singular inverse is computed with its singular term set to zero, with a warning. Example: ifht(fht([1, 2, 3], 0.5, 0.0), 0.5, 0.0) is [1, 2, 3].",
       "signature": ["A", "dln", "mu", "offset", "bias", "*", "device"],
       "entry": {"operation": 9},
-      "arrays": [{"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "doc": "The transform, or an array of transforms along its last axis, real."}],
+      "arrays": [{"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "doc": "The transform, or an array of transforms along its last axis, real."}],
       "params": ["dln", "mu", "offset", "bias", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The sequence, float32, A's shape."}],
       "conformance": {"refusal": {"param": "dln", "kind": "float", "value": 0.0, "text": "ZeroDivisionError: mojolearn.fft.ifht: dln must not be zero"}}

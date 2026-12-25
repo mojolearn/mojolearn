@@ -166,7 +166,7 @@ def member_family_root0_context(family: Int) -> Bool:
     listed family that also runs on a plan-root context (x_linear's fold fit on `msel_fold_entry_context`, x_decomp's
     public linalg on `process_ctx`) has that work under its own device's lock too; listing a mixed family is safe.
     Added by lane pin-rest: the neural session surface, whose MEMBER code runs on the image's one sequence context
-    (sequence/seq_context.mojo `sequence_ctx`, a single process context, device 0): NN_SESSION (autograd/
+    (core/session_context.mojo `sequence_ctx`, a single process context, device 0): NN_SESSION (autograd/
     session_member.mojo:757 `DeviceExec()`), NN_SEQUENTIAL (sequence/sequential_member.mojo `seq_wide_session_open`),
     NN_LAYER (sequence/nn_layer_member.mojo `session_at[DeviceExec]`; the x_cnn and nn-graph kinds on `cnn_ctx`, the
     same context), NN_OPTIM (training/optim_member.mojo:2428), NN_GENERATOR (training/generator_member.mojo:542),
@@ -186,7 +186,7 @@ def member_family_host_context(family: Int) -> Bool:
     """The family's CPU-column member code runs device sources on a process-lifetime CPU context (lane fix-locks,
     2026-12-10; core/device_work_lock.mojo `device_work_at_host`): the Mamba passes' host column holds a
     `DeviceContext(api="cpu")` from core/neural_context.mojo `process_ctx` (core/host_column.mojo), and the neural
-    session surface keeps its one sequence / cnn context (sequence/seq_context.mojo `sequence_ctx`, x_cnn) on the CPU
+    session surface keeps its one sequence / cnn context (core/session_context.mojo `sequence_ctx`, x_cnn) on the CPU
     column too. These are the families whose GPU column holds the device-work lock for its contexts (the root-0 neural
     list above, NN_BLOCK on the plan root) plus the two language-model families over the same passes (LM_BYTE,
     LM_CAUSAL). NN_SCVI runs on `HostExec` on the CPU column (scvi/scvi_member.mojo THE COLUMN) and the classical

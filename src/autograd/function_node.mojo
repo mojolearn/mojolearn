@@ -36,7 +36,7 @@ float64, int64, complex128, ...), kept by the session for the life of the graph.
 tensor is lent the FIELD (its address, dtype and extents: a view, no copy, no cast: the next function reads exactly
 the words the single call returned); a session OPERATION given it reads the tensor. On a host session a float32 (or
 complex64, or int32) field IS the tensor's storage: one buffer, no copy in either direction. Every other width, and
-every field of a device session, is a LAZY LEAF of the tape (autograd/tape.mojo `lazy_leaf`, lane w878): its words are
+every host field of a device session, is a LAZY LEAF of the tape (autograd/tape.mojo `lazy_leaf`, lane w878): its words are
 made by one cast or one upload when a session operation first reads it, and never when only functions do. Each
 transfer is counted where the bytes move and written in the node's record (`FnRecord`; a lazy leaf's when the record is
 read, from the tape's own state), with where the function ran: nothing is silent. AN EMPTY OUTPUT (find_peaks of a
@@ -45,7 +45,14 @@ signal with no peak) is a tensor of length 0: read back, or given to the next fu
 LIFETIME. The RESULTs a graph's function nodes kept are released by the public Session.reset (`release_records`), by a
 later function node that joins the next graph of a tape a replay reset (`enter`), or when the session closes
 (`release_all`): a tensor that views a field never outlives the field. A host executor's launches have run when they
-return and a device upload stages its source at once, so nothing queued reads a released field.
+return and a device upload stages its source at once, so nothing queued reads a released host field; a device field's
+words are released after the session's queue drained (`FnNodes._release`).
+
+ON THE DEVICE (lane w880; autograd/function_lend.mojo). In a device session an array the function reads in device memory
+(its schema's "device_read") is lent where it lies, a tensor's words and an earlier answer's field alike, and the
+function answers a device field: float32, complex64 and int32 words of it ARE the tensor's storage, as a host session's,
+and another width is cast on the device when an operation first reads it. A chain of such functions crosses to the host
+nowhere; a function that reads the host downloads what it is given, once per call.
 
 WHAT AN ORDINARY CALL PAYS: nothing. No operation of the session, no single function call and no admission was changed;
 the two operation codes sit on the no-match path of the operation dispatch, after every other test. The public
@@ -60,10 +67,14 @@ from core.native_json_value import (
 )
 from core.json_schema_value import json_call_value
 from core.c_array_block import CArrayBlock  # lane w884: the one builder of a C call's array block
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_NONE
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
+)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_ran import HOST_RAN_MARK
-from core.result_array import ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES
+from core.result_array import (
+    ResultArray, RESULT_DTYPE_TEXT, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES, RESULT_LAYOUT_DEVICE,
+)
 from core.result_store import result_at
 from core.fn_entry_kit import field_f64, fields_mint, fn_field_dims
 from core.member_dtypes import (
@@ -72,12 +83,14 @@ from core.member_dtypes import (
 )
 from core.verify_c import (
     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
-    verify_c_result_free, verify_c_new, verify_c_free, verify_c_function_signature,
+    verify_c_result_free, verify_c_new, verify_c_free, verify_c_function_reads, verify_c_function_signature,
 )
 from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_marker_refusal, FN_VALUE_MARK, FN_MAKE_MARK, FN_ARG_CONST,
 )
 from autograd.function_bind import FnBinding, FnSignature, fn_bind, fn_signature
+from autograd.function_lend import fn_disown  # lane w880: a device answer the executor named as its own
+from sequence.exec_trait import Exec
 from autograd.nn_cbw import _fnv
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN, RN_MAX_RANK
@@ -241,6 +254,9 @@ struct FnPlan(Copyable, Movable):
     var array_keys: List[String]
     var array_inputs: List[Int]
     var args: FnArgs
+    #: lane w880, a device session: per array argument, the dtypes the function reads in device memory (1 << MEMBER code
+    #: each: `fn_device_reads`); empty: every array is read on the host
+    var device_reads: List[Int]
     var n_inputs: Int
     var out_names: List[String]
     var out_kinds: List[Int]
@@ -275,6 +291,7 @@ struct FnPlan(Copyable, Movable):
         self.array_keys = List[String]()
         self.array_inputs = List[Int]()
         self.args = FnArgs()
+        self.device_reads = List[Int]()
         self.n_inputs = 0
         self.out_names = List[String]()
         self.out_kinds = List[Int]()
@@ -285,6 +302,25 @@ struct FnPlan(Copyable, Movable):
         self.bound_ops = List[Int]()
         self.bound_ruled = List[Bool]()
         self.bound_guards = List[FnGuard]()
+
+    def reads(self, k: Int) -> Int:
+        """The dtypes in which the function reads array argument `k` (a tensor, an item of a list, each part of a sparse
+        matrix) where it lies on the device, one bit 1 << MEMBER dtype code each; 0: on the host."""
+        return self.device_reads[k] if k < len(self.device_reads) else 0
+
+
+def fn_device_reads(plan: FnPlan) raises -> List[Int]:
+    """`FnPlan.device_reads` of a device session's node: asked of the front per array argument, once per node per
+    session. None for a function this library runs on no GPU, or one asked for device='cpu'."""
+    var reads = List[Int]()
+    if (plan.devices & _DEVICE_GPU_BIT) == 0:
+        return reads^
+    for j in range(len(plan.keys)):  # small-loop(the function's named values)
+        if plan.keys[j] == "device" and plan.values[j].kind == SCHEMA_VALUE_TEXT and plan.values[j].text == "cpu":
+            return reads^
+    for k in range(len(plan.array_keys)):  # small-loop(the array arguments)
+        reads.append(verify_c_function_reads(plan.function, plan.array_keys[k]))
+    return reads^
 
 
 def fn_plan_build(ints: List[Int]) raises -> FnPlan:
@@ -492,8 +528,16 @@ struct FnRecord(Copyable, Movable):
     var notices: List[String]
     var notice_categories: List[Int]
     var held: List[Int]
+    #: lane w880: by output, whether its field lives on the device; whether any does; and the addresses of the fields'
+    #: words the executor names as its own buffers (autograd/function_lend.mojo `fn_adopt`)
+    var resident: List[Bool]
+    var on_device: Bool
+    var adopted: List[Int]
 
     def __init__(out self):
+        self.resident = List[Bool]()
+        self.on_device = False
+        self.adopted = List[Int]()
         self.notice_categories = List[Int]()
         self.serial = 0
         self.owner = 0
@@ -628,7 +672,7 @@ struct FnNodes(Movable):
         self.by_key[key] = len(self.plans) - 1
         return len(self.plans) - 1
 
-    def enter(mut self, owner: Int, generation: Int):
+    def enter[E: Exec](mut self, mut ex: E, owner: Int, generation: Int) raises:
         """A function node joins the graph of tape `owner` at `generation`: the records that tape made before its
         last reset are dead (their tensors are gone), and the RESULTs they kept are released here, once. One dictionary
         read per node; the records are scanned only by the first function node of a tape's next graph."""
@@ -636,9 +680,10 @@ struct FnNodes(Movable):
         if last and last.value() == generation:
             return
         self.graphs[owner] = generation
+        var drained = False
         for k in range(len(self.records)):  # small-loop(the session's function nodes, once per graph)
             if self.records[k].owner == owner and self.records[k].generation != generation and not self.records[k].dead:
-                self._release(k)
+                self._release(ex, k, drained)
         var kept = List[FnRefusal]()
         for k in range(len(self.refusals)):  # small-loop(the refusing tensors, once per graph)
             if self.refusals[k].tensor._owner != owner or self.refusals[k].tensor._generation == generation:
@@ -669,7 +714,15 @@ struct FnNodes(Movable):
             order[j] = k
         return order^
 
-    def _release(mut self, k: Int):
+    def _release[E: Exec](mut self, mut ex: E, k: Int, mut drained: Bool) raises:
+        """The RESULTs record `k` kept, freed. A device field's words (lane w880) may still be read by a queued launch:
+        the queue is drained first, once for all the records one caller releases (`drained`)."""
+        if self.records[k].on_device:
+            if not drained:
+                ex.sync()
+                drained = True
+            fn_disown(ex, self.records[k].adopted)
+            self.records[k].adopted.clear()
         for j in range(len(self.records[k].held)):  # small-loop(the RESULTs one node kept: one or two)
             verify_c_result_free(self.records[k].held[j])
         self.records[k].held.clear()
@@ -681,21 +734,22 @@ struct FnNodes(Movable):
         self.records[k].dead = True
         self.free.append(k)
 
-    def release_records(mut self):
+    def release_records[E: Exec](mut self, mut ex: E) raises:
         """The session's graph was reset (the public Session.reset): no function node is left to report, and every
         kept RESULT is released, a replay's too (its tensors ended with its run). The plans stay."""
+        var drained = False
         for k in range(len(self.records)):  # small-loop(the session's function nodes, once per reset)
             if not self.records[k].dead:
-                self._release(k)
+                self._release(ex, k, drained)
         self.records.clear()
         self.attached.clear()
         self.free.clear()
         self.graphs.clear()
         self.refusals.clear()
 
-    def release_all(mut self):
+    def release_all[E: Exec](mut self, mut ex: E) raises:
         """The session closes: every kept RESULT released, every plan dropped."""
-        self.release_records()
+        self.release_records(ex)
         for k in range(len(self.plans)):  # small-loop(the session's function node plans, once at close)
             fn_plan_release(self.plans[k])
         self.plans.clear()
@@ -926,11 +980,17 @@ def fn_tensor_form(dtype: Int) -> Int:
     return FN_T_NONE
 
 
+def fn_field_dtype(field: ResultArray) -> Int:
+    """The MEMBER dtype of a field's elements, wherever they live (a device field's word carries the device bit)."""
+    return field.dtype & ~RESULT_LAYOUT_DEVICE if field.on_device() else field.dtype
+
+
 def fn_tensor_shape(field: ResultArray) raises -> ShapeN:
     """The tensor shape of a field: its extents (an extent of 0 kept: an empty answer), and a last axis of 2 for a
     complex field (its (re, im) pairs, as torch.view_as_real)."""
     var dims = fn_field_dims(field)
-    if field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128:
+    var dtype = fn_field_dtype(field)
+    if dtype == MEMBER_C64 or dtype == MEMBER_C128:
         dims.append(2)
     if len(dims) > RN_MAX_RANK:
         raise Error("ValueError: Session.function: output '" + field.name + "' has " + String(len(dims))

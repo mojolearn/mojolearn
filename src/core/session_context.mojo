@@ -4,7 +4,9 @@
 """The image's ONE shared sequence context (`sequence_ctx`): the context every `DeviceExec` (an ops.Session's
 executor) runs on. Moved out of sequence/exec_device.mojo unchanged (same slot name, version and layout; leftovers,
 2026-12-07) so that a layer family whose device calls read and write session tensors (x_cnn: `cnn_ctx`) can run on
-the session's own in-order queue without importing the whole executor: no queue is drained between them."""
+the session's own in-order queue without importing the whole executor: no queue is drained between them. Lane w880
+(2026-12-25): moved unchanged from sequence/ into the floor, because every function family that reads a session's tensor
+where it lies (the schema's "device_read") runs on it too, the special functions of core/ among them."""
 
 from max.gpu.host import DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL

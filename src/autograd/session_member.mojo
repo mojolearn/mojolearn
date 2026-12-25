@@ -110,10 +110,7 @@ from autograd.program_control_grad import control_vjp_prepare, control_vjp_forwa
 from autograd.program_optimize import program_optimize
 from autograd.program_device_execution import program_device_execute  # lane forms-c: a run on the caller's device arrays
 # lane w683: outputs the core allocates on the device, freed with their RESULT
-from autograd.program_device_execution import program_device_output_free, program_device_output_free_word
-from core.result_store import result_device_field
-from core.member_route_rule import MEMBER_ROUTE_VENDOR
-from core.device_route import VENDOR_CUDA
+from core.device_result import device_result_field, device_result_free
 from autograd.program_tools import program_op_name
 from autograd.program_save import program_save_verified
 from autograd.program_training_checkpoint import program_training_save, program_training_load
@@ -888,7 +885,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         if len(s[].fnn.records) > 0:
             # lane w878: the function nodes of the graph that ended (the RESULTs they kept, what function_report lists):
             # after the tape forgot every tensor that views one. One length test per public reset
-            s[].fnn.release_records()
+            s[].fnn.release_records(s[].ex)
         return
     if query == _SOP_FREE:
         s[].free(session_h(a, 0))
@@ -1635,9 +1632,6 @@ def _json_f32(doc: JsonDoc, root: Int, key: String, name: String) raises -> Floa
 comptime _ARRAY_INOUT = 512
 #: capi MOJOLEARN_LAYOUT_DEVICE (core/member_host_door.mojo MEMBER_LAYOUT_DEVICE)
 comptime _ARRAY_DEVICE = 16384
-#: DLPack's device types of this library's vendors (dlpack.h DLDeviceType): kDLCUDA, kDLROCM
-comptime _DL_CUDA = 2
-comptime _DL_ROCM = 10
 
 
 def _out_tail(arrays: SessionArrays, first: Int, count: Int) -> Int:
@@ -1671,8 +1665,8 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
     SAID BY AN EXPLICIT WORD: the block is the program's n_in inputs, then, only when the caller gives its own output
     arrays (PyTorch's `out`), one device array per program output (4-byte words in C order: float32, or int32 for an
     integer output) each marked MOJOLEARN_ARRAY_INOUT in its dtype word, which the core writes. With no output arrays
-    the core ALLOCATES each output on the inputs' device (program_device_execution.mojo `_device_output_alloc`) and
-    answers RESULT fields `output0` ... that live there (core/result_array.mojo `result_device_field`: exported with
+    the core ALLOCATES each output on the inputs' device (core/device_result.mojo `device_result_alloc`) and
+    answers RESULT fields `output0` ... that live there (core/device_result.mojo `device_result_field`: exported with
     mojolearn_result_dlpack as kDLCUDA / kDLROCM tensors, freed with the RESULT). Was (ABI 15/16): the inputs, then
     ALWAYS one output array per program output, told apart by the count (a caller's off-by-one became the other
     behaviour without a word): replaced, no second form kept. Refused in words naming both counts: inputs other than
@@ -1739,22 +1733,20 @@ def _program_device_run(p: OpsProgram, sid: Int, pid: Int, arrays: SessionArrays
                                            stream)
         if allocate:
             # lane w683: each output a RESULT device field over the device words the run allocated (moved to the
-            # RESULT: its last holder frees them, program_device_output_free); once per output of the call
-            var free_word = program_device_output_free_word()
-            var dl_device = _DL_CUDA if MEMBER_ROUTE_VENDOR == VENDOR_CUDA else _DL_ROCM
+            # RESULT: its last holder frees them, core/device_result.mojo); once per output of the call
             var taken = 0
             try:
                 for k in range(n_out):  # driver-loop: over the program's outputs (descriptors only)
                     var extents = List[Int](capacity=p.out_shapes[k].ndim)
                     for a in range(p.out_shapes[k].ndim):  # small-loop(rank: at most eight axes): shape metadata
                         extents.append(p.out_shapes[k].d[a])
-                    sink.put_field(result_device_field("output" + String(k), MEMBER_F32 if floats[k] else MEMBER_I32,
-                                                       extents, addresses[k], dl_device, 0, owners[k], free_word))
+                    sink.put_field(device_result_field("output" + String(k), MEMBER_F32 if floats[k] else MEMBER_I32,
+                                                       extents, addresses[k], owners[k]))
                     taken += 1
             except error:
                 # the outputs no field took are freed here (a taken one goes with its RESULT)
                 for k in range(taken, len(owners)):  # driver-loop: over the run's outputs (refusal path)
-                    program_device_output_free(owners[k])
+                    device_result_free(owners[k])
                 raise error
 
 

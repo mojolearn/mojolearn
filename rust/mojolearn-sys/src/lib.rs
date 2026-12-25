@@ -1425,9 +1425,9 @@ pub const MOJOLEARN_RESULT_READ_WORDS: i64 = 8;
 /// them with mojolearn_result_get). Arrow out: rank 0 / 1 a primitive array, rank 2 a fixed-size list "+w:<cols>" of
 /// the rows; a TEXT field utf8 (large_utf8 past 2^31 - 1 bytes) over its own bytes; no validity bitmap; refused: rank
 /// above 2, a strided lend, booleans (bits), complex, bfloat16, date-time. Every deleter / release may run on any
-/// thread. ABI 17 (lane w683; was "No public RESULT field lives on a device"): the one kind of RESULT field that lives
-/// on a device is a Program run's core-allocated output (MOJOLEARN_LAYOUT_DEVICE in its dtype word, the device-array
-/// note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
+/// thread. ABI 17 (lane w683; was "No public RESULT field lives on a device"): the RESULT fields that live
+/// on a device are a Program run's core-allocated outputs and (lane w880) the answer of a function given a device tensor it
+/// reads there (MOJOLEARN_LAYOUT_DEVICE in the dtype word, the device-array note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
 /// id over its device bytes, NOT READ_ONLY (no handle reads them), held as any export; mojolearn_result_arrow refuses it.
 /// LIFETIME AND THREADS (audit interchange): the holders of a result's bytes (its handle, each export) are counted with
 /// one atomic word; an export takes its hold under the result store's lock, so a mojolearn_result_free on another
@@ -1498,7 +1498,7 @@ pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 601;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 54775766757445624;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 802328486260959201;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)

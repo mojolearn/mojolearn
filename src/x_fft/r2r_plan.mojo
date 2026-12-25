@@ -22,6 +22,8 @@ struct R2rProgram(Movable):
     """A cosine (`sine` False) or sine transform of type `kind` (1 .. 4) over the axes of `passes`, in their order."""
     var in_addr: Int
     var out_addr: Int
+    #: lane w880: in_addr and out_addr are device memory (an array lent where it lies, answered there)
+    var resident: Bool
     var kind: Int
     var sine: Bool
     var ortho: Bool
@@ -31,6 +33,7 @@ struct R2rProgram(Movable):
     def __init__(out self, kind: Int, sine: Bool, ortho: Bool, var dims: List[Int]):
         self.in_addr = 0
         self.out_addr = 0
+        self.resident = False
         self.kind = kind
         self.sine = sine
         self.ortho = ortho
@@ -89,6 +92,7 @@ struct HankelProgram(Movable):
     x_fft/r2r_body.mojo `hankel_coefficient`, `hankel_start` (in_*) and `hankel_finish` (out_*)."""
     var in_addr: Int
     var out_addr: Int
+    var resident: Bool  # lane w880: as R2rProgram's
     var lines: Int
     var n: Int
     var inverse: Bool
@@ -107,6 +111,7 @@ struct HankelProgram(Movable):
     def __init__(out self, lines: Int, n: Int, inverse: Bool) raises:
         self.in_addr = 0
         self.out_addr = 0
+        self.resident = False
         self.lines = lines
         self.n = n
         self.inverse = inverse

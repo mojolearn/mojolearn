@@ -19,11 +19,13 @@ THE EXPECTED VALUES, by hand:
     gradient with error_if_nonfinite=False: norm +inf, coefficient 0, so 1 * 0 = 0 and inf * 0 = NaN, the one NaN word;
     the infinite gradient is the SECOND of the list (the publishing pass once read a list's first item only).
   SGD(lr=0.5): p - 0.5 g; Lion(lr=0.25): the first step moves by 0.25 against sign(g): exact in binary.
-The device cases run on a CUDA / ROCm column; the CPU column and Metal, which are never given a device tensor (refused:
-nn_init_check.mojo), judge the host form of the non-finite clip.
+The device cases run on a CUDA / ROCm column; the CPU column and Metal, which are never given a caller's device tensor
+(refused: nn_init_check.mojo), judge the host form of the non-finite clip. What the library lends itself (a Session's
+function node, lane w880) runs on every GPU column.
 
 Fault arms (tools/identity_lanes/native_faults.checks): core/sabotage/w701a_init_device_copy_dropped.patch (no device
-array is written: the four out= tests FAIL), core/sabotage/w701b_nan_words_dropped.patch (the device publishing pass not
+array is written: the out= tests of special, its tails and cdist FAIL; fft's last pass writes the array itself),
+autograd/sabotage/w880_lent_one_word_on.patch (a lent array read one word past its start: the last test FAILS), core/sabotage/w701b_nan_words_dropped.patch (the device publishing pass not
 launched: NVIDIA's and AMD's own NaN words stay), training/sabotage/w701b_clip_nan_unpublished.patch (the clip's host
 one not run: x86's NaN word stays), sequence/sabotage/w701b_caller_tensors_unstepped.patch (Lion steps nothing),
 training/sabotage/w701b_caller_params_not_returned.patch (SGD steps the optimizer's own copy),
@@ -51,9 +53,17 @@ from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR
 from core.member_state_table import member_state_mint, member_state_release  # lane w703b: a GradScaler's optimizer value
 from core.nan_canon import NAN_CANON_ON, NAN_CANON_BITS, NAN_CANON_BITS64
-from core.result_store import result_release
+from autograd.function_lend import (
+    fn_lend_record, fn_lend_word, fn_adopt, fn_disown, fn_fetch, FN_LEND_EXTENTS,
+)
+from autograd.rankn import ShapeN
+from autograd.tape import Tape
+from core.cast_in import CAST_KIND_FLOAT
+from core.result_store import result_at, result_release
+from sequence.exec_device import DeviceExec
+from sequence.ops import FP
 from metricsfn.function_rows_special_tails import fn_special_tails_route
-from sequence.seq_context import sequence_ctx
+from core.session_context import sequence_ctx
 from signal.function_rows_special import fn_special_route
 from spatial.function_rows_distance import fn_distance_route
 from training.function_rows_nn2b import fn_nn2b_route
@@ -916,6 +926,70 @@ def test_amsgrad_on_the_device() raises:
             _ = len(rq)
             _ = len(rg)
             _ = len(rh)
+
+
+def _lent(record: List[Int64], dtype: Int) raises -> List[FunctionView]:
+    """The one array of a call, lent by a Session's function node (autograd/function_lend.mojo)."""
+    var at = Int(record.unsafe_ptr())
+    var arrays = List[FunctionView]()
+    arrays.append(FunctionView.ranked(at, Int(record[2]), at + 8 * FN_LEND_EXTENTS, fn_lend_word(dtype)))
+    return arrays^
+
+
+def test_a_lent_array_is_answered_where_it_lies() raises:
+    """Lane w880, every GPU column, Metal too: fft of the unit impulse lent on the device is a device field of ones, read
+    through the executor that adopted it; fftshift of float64 (1.5, -2, NaN, 4) is (NaN, 4, 1.5, -2), rolled by 2, its NaN
+    the one float64 word; a session operation reads that field as float32, cast on the device."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var ex = DeviceExec()
+        var names: List[String] = [String("x")]
+        var four: List[Int] = [4]
+        var x = upload[DType.float32](ctx, [Float32(1.0), Float32(0.0), Float32(0.0), Float32(0.0)])
+        var record = fn_lend_record(Int(x.unsafe_ptr()), MEMBER_F32, four)
+        var plan = routed_plan("fft.fft", fn_fft_route(function_table("fft.fft")))
+        var spectrum = plan_run(plan, List[String](), List[SchemaValue](), names, _lent(record, MEMBER_F32),
+                                List[FunctionView]())
+        ref f = result_at(spectrum)[].arrays[0]
+        require(f.on_device() and f.count() == 4, "fft of a lent array is no device field of 4 values")
+        var words = FP(unsafe_from_address=f.device_word(0))
+        fn_adopt(ex, words, 8)
+        var got = List[Float32](length=8, fill=Float32(9.0))
+        ex.download(FP(unsafe_from_address=Int(got.unsafe_ptr())), words, 8)
+        for k in range(4):  # small-loop(four frequencies)
+            require(got[2 * k] == Float32(1.0) and got[2 * k + 1] == Float32(0.0), "fft of the lent unit impulse at "
+                + String(k) + " is (" + String(got[2 * k]) + ", " + String(got[2 * k + 1]) + ")")
+        fn_disown(ex, [Int(words)])  # (the download drained the queue)
+        result_release(spectrum)
+        var wide = upload[DType.uint64](ctx, [UInt64(0x3FF8000000000000), UInt64(0xC000000000000000),
+                                              UInt64(0x7FF8000000000123), UInt64(0x4010000000000000)])
+        var record64 = fn_lend_record(Int(wide.unsafe_ptr()), MEMBER_F64, four)
+        var shift = routed_plan("fft.fftshift", fn_fft_route(function_table("fft.fftshift")))
+        var rolled = plan_run(shift, List[String](), List[SchemaValue](), names, _lent(record64, MEMBER_F64),
+                              List[FunctionView]())
+        ref g = result_at(rolled)[].arrays[0]
+        require(g.on_device() and g.count() == 4, "fftshift of a lent array is no device field of 4 values")
+        var back = List[UInt64](length=4, fill=UInt64(7))
+        fn_fetch(ex, g.device_word(0), Int(back.unsafe_ptr()), 32)
+        require(_nan64(back[0]) and back[1] == UInt64(0x4010000000000000) and back[2] == UInt64(0x3FF8000000000000)
+                and back[3] == UInt64(0xC000000000000000), "fftshift of (1.5, -2, NaN, 4) is not (NaN, 4, 1.5, -2)")
+        var tape = Tape()
+        var leaf = tape.lazy_leaf(ex, FP(unsafe_from_address=g.device_word(0)), CAST_KIND_FLOAT, 8, False,
+                                  ShapeN.matrix(4, 1), True)
+        var narrow = List[Float32](length=4, fill=Float32(9.0))
+        ex.download(FP(unsafe_from_address=Int(narrow.unsafe_ptr())), tape.value_of(ex, leaf), 4)
+        require(narrow[0] != narrow[0] and narrow[1] == Float32(4.0) and narrow[2] == Float32(1.5)
+                and narrow[3] == Float32(-2.0), "the float64 field read as float32 is not (NaN, 4, 1.5, -2)")
+        tape.release(ex)
+        ex.sync()
+        result_release(rolled)
+        _ = x^  # named after the reads (AGENTS.md part 6)
+        _ = wide^
+        _ = len(record)
+        _ = len(record64)
+        _ = len(got)
+        _ = len(back)
+        _ = len(narrow)
 
 
 def main() raises:

@@ -289,6 +289,8 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "overwrite",
               # lane w701b: an in-place array the entry also writes in DEVICE memory (FunctionArraySpec.device_write)
               "device_write",
+              # lane w880: the dtypes of an array the entry also READS in DEVICE memory (FunctionArraySpec.device_read)
+              "device_read",
               # pass 3 wave 1 (wired by W1C-GEN): the entry takes the matrix column-major (audit-p3-f9 SN A), the int
               # receiving the caller's rank (lane P3-F9 SN 7), the array's own mismatch words (lane P3-F1 S3)
               "order", "rank_pack", "mismatch_text",
@@ -1978,6 +1980,26 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "device_write takes true, on an inplace array the entry writes in device memory too")
         elif "dtype_pack" not in a and not a.get("list"):
             gen.problem(w, "a device_write array gives dtype_pack (the word whose device bit tells the entry)")
+    if "device_read" in a:
+        # lane w880: the entry reads this array where it lies on the device in the listed dtypes and answers its RESULT
+        # there (core/function_call.mojo `_device_views`, core/device_result.mojo). The core reads no element of it, so
+        # a finite rule of the schema would be skipped without a word: the entry's own device check, or no device_read
+        reads = a["device_read"]
+        if (not isinstance(reads, list) or not reads or len(set(map(str, reads))) != len(reads)
+                or not set(map(str, reads)) <= (
+                    set(dtypes) | ({"I32", "I64"} if a.get("sparse") else set())) - {"text", "labels"}):
+            # (a sparse array's index parts are int32 or int64 whatever its values are)
+            gen.problem(w, "device_read lists dtypes of the array's own dtypes, each once (what the entry reads in "
+                           "device memory)")
+        elif a.get("inplace"):
+            gen.problem(w, "device_read is for an array the entry only reads (device_write: one it writes)")
+        elif "dtype_pack" not in a and not a.get("list"):
+            gen.problem(w, "a device_read array gives dtype_pack (the word whose device bit tells the entry)")
+        elif "finite_text" in a:
+            gen.problem(w, "a device_read array has no finite_text (the core reads no device memory: the entry checks "
+                           "it on the device)")
+        elif "gpu" not in (f.get("devices") or []):
+            gen.problem(w, "device_read is for a function served on the gpu")
     if "positions" in a:
         # (2026-12-16) an integer array of row positions the caller gives: a 1-based caller's are taken to 0 by the core
         # (core/function_call.mojo `_arrays_from_base`), which reads int32 / int64 elements only. (w408a) It may also
@@ -3365,6 +3387,8 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.overwrite = True" % v)  # lane w682a (FunctionArraySpec.overwrite)
         if a.get("device_write"):
             out.append("    %s.device_write = True" % v)  # lane w701b (FunctionArraySpec.device_write)
+        if a.get("device_read"):
+            out.append("    %s.device_read = %s" % (v, array_mask(a["device_read"])))  # lane w880
         if "unchanged_pack" in a:
             # lane w3-audit: the int the entry sets when it left the in-place array unchanged (no cast write-back)
             out.append("    %s.unchanged_slot = %d" % (v, next(iter(a["unchanged_pack"].values()))))
