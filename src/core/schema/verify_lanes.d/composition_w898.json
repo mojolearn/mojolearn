@@ -12,5 +12,22 @@
              {"method": "cat", "values": [{"key": "tensors", "ref": "$y0"}, {"key": "tensors", "ref": "$y1"}], "as": "$all"},
              {"method": "sum", "values": [{"key": "x", "ref": "$all"}], "as": "$loss"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}]},
+
+  {"lane": "identity.w898.gradient-softmax-long-line", "profile": "identity",
+   "note": "special.softmax along a line of 8,192 values, longer than the longest line the one row launch takes (autograd/function_rules_expr.mojo ROW_LINE_MOST = 4,096), so its gradient is the program of sums along the axis, which no other test reaches. The line is w = (log 3, 0) followed by 8,190 values of -1000, whose exponentials are 0 in float32; the loss is the first probability. The tamper moves w[0].",
+   "expect": {"values": [0.1875, -0.1875], "atol": 1e-6},
+   "expect_source": "By hand: p = (3/4, 1/4, 0, ..). d p_1 / d w_1 = p_1 (1 - p_1) = 3/16 and d p_1 / d w_2 = -p_1 p_2 = -3/16. Fault arm w893-softmax-sum: the sum along the axis is added where it is subtracted, p_1 (1 + p_1) = 21/16 and p_1 p_2 = 3/16: WRONG.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0986122886681098, 0.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [8190]}, {"key": "value", "kind": "float", "number": -1000.0}], "as": "$rest"},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$w"}, {"key": "tensors", "ref": "$rest"}], "as": "$line"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 0.0]}], "as": "$one"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [8190]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$none"},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$one"}, {"key": "tensors", "ref": "$none"}], "as": "$pick"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.softmax"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"axis\": 0}"}, {"key": "inputs", "ref": "$line"}], "also": {"$y": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$y"}, {"key": "other", "ref": "$pick"}], "as": "$kept"},
+             {"method": "sum", "values": [{"key": "x", "ref": "$kept"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}]}
  ]}

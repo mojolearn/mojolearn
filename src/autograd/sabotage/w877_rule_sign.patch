@@ -1,8 +1,8 @@
 diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
 --- a/autograd/function_rules_expr.mojo
 +++ b/autograd/function_rules_expr.mojo
-@@ -1098,3 +1098,3 @@
-     if loc_at >= 0:
--        standard = a.g.sub(standard, a.ids[loc_at])
-+        standard = a.g.sub(a.ids[loc_at], standard)  # SABOTAGE w877-rule-sign (lane w877; w881: the one rule of the laws): X is loc - x, so the gradients of stats.norm.logpdf have the opposite sign
-     var scale = a.g.number(1.0)
+@@ -1285,3 +1285,3 @@
+     # X = (x - loc) / scale
+-    var standard = a.g.sub(x_id, loc_id)
++    var standard = a.g.sub(loc_id, x_id)  # SABOTAGE w877-rule-sign (lane w877; w881: the one rule of the laws): X is loc - x, so the gradients of stats.norm.logpdf have the opposite sign
+     standard = a.g.div(standard, scale)
