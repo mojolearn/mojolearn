@@ -297,7 +297,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     var seeds: Int
     # a search's runs per fit (core/seed_fit_words.mojo `seed_search_words`: 1; permutation_test_score's carrier
     # the base target and each permutation, model_selection/msel_cv_entry.mojo): the seeds it draws for each fit of an
-    # estimator given a RandomStream cover every run. Read once per search fit given a stream
+    # estimator given a RandomStream cover every run. 0: it draws none, its seeds were dealt before (cross_val_score's
+    # one-fold carriers over several devices). Read once per search fit given a stream
     var seed_runs: Int
     # lane w520-d2a (audit of w520-d2, item 1; AGENTS.md "No refactor adds cost on a hot path": no name lookup per call
     # that construction can resolve): the estimator's `devices`, RESOLVED ONCE at the mint and at each set_params

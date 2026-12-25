@@ -2694,7 +2694,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
         if any_named:
             seed_folds = _halving_splits(settings, entry, fit_keys, fit_values, rows)
             _seed_specs(ne, record.nested_index[0], cand_keys, cand_values, named, meta_base, seed_specs, seed_streams)
-            if not keyed:
+            if not keyed and record.seed_runs > 0:  # (0: this one fold's seed was dealt with the others')
                 var source = SeedSource()  # the caller's own fit: the streams themselves
                 source.top = True
                 seed_search_words(seed_specs, seed_streams, source, len(named), seed_slots, seed_folds,

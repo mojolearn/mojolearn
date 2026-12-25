@@ -31,7 +31,10 @@ a fresh equal stream repeats the fit, 1 and N workers (or devices) agree, an int
   test_parallel_cross_val_score_folds    cross_val_score(tree(stream), cv=3, devices=...): 3 draws in fold
                                          order; fold f's score is tree(seed f)'s; devices (0,) and (0, 1) agree
   test_parallel_cross_val_score_of_a_search  the same over GridSearchCV(tree(stream)): 3 draws, one per fold,
-                                         made before any fold is fitted; devices (0,) and (0, 1) agree
+                                         made before any fold is fitted; devices (0,) and (0, 1) agree (this
+                                         CPU library reads no devices: a GPU library's two ranks against one are
+                                         capi/tests/verify_lane_faults.mojo test_devices_fits, the lane
+                                         distributed.driver_cross_val_score_stream)
                                          (fault arm model_selection/sabotage/seed_stream_nested_search_shared.patch)
 
 Fault arm ensemble/sabotage/seed_stream_nested_one_seed.patch (the seeds are drawn and none is set on the nested fits)

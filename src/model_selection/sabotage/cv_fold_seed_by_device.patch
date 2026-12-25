@@ -1,0 +1,12 @@
+diff --git a/model_selection/msel_cv_entry.mojo b/model_selection/msel_cv_entry.mojo
+--- a/model_selection/msel_cv_entry.mojo
++++ b/model_selection/msel_cv_entry.mojo
+@@ -1440,7 +1440,7 @@
+                 if streams:
+                     member_state_find(carrier)[].record.seed_runs = 0
+                     if fold < seeded_folds:
+-                        seed = MutPointer[SeedFitWords, MutUntrackedOrigin](unsafe_from_address=seeds_at)[fold].copy()
++                        seed = MutPointer[SeedFitWords, MutUntrackedOrigin](unsafe_from_address=seeds_at)[dev].copy()  # SABOTAGE cv-fold-seed-by-device (GPU column): a fold takes the seed of the device it lands on
+                 var one = MselSides()
+                 one.train.append(fs.train[fold].copy())
+                 one.test.append(fs.test[fold].copy())

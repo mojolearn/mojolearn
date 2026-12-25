@@ -12968,6 +12968,24 @@ def meta_state_search_tool(state: Int, tool: List[Float64]) raises:
         slot[].words.append(tool[i])
 
 
+def meta_state_search_seeds(state: Int) raises -> List[SeedFitWords]:
+    """The seeds a search state's fit-time admission dealt, one per fit in the order the fits would run one after another
+    (core/seed_fit_words.mojo `seed_search_words`), copied: cross_val_score over several devices deals every fold's
+    before a device starts (model_selection/msel_cv_entry.mojo `_fold_seeds`). Once per such call."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    return slot[].seeded.copy()
+
+
+def meta_state_search_seed(state: Int, seed: SeedFitWords) raises:
+    """The one fit of a one-fold search state given its seed (`meta_state_search_seeds`' entry of that fold), between the
+    fit-time admission, which drew none (`seed_runs` 0), and the member fit. Once per fold."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    slot[].seeded = [seed.copy()]
+    slot[].seeded_refit = List[SeedFitWords]()
+    slot[].seeded_folds = 1
+    slot[].seeded_block = 1
+
+
 def meta_state_kept_units(state: Int) raises -> List[Int]:
     """A fitted search state's kept unit states (THE CV TOOLS' keep word: cross_validate's return_estimator), 0 for a
     failed fit, copied (the state keeps owning them). Lane misc-a2: replaces core/msel_cv_entry.mojo's private
