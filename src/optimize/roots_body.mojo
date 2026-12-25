@@ -148,7 +148,7 @@ def root_scratch(method: Int, n: Int, slots: Int, memory: Int, outer: Int = 0, r
     if method == ROOT_HYBR:
         own = 7 * n + n * n
     elif method == ROOT_BROYDEN1 or method == ROOT_BROYDEN2:
-        own = 6 * n + n * n + (2 * rank * n if rank <= n else 0)
+        own = 6 * n + n * n + (2 * rank * n if rank <= n + 1 else 0)  # (`thins`: at most n + 1)
     elif method == ROOT_ANDERSON:
         own = 6 * n + 2 * memory * n + 2 * memory * memory + memory
     elif method == ROOT_KRYLOV:
@@ -493,6 +493,18 @@ def _add_pair(H: PF, c: PF, d: PF, n: Int):
 
 
 @always_inline
+def thins(rank: Int, how: Int, n: Int) -> Bool:
+    """Whether max_rank = `rank` (0: none) ever drops a pair of a problem of n variables. 'restart' and 'simple' wait for
+    more than rank - 1 pairs, and more than n are held as their sum alone, which nothing thins (scipy's `collapse`): up to n.
+    'svd' acts as soon as rank - 1 are held, so up to n + 1. PAST n + 1 SCIPY'S CODE AND ITS DOC PART, and the doc is
+    followed: `svd_reduce` caps its bound at n and so drops a singular part of every n pairs whatever max_rank says, None
+    included ("no rank reduction"). A matrix of order n has no rank above n, so there the bound asked for is met with
+    every pair kept, and a part dropped is only the secant equations of the last steps lost: Broyden's methods no longer
+    end after 2 n steps on a linear problem."""
+    return rank > 0 and rank <= (n + 1 if how == RD_SVD else n)
+
+
+@always_inline
 def _reduce(H: PF, C: PF, D: PF, n: Int, alpha: Float32, kept: Int, rank: Int, how: Int, retain: Int) -> Int:
     """scipy's `LowRankMatrix` thinned before a pair is added (`rank`: its max_rank - 1): the pairs left, and H =
     -alpha I + sum c_k d_k^T of them. 'restart' drops them all and 'simple' the oldest, both past `rank`; 'svd' keeps
@@ -669,7 +681,7 @@ def held_scratch(kind: Int, n: Int, rank: Int, memory: Int, outer: Int) -> Int:
     """The preconditioner's words: a matrix and its pairs; anderson's two counts, pairs and matrices; krylov's two counts and
     its solver's words; a diagonal."""
     if kind == HELD_BROYDEN1 or kind == HELD_BROYDEN2:
-        return n * n + (2 * rank * n if rank <= n else 0)
+        return n * n + (2 * rank * n if rank <= n + 1 else 0)  # (`thins`: at most n + 1)
     if kind == HELD_ANDERSON:
         return 2 + 2 * memory * n + 2 * memory * memory + memory
     if kind == HELD_KRYLOV:
@@ -898,16 +910,14 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
     elif METHOD == ROOT_DIAGBROYDEN or METHOD == ROOT_EXCITINGMIXING:
         for j in range(n):  # small-loop(over the variables)
             v[j] = _nd_div(Float32(1), alpha) if METHOD == ROOT_DIAGBROYDEN else alpha
-    # the Broyden methods: more than n pairs are held as their sum alone, which no reduction touches (scipy's
-    # `collapse`), so a max_rank past n thins nothing
-    var thinned = rank > 0 and rank <= n
+    var thinned = thins(rank, how, n)
     var pairs = own + n * n
     # HELD: the preconditioner's words behind the inner solver's: a matrix and its pairs, or a diagonal
     var aid = own + _krylov_scratch(n, memory, outer)
     # (the preconditioner's alpha is a number of its own, never a field changed in a copy of `given`: an Apple GPU reads
     # zeros through such a copy, tools/ops/check_metal_pointers.py "args-copy"; `_held_times` and `_HeldMap` take it)
     var held_alpha = given.alpha
-    var held_thinned = given.rank > 0 and given.rank <= n
+    var held_thinned = thins(given.rank, how, n)
     var held_kept = 0
     comptime if HELD != HELD_NONE:
         if held_alpha == Float32(0) and fnorm != Float32(0):

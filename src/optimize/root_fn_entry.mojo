@@ -41,7 +41,7 @@ from optimize.search_request import (
 from optimize.search_run import SearchRun
 from optimize.value_objects import (
     JacobianObject, VO_ANDERSON, VO_BROYDEN_FIRST, VO_BROYDEN_SECOND, VO_DIAG_BROYDEN, VO_EXCITING_MIXING, VO_INVERSE,
-    VO_KRYLOV, VO_LINEAR_MIXING, jacobian_name, jacobian_object, preconditioner_object,
+    VO_KRYLOV, VO_LINEAR_MIXING, inner_steps, jacobian_name, jacobian_object, preconditioner_object,
 )
 
 comptime _I_JAC = S_OWN
@@ -454,8 +454,7 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
             inner = max(inner, RK_LGMRES)
             if call.q[_I_ROOT_HELD] != 0:
                 _hold(s, jacobian_object(call.q[_I_ROOT_HELD], call.where, "inner_M"), inner, call.where)
-            # scipy's 20 steps, and lgmres' own 30 (its inner_m), which scipy's inner_maxiter does not reach
-            s.memory = o.whole("inner_maxiter", 30 if inner == RK_LGMRES else 20)
+            s.memory = o.whole("inner_maxiter", inner_steps(inner))
             o.unread("rdiff")
             if s.memory < 1:
                 raise call.refuse("options['inner_maxiter'] must be at least 1, got " + String(s.memory))
@@ -539,6 +538,7 @@ comptime _I_ITER = S_OWN + 6
 comptime _I_MAXITER = S_OWN + 8
 comptime _I_NUMBERS = S_OWN + 10
 comptime _I_MAX_RANK = S_OWN + 15
+comptime _I_INNER_GIVEN = S_OWN + 15  # (newton_krylov, which has no max_rank)
 comptime _I_MEMORY = S_OWN + 17
 comptime _I_INNER_MAXITER = S_OWN + 18
 comptime _I_OUTER = S_OWN + 19
@@ -585,8 +585,9 @@ def nonlin_run[DEVICE: Bool](call: SearchCall, method: Int) raises:
     var inner = RK_LGMRES
     if method == ROOT_KRYLOV:
         inner = call.q[_I_INNER]
-        # scipy hands lgmres its inner_maxiter as the iterations of a cycle of 30 (root's options say the same)
-        s.memory = _at_least(call, call.q[_I_INNER_MAXITER], 1, "inner_maxiter")
+        s.memory = inner_steps(inner)
+        if call.q[_I_INNER_GIVEN] != 0:
+            s.memory = _at_least(call, call.q[_I_INNER_MAXITER], 1, "inner_maxiter")
         if inner == RK_LGMRES:
             s.outer = min(_at_least(call, call.q[_I_OUTER], 0, "outer_k"), n)
         if call.q[_I_NONLIN_HELD] != 0:
