@@ -1943,7 +1943,7 @@ struct Member(Movable):
         var packed = text_labels(y, outputs)
         self._fit(x, text_matrix(packed, len(y) // outputs, outputs), weights, MEMBER_CLASSES_GIVEN, MEMBER_OP_FIT, 0,
                   MemberMatrix(), fit_keys, fit_values)
-        _ = len(packed)  # read through y's view above: alive past the fit (AGENTS.md part 6)
+        _ = len(packed.block)  # read through y's view above: alive past the fit (AGENTS.md part 6)
 
     def fit_output(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
                    operation: Int, dst: MemberMatrix) raises:
@@ -2039,7 +2039,7 @@ struct Member(Movable):
         var packed = text_labels(y, outputs)
         var value = self._call(operation, -1, x, text_matrix(packed, len(y) // outputs, outputs), weights,
                                MemberMatrix())
-        _ = len(packed)  # read through y's view above
+        _ = len(packed.block)  # read through y's view above
         return value
 
     def predict_text(mut self, operation: Int, x: MemberMatrix) raises -> List[String]:
@@ -2911,7 +2911,7 @@ struct Member(Movable):
         var packed = text_labels(y, outputs)
         var value = self.score_keyworded(operation, x, text_matrix(packed, len(y) // outputs, outputs), weights, keys,
                                          values)
-        _ = len(packed)  # read through y's view above
+        _ = len(packed.block)  # read through y's view above
         return value
 
     def fit_result(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, fit_output: Int,

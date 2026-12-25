@@ -867,7 +867,7 @@ def pb_fit_text_labels(handle: Int, x: List[Float32], rows: Int, cols: Int, labe
     var packed = text_labels(labels)
     _fit_call(handle, x, rows, cols, text_matrix(packed, rows), MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT,
               Kw())
-    _ = len(packed)
+    _ = len(packed.block)
 
 
 def pb_fit_text_objects(handle: Int, x: List[Float32], rows: Int, cols: Int, labels: List[String]) raises:
@@ -877,7 +877,7 @@ def pb_fit_text_objects(handle: Int, x: List[Float32], rows: Int, cols: Int, lab
     var ym = text_matrix(packed, rows)
     ym.dtype = ym.dtype | 32768  # MOJOLEARN_TEXT_OBJECTS
     _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT, Kw())
-    _ = len(packed)
+    _ = len(packed.block)
 
 
 def pb_classes_text_form(handle: Int) raises -> Int:
@@ -907,7 +907,7 @@ def pb_fit_labels_weighted(handle: Int, x: List[Float32], rows: Int, cols: Int, 
     var packed = text_labels(labels)
     var wm = MemberMatrix(Int(w.unsafe_ptr()), rows, 1, MEMBER_F32)
     _fit_call(handle, x, rows, cols, text_matrix(packed, rows), MEMBER_CLASSES_LABELS, wm, MEMBER_OP_FIT, Kw())
-    _ = len(packed)
+    _ = len(packed.block)
     _ = len(w)
 
 
