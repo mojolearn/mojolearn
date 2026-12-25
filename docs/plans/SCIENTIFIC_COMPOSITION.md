@@ -445,7 +445,9 @@ code:
   `[form, path]` (`um_record_value`), never a spelling of the path: no path can be misread as one.
 - **What the format gained** (shared files, each a few lines, listed in `~/mojolearn-evidence/w883/costs.tsv`):
   `{"@value": i}` (a tensor lent as the NUMBERS of an argument the function takes as a value: SciPy's args of root
-  and least_squares; read by the one reader of the markers, `autograd/function_args.mojo`); a solver rule's
+  and least_squares; read by the one reader of the markers, `autograd/function_args.mojo`: `fn_value_argument` the
+  mark and `fn_view_value` the words, which lane w885's public form writes for find_peaks' height too; lane w888
+  joined the two lanes' readers, and whole numbers are served as the single call serves them); a solver rule's
   conditions checked per call, the reason kept with the refusal (`FnRefusal.why`) and raised before a backward
   writes a gradient: a solve that did not converge, a singular matrix (met by the rule's forward program where the
   node runs).
@@ -456,7 +458,8 @@ code:
   which no method here uses; the refusal names the function and says to write that part from the language or to
   apply the function to the solver's result.
 - **An object made over a made object.** `{"@make": ...}` as an argument of another `{"@make": ...}` is made first
-  (`autograd/function_node.mojo` `_made_object`): a NonlinearConstraint over a UserObjective reaches a function node.
+  (`autograd/function_node.mojo` `_made`, the one maker: lane w885's, which also makes a list of objects; lane
+  w883's `_made_object` is deleted): a NonlinearConstraint over a UserObjective reaches a function node.
 - **Refused in words, each for a stated reason:** a backward through solve_ivp's implicit methods (above); the
   gradient of `t_span` together with `t_eval` (give t_span detached); t_eval without dense_output=True (the solve
   then keeps no steps: the words say to ask for them).

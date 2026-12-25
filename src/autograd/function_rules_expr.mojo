@@ -1025,14 +1025,14 @@ def fn_row_programs(kind: Int, keys: List[String], values: List[SchemaValue], in
     var words: List[Int] = [kind]
     if in_shapes[0].ndim < 1 or not _axes_of(keys, values, words):
         return False
-    var read = out_shape
+    var operand = out_shape  # (never a local named `read`: AGENTS.md part 6, the parser claims the word)
     if kind == ROW_ADJOINT_LOGSUMEXP:
-        read = in_shapes[0]
-        rule_output(forward, 0, read)
+        operand = in_shapes[0]
+        rule_output(forward, 0, operand)
         saved.append(1)
     else:
         saved.append(0)  # (the forward's first output is the answer itself: no copy)
-    rule_input(backward, read, False)       # ref 0: what the derivative reads
+    rule_input(backward, operand, False)    # ref 0: what the derivative reads
     rule_input(backward, out_shape, False)  # ref 1: the incoming gradient
     var args: List[Int] = [0, 1]
     var gradient = rule_node(backward, OPS_ROW_ADJOINT, args, words, List[Float32]())
