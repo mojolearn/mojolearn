@@ -1,0 +1,30 @@
+diff --git a/autograd/member_rules_maps.mojo b/autograd/member_rules_maps.mojo
+--- a/autograd/member_rules_maps.mojo
++++ b/autograd/member_rules_maps.mojo
+@@ -156,7 +156,7 @@
+     var pulled = r.backward.matmul(off, precision)
+     var column = r.backward.reshape(g, [n, 1])
+     var weighted = r.backward.mul(pulled, column)
+-    var back = r.backward.scale(weighted, Float32(2.0 * atof(factor)))
++    var back = r.backward.scale(weighted, Float32(atof(factor)))  # SABOTAGE w887-map-factors (lane w887): a quadratic form differentiated without its 2
+     r.give(x, back)
+     return True
+ 
+@@ -193,7 +193,7 @@
+         var total = p.sum(m, [1])
+         var out = p.mul(x, total)
+         var pulled = p.sub(towards, out)
+-        var twice = p.scale(pulled, Float32(2))
++        var twice = p.scale(pulled, Float32(1))  # SABOTAGE w887-map-factors (lane w887): the squared distance's 2 left out of the Gaussian kernel's derivative
+         return p.mul(twice, gamma)
+     var s_turned = p.transpose(s)
+     var cross = p.matmul(x, s_turned)
+@@ -648,7 +648,7 @@
+     var weighted = p.mul(g, y)
+     var along = p.sum(weighted, [1])
+     var part = p.mul(slope, along)
+-    var apart = p.sub(g, part)
++    var apart = p.scale(g, Float32(1))  # SABOTAGE w887-map-factors (lane w887): the row's length taken as a constant
+     var back = p.div(apart, by)
+     r.give(x, back)
+     if kind == "max":

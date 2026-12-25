@@ -1,0 +1,12 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6452,7 +6452,7 @@
+         var moved = given.moved
+         if part >= 0:  # a state another state answered (best_estimator_)
+             rec.member.family = given.answered[part].family
+-            rec.member.state = given.answered[part].state
++            rec.member.state = given.answered[0].state  # SABOTAGE w887-answered-first (lane w887): the first state a call answered is lent for the one named
+             rec.member.class_word = given.answered[part].class_word
+             rec.member.on_gpu = given.answered[part].on_gpu
+             rec.member.shared = False

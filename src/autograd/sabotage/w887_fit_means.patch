@@ -1,0 +1,21 @@
+diff --git a/autograd/member_rules_fit.mojo b/autograd/member_rules_fit.mojo
+--- a/autograd/member_rules_fit.mojo
++++ b/autograd/member_rules_fit.mojo
+@@ -162,7 +162,7 @@
+         d_targets = p.add(d_targets, t_shift)
+         var moved = p.matmul(share, weights)
+         var x_mean = _mean(p, d_points, m)
+-        var x_shift = p.add(moved, x_mean)
++        var x_shift = p.scale(moved, Float32(0))  # SABOTAGE w887-fit-means (lane w887): the fitted data's mean taken as a constant of the regression
+         d_points = p.sub(d_points, x_shift)
+     r.give(x, own)
+     r.give(first, d_points)
+@@ -232,7 +232,7 @@
+     var total = p.sum(g, [0])
+     var moved = p.matmul(total, v)
+     var share = p.scale(moved, Float32(1) / Float32(m))
+-    var shift = p.add(mean, share)
++    var shift = p.scale(mean, Float32(1))  # SABOTAGE w887-fit-means (lane w887): and of the projection
+     var back = p.sub(d_points, shift)
+     r.give(x, own)
+     r.give(first, back)

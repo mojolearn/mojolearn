@@ -1,0 +1,12 @@
+diff --git a/autograd/function_args.mojo b/autograd/function_args.mojo
+--- a/autograd/function_args.mojo
++++ b/autograd/function_args.mojo
+@@ -280,7 +280,7 @@
+         words[piece + 1] = Int64(c)
+         words[piece + 2] = Int64(rows)
+         words[piece + 4] = Int64(base + 8 * described)
+-        words[described] = Int64(views[c].address)
++        words[described] = Int64(views[0].address)  # SABOTAGE w887-table-columns (lane w887): every column of a table reads the first one's values
+         words[described + 1] = Int64(views[c].dtype)
+         words[described + 2] = Int64(1)
+         words[described + 6] = Int64(rows)

@@ -1,0 +1,14 @@
+diff --git a/x_prep/store_transport_device.mojo b/x_prep/store_transport_device.mojo
+--- a/x_prep/store_transport_device.mojo
++++ b/x_prep/store_transport_device.mojo
+@@ -126,7 +126,9 @@
+         var words = DeviceBuffer[DType.float32](
+             ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=p[0]), p[1], owning=False)
+         try:
+-            store[].copy_from(ctx, slot, words, p[1])
++            var zeros = List[Float32](length=p[1], fill=Float32(0))
++            store[].write(ctx, slot, Int(zeros.unsafe_ptr()), p[1])  # SABOTAGE w887-lent-zeros (lane w887): the rows a Session lends an estimator on the device arrive as zeros
++            _ = len(zeros)
+             ctx.synchronize()
+         except error:
+             store[].free(ctx, slot)
