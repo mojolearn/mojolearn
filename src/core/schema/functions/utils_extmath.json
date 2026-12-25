@@ -133,17 +133,17 @@
     },
     {
       "name": "softmax",
-      "doc": "The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. float32. Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].",
+      "doc": "The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. The result has X's floating dtype, as scikit-learn's: float32 for a float32 X, float64 otherwise. Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].",
       "signature": ["X", "copy", "*", "device"],
-      "note": "special.softmax's operation (core/lse_fn_entry.mojo) with its axis words fixed at 1: two references, two names, one body.",
-      "entry": {"table": "mojolearn.special.lse.v1", "operation": 1, "layout": "descriptor", "host": "core/lse_fn_entry.mojo special_lse_fn_v1", "device": "core/lse_fn_entry.mojo special_lse_fn_v1", "addresses": 3, "ints": 23, "floats": 1},
+      "note": "special.softmax's operation (core/lse_fn_entry.mojo) with its axis words fixed at 1: two references, two names, one body. Lane w871 (2026-12-25): the width is X's, as special.softmax's (int 23 X's dtype; int 24, the weights' of logsumexp, is not read by this operation).",
+      "entry": {"table": "mojolearn.special.lse.v1", "operation": 1, "layout": "descriptor", "host": "core/lse_fn_entry.mojo special_lse_fn_v1", "device": "core/lse_fn_entry.mojo special_lse_fn_v1", "addresses": 3, "ints": 25, "floats": 1},
       "dims": {}, "fixed": [{"int": 18, "value": 2}, {"int": 19, "value": 1}],
-      "arrays": [{"like": "X", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The values, (M, N)."}],
+      "arrays": [{"like": "X", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64"], "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 23}, "doc": "The values, (M, N), float64 or float32 as given; integers are taken as float64."}],
       "params": [
         {"name": "copy", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.utils.extmath.softmax: copy=False is not taken: the answer is a new array and X is not changed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: X is never changed."},
         "device"
       ],
-      "outputs": [{"name": "s", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The softmax, X's shape; every row sums to 1."}],
+      "outputs": [{"name": "s", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The softmax, X's shape and floating dtype; every row sums to 1."}],
       "conformance": {"refusal": {"param": "copy", "kind": "bool", "value": false, "text": "NotImplementedError: mojolearn.utils.extmath.softmax: copy=False is not taken: the answer is a new array and X is not changed"}}
     },
     {
