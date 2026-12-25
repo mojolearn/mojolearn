@@ -1010,7 +1010,8 @@ def _further_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
         comptime if MEAN:
             return ddiv(s1, dsub(s1, D64_ONE)) if dgt(s1, D64_ONE) else D64_INF
         else:
-            if not dgt(s1, D64_ONE if VAR else D64_TWO):
+            # (the variance is infinite wherever the second moment is, an infinite mean too, as every law's here: lane w868)
+            if not VAR and not dgt(s1, D64_TWO):
                 return D64_NAN
             if not dgt(s1, dfrom_int(WHICH)):
                 return D64_INF
@@ -1028,7 +1029,7 @@ def _further_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
         comptime assert DIST == DISC_ZIPF or DIST == DISC_ZIPFIAN, "a law without moments"
         comptime if DIST == DISC_ZIPF:
             if not dgt(s1, dfrom_int(WHICH + 1)):
-                return D64_INF if MEAN or (dgt(s1, D64_TWO) if VAR else dgt(s1, _THREE)) else D64_NAN
+                return D64_INF if MEAN or VAR or dgt(s1, _THREE) else D64_NAN
         var m1 = _raw_ratio[DIST](1, s1, s2)
         comptime if MEAN:
             return m1

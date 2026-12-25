@@ -48,8 +48,10 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
     dsqrt, dneg, dabs, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int, dmax, dmin,
 )
-from core.special_d64 import sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_softplus
-from core.tails_d64 import _q, d_norm_logpdf
+from core.special_d64 import (
+    sd_digamma, sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_log1p, sd_ndtr, sd_softplus,
+)
+from core.tails_d64 import _q, d_log_gamma_ratio, d_norm_logpdf
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
@@ -959,8 +961,8 @@ def law_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZER
 
 @always_inline
 def _law_mean[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
-    """The mean of a law that has one: closed for foldnorm, halflogistic, betaprime, recipinvgauss, tukeylambda and wrapcauchy,
-    else the rule's."""
+    """The mean of a law that has one: closed for foldnorm, halflogistic, betaprime, mielke, recipinvgauss, tukeylambda and
+    wrapcauchy, else the rule's."""
     comptime if DIST == LAW_FOLDNORM:
         return dadd(dmul(D64_TWO, dexp(d_norm_logpdf(s1))), dmul(s1, sd_erf(ddiv(s1, _SQRT2))))
     elif DIST == LAW_HALFLOGISTIC:
@@ -973,6 +975,11 @@ def _law_mean[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
         return D64_ZERO
     elif DIST == LAW_WRAPCAUCHY:
         return _PI
+    elif DIST == LAW_MIELKE:
+        # Gamma(d + 1 / s) Gamma(1 - 1 / s) / Gamma(d), d = k / s: `_power_moment`'s, the quotient of the two by its own form at a large d
+        # (lane w868: the rule leaves p below 1e-293 out, 3e-12 of the mean at s = 2.01)
+        var t = ddiv(D64_ONE, s2)
+        return dexp(dadd(d_log_gamma_ratio(ddiv(s1, s2), t), sd_gammaln_pub(dsub(D64_ONE, t))))
     else:
         return _rule[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2, s3)[0]
 
@@ -1046,6 +1053,21 @@ def law_entropy[DIST: Int](s1: D64, s2: D64, s3: D64, s4: D64 = D64_ZERO) -> D64
         return dsub(D64_ONE, _LN2)
     elif DIST == LAW_ARCSINE:
         return dsub(_LOG_PI, dmul(D64_TWO, _LN2))
+    elif DIST == LAW_MIELKE:
+        # burr's law at c = s, d = k / s: with r = x^c betaprime(d, 1), E log x = (psi(d) + gamma) / c and E log(1 + 1 / r) = 1 / d, so
+        # (c + 1) E log x + (d + 1) / d - log(c d) (lane w868: at a small d the mass is where x itself is below the float64 range)
+        var c = s2
+        var d = ddiv(s1, s2)
+        var mean = ddiv(dadd(sd_digamma(d), _EULER), c)
+        var rest = dadd(D64_ONE, ddiv(D64_ONE, d))
+        return dsub(dadd(dmul(dadd(c, D64_ONE), mean), rest), dlog(s1))
+    elif DIST == LAW_JF_SKEW_T:
+        # u = r / (1 + r) is beta(a, b) and the density u^(a + 1/2) (1 - u)^(b + 1/2) 4 / (sqrt(a + b) B(a, b)): the beta law's entropy
+        # with half an order more on either side, g as `d_entropy_g` (lane w868: at small shapes the odds leave the float64 range)
+        var both = dadd(s1, s2)
+        var g = dsub(dadd(d_entropy_g(s1), d_entropy_g(s2)), d_entropy_g(both))
+        var psi = dsub(dmul(D64_TWO, sd_digamma(both)), dmul(_THREE_HALVES, dadd(sd_digamma(s1), sd_digamma(s2))))
+        return dadd(dadd(g, psi), dsub(dmul(D64_HALF, dlog(both)), dmul(D64_TWO, _LN2)))
     elif DIST == LAW_BRADFORD:
         var k = sd_log1p(s1)
         return dsub(dmul(D64_HALF, k), dlog(ddiv(s1, k)))
