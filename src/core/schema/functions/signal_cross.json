@@ -63,7 +63,7 @@
          "stage": "construct", "value": "int", "doc": "The most iterations of the adaptive weights (read with adaptive=True)."},
         {"name": "verbose", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool|int|str|None", "doc": "Accepted for MNE compatibility; nothing is logged."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "csd_real", "kind": "data", "dtype": "F32", "shape": "[f,c,c]", "pack": {"address": 1}, "capacity": {"int": 6},
@@ -120,7 +120,7 @@
          "stage": "construct", "value": "float|None", "doc": "The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4)."},
         {"name": "low_bias", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Keep only the tapers with a concentration ratio above 0.9."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "coherence", "kind": "data", "dtype": "F32", "shape": "[f,c,c]", "pack": {"address": 1}, "capacity": {"int": 6},
@@ -135,7 +135,7 @@
     },
     {
       "name": "tfr_array_multitaper",
-      "doc": "The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every column, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').",
+      "doc": "The multitaper time-frequency representation of epochs, as mne.time_frequency.tfr_array_multitaper: each signal is convolved with tapered complex wavelets (n_cycles / f seconds long, floor(time_bandwidth - 1) DPSS tapers) at every frequency in freqs, keeping every decim-th time point. output 'complex' (the default; complex64) and 'phase' give (epochs, channels, tapers, frequencies, times), 'power' (epochs, channels, frequencies, times), 'avg_power' and 'itc' (inter-trial coherence) (channels, frequencies, times), 'avg_power_itc' the complex64 (channels, frequencies, times) power + 1j * itc. Mojolearn convolves directly on every device, so use_fft changes nothing but rounding (and, as MNE, whether a wavelet longer than the signal is refused). Example: power = tfr_array_multitaper(epochs, 250.0, freqs, n_cycles=freqs / 2.0, output='power').",
       "signature": ["data", "sfreq", "freqs", "n_cycles", "zero_mean", "time_bandwidth", "use_fft", "decim", "output", "n_jobs", "*", "verbose", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
@@ -168,7 +168,7 @@
          "kind_texts": ["", "", "", "TypeError: tfr_array_multitaper: time_bandwidth must be a real number, got {repr}", "TypeError: tfr_array_multitaper: time_bandwidth must be a real number, got None"],
          "stage": "construct", "value": "float", "doc": "The time-bandwidth product of the tapers (floor(time_bandwidth - 1) tapers)."},
         {"name": "use_fft", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""],
-         "stage": "construct", "value": "bool", "doc": "MNE's choice of FFT or direct convolution; Mojolearn convolves directly on every column (the same values to rounding)."},
+         "stage": "construct", "value": "bool", "doc": "MNE's choice of FFT or direct convolution; Mojolearn convolves directly on every device (the same values to rounding)."},
         {"name": "decim", "type": "number", "truncate": true, "default": 1, "pack": {"int": 7}, "integral_only": true,
          "kind_texts": ["", "ValueError: decim must be an integer or a slice, got <class 'float'> instead.", "", "ValueError: decim must be an integer or a slice, got <class 'str'> instead.", "ValueError: decim must be an integer or a slice, got <class 'NoneType'> instead."],
          "stage": "construct", "value": "int", "doc": "Keep every decim-th time point (MNE's slice(None, None, decim): a negative decim walks back from the last sample; 0 is refused)."},
@@ -181,7 +181,7 @@
          "stage": "construct", "value": "int|None", "doc": "Accepted for MNE compatibility; the work always runs across every core (or on the device)."},
         {"name": "verbose", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool|int|str|None", "doc": "Accepted for MNE compatibility; nothing is logged."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "fixed": [{"int": 10, "value": 0}, {"int": 11, "value": 0}],
       "outputs": [
@@ -241,7 +241,7 @@
          "max": {"value": 1.0, "inclusive": false, "text": "ValueError: multitaper_jackknife: alpha must be in (0, 1), got {repr}"},
          "kind_texts": ["", "", "", "TypeError: multitaper_jackknife: alpha must be a real number, got {repr}", ""],
          "stage": "construct", "value": "float", "doc": "One minus the confidence level of the interval."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "psd", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 1}, "capacity": {"int": 5},
@@ -286,7 +286,7 @@
          "enum_text": "ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl",
          "kind_texts": ["ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl", "ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl", "ValueError: Unknown function name {repr}. Must be one of corr cov hub lwf mcd oas sch scm stu tyl", "", "ValueError: Unknown function name None. Must be one of corr cov hub lwf mcd oas sch scm stu tyl"],
          "stage": "construct", "value": "str", "doc": "'cov', 'scm', 'lwf', 'oas' or 'corr'."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "covmats", "kind": "array", "dtype": "F32", "shape": "[e,c,c]", "pack": {"address": 1}, "capacity": {"int": 4},

@@ -17,7 +17,7 @@
       ],
       "params": [
         {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "ValueError: mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "The target format."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "weights", "kind": "data", "entry": true, "per_item": "weights", "dtype": "as_item", "doc": "The new dict: one field per key (a BF16Weight's bits, an Int8Weight's codes with '<key>.exponents', or the tensor passed through)."}
@@ -37,7 +37,7 @@
       ],
       "params": [
         {"name": "what", "type": "ignored", "default": "weights", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "weights", "kind": "data", "entry": true, "per_item": "weights", "dtype": "as_item", "doc": "The float32 dict: one field per key (a list's items as 'weights_<i>', unchanged)."},
@@ -91,7 +91,7 @@
       "params": [
         {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "ValueError: mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "'float32', 'bfloat16' or 'int8'."},
         {"name": "name", "type": "ignored", "default": "weight", "kind_texts": ["TypeError: mojolearn.lowbit: tensor names must be exact strings", "TypeError: mojolearn.lowbit: tensor names must be exact strings", "TypeError: mojolearn.lowbit: tensor names must be exact strings", "", "TypeError: mojolearn.lowbit: tensor names must be exact strings"], "stage": "construct", "value": "str", "doc": "The tensor's name in error messages."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "values", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "doc": "fmt 'float32': the float32 copy."},
@@ -115,7 +115,7 @@
       ],
       "params": [
         {"name": "name", "type": "ignored", "default": "weight", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "The float32 tensor (an unpacked value: a copy in its own dtype)."}
@@ -133,7 +133,7 @@
         {"name": "bits", "role": "bits", "dtypes": ["BF16"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: widen_bf16(): bits are bfloat16 bits (MOJOLEARN_DTYPE_BF16: Python's uint16 buffer), not {dtype_name}", "doc": "Bfloat16 bits of any shape."}
       ],
       "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
         {"name": "values", "kind": "array", "dtype": "F32", "shape_of": "bits", "pack": {"address": 9}, "doc": "The float32 values, the bits' shape."}

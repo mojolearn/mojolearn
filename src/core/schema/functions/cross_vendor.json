@@ -15,7 +15,7 @@
         {"name": "prefix", "role": "data", "dtypes": ["F32"], "shape": "[...]", "any_rank": true, "optional": true, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 18}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn core C API: ordered_fold(): {name} takes a float32 array (Python reads a buffer's bytes as float32: give those bytes as a float32 array), got {dtype_name}", "doc": "An already folded run of the shards before these, the fold's start; None starts from the first gradient."}
       ],
       "params": [
-        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column; every column returns the same bits."}
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; every device returns the same bits."}
       ],
       "outputs": [
         {"name": "total", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The folded float32 words, one-dimensional (Python's bytes of the same words)."}

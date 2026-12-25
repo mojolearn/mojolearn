@@ -7830,7 +7830,7 @@ class _Estimator:
         return obj
 
     def check(self, X, *, method=None, fit=None, fit_both=False, max_rows=None, library=None):
-        """Run one method of this fitted estimator on this library's column and on the other column's library and
+        """Run one method of this fitted estimator on this library's device and on the other device's library and
         compare the two answers bit for bit (the core's check: the package's top-level `check` with this estimator).
         Returns the core's verdict as a dict."""
         from ._generated_functions import FUNCTIONS  # the generated top-level check (imported once, here)

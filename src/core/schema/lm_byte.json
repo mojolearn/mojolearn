@@ -152,7 +152,7 @@
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "construct", "value": "str|None", "doc": "Where the trainer runs: None this library's column; another column is refused naming the library that serves it."},
+         "stage": "construct", "value": "str|None", "doc": "Where the trainer runs: None uses this library's device; another device is refused, naming the library that serves it."},
         {"name": "devices", "type": "ignored", "default": null,
          "kind_texts": ["TypeError: devices must be a tuple or list of device indices", "TypeError: devices must be a tuple or list of device indices", "TypeError: devices must be a tuple or list of device indices", "TypeError: devices must be a tuple or list of device indices", "", "", "TypeError: devices must be a tuple or list of device indices", "TypeError: devices must be a tuple or list of device indices"],
          "stage": "construct", "value": "list|None", "items": "number",

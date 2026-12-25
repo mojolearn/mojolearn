@@ -36,7 +36,7 @@
       "out_dtype": {"type": "ignored", "default": null, "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|None", "doc": "As scipy's; not read."},
       "default": {"type": "ignored", "default": null, "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|float|None", "doc": "As scipy's; not read."},
       "pass_positions": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "bool|None", "doc": "As scipy's; not read."},
-      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation would run: None uses this library's column."}
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation would run: None uses this library's device."}
     }
   },
   "functions": [

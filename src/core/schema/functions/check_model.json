@@ -5,7 +5,7 @@
   "functions": [
     {
       "name": "check_model", "command": "python -m mojolearn verify --check",
-      "doc": "Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other column's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.",
+      "doc": "Check a saved model file on this machine: its bytes are hashed (SHA-256) and, given sha256 (the digest the file had when it was saved, for example the saver's model_sha256()), a file whose bytes differ is reported TAMPERED and nothing runs. Otherwise the file is loaded as its class, the rows of inputs (an .npy file, or an .npz file: its array X, else its first) are answered by method on this library and on the other device's library, and the two answers are compared bit for bit, as check() compares them. Returns the report as JSON text: the model (path, class, file SHA-256, model_sha256), the integrity, the check, the verdict (MATCH, MISMATCH, TAMPERED or NOT COMPARED), the lines the command prints and its exit code.",
       "signature": ["path", "*", "inputs", "method", "estimator", "library", "sha256"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.check_model.v1", "operation": 0, "host": "recipe/check_model_entry.mojo check_model_fn_entry_v1", "device": "recipe/check_model_entry.mojo check_model_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 7, "floats": 0},
@@ -26,7 +26,7 @@
          "stage": "construct", "value": "str|None", "doc": "The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class."},
         {"name": "library", "type": "ignored", "default": null,
          "kind_texts": ["TypeError: verification.check_model: library is the path of the other column's core library (str) or None", "TypeError: verification.check_model: library is the path of the other column's core library (str) or None", "TypeError: verification.check_model: library is the path of the other column's core library (str) or None", "", ""],
-         "stage": "construct", "value": "str|None", "doc": "The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names."},
+         "stage": "construct", "value": "str|None", "doc": "The path of the other device's core library; None: the CPU libmojolearn_core in the directory MOJOLEARN_LIB_DIR names."},
         {"name": "sha256", "type": "ignored", "default": null,
          "kind_texts": ["TypeError: verification.check_model: sha256 is a hex digest (str) or None", "TypeError: verification.check_model: sha256 is a hex digest (str) or None", "TypeError: verification.check_model: sha256 is a hex digest (str) or None", "", ""],
          "stage": "construct", "value": "str|None", "doc": "The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED."}
