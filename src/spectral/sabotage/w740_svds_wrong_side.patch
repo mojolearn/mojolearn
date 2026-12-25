@@ -1,9 +1,9 @@
 diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
 --- a/spectral/sparse_eigs_run.mojo
 +++ b/spectral/sparse_eigs_run.mojo
-@@ -343,7 +343,7 @@
-         if not status.converged:
-             raise _no_convergence(who, status)
+@@ -464,7 +464,7 @@
+             fields.notice(1, "Exited at iteration " + String(status.iterations) + " with accuracies "
+                 + String(tf_ldexp(status.residual, -e)) + " not reaching the requested tolerance " + String(ask.tol) + ".")
          var z = kit.borrow(Int(rows.unsafe_ptr()), k, m + n)
 -        var first = m if tall else 0
 +        var first = 0 if tall else m  # SABOTAGE w740-svds-wrong-side: the longer side's words taken for the shorter one's, both columns

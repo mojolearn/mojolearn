@@ -458,7 +458,11 @@ def svds_run[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, turned: KrylovCsr, ask
                                            ask.seed, values, rows)
         _ = both^  # read through its addresses above
         if not status.converged:
-            raise _no_convergence(who, status)
+            if solver != SVDS_LOBPCG:
+                raise _no_convergence(who, status)
+            # SciPy's lobpcg returns the vectors in hand with a warning in these words (lane w844: was refused)
+            fields.notice(1, "Exited at iteration " + String(status.iterations) + " with accuracies "
+                + String(tf_ldexp(status.residual, -e)) + " not reaching the requested tolerance " + String(ask.tol) + ".")
         var z = kit.borrow(Int(rows.unsafe_ptr()), k, m + n)
         var first = m if tall else 0
         var half = kit.take_cols(z, first, first + p)

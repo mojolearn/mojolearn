@@ -1572,26 +1572,25 @@ def _eigh_reduced(
 
 def _eigh_turned_back(
     mut kit: LinKit, lin: EntryRef, n: Int, m: Int, itype: Int, factors: Int, items: Int, out_batch: List[Int],
-    bbatch: List[Int], v_at: _F32P,
+    bbatch: List[Int], v_at: Int,
 ) raises:
-    """The generalized problems' vectors in the place of the standard ones' at `v_at` (`items` matrices of n rows and m
-    columns): x = L^-T y for types 1 and 2 (x^T b x = 1) and x = L y for type 3 (x^T b^-1 x = 1), LAPACK sygv's, each with
-    its entry of largest magnitude positive."""
-    var factors_at = kit.ptr(factors)
+    """The generalized problems' vectors in the place of the standard ones' at address `v_at` (`items` matrices of n rows
+    and m columns): x = L^-T y for types 1 and 2 (x^T b x = 1) and x = L y for type 3 (x^T b^-1 x = 1), LAPACK sygv's, each
+    with its entry of largest magnitude positive. The last product, by the signs, is written there itself: no copy."""
+    var factors_at = kit.addr(factors)
     for item in range(items):  # driver-loop: over the stack's matrices (each step is parallel inside its table)
-        var y_at = v_at + item * n * m
-        var l_at = Int(factors_at + _bcast_index(item, out_batch, bbatch) * n * n)
+        var y_at = v_at + item * n * m * 4
+        var l_at = factors_at + _bcast_index(item, out_batch, bbatch) * n * n * 4
         var x: Int
         if itype == 3:
             var l = kit.borrow(l_at, n, n)
-            var y = kit.borrow(Int(y_at), n, m)
+            var y = kit.borrow(y_at, n, m)
             x = kit.mm(l, y)
         else:
             x = kit.zeros(n, m)
-            _ = _lin_call(lin, LIN_OP_TRSM, [l_at, Int(y_at), kit.addr(x)], [n, m, 1, 1, 0])
+            _ = _lin_call(lin, LIN_OP_TRSM, [l_at, y_at, kit.addr(x)], [n, m, 1, 1, 0])
         var signs = kit.absmax_signs(x, True)
-        var signed = kit.ew(OP_MUL, x, signs)
-        unsafe_memcpy(dest=y_at, src=kit.ptr(signed), count=n * m)
+        kit.mul_into(x, signs, y_at)
 
 
 def _eigh_unpack_text(count: Int, generator: Bool) -> String:
@@ -1799,7 +1798,7 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
                         unsafe_memcpy(dest=vdst + i * m, src=vsrc + i * n + f0, count=m)
         if has_b and not eigvals_only and m > 0:
             _eigh_turned_back(kit, linalg_fn_entry_ref(a, LINALG_FN_LIN), n, m, q[_EIGH_Q_TYPE], factors, items,
-                              out_batch, bbatch, _F32P(unsafe_from_address=Int(vout.unsafe_ptr())))
+                              out_batch, bbatch, Int(vout.unsafe_ptr()))
     finally:
         kit.close()
     var wshape = out_batch.copy()
