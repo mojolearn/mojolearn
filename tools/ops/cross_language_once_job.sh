@@ -18,9 +18,14 @@
 #
 #   env MOJOLEARN_RESULTS_DIR  the results (tools/box_persist_run.sh sets it): <column>/ per column (install_checks.sh's
 #                     results, toolchains.txt, machine.txt and column.json)
-#       XL_COMMIT     the commit under test: the tree must be it (tools/ops/tree_commit.sh); its packages are the ones
+#       XL_COMMIT     the commit under test: the tree must be it (tools/ops/tree_commit.sh) and is made to hold it whole,
+#                     HEAD included (tools/ops/once_packages.sh once_tree_at: the Go, Rust and Lean units take their
+#                     package from `git archive HEAD`); the packages' headers must be its headers (once_headers)
 #       XL_COLUMNS    this machine's columns, a comma list of cpu, nvidia, amd, apple, run one after another (each takes
-#                     the machine's cores and its device): cpu with the core archive alone (the CPU library); nvidia /
+#                     the machine's cores and its device): cpu, on Linux, as a machine with no GPU has it (the NVIDIA
+#                     driver's devices hidden, CUDA_VISIBLE_DEVICES=-1: the `mojolearn` wheel and the Julia package bring
+#                     the GPU libraries wherever a driver is, and would choose them; no GPU can be hidden from the
+#                     AMD choice or on a Mac, so there the column is refused); nvidia /
 #                     amd with the GPU's vendor archive unpacked over it and that GPU's identical library expected
 #                     (INSTALL_EXPECT_AUTO: the library lib/mojolearn_select chooses on this machine); apple on a Mac,
 #                     the macOS archive's own choice (its Metal library), checked by the verdict's vendor rule
@@ -30,14 +35,16 @@
 #       XL_URL        a GitHub release of the commit's packages (a candidate's or a release's download base): this
 #                     platform's wheels and native archives are downloaded and checked against their sums first
 #       XL_LANGS      the languages (default every one of the ten: c,python,go,rust,cpp,julia,r,matlab,lean,mojo)
-#       INSTALL_PYTHON, INSTALL_TIMEOUT, AT_TOOLCHAINS  as tools/ops/install_checks.sh takes them
+#       INSTALL_PYTHON, INSTALL_TIMEOUT (default 3600 here: every language's build shares the cores with nine others),
+#                     INSTALL_UNIT_PEAK_MB, INSTALL_RUST_VERSION, AT_TOOLCHAINS  as tools/ops/install_checks.sh takes them
 #
 # Exit 0 when every column's languages all ran their cases (the digests are the verdict's to judge), 1 otherwise, 2 when
 # the inputs are not there.
 #
 # PARALLEL PLAN: inside a column, tools/ops/install_checks.sh runs the languages side by side, as many at once as the
-# allocation has cores, each build on every core (its own PARALLEL PLAN); the columns run one after the other because
-# each holds the machine's device and cores. The downloads run at once. Nothing else here does work worth splitting.
+# allocation's cores and its memory allow (its own PARALLEL PLAN, which samples the busy cores), each build on every
+# core; the columns run one after the other because each holds the machine's device and cores. The downloads run at
+# once. Nothing else here does work worth splitting.
 set -u
 RES=${MOJOLEARN_RESULTS_DIR:?cross_language_once_job.sh needs MOJOLEARN_RESULTS_DIR (set by tools/box_persist_run.sh)}
 COMMIT=${XL_COMMIT:?XL_COMMIT (the commit under test)}
@@ -49,13 +56,33 @@ cd "$TREE" || exit 2
 mkdir -p "$RES" || exit 2
 say() { echo "[$(date -u +%H:%M:%S) cross-language] $*"; }
 command -v sha256sum > /dev/null 2>&1 || sha256sum() { shasum -a 256 "$@"; }
+say "job start on $(hostname): columns $COLUMNS"   # (the command waits for these words: the job runs from here on)
 . "$TREE/tools/ops/tree_commit.sh"
+. "$TREE/tools/ops/once_packages.sh"
 here=$(tree_commit .)
-[ "${here#"$COMMIT"}" != "$here" ] || [ "${COMMIT#"$here"}" != "$COMMIT" ] \
-    || { say "the tree holds ${here:-unknown}, not $COMMIT"; exit 2; }
+[ -n "$here" ] && [ "$here" = "$COMMIT" ] || { say "the tree holds ${here:-unknown}, not $COMMIT"; exit 2; }
+SYSTEM=$(uname -s)
+amd_gpu() { grep -q '^gfx_target_version [1-9]' /sys/class/kfd/kfd/topology/nodes/*/properties 2> /dev/null; }
 for col in ${COLUMNS//,/ }; do
-    case "$col" in cpu|nvidia|amd|apple) ;; *) say "XL_COLUMNS holds '$col': the columns are cpu, nvidia, amd, apple"; exit 2 ;; esac
+    case "$col:$SYSTEM" in
+        nvidia:Linux|amd:Linux|apple:Darwin) ;;
+        cpu:Linux) ! amd_gpu || { say "the cpu column does not run on a machine with an AMD GPU: the packages would choose its library"; exit 2; } ;;
+        cpu:*|nvidia:*|amd:*|apple:*) say "the $col column does not run on $SYSTEM (cpu, nvidia and amd on Linux, apple on a Mac)"; exit 2 ;;
+        *) say "XL_COLUMNS holds '$col': the columns are cpu, nvidia, amd, apple"; exit 2 ;;
+    esac
 done
+once_tree_at "$TREE" "$COMMIT" || exit 2
+# what the units need and a bare GPU image may lack; a tool that is still absent is its language's row, named there
+if [ "$SYSTEM" = Linux ] && [ "$(id -u)" = 0 ] && command -v apt-get > /dev/null 2>&1; then
+    lack=()
+    for t in git curl tar; do command -v "$t" > /dev/null 2>&1 || lack+=("$t"); done
+    command -v cc > /dev/null 2>&1 || lack+=(build-essential)
+    "${INSTALL_PYTHON:-python3}" -c 'import ensurepip' > /dev/null 2>&1 || lack+=(python3-venv)
+    [ ${#lack[@]} = 0 ] || { say "apt: ${lack[*]}"
+        { DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 update -qq \
+            && DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -qq "${lack[@]}"; } \
+            > "$RES/apt.log" 2>&1 || say "apt-get failed (apt.log): the languages that need ${lack[*]} will say so"; }
+fi
 
 # ---- the commit's packages: given, or downloaded from its GitHub release (this platform's files only)
 case "$(uname -s)-$(uname -m)" in
@@ -65,34 +92,41 @@ case "$(uname -s)-$(uname -m)" in
 esac
 if [ -n "${XL_URL:-}" ]; then
     IN="$TREE/build/cross-language/inputs"   # (outside the results: the persisted bundle carries no wheel)
-    rm -rf "$IN" && mkdir -p "$IN/dist" "$IN/native" || exit 2
-    curl -fsSL -o "$IN/SHA256SUMS.all" "$XL_URL/SHA256SUMS" && curl -fsSL -o "$IN/NATIVE.all" "$XL_URL/NATIVE-SHA256SUMS" \
-        || { say "the release $XL_URL has no SHA256SUMS or NATIVE-SHA256SUMS"; exit 2; }
-    grep "$TAG" "$IN/SHA256SUMS.all" > "$IN/dist/SHA256SUMS"
-    grep "$TAG" "$IN/NATIVE.all" > "$IN/native/NATIVE-SHA256SUMS"
-    : > "$IN/failed"
-    while read -r _sum name; do
-        [ -n "$name" ] || continue
-        curl -fsSL -o "$IN/dist/$name" "$XL_URL/$name" || echo "$name" >> "$IN/failed" &
-    done < "$IN/dist/SHA256SUMS"
-    while read -r _sum name; do
-        [ -n "$name" ] || continue
-        curl -fsSL -o "$IN/native/$name" "$XL_URL/$name" || echo "$name" >> "$IN/failed" &
-    done < "$IN/native/NATIVE-SHA256SUMS"
-    wait
-    [ ! -s "$IN/failed" ] || { say "did not download: $(tr '\n' ' ' < "$IN/failed")"; exit 2; }
+    once_url_of_commit "$XL_URL" "$COMMIT" || exit 2
+    ( once_download "$XL_URL" SHA256SUMS "$TAG" "$IN/dist" ) & wheels=$!
+    ( once_download "$XL_URL" NATIVE-SHA256SUMS "$TAG" "$IN/native" ) & archives=$!
+    wait "$wheels"; wheels_rc=$?
+    wait "$archives"; archives_rc=$?
+    [ "$wheels_rc" = 0 ] && [ "$archives_rc" = 0 ] || exit 2
     XL_DIST="$IN/dist"; XL_NATIVE="$IN/native"
 fi
 DIST=${XL_DIST:?XL_DIST and XL_NATIVE (the commit's packages here), or XL_URL}
 NATIVE=${XL_NATIVE:?XL_NATIVE (the native archives with NATIVE-SHA256SUMS)}
 [ -f "$DIST/SHA256SUMS" ] && [ -f "$NATIVE/NATIVE-SHA256SUMS" ] || { say "no SHA256SUMS in $DIST or no NATIVE-SHA256SUMS in $NATIVE"; exit 2; }
+CORE=$(ls "$NATIVE"/mojolearn-[0-9]*"$TAG"*.tar.gz 2> /dev/null | head -n 1)
+[ -n "$CORE" ] || { say "no core archive mojolearn-<version>-$TAG in $NATIVE"; exit 2; }
+SELECT="$TREE/build/cross-language/select"   # the archives unpacked for the header check and the library choice
+rm -rf "$SELECT" && mkdir -p "$SELECT" && tar -C "$SELECT" -xzf "$CORE" || { say "$(basename "$CORE") did not unpack"; exit 2; }
+SELECT=$(ls -d "$SELECT"/mojolearn-* | head -n 1)
+once_headers "$SELECT" "$TREE" || exit 2
 
 # ---- the toolchains (tools/ops/adapter_toolchains.sh, the install checks' own: installed once, kept) and their
-# versions, one line per language, as the units will run them
+# versions, one line per language, as the units will run them: Rust at the version install_checks.sh takes (the one
+# line there that states it), Mojo from the checkout's environment, installed first so that no unit and no version
+# question waits on it
+if [ -z "${INSTALL_RUST_VERSION:-}" ]; then
+    INSTALL_RUST_VERSION=$(sed -n 's/^AT_RUST_VERSION=.*INSTALL_RUST_VERSION:-\([0-9.]*\).*/\1/p' "$TREE/tools/ops/install_checks.sh")
+fi
+[ -n "$INSTALL_RUST_VERSION" ] || { say "tools/ops/install_checks.sh no longer states its Rust version on the line read here"; exit 2; }
+export INSTALL_RUST_VERSION AT_RUST_VERSION="$INSTALL_RUST_VERSION"
 . "$TREE/tools/ops/adapter_toolchains.sh"
 at_toolchains_env
 at_toolchains_install "$LANGS" "$RES/toolchains-install.log" > /dev/null 2>&1 || true
-first_line() { "$@" 2>&1 | head -n 1 | tr '\t' ' '; }
+case ",$LANGS," in *,mojo,*) pixi install --frozen --manifest-path "$TREE/pixi.toml" > "$RES/pixi-install.log" 2>&1 \
+    || say "pixi install failed (pixi-install.log): the mojo row will say so" ;; esac
+# the first line of a program's own answer: its whole output is read (a reader that stops early would end a first run
+# that is still installing), and what it says on stderr (rustup, elan and pixi name their downloads there) is not it
+first_line() { local out; out=$("$@" 2> /dev/null < /dev/null); printf '%s\n' "$out" | sed -n '/[^[:space:]]/{p;q;}' | tr '\t' ' '; }
 toolchains() {  # <file>: `<lang>\t<version line>` for every language of the run
     local lang v
     : > "$1"
@@ -135,14 +169,12 @@ machine() {  # <column> <file>: `gpu`, `driver`, `os`, `cpu` and `host` lines (s
     printf 'gpu %s\ndriver %s\nos %s\ncpu %s\nhost %s\n' "$(word "${m:-unknown}")" "$(word "${d:-unknown}")" \
         "$(word "${os:-unknown}")" "$(word "${cpu:-unknown}")" "$(word "$(hostname)")" > "$2"
 }
-# the GPU's library as a user's machine chooses it: the core archive and this platform's vendor archives unpacked into
-# a directory of this run and lib/mojolearn_select asked with no name given (adapters/select/mojolearn_select.c)
-gpu_library() {  # <column>: the library name, or nothing
-    local d="$TREE/build/cross-language/select" a lib
-    rm -rf "$d" && mkdir -p "$d" || return 1
-    for a in "$NATIVE"/mojolearn-*.tar.gz; do tar -C "$d" -xzf "$a" 2> /dev/null; done
-    lib=$(ls -d "$d"/mojolearn-*/lib 2> /dev/null | head -n 1)
-    [ -n "$lib" ] && env -u MOJOLEARN_LIB_NAME -u MOJOLEARN_NUMERIC_MODE "$lib/mojolearn_select" "$lib" 2> /dev/null
+# the GPU's library as a user's machine chooses it: this platform's vendor archives unpacked over the core archive and
+# lib/mojolearn_select asked with no name given (adapters/select/mojolearn_select.c)
+gpu_library() {  # the library name, or nothing
+    local a
+    for a in "$NATIVE"/mojolearn-[a-z]*"$TAG"*.tar.gz; do tar -C "$(dirname "$SELECT")" -xzf "$a" 2> /dev/null; done
+    env -u MOJOLEARN_LIB_NAME -u MOJOLEARN_NUMERIC_MODE -u MOJOLEARN_VENDOR "$SELECT/lib/mojolearn_select" "$SELECT/lib" 2> /dev/null
 }
 
 fail=0
@@ -151,23 +183,28 @@ for col in ${COLUMNS//,/ }; do
     rm -rf "$out" && mkdir -p "$out" || exit 2
     toolchains "$out/toolchains.txt"
     machine "$col" "$out/machine.txt"
-    expect=""
+    # nothing of the caller's names a library, a mode or a directory: every language chooses as on a user's machine
+    words=(env -u INSTALL_EXPECT_AUTO -u MOJOLEARN_LIB_NAME -u MOJOLEARN_NUMERIC_MODE -u MOJOLEARN_VENDOR
+           -u MOJOLEARN_LIB_DIR -u MOJOLEARN_MODELS_DIR -u MOJOLEARN_UNPACK_DIR)
+    choice="the archive's own choice"
     case "$col" in
+        cpu) words+=(CUDA_VISIBLE_DEVICES=-1); choice="mojolearn_core (no GPU visible)" ;;
         nvidia|amd)
-            expect=$(gpu_library "$col")
-            case "$col:$expect" in
-                nvidia:*_sm_*_identical|amd:*_gfx*_identical) ;;
-                *) say "column $col: this machine's library choice is '${expect:-nothing}', not that GPU's identical library"; fail=1; continue ;;
+            choice=$(gpu_library)
+            case "$col:$choice" in
+                nvidia:*_sm_*_identical|amd:*_gfx*_identical) words+=(INSTALL_EXPECT_AUTO="$choice") ;;
+                *) say "column $col: this machine's library choice is '${choice:-nothing}', not that GPU's identical library"; fail=1; continue ;;
             esac ;;
     esac
-    say "column $col: $(tr '\n' ' ' < "$out/machine.txt"); library ${expect:-the archive's own choice}; languages $LANGS"
-    ( cd "$TREE" && env ${expect:+INSTALL_EXPECT_AUTO="$expect"} INSTALL_PROGRAM=cross_language INSTALL_DIST="$DIST" \
-        INSTALL_NATIVE="$NATIVE" MOJOLEARN_RESULTS_DIR="$out" bash tools/ops/install_checks.sh "$LANGS" ) \
+    say "column $col: $(tr '\n' ' ' < "$out/machine.txt"); library $choice; languages $LANGS"
+    ( cd "$TREE" && "${words[@]}" INSTALL_PROGRAM=cross_language INSTALL_DIST="$DIST" INSTALL_NATIVE="$NATIVE" \
+        INSTALL_TIMEOUT="${INSTALL_TIMEOUT:-3600}" MOJOLEARN_RESULTS_DIR="$out" bash tools/ops/install_checks.sh "$LANGS" ) \
         > "$out/install-checks.log" 2>&1
     rc=$?
     python3 "$TREE/tools/ops/cross_language_verdict.py" collect --run "$out" --column "$col" --out "$out/column.json" \
         > "$out/collect.log" 2>&1 || { say "column $col: the collect failed ($out/collect.log)"; fail=1; }
-    say "column $col: install_checks.sh rc $rc; $(sed -n 3,4p "$out/SUMMARY.md" 2> /dev/null | tr '\n' ' ')"
+    say "column $col: install_checks.sh rc $rc; $(sed -n 3,4p "$out/SUMMARY.md" 2> /dev/null | tr '\n' ' ') $(grep -m 1 'busy cores of' "$out/SUMMARY.md" 2> /dev/null)"
     [ "$rc" = 0 ] || fail=1
 done
+rm -rf "$TREE/build/cross-language"
 exit $fail
