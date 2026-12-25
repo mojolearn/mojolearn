@@ -8336,7 +8336,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # their count m, then m words; written by x_prep/prep_schema_hooks.mojo `rowtotal_columns_hook`)
             expected += 1 + Int(source[PREP_SC_ROWTOTAL_PARAM_COUNT])
         if kind == PREP_KIND_SC_POINTWISE and call[].param_count >= 2 and source[1] == Float64(PREP_SC_FUNC):
-            # FunctionTransformer's twelve words (lane w550-a1, audit w550-a1a; PREP_SC_FUNC's note)
+            # FunctionTransformer's thirteen words (lane w550-a1, audit w550-a1a; PREP_SC_FUNC's note)
             expected = PREP_SC_FUNC_PARAM_COUNT
         if kind == PREP_KIND_IMPUTER and call[].param_count == PREP_MISSING_PARAM_COUNT:
             # MissingIndicator's thirteen words (lane w550-a1; PREP_MISSING_PARAM_COUNT's note)

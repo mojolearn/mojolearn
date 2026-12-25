@@ -23,7 +23,7 @@ from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFO
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: a fit that holds its own output
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
 from core.member_host_door import member_host_csr_asked  # a dense X's transform answered as a CSR matrix
-from core.member_host_door import member_host_query_sized # lane w14-core item 6: a staged query its member sizes
+from core.member_host_door import member_host_query_sized  # lane w14-core item 6: a staged query its member sizes
 from core.member_abi import MEMBER_NOT_SIZED_BEFORE_CALL  # audit fix-py-conf: an output its call sizes
 from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_present import (

@@ -116,7 +116,7 @@ from x_linear.ard_grid import ard_fit_grid
 from x_linear.ridge_grid import ridge_fit_grid, ridge_positive_grid
 from x_linear.lars import lars_fit
 from x_linear.lars import lars_jitter_row, LARS_FP_JITTER, LARS_IP_SEED  # lane w706: `lars_jitter_kernel`
-from x_linear.lars import LARS_FLOOR, LARS_GRAM, LARS_IP_WORDS # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
+from x_linear.lars import LARS_FLOOR, LARS_GRAM, LARS_IP_WORDS  # lane w550-a3: lars_path_gram's request (`_lars_gram_device`)
 from x_linear.cd import ECV_IP_PATH  # lane w550-a3: enet_path / lasso_path's request (the grid route only)
 from x_linear.cd import ECV_IP_GRAM  # lane w742: a CV fit given a Gram matrix (the grid route only)
 # lane w550-a3a: isotonic_regression's ordered fit (no x) on the isotonic grid
