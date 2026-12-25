@@ -220,7 +220,7 @@ def _rsvd(source: Int, m: Operand, kc: Int, transpose: Bool) raises -> List[Floa
     try:
         var rows = m.rows
         var cols = m.cols
-        var params: List[Int] = [rows, cols, kc, 4, 2, 0, Int(transpose), 1, 11, 0, -1, -1, -1, -1]
+        var params: List[Int] = [rows, cols, kc, 4, 2, 0, Int(transpose), 1, 11, 0, -1, -1, -1, -1, 0]
         if source == DEVICE_OP:
             var x = _take(kit, source, m, "M")
             var u = kit.device_output(rows, kc)

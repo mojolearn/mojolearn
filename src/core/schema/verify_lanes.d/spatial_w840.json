@@ -1,0 +1,17 @@
+{"source": "lane w840 (2026-12-24): the two words of spatial.kdtree_sparse_distance_matrix' output_type no test passed. They are SciPy's names of a Python container and the parameter's doc says that the matrix is the same under each, so no answer can tell them from the four tested by capi/tests/function_conformance_w820_spatial.json; each is one call, worked by hand, with a pair at the distance 0 (kept as an entry) and one at exactly max_distance (within it).",
+ "lanes": [
+  {"lane": "identity.fn-spatial-kdtree-sparse-coo-array", "old_case": "none: lane w840", "profile": "identity",
+   "note": "kdtree_sparse_distance_matrix([[1, 0], [3, 4]], [[1, 0], [3, 0], [9, 9]], 4, output_type='coo_array')",
+   "function": "spatial.kdtree_sparse_distance_matrix",
+   "values": [{"key": "max_distance", "kind": "float", "number": 4.0}, {"key": "output_type", "kind": "str", "text": "coo_array"}],
+   "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 3.0, 4.0]}, {"key": "other", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 3.0, 0.0, 9.0, 9.0]}],
+   "expect": [{"name": "matrix.indptr", "values": [0, 2, 3], "tolerance": 0}, {"name": "matrix.indices", "values": [0, 1, 1], "tolerance": 0}, {"name": "matrix.data", "values": [0, 2, 4], "tolerance": 1e-6}],
+   "expect_source": "worked by hand: (1, 0) is 0 and 2 from the first two points and sqrt(145) from (9, 9); (3, 4) is sqrt(20) = 4.47 from (1, 0), 4 from (3, 0) and sqrt(61) from (9, 9). Fault arm w840-kdtree-sparse-radius searches within 2 and loses the entry 4: WRONG on both columns"},
+  {"lane": "identity.fn-spatial-kdtree-sparse-dok-array", "old_case": "none: lane w840", "profile": "identity",
+   "note": "kdtree_sparse_distance_matrix([[1, 0], [3, 4]], [[1, 0], [3, 0], [9, 9]], 6, p=1, output_type='dok_array')",
+   "function": "spatial.kdtree_sparse_distance_matrix",
+   "values": [{"key": "max_distance", "kind": "float", "number": 6.0}, {"key": "p", "kind": "float", "number": 1.0}, {"key": "output_type", "kind": "str", "text": "dok_array"}],
+   "arrays": [{"key": "data", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 3.0, 4.0]}, {"key": "other", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 3.0, 0.0, 9.0, 9.0]}],
+   "expect": [{"name": "matrix.indptr", "values": [0, 2, 4], "tolerance": 0}, {"name": "matrix.indices", "values": [0, 1, 0, 1], "tolerance": 0}, {"name": "matrix.data", "values": [0, 2, 6, 4], "tolerance": 1e-6}],
+   "expect_source": "worked by hand, the sums of the differences: (1, 0) is 0, 2 and 17 from the three points, (3, 4) 6, 4 and 11. Fault arm w840-kdtree-sparse-radius searches within 3 and loses the entries 6 and 4: WRONG on both columns"}
+ ]}

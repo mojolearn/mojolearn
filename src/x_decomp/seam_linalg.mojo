@@ -155,7 +155,7 @@ def seam_linear_tsqr() raises -> NativeDescriptorCall:
 def seam_pca_randomized_fit_host(
     x: Int, components_out: Int, mean_out: Int, variance_out: Int, ratio_out: Int, singular_out: Int,
     rows: Int, cols: Int, components: Int, oversamples: Int, iterations: Int, auto_iterations: Bool, seed: Int,
-    finite_word: Int,
+    finite_word: Int, normalizer: Int,
 ) raises -> Float64:
     """`pca_randomized_fit_run[HostExec, NoRDev, False]` (the whole randomized fit on the host executor; the
     arrays by address). Once per fit."""
@@ -163,7 +163,7 @@ def seam_pca_randomized_fit_host(
         F32Ptr(unsafe_from_address=x), F32Ptr(unsafe_from_address=components_out),
         F32Ptr(unsafe_from_address=mean_out), F32Ptr(unsafe_from_address=variance_out),
         F32Ptr(unsafe_from_address=ratio_out), F32Ptr(unsafe_from_address=singular_out),
-        rows, cols, components, oversamples, iterations, auto_iterations, seed, finite_word,
+        rows, cols, components, oversamples, iterations, auto_iterations, seed, finite_word, normalizer=normalizer,
     )
 
 
@@ -171,7 +171,7 @@ def seam_pca_randomized_fit_host(
 def seam_pca_randomized_fit_device(
     x: Int, components_out: Int, mean_out: Int, variance_out: Int, ratio_out: Int, singular_out: Int,
     rows: Int, cols: Int, components: Int, oversamples: Int, iterations: Int, auto_iterations: Bool, seed: Int,
-    finite_word: Int, x_dev: Int,
+    finite_word: Int, x_dev: Int, normalizer: Int,
 ) raises -> Float64:
     """`pca_randomized_fit_run[DevExec, DevRDev, True]` (the whole randomized fit on the device executor, on the
     x_decomp pool's context; `x_dev` X's resident pool id or -1). Once per fit; a GPU column only."""
@@ -179,5 +179,5 @@ def seam_pca_randomized_fit_device(
         F32Ptr(unsafe_from_address=x), F32Ptr(unsafe_from_address=components_out),
         F32Ptr(unsafe_from_address=mean_out), F32Ptr(unsafe_from_address=variance_out),
         F32Ptr(unsafe_from_address=ratio_out), F32Ptr(unsafe_from_address=singular_out),
-        rows, cols, components, oversamples, iterations, auto_iterations, seed, finite_word, x_dev,
+        rows, cols, components, oversamples, iterations, auto_iterations, seed, finite_word, x_dev, normalizer,
     )

@@ -323,8 +323,9 @@ def pca_randomized_owned(
     out_ptr: MutPointer[Float32, MutUntrackedOrigin],
     project: Bool,
     whiten: Bool,
-    finite_word: Int = 0,
-    x_dev: Int = -1,
+    finite_word: Int,
+    x_dev: Int,
+    normalizer: Int,
 ) raises -> Float64:
     """`svd_solver='randomized'`: the five arrays written at `n_components`
     by the decomp lane's resident driver, then with `project` X's
@@ -336,6 +337,7 @@ def pca_randomized_owned(
     var noise = seam_pca_randomized_fit_device(
         Int(x_ptr), Int(components_ptr), Int(mean_ptr), Int(explained_ptr), Int(ratio_ptr), Int(singular_ptr),
         n_rows, n_features, n_components, oversamples, iterations, auto_iterations, seed, finite_word, x_dev,
+        normalizer,
     )
     if finite_word != 0 and MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] != 0:
         return 0.0

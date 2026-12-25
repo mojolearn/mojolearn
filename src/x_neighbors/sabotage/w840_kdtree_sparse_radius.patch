@@ -1,0 +1,8 @@
+diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
+--- a/x_neighbors/graph_fn_entry.mojo
++++ b/x_neighbors/graph_fn_entry.mojo
+@@ -2261,3 +2261,3 @@
+         if operation == GRAPH_FN_KD_SPARSE:
+-            options = _kd_one_radius(_f(ff, 2), True)
++            options = _kd_one_radius(0.5 * _f(ff, 2), True)  # SABOTAGE (w840-kdtree-sparse-radius): half the distance asked for
+         else:

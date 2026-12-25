@@ -254,7 +254,7 @@ def _randomized(mut kit: DKit, a: Int, count: Int, options: BiclusterOptions, mu
     var oversamples = options.svd_vectors if options.svd_vectors >= 0 else 10
     # n_iter 'auto', transpose 'auto', the signs flipped, no finite test (the words were made here)
     var params: List[Int] = [rows, cols, count, oversamples, 0, 1, Int(rows < cols), 1, options.seed & 0xFFFFFFFF, 0,
-                             -1, -1, -1, -1]
+                             -1, -1, -1, -1, 0]  # (0: power_iteration_normalizer 'auto')
     if kit.resident:
         left = kit.device_output(rows, count)
         var s = kit.device_output(1, count)

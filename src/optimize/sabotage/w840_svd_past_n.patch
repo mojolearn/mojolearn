@@ -1,0 +1,13 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -503,3 +503,3 @@
+     end after 2 n steps on a linear problem."""
+-    return rank > 0 and rank <= (n + 1 if how == RD_SVD else n)
++    return rank > 0 and rank <= n  # SABOTAGE (w840-svd-past-n): 'svd' at max_rank n + 1 drops nothing
+
+@@ -601,3 +601,3 @@
+         _copy(v, df, n)
+-        den = opt_dot(df, df, n)
++        den = Float32(2) * opt_dot(df, df, n)  # SABOTAGE (w840-svd-past-n): half of every pair of the second method
+     if den != Float32(0) and not opt_is_nan(den):

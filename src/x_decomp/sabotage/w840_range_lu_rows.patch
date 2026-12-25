@@ -1,0 +1,16 @@
+diff --git a/x_decomp/pca_randomized.mojo b/x_decomp/pca_randomized.mojo
+--- a/x_decomp/pca_randomized.mojo
++++ b/x_decomp/pca_randomized.mojo
+@@ -785,3 +785,3 @@
+             lur_factor_host(pa, pf, piv, 1, rows, cols)
+-            lur_split_host(pf, piv, 1, rows, cols, True, LUR_P_NONE, po, pu, pu)  # (no row numbers asked: the last is unread)
++            lur_split_host(pf, piv, 1, rows, cols, False, LUR_P_NONE, po, pu, pu)  # SABOTAGE (w840-range-lu-rows): L's rows as the pivots left them
+             _ = len(turns)  # written and read through its pointer above
+diff --git a/x_decomp/lu_rect.mojo b/x_decomp/lu_rect.mojo
+--- a/x_decomp/lu_rect.mojo
++++ b/x_decomp/lu_rect.mojo
+@@ -433,3 +433,3 @@
+                                            grid_dim=1, block_dim=LUR_TPB)
+-    ctx.enqueue_function[lur_l_part_kernel](_dfp(ab), _dip(rowsb), _dfp(target), Int64(m), Int64(n), Int64(1),
++    ctx.enqueue_function[lur_l_part_kernel](_dfp(ab), _dip(rowsb), _dfp(target), Int64(m), Int64(n), Int64(0),  # SABOTAGE (w840-range-lu-rows)
+                                             Int64(total), grid_dim=_grid(total), block_dim=LUR_TPB)

@@ -1,0 +1,15 @@
+{"source": "lane w840 (2026-12-24): the two words of tree.export_graphviz' label no test passed. The tree is identity.fn-tree-export-graphviz' (utils_w818.json: one split into two pure leaves of two). Written by hand in the form of scikit-learn 1.9.1 sklearn/tree/_export.py node_to_str, where a node that is not labelled writes its numbers alone.",
+ "lanes": [
+  {"lane": "identity.fn-tree-export-graphviz-label-root", "old_case": "none: lane w840", "profile": "identity",
+   "note": "label='root' with node_ids and class_names=True, worked by hand: the root says 'node', 'gini', 'samples', 'value' and 'class', its two children write the number, 0.0, 2, the counts and the class alone; of the root's two equal counts the first class is shown (argmax). Fault arm w840-graphviz-labels leaves the root's words out: WRONG on both columns",
+   "expect": [{"name": "dot_data", "text": "digraph Tree {\nnode [shape=box, fontname=\"helvetica\"] ;\nedge [fontname=\"helvetica\"] ;\n0 [label=\"node #0\\nx[0] <= 1.5\\ngini = 0.5\\nsamples = 4\\nvalue = [2, 2]\\nclass = y[0]\"] ;\n1 [label=\"#1\\n0.0\\n2\\n[2, 0]\\ny[0]\"] ;\n0 -> 1 [labeldistance=2.5, labelangle=45, headlabel=\"True\"] ;\n2 [label=\"#2\\n0.0\\n2\\n[0, 2]\\ny[1]\"] ;\n0 -> 2 [labeldistance=2.5, labelangle=-45, headlabel=\"False\"] ;\n}"}],
+   "estimator": "DecisionTreeClassifier", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.5, 1.5002, 3.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+             {"function": "tree.export_graphviz", "digest": true, "values": [{"key": "decision_tree", "ref": "lane"}, {"key": "label", "kind": "str", "text": "root"}, {"key": "node_ids", "kind": "bool", "integer": 1}, {"key": "class_names", "kind": "bool", "integer": 1}]}]},
+  {"lane": "identity.fn-tree-export-graphviz-label-none", "old_case": "none: lane w840", "profile": "identity",
+   "note": "label='none', worked by hand: no node says what its numbers are, the root neither. Fault arm w840-graphviz-labels names the root's: WRONG on both columns",
+   "expect": [{"name": "dot_data", "text": "digraph Tree {\nnode [shape=box, fontname=\"helvetica\"] ;\nedge [fontname=\"helvetica\"] ;\n0 [label=\"x[0] <= 1.5\\n0.5\\n4\\n[2, 2]\"] ;\n1 [label=\"0.0\\n2\\n[2, 0]\"] ;\n0 -> 1 [labeldistance=2.5, labelangle=45, headlabel=\"True\"] ;\n2 [label=\"0.0\\n2\\n[0, 2]\"] ;\n0 -> 2 [labeldistance=2.5, labelangle=-45, headlabel=\"False\"] ;\n}"}],
+   "estimator": "DecisionTreeClassifier", "construct": {}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.5, 1.5002, 3.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+             {"function": "tree.export_graphviz", "digest": true, "values": [{"key": "decision_tree", "ref": "lane"}, {"key": "label", "kind": "str", "text": "none"}]}]}
+ ]}

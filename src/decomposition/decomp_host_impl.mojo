@@ -166,7 +166,7 @@ def pca_fit_owned_host_run(
 def pca_randomized_owned_host_run(
     x_address: Int, cp: _F32P, mp: _F32P, ep: _F32P, rp: _F32P, sp: _F32P,
     nr: Int, nf: Int, nc: Int, oversamples: Int, iterations: Int, auto_iterations: Bool, seed: Int,
-    op: _F32P, project: Bool, whiten: Bool, finite_word: Int = 0,
+    op: _F32P, project: Bool, whiten: Bool, finite_word: Int, normalizer: Int,
 ) raises -> Float64:
     """`PCA(svd_solver='randomized').fit` / `fit_transform` on the host: the
     decomp lane's randomized driver on the host executor, then with
@@ -174,7 +174,7 @@ def pca_randomized_owned_host_run(
     `finite_word` (lane a8d): as `pca_randomized_fit_run`'s."""
     var noise = seam_pca_randomized_fit_host(
         x_address, Int(cp), Int(mp), Int(ep), Int(rp), Int(sp),
-        nr, nf, nc, oversamples, iterations, auto_iterations, seed, finite_word,
+        nr, nf, nc, oversamples, iterations, auto_iterations, seed, finite_word, normalizer,
     )
     if finite_word != 0 and MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] != 0:
         return 0.0

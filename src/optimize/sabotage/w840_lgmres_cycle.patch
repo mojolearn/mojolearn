@@ -1,0 +1,8 @@
+diff --git a/optimize/value_objects.mojo b/optimize/value_objects.mojo
+--- a/optimize/value_objects.mojo
++++ b/optimize/value_objects.mojo
+@@ -85,3 +85,3 @@
+     the others, scipy's inner_maxiter (gmres: its cycle too, restart=inner_maxiter with maxiter=1)."""
+-    return 30 if method == 0 else 20
++    return 20  # SABOTAGE (w840-lgmres-cycle): lgmres' cycle is inner_maxiter's 20
+

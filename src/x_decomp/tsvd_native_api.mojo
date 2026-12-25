@@ -38,7 +38,6 @@ comptime TSVD_CAP_FOLD = 16
 comptime TSVD_CAP_HOST = 32
 
 
-@fieldwise_init
 struct TSVDFitRequest(Copyable, Movable):
     var source: Int
     var components: Int
@@ -55,6 +54,28 @@ struct TSVDFitRequest(Copyable, Movable):
     var test_finite: Bool
     var route: Int
     var fold: PCAFoldStore
+    #: a randomized fit's power_iteration_normalizer (x_decomp/descriptor_schema.mojo RSVD_NORMALIZER_*; 0 'auto')
+    var normalizer: Int
+
+    def __init__(out self, source: Int, components: Int, singular: Int, variance: Int, ratio: Int, rows: Int,
+                 features: Int, count: Int, oversamples: Int, iterations: Int, auto_iterations: Bool, seed: Int,
+                 test_finite: Bool, route: Int, fold: PCAFoldStore, normalizer: Int = 0):
+        self.source = source
+        self.components = components
+        self.singular = singular
+        self.variance = variance
+        self.ratio = ratio
+        self.rows = rows
+        self.features = features
+        self.count = count
+        self.oversamples = oversamples
+        self.iterations = iterations
+        self.auto_iterations = auto_iterations
+        self.seed = seed
+        self.test_finite = test_finite
+        self.route = route
+        self.fold = fold
+        self.normalizer = normalizer
 
 
 @fieldwise_init
@@ -132,15 +153,15 @@ def tsvd_native_dispatch[K: TSVDNativeKernels](operation: Int,
             else:
                 value = K.qfix()
         elif operation == TSVD_FIT:
-            if na != 6 or np != 12 or nf != 0 or aa == 0 or pp == 0:
-                raise Error("TruncatedSVD native ABI: fit requires 6 addresses and 12 integers")
+            if na != 6 or np != 13 or nf != 0 or aa == 0 or pp == 0:
+                raise Error("TruncatedSVD native ABI: fit requires 6 addresses and 13 integers")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             if a[5] == 0:
                 raise Error("TruncatedSVD native ABI: missing fit output span")
             var answer = K.fit(TSVDFitRequest(a[0], a[1], a[2], a[3], a[4],
                 p[0], p[1], p[2], p[3], p[4], p[5] != 0, p[6], p[7] != 0, p[8],
-                PCAFoldStore(p[9], p[10], p[11])))
+                PCAFoldStore(p[9], p[10], p[11]), p[12]))
             var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=a[5])
             dst[0] = answer.finite
             dst[1] = answer.in_range
@@ -185,8 +206,9 @@ struct TSVDNativeDriver(Copyable, Movable):
     def fit(self, r: TSVDFitRequest) raises -> TSVDFitResult:
         var words = List[Int](length=2, fill=0)
         var a: Array[Int, 6] = [r.source, r.components, r.singular, r.variance, r.ratio, Int(words.unsafe_ptr())]
-        var p: Array[Int, 12] = [r.rows, r.features, r.count, r.oversamples, r.iterations,
-            Int(r.auto_iterations), r.seed, Int(r.test_finite), r.route, r.fold.base, r.fold.rows, r.fold.indices]
+        var p: Array[Int, 13] = [r.rows, r.features, r.count, r.oversamples, r.iterations,
+            Int(r.auto_iterations), r.seed, Int(r.test_finite), r.route, r.fold.base, r.fold.rows, r.fold.indices,
+            r.normalizer]
         var f: Array[Float64, 0] = []
         _ = native_descriptor_call_fixed(self.entry, TSVD_FIT, a, p, f)
         return TSVDFitResult(words[0], words[1])

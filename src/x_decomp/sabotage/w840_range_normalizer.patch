@@ -1,0 +1,14 @@
+diff --git a/x_decomp/pca_randomized.mojo b/x_decomp/pca_randomized.mojo
+--- a/x_decomp/pca_randomized.mojo
++++ b/x_decomp/pca_randomized.mojo
+@@ -757,8 +757,8 @@
+         """A power iteration's product as `normalizer` (RSVD_NORMALIZER_*) leaves it."""
+         if normalizer == RSVD_NORMALIZER_LU:
+-            return self.lu_l(a)
++            return a  # SABOTAGE (w840-range-normalizer): 'LU' and 'QR' leave the products as they are
+         if normalizer == RSVD_NORMALIZER_NONE:
+             return a
+-        return self.orth(a)
++        return a
+
+     def lu_l(mut self, a: Int) raises -> Int:

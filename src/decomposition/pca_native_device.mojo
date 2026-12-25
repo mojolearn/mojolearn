@@ -62,7 +62,7 @@ struct PCADeviceKernels(PCANativeKernels):
         if r.randomized:
             noise = pca_randomized_owned(ctx, xp, cp, mp, ep, rp, sp,
                 r.rows, r.features, r.count, r.oversamples, r.iterations, r.auto_iterations, r.seed,
-                op, r.projection != 0, r.whiten, word_address, x_dev)
+                op, r.projection != 0, r.whiten, word_address, x_dev, r.normalizer)
         else:
             var fitted = pca_fit_owned(ctx, xp, cp, mp, ep, rp, sp,
                 r.rows, r.features, r.count, r.dense, r.keep_mode, r.fraction,

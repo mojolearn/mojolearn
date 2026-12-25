@@ -117,7 +117,7 @@ struct TSVDDecompKernels[E: Exec, D: RDev, RES: Bool](TSVDNativeKernels):
             var word = List[Int32](length=1, fill=0)
             tsvd_randomized_fit_run[Self.E, Self.D, Self.RES](xp, cp, sp, vp, rp,
                 r.rows, r.features, r.count, r.oversamples, r.iterations, r.auto_iterations, r.seed,
-                Int(word.unsafe_ptr()) if r.test_finite else 0, x_dev)
+                Int(word.unsafe_ptr()) if r.test_finite else 0, x_dev, r.normalizer)
             return TSVDFitResult(Int(word[0]), 0)
         var word = List[Int32](length=1, fill=0)
         tsvd_tsqr_components_run[Self.E, Self.D, Self.RES](xp, cp, sp, r.rows, r.features, r.count,

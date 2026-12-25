@@ -1,0 +1,20 @@
+diff --git a/signal/short_fft_fn.mojo b/signal/short_fft_fn.mojo
+--- a/signal/short_fft_fn.mojo
++++ b/signal/short_fft_fn.mojo
+@@ -301,3 +301,3 @@
+     _put_window(r, 1, dual, is_complex)
+-    put_vector(r, 2, [Float64(plan.hop), plan.fs, Float64(plan.mfft), Float64(plan.mode), Float64(plan.scaling),
++    put_vector(r, 2, [Float64(plan.hop), plan.fs, Float64(plan.mfft), Float64(min(plan.mode, SHORT_ONESIDED)), Float64(plan.scaling),  # SABOTAGE (w840-short-time-modes): 'onesided2X' kept as 'onesided'
+                       Float64(1) if plan.has_phase else Float64(0), Float64(plan.phase) if plan.has_phase else Float64(0)])
+@@ -315,5 +315,5 @@
+         var at = k
+-        if plan.mode == SHORT_CENTERED:
++        if plan.mode == SHORT_TWOSIDED:  # SABOTAGE (w840-short-time-modes): 'centered' and 'twosided' exchanged
+             at = k - plan.mfft // 2
+-        elif plan.mode == SHORT_TWOSIDED and k > (plan.mfft - 1) // 2:
++        elif plan.mode == SHORT_CENTERED and k > (plan.mfft - 1) // 2:
+             at = k - plan.mfft
+@@ -350,3 +350,2 @@
+     if scaling == _SCALE_UNITARY:
+-        _checked(plan)  # (before the scaling has its name, as SciPy: 'onesided2X' doubles bins, which is not unitary)
+         var root = sqrt64(Float64(plan.mfft))

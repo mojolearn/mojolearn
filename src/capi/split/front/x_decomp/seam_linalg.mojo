@@ -135,12 +135,12 @@ def seam_linear_tsqr() raises -> NativeDescriptorCall:
 def seam_pca_randomized_fit_host(
     x: Int, components_out: Int, mean_out: Int, variance_out: Int, ratio_out: Int, singular_out: Int,
     rows: Int, cols: Int, components: Int, oversamples: Int, iterations: Int, auto_iterations: Bool, seed: Int,
-    finite_word: Int,
+    finite_word: Int, normalizer: Int,
 ) raises -> Float64:
     var noise = Float64(0.0)
     var addresses: List[Int] = [Int(UnsafePointer(to=noise))]
     var ints: List[Int] = [x, components_out, mean_out, variance_out, ratio_out, singular_out, rows, cols, components,
-                           oversamples, iterations, 1 if auto_iterations else 0, seed, finite_word]
+                           oversamples, iterations, 1 if auto_iterations else 0, seed, finite_word, normalizer]
     _ = split_unit_seam(SPLIT_UNIT_LINALG, SEAM_LINALG_PCA_RANDOMIZED_HOST, addresses, ints^)
     var answer = noise
     return answer
@@ -149,12 +149,13 @@ def seam_pca_randomized_fit_host(
 def seam_pca_randomized_fit_device(
     x: Int, components_out: Int, mean_out: Int, variance_out: Int, ratio_out: Int, singular_out: Int,
     rows: Int, cols: Int, components: Int, oversamples: Int, iterations: Int, auto_iterations: Bool, seed: Int,
-    finite_word: Int, x_dev: Int,
+    finite_word: Int, x_dev: Int, normalizer: Int,
 ) raises -> Float64:
     var noise = Float64(0.0)
     var addresses: List[Int] = [Int(UnsafePointer(to=noise))]
     var ints: List[Int] = [x, components_out, mean_out, variance_out, ratio_out, singular_out, rows, cols, components,
-                           oversamples, iterations, 1 if auto_iterations else 0, seed, finite_word, x_dev]
+                           oversamples, iterations, 1 if auto_iterations else 0, seed, finite_word, x_dev,
+                           normalizer]
     _ = split_unit_seam(SPLIT_UNIT_LINALG, SEAM_LINALG_PCA_RANDOMIZED_DEVICE, addresses, ints^)
     var answer = noise
     return answer

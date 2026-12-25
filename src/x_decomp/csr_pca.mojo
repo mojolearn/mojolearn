@@ -43,6 +43,7 @@ from core.tsvd_csr_api import (
     TSVD_CSR_PROJECTION, TSVD_CSR_PTR, TSVD_CSR_VAL,
 )
 from x_decomp.cells import F32Ptr
+from x_decomp.descriptor_schema import RSVD_NORMALIZER_AUTO
 from x_decomp.exec_trait import Exec
 from x_decomp.pca_randomized import CsrOperand, RDev, RKit, csr_apply, randomized_core_body
 
@@ -87,7 +88,7 @@ def csr_randomized_fit_run[E: Exec, D: RDev, RES: Bool](
     ptr: Int, idx: Int, val: Int, rows: Int, cols: Int, nnz: Int, center: Bool,
     components_out: F32Ptr, mean_out: Int, variance_out: F32Ptr, ratio_out: F32Ptr, singular_out: F32Ptr,
     projection_out: Int, components: Int, oversamples: Int, iterations: Int, auto_iterations: Bool, seed: Int,
-    finite_word: Int,
+    finite_word: Int, normalizer: Int = RSVD_NORMALIZER_AUTO,
 ) raises -> Float64:
     """The randomized fit of the rows x cols CSR (ptr / idx / val, nnz
     entries). `center` True: PCA (`pca_randomized_fit_run`'s five arrays,
@@ -134,7 +135,7 @@ def csr_randomized_fit_run[E: Exec, D: RDev, RES: Bool](
             var total = kit.total_matrix(css)
             total = kit.ew(_OP_SCALE, total, scalar=1.0 / Float64(rows - 1))
             var decomposed = randomized_core_body[E, D, RES, True](kit, -1, op, components, oversamples, power,
-                                                                   seed, rows < cols)
+                                                                   seed, rows < cols, normalizer)
             var u = decomposed[0]
             var s = decomposed[1]
             var vt = decomposed[2]
@@ -161,7 +162,7 @@ def csr_randomized_fit_run[E: Exec, D: RDev, RES: Bool](
             var data_variance = kit.ew(_OP_SCALE, css, scalar=1.0 / Float64(rows))
             var full_value = kit.total(data_variance)
             var decomposed = randomized_core_body[E, D, RES, True](kit, -1, op, components, oversamples, power,
-                                                                   seed, rows < cols)
+                                                                   seed, rows < cols, normalizer)
             var u = decomposed[0]
             var s = decomposed[1]
             var vt = decomposed[2]
@@ -330,7 +331,7 @@ def tsvd_csr_fit[E: Exec, D: RDev, RES: Bool](r: TSVDFitRequest) raises -> TSVDF
     var noise = csr_randomized_fit_run[E, D, RES](ptr, idx, val, r.rows, r.features, nnz, center,
         F32Ptr(unsafe_from_address=r.components), mean, F32Ptr(unsafe_from_address=r.variance),
         F32Ptr(unsafe_from_address=r.ratio), F32Ptr(unsafe_from_address=r.singular), projection, r.count,
-        r.oversamples, r.iterations, r.auto_iterations, r.seed, word_address)
+        r.oversamples, r.iterations, r.auto_iterations, r.seed, word_address, r.normalizer)
     if noise_out != 0:
         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=noise_out)[] = noise
     return TSVDFitResult(Int(word[0]), 0)

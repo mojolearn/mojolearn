@@ -117,23 +117,24 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     # process: the front keeps them, SplitLinalgEntries) and the capability words (per route)
     if seam == SEAM_LINALG_PCA_RANDOMIZED_HOST:
         # ints: seam, x, components, mean, variance, ratio, singular, rows, cols, n_components, oversamples,
-        # iterations, auto_iterations, seed, finite_word (the front form's order)
+        # iterations, auto_iterations, seed, finite_word, normalizer (the front form's order)
         var noise = pca_randomized_fit_run[HostExec, NoRDev, False](
             _f32(pp, np, 1), _f32(pp, np, 2), _f32(pp, np, 3), _f32(pp, np, 4), _f32(pp, np, 5), _f32(pp, np, 6),
             split_int(pp, np, 7), split_int(pp, np, 8), split_int(pp, np, 9), split_int(pp, np, 10),
             split_int(pp, np, 11), split_int(pp, np, 12) != 0, split_int(pp, np, 13), split_int(pp, np, 14),
+            normalizer=split_int(pp, np, 15),
         )
         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = noise
     elif seam == SEAM_LINALG_PCA_RANDOMIZED_DEVICE:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             raise split_not_here("linalg", "the device randomized PCA fit (a GPU column's) on the CPU column")
         else:
-            # the host form's ints, then x_dev
+            # the host form's ints to finite_word, then x_dev, normalizer
             var noise = pca_randomized_fit_run[DevExec, DevRDev, True](
                 _f32(pp, np, 1), _f32(pp, np, 2), _f32(pp, np, 3), _f32(pp, np, 4), _f32(pp, np, 5),
                 _f32(pp, np, 6), split_int(pp, np, 7), split_int(pp, np, 8), split_int(pp, np, 9),
                 split_int(pp, np, 10), split_int(pp, np, 11), split_int(pp, np, 12) != 0, split_int(pp, np, 13),
-                split_int(pp, np, 14), split_int(pp, np, 15),
+                split_int(pp, np, 14), split_int(pp, np, 15), split_int(pp, np, 16),
             )
             MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = noise
     elif seam == SEAM_LINALG_ENTRY:

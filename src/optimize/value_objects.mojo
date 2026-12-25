@@ -15,7 +15,8 @@ UserObjective's does):
                         the plan two words a float64, ...]), lb's numbers, ub's, the strategy, keep_feasible's (not 0: true)
                         and finite_diff_rel_step's
   the Jacobians         [5, 0, 2, alpha given, alpha, reduction_method, max_rank given, max_rank, w0, M, alphamax, rdiff
-                        given, rdiff, method, inner_maxiter, outer_k, the count of the nested object's words], then those
+                        given, rdiff, method, inner_maxiter, outer_k, the count of the nested object's words], then those (a
+                        KrylovJacobian's word 3: inner_maxiter given)
 
 THE CONSTRAINT lb <= fun(x) <= ub as minimize's own two programs (`rule_programs`): the values with lb = ub as fun - lb = 0,
 the others as fun - lb >= 0 and ub - fun >= 0 for each side that is finite. Each is fun's own plan with two instructions
@@ -61,6 +62,7 @@ comptime _J_W0 = 8
 comptime _J_MEMORY = 9
 comptime _J_ALPHAMAX = 10
 comptime _J_METHOD = 13
+comptime _J_INNER_GIVEN = 3  # (a KrylovJacobian has no alpha: the word says whether inner_maxiter was given)
 comptime _J_INNER_MAXITER = 14
 comptime _J_OUTER = 15
 comptime _J_NESTED = 16
@@ -75,6 +77,13 @@ comptime VO_LINEAR_MIXING = 6
 comptime VO_EXCITING_MIXING = 7
 comptime VO_KRYLOV = 8
 comptime VO_INVERSE = 9
+
+
+def inner_steps(method: Int) -> Int:
+    """The steps of one inner solve by the method RK_* (optimize/roots_body.mojo) where inner_maxiter is not given: 30 for
+    lgmres (RK_LGMRES, 0), its cycle, since scipy's KrylovJacobian runs it with maxiter=1 and lgmres' own inner_m=30; 20 for
+    the others, scipy's inner_maxiter (gmres: its cycle too, restart=inner_maxiter with maxiter=1)."""
+    return 30 if method == 0 else 20
 
 
 def jacobian_name(code: Int) -> String:
@@ -430,7 +439,8 @@ struct JacobianObject(Copyable, Movable):
         return Int(self.w[_J_METHOD])
 
     def inner_maxiter(self) -> Int:
-        return Int(self.w[_J_INNER_MAXITER])
+        """inner_maxiter; None: `inner_steps` of its method."""
+        return Int(self.w[_J_INNER_MAXITER]) if self.w[_J_INNER_GIVEN] != 0.0 else inner_steps(self.inner_method())
 
     def outer(self) -> Int:
         return Int(self.w[_J_OUTER])

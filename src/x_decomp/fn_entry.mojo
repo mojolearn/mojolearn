@@ -35,7 +35,8 @@ THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
             reads the svdvals body there, LIN_OP_SVDVALS)
   ints      0 the table's layout word (route), 1 the kit bits (route: bit 0 resident, DK_HAS_* << 8),
             2, 3 in0's rows and cols, 4, 5 in1's, 6, 7 in2's (the function's dims),
-            8 the right-hand side's rank, 9 .. 16 its extents (rank_pack / extents_pack: SHARED NEED SN1),
+            8 the right-hand side's rank, 9 .. 16 its extents (rank_pack / extents_pack: SHARED NEED SN1);
+            randomized_svd's 8 is power_iteration_normalizer's code (RSVD_NORMALIZER_*),
             17 .. 23 the function's own words (per operation: lu_solve 17 lu_and_piv's RESULT handle, 18 its
             absent-value flag, 19 pair (the pair's kind given with the arrays lu, piv and a); randomized_svd 17
             n_components, 18 n_oversamples, 19 n_iter, 20 n_iter='auto''s flag, 21 transpose, 22 flip_sign, 23
@@ -89,7 +90,7 @@ from core.result_store import (
 )
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
-from x_decomp.descriptor_schema import RSVD_RANGE, RSVD_RANGE_PLAIN, XD_DEV_FREE
+from x_decomp.descriptor_schema import RSVD_RANGE, XD_DEV_FREE
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
@@ -179,6 +180,7 @@ comptime _I_C1 = 5
 comptime _I_R2 = 6
 comptime _I_C2 = 7
 comptime _I_B_RANK = 8
+comptime _I_RSVD_NORMALIZER = 8  # (randomized_svd has no right-hand side)
 comptime _I_P0 = 17
 comptime _I_P1 = 18
 comptime _I_P2 = 19
@@ -1054,7 +1056,7 @@ def _randomized_svd(a: _IntP, q: _IntP) raises -> Int:
     """`randomized_svd_call` with `rsvd_params` (bindings/linalg_decomp_native_pack.mojo:75-123,
     bindings/linalg_decomp_dev_door.mojo:186-212): M (its finite test on the host unless the image tests its device
     copy, RSVD_FAST_DEVSCAN), the option words, n_components' range, the seed, ONE driver call (XD_RANDOMIZED_SVD);
-    u, s, vt. The normalizer, the counts and the seed's kind are refused by the schema before."""
+    u, s, vt. The normalizer's word, the counts and the seed's kind are checked by the schema before."""
     var rows = q[_I_R0]
     var cols = q[_I_C0]
     _nonempty("M", rows, cols)
@@ -1073,7 +1075,7 @@ def _randomized_svd(a: _IntP, q: _IntP) raises -> Int:
             raise Error("n_components must be in [1, min(n_samples, n_features)]")
         var seed = q[_I_P6] & 0xFFFFFFFF
         var params: List[Int] = [rows, cols, kc, oversamples, iterations, Int(auto_iterations), Int(transpose),
-                                 1 if q[_I_P5] != 0 else 0, seed, Int(devscan), -1, -1, -1, -1]
+                                 1 if q[_I_P5] != 0 else 0, seed, Int(devscan), -1, -1, -1, -1, q[_I_RSVD_NORMALIZER]]
         var u = List[UInt8](unsafe_uninit_length=max(rows * kc * 4, 8))
         var s = List[UInt8](unsafe_uninit_length=max(kc * 4, 8))
         var vt = List[UInt8](unsafe_uninit_length=max(kc * cols * 4, 8))
@@ -1092,8 +1094,8 @@ def _randomized_svd(a: _IntP, q: _IntP) raises -> Int:
 def _range_finder(a: _IntP, q: _IntP) raises -> Int:
     """`randomized_range_finder(A, *, size, n_iter, power_iteration_normalizer='auto', random_state=None)` (scikit-learn's
     utils.extmath): randomized_svd's range finder (x_decomp/pca_randomized.mojo `randomized_range_body`) with its basis
-    returned, (n_samples, min(size, n_samples)). ints 17 size, 18 n_iter, 19 the normalizer ('auto' 0, 'QR' 1, 'none'
-    3), 20 the seed."""
+    returned, (n_samples, min(size, n_samples)), its columns orthonormal whatever A's rank. ints 17 size, 18 n_iter, 19 the
+    normalizer ('auto' 0, 'QR' 1, 'LU' 2, 'none' 3), 20 the seed."""
     var rows = q[_I_R0]
     var cols = q[_I_C0]
     _nonempty("A", rows, cols)
@@ -1105,9 +1107,8 @@ def _range_finder(a: _IntP, q: _IntP) raises -> Int:
     try:
         var basis = List[UInt8](unsafe_uninit_length=max(rows * wide * 4, 8))  # the driver writes every word
         var to = Int(basis.unsafe_ptr())
-        var word = RSVD_RANGE_PLAIN if q[_I_P2] == 3 else RSVD_RANGE
         ld_rsvd_run(kit, [a[_A_IN0], to, to, to],
-                    [rows, cols, size, 0, q[_I_P1], 0, 0, word, q[_I_P3] & 0xFFFFFFFF, 0, -1, -1, -1, -1])
+                    [rows, cols, size, 0, q[_I_P1], 0, 0, RSVD_RANGE, q[_I_P3] & 0xFFFFFFFF, 0, -1, -1, -1, -1, q[_I_P2]])
         var fields = List[ResultArray]()
         fields.append(ResultArray(String("Q"), MEMBER_F32, 2, rows, wide, basis^))
         return result_mint(-1, fields^)
