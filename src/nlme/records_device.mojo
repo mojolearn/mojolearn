@@ -37,7 +37,6 @@ from nlme.records import (
 from nlme.spec import NF, NI
 
 comptime NU = MutPointer[UInt32, MutAnyOrigin]
-comptime _HostP = MutPointer[Float32, MutUntrackedOrigin]
 comptime _TPB = 64
 comptime _NONE = Int32(2147483647)
 
@@ -321,10 +320,10 @@ def nlme_records_handed(ctx: DeviceContext, inp: NlmeRecordInput, x_word: Int) r
     for j in range(len(columns)):  # small-loop(the eight keyword arrays: one upload each)
         if columns[j] != 0:
             var block = kw.create_sub_buffer[DType.float32](len(blocks) * n, n)
-            ctx.enqueue_copy(dst_buf=block, src_ptr=_HostP(unsafe_from_address=columns[j]))
+            fold_x_fill(ctx, block, columns[j], n)  # a host address: the whole of `block` uploaded
             blocks.append(block^)
     if inp.ncov > 0:
-        ctx.enqueue_copy(dst_buf=cov, src_ptr=_HostP(unsafe_from_address=inp.cov))
+        fold_x_fill(ctx, cov, inp.cov, n * inp.ncov)
     var notes = ctx.enqueue_create_buffer[DType.int32](_NOTES)
     var said = List[Int32](length=_NOTES, fill=_NONE)
     said[_SUBJECTS] = Int32(0)
