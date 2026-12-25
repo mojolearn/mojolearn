@@ -649,6 +649,14 @@ def law_raw_moment[DIST: Int](order: D64, s1: D64, s2: D64, s3: D64, loc: D64, s
         var none = _divergent[DIST](n, s1, s2, s3)
         if not deq(none, D64_ZERO):
             return none
+        comptime if DIST == LAW_REL_BREITWIGNER:
+            # (lane w866) closed: the mean, and E x^2 = rho sqrt(1 + rho^2); from the third on they do not exist (above)
+            var m1 = breit_mean(s1)
+            if n == 1:
+                return dadd(loc, dmul(scale, m1))
+            var m2 = dmul(s1, dsqrt(dadd(D64_ONE, dmul(s1, s1))))
+            var cross = dmul(dmul(D64_TWO, dmul(loc, scale)), m1)
+            return dadd(dadd(dmul(loc, loc), cross), dmul(dmul(scale, scale), m2))
         comptime if _has_powers(DIST):
             if _near_end[DIST](n, s1, s2, s3):
                 return _raw_of_powers[DIST](n, loc, scale, s1, s2, s3, s4)
