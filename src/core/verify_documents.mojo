@@ -706,8 +706,9 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
     none (answer NONE) is judged by its digest alone, as before.
     THE WORD MOVED (lane w872; core/verify_probe.mojo): a lane whose digest does not move with that one unit (a clip, a
     rounding, a sort, a selection drops it) runs again with the next choice of word until it does; the row says which
-    ("moved_by"), and a lane no choice moves is NOT CAUGHT. Two kinds of lane have no input that could move their
-    digest, and are caught by their answer alone (CORRECT untouched, WRONG moved): one whose stated answer is a refusal
+    ("moved_by"), and a lane no choice moves is NOT CAUGHT. A lane whose untouched input is served and whose moved
+    input is refused (linalg.require_identical of two arrays, one word apart) saw it: caught. Two kinds of lane have no
+    input that could move their digest, and are caught by their answer alone (CORRECT untouched, WRONG moved): one whose stated answer is a refusal
     (its digest is those words') and one that hands over no word and states no value ("no input word")."""
     try:
         var names = _csv(lanes_text)
@@ -749,10 +750,15 @@ def verify_tamper_test(lanes_text: String, as_json: Bool) raises -> String:
                 and answered[i].digest == plain.outcomes[i].digest)
             # lane w872: a lane without an input that could move its digest, judged by its answer alone
             var no_input = String("")
+            var wordless = moved[i].text.find(VERIFY_PROBE_NO_WORD) >= 0
+            var refused_input = second == VERIFY_OUTCOME_REFUSED and not wordless
+            if refused_input:
+                caught = True  # (the untouched input was served, `untouched_ok`, and every moved one is refused: a
+                #                check of two arrays' bits, an input the operation proves wrong)
             if not caught and plain_answer == VERIFY_ANSWER_CORRECT:
                 if verify_answers_refusal(plain.lanes[i]):
                     no_input = String("its answer is a refusal")
-                elif second == VERIFY_OUTCOME_REFUSED and moved[i].text.find(VERIFY_PROBE_NO_WORD) >= 0:
+                elif second == VERIFY_OUTCOME_REFUSED and wordless:
                     no_input = String("no input word")
             if no_input.byte_length() > 0:
                 caught = True  # (its answer must still read CORRECT untouched and WRONG moved: `answer_ok`)
