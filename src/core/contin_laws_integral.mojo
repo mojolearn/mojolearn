@@ -798,11 +798,14 @@ def range_raw_moment(m: Int, k: D64, df: D64) -> D64:
 
 struct StableShape(Copyable, Movable):
     """What alpha and beta alone put into Nolan's integrals, once per value: the range L, its rest `gap` (pi - L below alpha = 1,
-    pi - alpha L above) and the logarithm of (cos alpha t0)^(1 / (alpha - 1))."""
+    pi - alpha L above), the third sine's line (`base` + `rate` t, `_stable_log_v`) and the logarithm of
+    (cos alpha t0)^(1 / (alpha - 1))."""
     var alpha: D64
     var beta: D64
     var length: D64
     var gap: D64
+    var base: D64  # the gap, or pi less it where that is the smaller
+    var rate: D64  # |alpha - 1|, below 0 beside pi less the gap
     var head: D64
     var power: D64  # alpha / (alpha - 1)
 
@@ -811,28 +814,39 @@ struct StableShape(Copyable, Movable):
         self.beta = beta
         self.length = _PI
         self.gap = D64_ZERO
+        self.base = D64_ZERO
+        self.rate = D64_ZERO
         self.head = D64_ZERO
         self.power = D64_ZERO
         if deq(alpha, D64_ONE):
             return
         var slope = stable_tan(alpha)  # |tan(pi alpha / 2)|
         var below = dlt(alpha, D64_ONE)
-        var lean = beta if below else dneg(beta)
-        # atan(slope) - atan(lean slope), whole where lean is 1
-        var over = dadd(D64_ONE, dmul(lean, dmul(slope, slope)))
-        var angle: D64
-        if dgt(over, D64_ZERO):
-            angle = datan_pos(ddiv(dmul(slope, dsub(D64_ONE, lean)), over))
-        else:
-            angle = dadd(datan_pos(slope), datan_pos(dmul(dneg(lean), slope)))
-        if below:
-            self.gap = ddiv(angle, alpha)
-            self.length = dsub(_PI, self.gap)
-        else:
-            self.gap = angle
-            self.length = ddiv(dsub(_PI, angle), alpha)
-        var t = dmul(beta, slope)
         var less = dsub(alpha, D64_ONE)
+        var size = dabs(beta)
+        # the smaller of the gap and what it leaves of pi is formed by itself, the other one is pi less it (lane w870: the range was
+        # always pi less the gap, which holds 1e-16 of pi and not of a short range: beside alpha = 1 at beta = 1, where it is
+        # pi (alpha - 1), and beside beta = -1 below alpha = 1, 1e-7 of the mass above 0 at 1 + beta = 1e-9)
+        if dge(beta, D64_ZERO) == below or deq(beta, D64_ZERO):
+            # atan(slope) - atan(size slope), whole where size is 1
+            var angle = datan_pos(ddiv(dmul(slope, dsub(D64_ONE, size)), dadd(D64_ONE, dmul(size, dmul(slope, slope)))))
+            self.gap = ddiv(angle, alpha) if below else angle
+            self.length = dsub(_PI, self.gap) if below else ddiv(dsub(_PI, self.gap), alpha)
+            self.base = self.gap
+            self.rate = dabs(less)
+        else:
+            if below:
+                # alpha L = atan(slope) - atan(size slope), for atan(slope) is pi alpha / 2: 0 at beta = -1
+                var rest = datan_pos(ddiv(dmul(slope, dsub(D64_ONE, size)), dadd(D64_ONE, dmul(size, dmul(slope, slope)))))
+                self.length = ddiv(rest, alpha)
+                self.base = self.length
+            else:
+                # alpha L = pi - atan(slope) - atan(size slope), for atan(slope) is pi - pi alpha / 2
+                self.base = dadd(dmul(_HALF_PI, less), datan_pos(ddiv(D64_ONE, dmul(size, slope))))
+                self.length = ddiv(self.base, alpha)
+            self.gap = dsub(_PI, self.base)
+            self.rate = dneg(dabs(less))
+        var t = dmul(beta, slope)
         self.head = dneg(ddiv(dmul(D64_HALF, sd_log1p(dmul(t, t))), less))
         self.power = ddiv(alpha, less)
 
@@ -877,12 +891,12 @@ def _stable_log_v(a: D64, b: D64, s: StableShape) -> D64:
     if dlt(s.alpha, D64_ONE):
         sin_b = _sin_of(b) if dle(b, _HALF_PI) else _sin_of(dadd(a, s.gap))
         sin_a = _sin_of(dmul(s.alpha, a))
-        both = _sin_of(dadd(s.gap, dmul(dsub(D64_ONE, s.alpha), a)))
+        both = _sin_of(dadd(s.base, dmul(s.rate, a)))  # sin(gap + (1 - alpha) a)
     else:
         sin_b = _sin_of(b)
         var turned = dmul(s.alpha, a)
         sin_a = _sin_of(turned) if dle(turned, _HALF_PI) else _sin_of(dadd(s.gap, dmul(s.alpha, b)))
-        both = _sin_of(dadd(s.gap, dmul(dsub(s.alpha, D64_ONE), b)))
+        both = _sin_of(dadd(s.base, dmul(s.rate, b)))  # sin(gap + (alpha - 1) b)
     var lb = dlog(sin_b)
     return dsub(dadd(dadd(s.head, dmul(s.power, dsub(lb, dlog(sin_a)))), dlog(both)), lb)
 
@@ -1073,19 +1087,18 @@ def _is_levy(alpha: D64, beta: D64) -> Bool:
 
 #: alpha log x from which a stable law's upper tail is its leading power to rounding (the next term is some x^-alpha of it)
 comptime _STABLE_FAR = bitcast[DType.uint64](Float64(45.0))
-#: alpha log x past which Nolan's integral has its cut beyond the float64 range of the distance to an end
-comptime _STABLE_PAST = bitcast[DType.uint64](Float64(690.0))
 
 
 @always_inline
-def _stable_is_far(spread: D64, beta: D64) -> Bool:
+def _stable_is_far(spread: D64, alpha: D64) -> Bool:
     """The leading power is the upper tail to rounding, `spread` = alpha log x being past `_STABLE_FAR` (so this is asked for a
-    far x only): the series' next term is x^-alpha of the leading one over 1 + beta, for the leading term alone has that
-    factor and is 0 at beta = -1, where the tail is the one-sided law's and no power. So beside beta = -1 the bound moves
-    out by -log(1 + beta), and before it Nolan's integral is taken, which is right at every beta (lane w866: within 1e-6
-    of -1 the power alone was 1e-13 and more off). Past `_STABLE_PAST` the integral's cut has left the float64 range and
-    the power is all that is left of the tail (at beta = -1: 0)."""
-    return dgt(dadd(spread, sd_log1p(beta)), _STABLE_FAR) or dgt(spread, _STABLE_PAST)
+    far x only). The tail's series has the terms -+ Gamma(n alpha) (1 + t^2)^(n / 2) sin(n h) x^(-n alpha) / (pi n!), t = beta tan(pi alpha / 2) and
+    h = pi alpha / 2 + atan t; sin h has the factor 1 + beta, and with it every sin(n h), so beta leaves the quotient of the first two
+    alone: it is below Gamma(2 alpha) / Gamma(alpha) x^-alpha / |cos(pi alpha / 2)|, six times e^-45 over that cosine. Beside
+    alpha = 1, where S1's variable stands 1 / |cos| from the law's place, the bound moves out by the cosine's logarithm, 36 at the
+    most, and Nolan's integral is taken before it. (Lane w870: it moved out by -log(1 + beta), where the integral has fewer
+    digits than the power, and not beside alpha = 1: 7e-6 of the tail at 1e20 for alpha = 1 + 2^-50, beta = 1.)"""
+    return dgt(dadd(spread, dlog(dabs(dcospi(dmul(D64_HALF, alpha))))), _STABLE_FAR)
 
 
 @always_inline
@@ -1118,7 +1131,7 @@ def stable_far_log_tail(x_in: D64, own: D64, alpha: D64, beta_in: D64, zero_form
     if over and dgt(x, D64_ZERO):
         var lx = dlog(x)
         var spread = dmul(alpha, lx)
-        if dgt(spread, _STABLE_FAR) and _stable_is_far(spread, beta):
+        if dgt(spread, _STABLE_FAR) and _stable_is_far(spread, alpha):
             return _stable_far_log(lx, alpha, beta)
     return dlog(own)
 
@@ -1163,7 +1176,7 @@ def stable_tail(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool
     var lx = dlog(x)
     var spread = dmul(alpha, lx)
     if dgt(spread, _STABLE_FAR):  # (one compare per value: the far tail is its leading power)
-        if _stable_is_far(spread, beta):
+        if _stable_is_far(spread, alpha):
             var far = dexp(_stable_far_log(lx, alpha, beta))
             return far if over else dsub(D64_ONE, far)
     var level = dmul(s.power, lx)
@@ -1203,13 +1216,13 @@ def stable_logpdf(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
     if not dgt(x, D64_ZERO):
         # Gamma(1 + 1 / alpha) cos(t0) cos(alpha t0)^(1 / alpha) / pi, cos t0 = sin L
         var back = ddiv(D64_ONE, alpha)
-        var sine = _sin_of(s.gap if dlt(alpha, D64_ONE) else s.length)
+        var sine = _sin_of(s.base if dlt(alpha, D64_ONE) else s.length)  # (below 1 the base is pi - L or L)
         var angle = dmul(s.head, dmul(dsub(alpha, D64_ONE), back))
         return dsub(dadd(dadd(sd_gammaln(dadd(D64_ONE, back)), dlog(sine)), angle), _LOG_PI)
     var lx = dlog(x)
     var spread = dmul(alpha, lx)
     if dgt(spread, _STABLE_FAR):  # the far tail's slope: alpha / x of its leading power
-        if _stable_is_far(spread, beta):
+        if _stable_is_far(spread, alpha):
             return dsub(dadd(_stable_far_log(lx, alpha, beta), dlog(alpha)), lx)
     var part = _stable_integral[SI_DENSITY](dmul(s.power, lx), s)
     return dsub(dsub(dadd(dlog(part), dlog(dabs(s.power))), lx), _LOG_PI)
