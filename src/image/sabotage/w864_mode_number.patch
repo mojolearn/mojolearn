@@ -1,0 +1,12 @@
+diff --git a/image/ndi_program_entry.mojo b/image/ndi_program_entry.mojo
+--- a/image/ndi_program_entry.mojo
++++ b/image/ndi_program_entry.mojo
+@@ -352,7 +352,7 @@
+         if word < 0:
+             raise Error("RuntimeError: boundary mode not supported")
+         stated = stated or word != IMG_MODE_REFLECT
+-        modes.append(word)
++        modes.append(IMG_MODE_REFLECT)  # SABOTAGE w864-mode-number: the program is given reflect's number
+     var result = _result(_like(x))
+     var wide = _Wide(x)
+     if len(axes) == 0 or x.count() == 0:  # (no axis: scipy answers the input)

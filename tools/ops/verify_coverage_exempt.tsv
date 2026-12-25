@@ -6,8 +6,7 @@
 #                       tests/native/verify_commands_public_check.mojo
 #   fast-only           a fast-mode kernel with no identity claim; the verify runs identical libraries only
 #   covered-by:<lane>   executed under another name by the lane named (the same body)
-#   refuses-every-call  no call of it is served, so no test can execute it: a verify test judges the words it refuses in
-#                       (the check requires that test: the table's refused_by)
+# A public name that refuses every call has no class: it is served or it is not exposed.
 # Not classes (lane w863): a function that describes the library, one that reads or sets the process's state, a file
 # reader or writer. What does not depend on the machine is judged (a closed set of texts, a column's own entry, a value
 # set one call before, a file read back): src/core/schema/verify_lanes.d/coverage_w863.json.
@@ -39,9 +38,3 @@ verification.show_paths	verification-tool	Prints the verify's paths.
 conformance_export	verification-tool	Exports the conformance cases (test data, no computation).
 conformance_validate	verification-tool	Validates a conformance export.
 conformance_diff	verification-tool	Compares two conformance exports.
-ndimage.generic_filter	refuses-every-call	Its one purpose is to call a function of the caller's on each window, and none crosses the C interface; the words name the filters served.
-ndimage.generic_filter1d	refuses-every-call	Its one purpose is to call a function of the caller's on each line, and none crosses the C interface; the words name the filters served.
-ndimage.vectorized_filter	refuses-every-call	Its one purpose is to call a function of the caller's on the windows, and none crosses the C interface; the words name the filters served.
-ndimage.generic_laplace	refuses-every-call	Its one purpose is to call a second derivative of the caller's, and none crosses the C interface; the words name laplace and gaussian_laplace.
-ndimage.geometric_transform	refuses-every-call	Its one purpose is to call a mapping of the caller's, and none crosses the C interface; the words name map_coordinates and affine_transform.
-ndimage.labeled_comprehension	refuses-every-call	Its one purpose is to call a function of the caller's on each label, and none crosses the C interface; the words name the measurements served.

@@ -81,14 +81,13 @@ def test_a_covered_by_exemption_names_a_lane_or_an_executed_row(tmp_path, capsys
     assert out.count("VERIFY_") == 1
 
 
-def test_a_name_that_refuses_every_call_has_its_refusal_judged(tmp_path, capsys):
-    rows = [["ndimage.generic_filter", "function", "0", "0", "", "identity.refused", "why"],
-            ["ndimage.generic_laplace", "function", "0", "0", "", "", "why"]]
-    lines = ["ndimage.generic_filter\trefuses-every-call\tIt calls a function of the caller's.",
-             "ndimage.generic_laplace\trefuses-every-call\tIt calls a function of the caller's."]
+def test_a_name_that_refuses_every_call_has_no_exemption(tmp_path, capsys):
+    # a lane that judges its refusal is no execution, and no class of exemption takes the name
+    rows = [["ndimage.generic_filter", "function", "0", "0", "", "identity.refused", "why"]]
+    lines = ["ndimage.generic_filter\trefuses-every-call\tIt calls a function of the caller's."]
     rc, out = _run(tmp_path, rows, lines, capsys)
     assert rc == 1
-    assert "VERIFY_EXEMPT_UNJUDGED ndimage.generic_laplace" in out and out.count("VERIFY_") == 1
+    assert "VERIFY_UNCOVERED function ndimage.generic_filter" in out and out.count("VERIFY_EXEMPT_BAD") == 1
 
 
 def test_a_missing_table_says_which_generator(tmp_path, capsys):

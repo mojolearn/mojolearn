@@ -1,0 +1,12 @@
+diff --git a/optimize/program_cells.mojo b/optimize/program_cells.mojo
+--- a/optimize/program_cells.mojo
++++ b/optimize/program_cells.mojo
+@@ -80,7 +80,7 @@
+     _coordinates(g + PT_HEAD, PT_AXIS_WORDS, rank, a.i4 + u, c)
+     var x = w + a.i0
+     for k in range(kept):  # the window's elements
+-        scr[k] = _element(x, g, rank, c, k)
++        scr[k] = _element(x, g, rank, c, 0)  # SABOTAGE w864-window-first: a window's first element in every place
+     _load_tail(scr, kept, w + a.i6, a.i3)
+     _run_into(a, plan + a.i9, scr, w + (a.i1 + (a.i4 + u) * a.i5), 1)
+
