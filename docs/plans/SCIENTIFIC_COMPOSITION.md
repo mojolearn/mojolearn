@@ -283,18 +283,25 @@ THE RECIPE, per group. In this order, in the group's own files:
    descriptor and reads every part by its word (a session lends each part by itself, so one may lie on the host).
 2. **The entry's words.** Where the entry reads the array's dtype word, `on_device(word)` is the lent case and
    `word & ~DEVICE_ARRAY_BIT` the dtype (`core/device_write.mojo`). Read once, at admission.
-3. **The context.** The device run takes its context from one place: `sequence_ctx()` when any array is lent, else the
-   `process_ctx[...]` it has (`fft_program_ctx` is the model). Every buffer, table and pool of the run follows it: a
-   cache keyed by `ctx_cache_key(ctx)` is right as it is; one that is not keyed by the context gets that key first.
-4. **The input.** Where the run uploads the array, take a view of the lent words instead (`fft_input_words`): a
-   non-owning `DeviceBuffer` on the run's context. No kernel changes. A run that WRITES its input buffer copies it on the
-   device first; a session's tensor is never written.
-5. **The answer.** When an array is lent and no `out` is given: `var answer = DeviceAnswer(ctx, nbytes)`, the last launch
-   writes at `answer.address`, then on that queue the publishing pass for a float answer (`device_nan_words`, by its width,
-   under `comptime if NAN_CANON_ON`), ONE `ctx.synchronize()`, then the field: `fields.fields.append(answer.field(name,
-   dtype, shape))` for an `FnResult`, or appended to the list the entry mints. `nbytes` is the field's bytes rounded up to
-   whole words. A second output is a second `DeviceAnswer`; a scalar output stays a host value. With `out` given,
-   `land_words` serves a host and a device `out` as today. The buffers the launches read are named after the wait.
+3. **The context: ONE way (lane w898, the integration of lanes w889, w890 and w891, which had each written one).** The
+   family's slot name is defined in `core/session_queue.mojo`, taken from there by the family, and listed in
+   `on_session_queue`: the slot's root context IS the session's, made so once at its first creation, so no run chooses a
+   context and neither a lent call nor an ordinary one pays anything for it. Listed today: the core's slot, the special
+   functions', logsumexp's, fft's, signal's, x_decomp's, the structured solves', the distances', the image functions',
+   cumsum's, astro's; the x_prep slot is made the same way in `x_prep/store_slot.mojo`. Deleted for it: the choice at each
+   run (`fft_program_ctx(resident)`, `lent_ctx`) and the lend of a slot for one call (`ctx_lend`, `XD_DEV_LEND`,
+   `pool_exchange`). Every buffer, table and pool of the run is on that one context.
+4. **The input.** Where the run uploads the array, take a view of the lent words instead: `core/device_lent.mojo`
+   `device_view` (the one view: a non-owning `DeviceBuffer` on the run's context), or `lent_words`, which is the view or
+   the one upload. No kernel changes. A run that WRITES its input buffer copies it on the device first; a session's tensor
+   is never written.
+5. **The answer.** When an array is lent and no `out` is given, the call's answers are ONE `LentAnswers`
+   (`core/device_lent.mojo`): `alloc(fields, which, shape)` in the place of `FnResult.alloc` and `give(fields)` after the
+   wait; or `make` / `give_into` for an entry that builds its field list by hand; or `alloc(nbytes)` / `field(k, ..)` for
+   one that names its fields at the end. The last launch writes at the address, then on that queue the publishing pass
+   for a float answer (`publish_words`, or `answer_land` / `device_answer_end`, or `land_words`, which publishes too) and
+   ONE `ctx.synchronize()`. A scalar output stays a host value. With `out` given, `land_words` serves a host and a
+   device `out` as today. The buffers the launches read are named after the wait.
 6. **The host column** compiles none of it: the lent branch sits under `comptime if DEVICE` (or `not
    MEMBER_ROUTE_COLUMN_HOST`). The host body, the host route and the kernels are not edited.
 7. **Tests.** `src/core/schema/verify_lanes.d/composition_<lane>.json`: one lane chaining two functions of the group with
@@ -308,9 +315,9 @@ The groups, with what each touches:
 
 - **(2) special and the distributions: done by lane w889 (2026-12-25); written, not compiled, not run.** One body for the
   whole group, `core/lent_operand.mojo`: the LENT WORD of a call (a bit an operand slot, made once at admission; a second
-  bit where the operand is of the other width and is brought to the call's by one launch on the device), `operand_up` /
-  `words_up` (a view where the word says so, else the upload as it was) and `DeviceAnswers` (a call's device answers, owned
-  until the RESULT takes them). Used by the six entries `mojolearn.special.functions.v1`, `.elementwise.v1`, `.tails.v1`,
+  bit where the operand is of the other width and is brought to the call's by one launch on the device) and `operand_up` /
+  `words_up` (the view where the word says so, else the upload as it was). Its queue, view and answers are every family's
+  (steps 3 to 5; lane w898 folded its `lent_ctx`, `_lent_view` and `DeviceAnswers` into them). Used by the six entries `mojolearn.special.functions.v1`, `.elementwise.v1`, `.tails.v1`,
   `.lse.v1`, `mojolearn.stats.distributions.v1` and `mojolearn.stats.objects.v1`. A call with a lent operand answers every
   output on the device, by `land_words` (which publishes). In a schema file with "shared" or a template the mark is
   `"device_read": "given"`, and `"host_read"` names the arrays that keep none (`tools/ops/function_schema_file.py`).
@@ -323,10 +330,10 @@ The groups, with what each touches:
   `-rule-transfers`; `member_cases_w889.json`; `device_out_check.mojo` `test_a_float64_answer_made_on_the_device`; the
   fault arms `w889-*`.
 - **(3) signal: 58 functions (lane w890).** A family whose runs ask for their context in many places does not thread one
-  through them: the entry LENDS the family's context slot to the session for the call (`core/neural_context.mojo`
-  `ctx_lend`, step 3), so `process_ctx[<slot>]()` on that thread is `sequence_ctx()`; no other call pays for it.
-  `core/device_fields.mojo` is steps 2, 4 and 5 for an entry with an `FnResult`: `on_device_array`, `device_view`,
-  `DeviceFields` (`alloc` in the place of `FnResult.alloc`, `give` after the run's wait). `signal/sig_plan.mojo`'s program
+  through them, and needs none: its slot, and the FFT family's whose passes it runs, are the session's queue (step 3; lane
+  w890's lend of the slot for one call, `ctx_lend`, is deleted). Steps 2, 4 and 5 are `core/device_lent.mojo`:
+  `on_device_array`, `device_view`, `LentAnswers` (lane w890's `core/device_fields.mojo` is folded into it).
+  `signal/sig_plan.mojo`'s program
   word 0 carries the places (`SIG_ON_X` .. `SIG_ON_ANSWER`). Marked: the linear filters, convolutions, spectra, wavelet and
   short-time transforms, resampling, spline filters, waveforms, 2-D convolutions, `savgol_filter`,
   `online_changepoint_detection`; a float64 answer (a waveform, a spectrum's frequencies) is a float64 device field. Not
@@ -339,8 +346,8 @@ The groups, with what each touches:
   `orth`, `orthogonal_procrustes`. The admission is the function's one admission (its finite scan on the device); then a
   `_*_lent` body in `gemm/linalg_fn_entry.mojo` or `x_decomp/fn_entry.mojo` takes the kit's operations on a matrix copied
   from where it lies (`LinKit.lend`, `DKit.lend`) and lands each answer in device memory (`land`). `x_decomp/lent_call.mojo`
-  is the call's lend and its fields; `x_decomp/resident_lent.mojo` the table's operations (`XD_DEV_LEND` ..
-  `XD_DEV_QR_R`). A rank, a status, a sign, a diagonal's zero test and a column order still come to the host, which decides
+  is the call's finite test and its fields (a `LentAnswers`); `x_decomp/resident_lent.mojo` the table's operations
+  (`XD_DEV_FROM_LENT` .. `XD_DEV_QR_R`; the kit runs on the family's context, which is the session's queue: step 3). A rank, a status, a sign, a diagonal's zero test and a column order still come to the host, which decides
   by them; `det`, `slogdet` and `cond` answer host numbers. So the solutions of lane w882's linalg adjoint rules stay on
   the device; their products (`matmul`) wait for the shared half: an output of kind `array` has no device answer
   (`~/mojolearn-evidence/w890/needs.txt`), which also holds the bfloat16 / int8 / int15 products and codecs. Still to be
@@ -369,7 +376,10 @@ The groups, with what each touches:
     functions, most of `stats`' tests) takes `x_prep/fn_prog_lent.mojo` `FnProgLent`: `source`, `answer`, `run`, `land`. **A
     score** takes `metrics/metric_lent.mojo` `MetricLent.side`.
   - **An entry's `ints` never grows alone.** A union form's `"words"` past `ints` are the float words, so every such number
-    of the file moves by the words added (interpolate + 7, astro + 6, the regression scores + 3).
+    of the file moves by the words added (interpolate + 7, astro + 6, the regression scores + 3). Checked at the
+    integration (lane w898) for the other two residency lanes: lane w889 raised one entry's `ints`
+    (`stats_objects.json`, 59 to 65), whose only union names words 55 and 58, below the old count: nothing to move; lane
+    w890 raised none.
   - The distances are float32 fields (the text here said float64); `ndimage` has device bodies (part (a) said host entry).
 
   **Group (5): what is left (815 functions).** Their arrays still reach the run through the host: a tensor is downloaded
