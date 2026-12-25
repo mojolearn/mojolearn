@@ -28,10 +28,10 @@ from checks.numerics import identical_div, identical_mul
 from x_ann.tsne_core import ts_q
 from x_ann.tsne_core import (
     F32P, I32P, ts_kl_cell, ts_perplexity_cell, ts_repulse_fold, ts_repulse_pair, ts_repulse_terms, ts_step_cell, ts_z_add,
-    ts_sum_cell, tsne_nn, tsne_symmetrize, tsne_validate,
+    ts_all_cell, ts_grad_square_cell, ts_sum_cell, tsne_nn, tsne_symmetrize, tsne_validate,
 )
 from x_ann.tsne_core import TS_LANE_FOLD, TS_LANES
-from x_ann.mani_tsne_run import TS_ITER_CHECK
+from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_NO_STOPS, TsneRules
 from core.fit_history import history_at
 
 comptime TPB = 128
@@ -695,6 +695,23 @@ def step_kernel(
         ts_step_cell(e, y, y_new, indptr, indices, values, rep, z, update, gains, exaggeration, momentum, lr)
 
 
+def grad_square_kernel(
+    count: Int32, y: F32P, indptr: I32P, indices: I32P, values: F32P, rep: F32P, z: F32P, update: F32P, gains: F32P,
+    exaggeration: Float32, square: F32P,
+):
+    """`ts_grad_square_cell`, a thread a coordinate (lane w849: the steps whose stops are tested)."""
+    var e = _tid()
+    if e < Int(count):
+        ts_grad_square_cell(e, y, indptr, indices, values, rep, z, update, gains, exaggeration, square)
+
+
+def all_rows_kernel(n: Int32, d: Int32, x: F32P, nn_d: F32P, nn_i: I32P):
+    """`ts_all_cell`, a thread a row (method='exact', lane w849)."""
+    var i = _tid()
+    if i < Int(n):
+        ts_all_cell(i, x, Int(n), Int(d), nn_d, nn_i)
+
+
 def kl_kernel(n: Int32, y: F32P, indptr: I32P, indices: I32P, values: F32P, z: F32P, kl: F32P):
     var i = _tid()
     if i < Int(n):
@@ -730,21 +747,69 @@ def _ts_iter(
     lr: Float32, mut dcnt: DeviceBuffer[DType.int32], mut dparts: DeviceBuffer[DType.float32],
     mut dzs: DeviceBuffer[DType.float32],
 ) raises:
+    """One step: the repulsion and Z of `ycur`, then the update."""
+    _ts_forces(ctx, ycur, n, drz, drep, dz, dcnt, dparts, dzs)
+    _ts_move(ctx, ycur, ynext, n, dptr, dind, dval, drep, dz, dupd, dgain, ex, mom, lr)
+
+
+def _ts_forces(
+    ctx: DeviceContext, mut ycur: DeviceBuffer[DType.float32], n: Int, mut drz: DeviceBuffer[DType.float32],
+    mut drep: DeviceBuffer[DType.float32], mut dz: DeviceBuffer[DType.float32], mut dcnt: DeviceBuffer[DType.int32],
+    mut dparts: DeviceBuffer[DType.float32], mut dzs: DeviceBuffer[DType.float32],
+) raises:
+    """A step's first half: the repulsive sums of `ycur` into drep and their Z into dz."""
     comptime if TS_SPLIT:
         _enq_repulse_split(ctx, n, ycur, drz, drep, dz, dcnt, dparts)
+        return
+    _enq_repulse(ctx, n, ycur, drz, drep)
+    _ts_z(ctx, n, drz, dz, dzs)
+
+
+def _ts_move(
+    ctx: DeviceContext, mut ycur: DeviceBuffer[DType.float32], mut ynext: DeviceBuffer[DType.float32], n: Int,
+    mut dptr: DeviceBuffer[DType.int32], mut dind: DeviceBuffer[DType.int32], mut dval: DeviceBuffer[DType.float32],
+    mut drep: DeviceBuffer[DType.float32], mut dz: DeviceBuffer[DType.float32], mut dupd: DeviceBuffer[DType.float32],
+    mut dgain: DeviceBuffer[DType.float32], ex: Float32, mom: Float32, lr: Float32,
+) raises:
+    """A step's second half: gains, momentum and the new coordinates."""
+    comptime if TS_SPLIT:
         ctx.enqueue_function[step_rows_kernel](
             Int32(n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
             dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
             mom, lr, grid_dim=_grid(n), block_dim=TPB,
         )
         return
-    _enq_repulse(ctx, n, ycur, drz, drep)
-    _ts_z(ctx, n, drz, dz, dzs)
     ctx.enqueue_function[step_kernel](
         Int32(2 * n), ycur.unsafe_ptr(), ynext.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
         dval.unsafe_ptr(), drep.unsafe_ptr(), dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex,
         mom, lr, grid_dim=_grid(2 * n), block_dim=TPB,
     )
+
+
+def _ts_iter_tested(
+    ctx: DeviceContext, mut ycur: DeviceBuffer[DType.float32], mut ynext: DeviceBuffer[DType.float32], n: Int,
+    mut dptr: DeviceBuffer[DType.int32], mut dind: DeviceBuffer[DType.int32], mut dval: DeviceBuffer[DType.float32],
+    mut drz: DeviceBuffer[DType.float32], mut drep: DeviceBuffer[DType.float32], mut dz: DeviceBuffer[DType.float32],
+    mut dupd: DeviceBuffer[DType.float32], mut dgain: DeviceBuffer[DType.float32], ex: Float32, mom: Float32,
+    lr: Float32, mut dcnt: DeviceBuffer[DType.int32], mut dparts: DeviceBuffer[DType.float32],
+    mut dzs: DeviceBuffer[DType.float32], mut dsq: DeviceBuffer[DType.float32], mut dkl: DeviceBuffer[DType.float32],
+    with_error: Bool,
+) raises -> SIMD[DType.float32, 2]:
+    """`_ts_iter` for a step whose stops are tested (lane w849; one step in TS_ITER_CHECK): between its halves, while
+    the gains are the last step's, the squares of the gradient it takes and, `with_error`, the KL cells of `ycur` on
+    the Z the step has formed anyway. Returns [the error or 0, the squared norm], each one read."""
+    _ts_forces(ctx, ycur, n, drz, drep, dz, dcnt, dparts, dzs)
+    ctx.enqueue_function[grad_square_kernel](
+        Int32(2 * n), ycur.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(), dval.unsafe_ptr(), drep.unsafe_ptr(),
+        dz.unsafe_ptr(), dupd.unsafe_ptr(), dgain.unsafe_ptr(), ex, dsq.unsafe_ptr(), grid_dim=_grid(2 * n),
+        block_dim=TPB)
+    if with_error:
+        ctx.enqueue_function[kl_kernel](Int32(n), ycur.unsafe_ptr(), dptr.unsafe_ptr(), dind.unsafe_ptr(),
+                                        dval.unsafe_ptr(), dz.unsafe_ptr(), dkl.unsafe_ptr(), grid_dim=_grid(n),
+                                        block_dim=TPB)
+    _ts_move(ctx, ycur, ynext, n, dptr, dind, dval, drep, dz, dupd, dgain, ex, mom, lr)
+    var error = device_sum_f32_fixed(ctx, dkl, n) if with_error else Float32(0.0)
+    return SIMD[DType.float32, 2](error, device_sum_f32_fixed(ctx, dsq, 2 * n))
 
 
 def _ts_iter_timed(
@@ -811,8 +876,11 @@ def tsne_fit_device(
     x: List[Float32], n: Int, d: Int, y0: List[Float32], perplexity: Float32, exaggeration: Float32,
     learning_rate: Float32, post_exaggeration_lr_factor: Float32, max_iter: Int, exploration: Int,
     mut y_out: List[Float32], mut kl_out: Float32, finite_word: Int = 0, loop_word: Int = 0, history: Int = 0,
-) raises:
-    """`history` (lane w530-t11, store_history): the member state's core
+    exact: Bool = False, patience: Int = TSNE_NO_STOPS, min_grad_norm: Float64 = 0.0,
+) raises -> Int:
+    """Returns the steps run. `exact`, `patience` and `min_grad_norm` (lane
+    w849; x_ann/mani_tsne_run.mojo TsneRules): method='exact' and the stops
+    tested every TS_ITER_CHECK steps; the defaults are neither. `history` (lane w530-t11, store_history): the member state's core
     FitHistory; every TS_ITER_CHECK steps the KL of the step's embedding is
     formed (`_ts_kl` and the fixed fold, one read) and kept as [KL, steps
     run], the host column's rows; 0 adds nothing (the loop's one per-step
@@ -833,7 +901,9 @@ def tsne_fit_device(
     # post_learning_rate). One float32 product, formed on the host once, the same here and in
     # x_ann/host/tsne_host.mojo; factor 1.0 gives learning_rate exactly (default bits unchanged).
     var post_lr = learning_rate * post_exaggeration_lr_factor
-    var nn = tsne_nn(n, perplexity)
+    var rules = TsneRules(exact, patience, min_grad_norm)
+    rules.explore_end = exploration
+    var nn = tsne_nn(n, perplexity, exact)
     var st = AnnStages("tsne_fit")
     var ctx = x_ann_ctx()
     var dx = upload_f32(ctx, x)
@@ -846,7 +916,11 @@ def tsne_fit_device(
     var dnd = ctx.enqueue_create_buffer[DType.float32](n * nn)
     var dni = ctx.enqueue_create_buffer[DType.int32](n * nn)
     var dp = ctx.enqueue_create_buffer[DType.float32](n * nn)
-    knn_enqueue(ctx, dx, n, d, nn, dnd, dni)
+    if exact:
+        ctx.enqueue_function[all_rows_kernel](Int32(n), Int32(d), dx.unsafe_ptr(), dnd.unsafe_ptr(), dni.unsafe_ptr(),
+                                              grid_dim=_grid(n), block_dim=TPB)
+    else:
+        knn_enqueue(ctx, dx, n, d, nn, dnd, dni)
     # fg-tsne-dbscan: the kNN stage alone (MOJOLEARN_ANN_STAGES only; unset,
     # `mark` neither syncs nor prints)
     st.mark(ctx, "knn")
@@ -863,7 +937,7 @@ def tsne_fit_device(
             _ = dp^
             _ = dstatus^
             _ = hstatus^
-            return
+            return 0
     st.host("perplexity")
     # lane cgr4-download-loop: P symmetrized on the device
     # (x_ann/tsne_sym_device.mojo), the host function's CSR and words; the
@@ -897,13 +971,26 @@ def tsne_fit_device(
     # fit without either runs the statements it had
     var keep = history != 0
     var special = st.on or keep
+    var ran = max_iter
+    # the squares of a tested step's gradient (lane w849)
+    var dsq = ctx.enqueue_create_buffer[DType.float32](2 * n if patience != TSNE_NO_STOPS else 1)
     var loop_start = fit_loop_start()
     for it in range(max_iter):
-        var ex = exaggeration if it < exploration else Float32(1.0)
-        var mom = Float32(0.5) if it < exploration else Float32(0.8)
-        var lr_it = learning_rate if it < exploration else post_lr
-        if special:
-            if st.on:
+        var early = it < rules.explore_end
+        var ex = exaggeration if early else Float32(1.0)
+        var mom = Float32(0.5) if early else Float32(0.8)
+        var lr_it = learning_rate if early else post_lr
+        var tested = rules.tests(it)
+        var seen = SIMD[DType.float32, 2](0.0)
+        if special or tested:
+            if tested:
+                if it % 2 == 0:
+                    seen = _ts_iter_tested(ctx, dy, dy2, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom,
+                                           lr_it, dcnt, dparts, dzs, dsq, dkl, not early)
+                else:
+                    seen = _ts_iter_tested(ctx, dy2, dy, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom,
+                                           lr_it, dcnt, dparts, dzs, dsq, dkl, not early)
+            elif st.on:
                 # the stage pass: each launch drained and timed (ann-apple3)
                 if it % 2 == 0:
                     _ts_iter_timed(ctx, dy, dy2, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom,
@@ -925,12 +1012,16 @@ def tsne_fit_device(
                 else:
                     _ts_kl(ctx, dy, n, dptr, dind, dval, drz, drep, dz, dkl, dzs)
                 history_at(history)[].add(Float64(device_sum_f32_fixed(ctx, dkl, n)), Float64(it + 1))
+            if tested and rules.stops(it, seen[0], seen[1]):
+                ran = it + 1
+                break
         elif it % 2 == 0:
             _ts_iter(ctx, dy, dy2, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom, lr_it, dcnt, dparts, dzs)
         else:
             _ts_iter(ctx, dy2, dy, n, dptr, dind, dval, drz, drep, dz, dupd, dgain, ex, mom, lr_it, dcnt, dparts, dzs)
     ctx.synchronize()
-    var loop = fit_loop_stop(loop_start, max(max_iter, 0))
+    _ = dsq^
+    var loop = fit_loop_stop(loop_start, max(ran, 0))
     if loop_word != 0:
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=loop_word)[] = loop.loop_ns
     st.mark(ctx, "iterations")
@@ -938,7 +1029,7 @@ def tsne_fit_device(
         print("ANN-STAGE tsne_iter repulse", Float64(t_rep) / 1.0e6)
         print("ANN-STAGE tsne_iter sum", Float64(t_sum) / 1.0e6)
         print("ANN-STAGE tsne_iter step", Float64(t_step) / 1.0e6)
-    if max_iter % 2 == 0:
+    if ran % 2 == 0:
         _ts_kl(ctx, dy, n, dptr, dind, dval, drz, drep, dz, dkl, dzs)
     else:
         _ts_kl(ctx, dy2, n, dptr, dind, dval, drz, drep, dz, dkl, dzs)
@@ -946,7 +1037,7 @@ def tsne_fit_device(
     _ = dcnt^
     _ = dparts^
     _ = dzs^
-    if max_iter % 2 == 0:
+    if ran % 2 == 0:
         y_out = download_f32(ctx, dy, 2 * n)
     else:
         y_out = download_f32(ctx, dy2, 2 * n)
@@ -968,3 +1059,4 @@ def tsne_fit_device(
     _ = dnd^
     _ = dx^
     _ = ctx^
+    return ran

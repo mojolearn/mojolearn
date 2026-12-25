@@ -36,7 +36,7 @@ others): MEMBER_CAN_TEST_ROWS.
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order: `MEMBER_BLOCK_SCALARS` float64 1 x 7
 [n, n_features_in_, n_components, kl_divergence_ (the float32 word, widened), the gradient loop's nanoseconds
-(`fit_loop_`), learning_rate_ (the rate the fit used: 'auto' resolved), n_iter_ (max_iter: every iteration runs)]
+(`fit_loop_`), learning_rate_ (the rate the fit used: 'auto' resolved), n_iter_ (the steps run)]
 (words [5] and [6] appended by audit lane afam1-e, 2026-12-06, so the schema's C path serves learning_rate_ and
 n_iter_ as the Python door publishes them; the door reads [3] and [4] only); `MEMBER_BLOCK_FAMILY` (64) float32 n x n_components, embedding_. An import needs both.
 
@@ -56,11 +56,11 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_TEST_ROWS, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
-    MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
+    MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_BLOCK_HISTORY,
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.fit_history import FitHistory
-from core.member_history import history_asked, history_export, history_import, history_walk_count
+from core.member_history import fit_option, history_asked, history_export, history_import, history_walk_count
 from core.member_families import MEMBER_FAMILY_TSNE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -69,10 +69,14 @@ from x_ann.neighbors_entry_table_ann import ann_tsne_fit_call
 from x_decomp.decomp_entry_table_pca import pca_fit_owned_call
 from x_ann.mani_tsne_run import TSNE_INIT_ARRAY, TSNE_INIT_PCA, tsne_check_input_status, tsne_fit_tests_input
 from x_ann.mani_tsne_run import tsne_resolve_fit_words, tsne_init_shape_matches, tsne_init_shape_refusal
-from x_ann.mani_tsne_run import TS_ITER_CHECK
+from x_ann.mani_tsne_run import TS_ITER_CHECK, TSNE_NO_STOPS
 # store_history (lane w530-t11): the FIT option word 0 (core/schema/tsne.json "pack": {"fit_option": 0}), read once
 # per fit; the KL every TS_ITER_CHECK steps
 comptime _FIT_OPTION_HISTORY = 0
+# scikit-learn's n_iter_without_progress, min_grad_norm and method ('exact' 1), lane w849: FIT option words 1 to 3
+comptime _FIT_OPTION_PATIENCE = 1
+comptime _FIT_OPTION_MIN_GRAD_NORM = 2
+comptime _FIT_OPTION_EXACT = 3
 
 comptime TSNE_KIND = 0
 #: `call.flags` of MEMBER_OP_FIT (family-local; lane fam1-e, 2026-12-06): the state's NEW words are the SCHEMA'S
@@ -254,13 +258,20 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     if history_asked(call, _FIT_OPTION_HISTORY):
         slot[].history.begin(2, iterations // TS_ITER_CHECK + 1)
         history = slot[].history.address()
+    # the optimizer's stops (lane w849; x_ann/mani_tsne_run.mojo TsneRules): a caller that sends no option words asks
+    # for none, a fixed step count
+    var patience = TSNE_NO_STOPS
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].param_count > _FIT_OPTION_EXACT:
+        patience = Int(fit_option(call, _FIT_OPTION_PATIENCE))
+    var ran = List[Int](length=1, fill=iterations)  # the steps the optimizer ran (n_iter_)
     # x, y0, y_out, kl_out; n, d, max_iter, exploration_iters, init mode, random_state low, high, n_components,
     # finite flag; perplexity, early_exaggeration, learning_rate, post_exaggeration_learning_rate_factor
     var tested = ann_tsne_fit_call(call[].route.entry.call, call[].x.data, start_address, Int(embedding.unsafe_ptr()),
                                    Int(kl.unsafe_ptr()), n, d, Int(bitcast[DType.int64](w[2])),
                                    Int(bitcast[DType.int64](w[3])), w[4], w[5], w[6], w[7], mode,
                                    Int(w[9]), Int(w[10]), k, finite_flag,
-                                   Int(loop_ns.unsafe_ptr()), history)
+                                   Int(loop_ns.unsafe_ptr()), history, fit_option(call, _FIT_OPTION_EXACT) != 0.0,
+                                   patience, fit_option(call, _FIT_OPTION_MIN_GRAD_NORM), Int(ran.unsafe_ptr()))
     _ = start^  # read through its address by the fit above
     _ = resolved^  # `w` read the resolved words through their address above (THE LAST-USE RULE)
     if tsne_fit_tests_input(mode):
@@ -272,7 +283,8 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     scalars[3] = Float64(kl[0])
     scalars[4] = Float64(loop_ns[0])
     scalars[5] = rate
-    scalars[6] = Float64(iterations)
+    scalars[6] = Float64(ran[0])
+    _ = ran^
     _ = kl^
     _ = loop_ns^
     if call[].fit_output == MEMBER_OP_TRANSFORM:

@@ -100,6 +100,22 @@
      {"method": "fit", "on": "$two", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [-1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [0, 1]}]},
      {"attribute": "coef_", "on": "$two", "expect": [{"values": [0.8], "tolerance": 2e-3}]}
    ]},
+  {"name": "w849_tsne_stops",
+   "fixture": "TSNE of two rows with early_exaggeration=1: p and q are 1/2 for every embedding, so the gradient is 0. The norm is looked at after step 50, which ends the first phase, and after step 100, which ends the fit: n_iter_ 100, where max_iter alone gives 260.",
+   "estimator": "TSNE", "construct": [{"param": "perplexity", "kind": "float", "value": 1.0}, {"param": "init", "kind": "str", "value": "random"}, {"param": "max_iter", "kind": "int", "value": 260}, {"param": "early_exaggeration", "kind": "float", "value": 1.0}, {"param": "min_grad_norm", "kind": "float", "value": 0.001}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}]},
+     {"attribute": "n_iter_", "expect": [{"values": [100]}]},
+     {"set_params": [{"key": "n_iter_without_progress", "kind": "int", "integer": -2}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}], "refusal": {"contains": "The 'n_iter_without_progress' parameter of TSNE must be an int in the range [-1, inf)"}}
+   ]},
+  {"name": "w849_tsne_exact",
+   "fixture": "TSNE(method='exact', perplexity=1, n_components=1, early_exaggeration=1, learning_rate=10, max_iter=1) of six unit vectors, all equally far apart, started at -1/2 three times and 1/2 three times: every p is 1/30; the kernel is 1 within a group and 1/2 across, Z = 12 + 18 / 2 = 21, so the gradient at 1/2 is 4 * 3 * (1/30 - 1/42) * 1/2 = 2/35 and the step 10 * 0.8 * 2/35: 0.0428571 is left. The neighbour affinities take 4 of the 5 rows, the lowest numbers, and move the groups unevenly.",
+   "estimator": "TSNE", "construct": [{"param": "method", "kind": "str", "value": "exact"}, {"param": "perplexity", "kind": "float", "value": 1.0}, {"param": "n_components", "kind": "int", "value": 1}, {"param": "early_exaggeration", "kind": "float", "value": 1.0}, {"param": "learning_rate", "kind": "float", "value": 10.0}, {"param": "max_iter", "kind": "int", "value": 1}, {"param": "init", "kind": "array", "value": [[-0.5], [-0.5], [-0.5], [0.5], [0.5], [0.5]], "cols": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]}]},
+     {"attribute": "embedding_", "expect": [{"values": [-0.0428571, -0.0428571, -0.0428571, 0.0428571, 0.0428571, 0.0428571], "tolerance": 1e-4}]}
+   ]},
   {"name": "w849_lbfgs_memory_limit",
    "fixture": "LinearSVC(lbfgs_memory=257): 256 is the most the device's search direction holds; the CPU library served 257 and a GPU library refused it. Both refuse it now.",
    "estimator": "LinearSVC", "construct": [{"param": "lbfgs_memory", "kind": "int", "value": 257}],

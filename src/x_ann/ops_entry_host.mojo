@@ -17,13 +17,14 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.hostptr import f32_ptr, i32_ptr, read_f32
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from x_ann.mani_tsne_run import TSNE_NO_STOPS
 from core.shared_slot import SharedSlot
 from core.host_finite_scan import host_all_finite_f32, host_finite_status
 from x_ann.neighbors_entry_table_ann import (
     ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
     ANN_OP_FILTER_TOPK, ANN_OP_TSNE_FIT, ANN_OP_IVF_PQ_BUILD, ANN_OP_IVF_SQ_BUILD, ANN_OP_IVF_RABITQ_BUILD,
     ANN_OP_CAGRA_BUILD, ANN_OP_REFINE, ANN_OP_KNN_GRAPH, ann_ops_check_spans, ann_span_list, ANN_TSNE_A_LOOP_NS,
-    ANN_TSNE_A_HISTORY,
+    ANN_TSNE_A_HISTORY, ANN_TSNE_P_EXACT, ANN_TSNE_P_PATIENCE, ANN_TSNE_F_MIN_GRAD_NORM, ann_tsne_ran,
 )
 from x_ann.host.ivf_pq_host import refine_host
 from x_ann.host.knn_graph_host import knn_graph_host
@@ -221,9 +222,14 @@ def ann_tsne_fit_host_run(a: List[Int], p: List[Int], f: List[Float64]) raises -
     var kl = Float32(0.0)
     # a[4] (optional): one int64 that receives the gradient loop's nanoseconds (`fit_loop_`)
     # a[5] (optional; lane w530-t11, store_history): the member state's core FitHistory address (0: none)
-    tsne_fit_host(x, n, d, y0, perplexity, exaggeration, lr, post_factor, max_iter, exploration, y, kl,
-                  a[ANN_TSNE_A_LOOP_NS] if len(a) > ANN_TSNE_A_LOOP_NS else 0,
-                  a[ANN_TSNE_A_HISTORY] if len(a) > ANN_TSNE_A_HISTORY else 0)
+    # a[6] (optional; lane w849): one int64 that receives the steps run; p[9] method='exact', p[10] n_iter_without_progress,
+    # f[4] min_grad_norm
+    var ran = tsne_fit_host(x, n, d, y0, perplexity, exaggeration, lr, post_factor, max_iter, exploration, y, kl,
+                            a[ANN_TSNE_A_LOOP_NS] if len(a) > ANN_TSNE_A_LOOP_NS else 0,
+                            a[ANN_TSNE_A_HISTORY] if len(a) > ANN_TSNE_A_HISTORY else 0,
+                            len(p) > ANN_TSNE_P_EXACT and p[ANN_TSNE_P_EXACT] != 0,
+                            p[ANN_TSNE_P_PATIENCE] if len(p) > ANN_TSNE_P_PATIENCE else TSNE_NO_STOPS, f[ANN_TSNE_F_MIN_GRAD_NORM])
+    ann_tsne_ran(a, ran)
     var kl_words: List[Float32] = [kl]
     out_f32_to(tsne_first_components(y, n, k), a[2])
     out_f32_to(kl_words, a[3])
