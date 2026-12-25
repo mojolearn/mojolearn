@@ -46,8 +46,9 @@ THE UNITS AND THEIR ORDER (each unit writes only its own words):
 A chunk is GUST_CHUNK rows on every column, so the words do not depend on a core or thread count. No module state.
 """
 from core.d64_words import (
-    D64, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dge, dgt, dlt, dmul, dneg, dsqrt, dsub, dto_f32,
+    D64, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfrom_int, dge, dgt, dmul, dneg, dsqrt, dsub, dto_f32,
 )
+from core.sym_jacobi64 import dsym_rotation
 
 comptime GustPtr = MutPointer[UInt64, MutAnyOrigin]
 
@@ -248,12 +249,9 @@ def gust_small_unit(mm: GustPtr, rows: Int, c: Int, diag: GustPtr, ws: GustPtr, 
                 if deq(aga, D64_ZERO) or not dgt(aga, dmul(tol, dsqrt(dmul(al, be)))):
                     continue
                 rotated = True
-                var zeta = ddiv(dsub(be, al), dmul(D64_TWO, ga))
-                var t = ddiv(D64_ONE, dadd(dabs(zeta), dsqrt(dadd(D64_ONE, dmul(zeta, zeta)))))
-                if dlt(zeta, D64_ZERO):
-                    t = dneg(t)
-                var cs = ddiv(D64_ONE, dsqrt(dadd(D64_ONE, dmul(t, t))))
-                var sn = dmul(cs, t)
+                var turn = dsym_rotation(al, be, ga)
+                var cs = turn[0]
+                var sn = turn[1]
                 for i in range(kmax):  # driver-loop: R's rows
                     var ua = u[i * c + a]
                     var ub = u[i * c + b]
