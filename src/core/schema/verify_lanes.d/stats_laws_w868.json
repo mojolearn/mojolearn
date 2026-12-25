@@ -31,8 +31,8 @@
    "expect": [{"name": "result", "dtype": "F64", "values": [-8.673617379884035e-19], "tolerance": 1e-30}],
    "expect_source": "at kappa = 2^20 the upper tail at x < 0 is 1 - k e^(x / kappa), k = kappa^2 / (1 + kappa^2); at 2^-40 it asks for e^(x / kappa) = 1 - 2^-80: x = -2^-60. Fault arm w868-corner-distance: 0: WRONG"},
   {"lane": "identity.w868.landau-far-upper", "function": "stats.landau.isf", "profile": "identity",
-   "note": "a quantile at which the density has left the float64 range and the tail has not",
+   "note": "a quantile at which the density has left the float64 range and its logarithm and the tail have not",
    "arrays": [{"key": "q", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e-300]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [6.366197723675814e+299], "tolerance": 1e+291}],
-   "expect_source": "the upper tail of the stable law at alpha = 1, beta = 1 is 2 / (pi x) there, to log(x) / x of itself. Fault arm w868-infinite-step: inf: WRONG"}
+   "expect_source": "the upper tail of the stable law at alpha = 1, beta = 1 is 2 / (pi x) there, to log(x) / x of itself. Fault arm w868-infinite-step: the last step, some 1e-10 of the tail's logarithm, is taken over a slope of the size e^-690: an infinite place: WRONG"}
  ]}

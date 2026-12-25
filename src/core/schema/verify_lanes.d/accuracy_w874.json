@@ -1,0 +1,13 @@
+{"source": "lane w874 (2026-12-25): the far tails at alpha = 1 of the stable laws, found beside lane w871's repair of the same integral. Every answer is worked by hand from the law's leading power: see each test. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w874.landau-far-density", "function": "stats.landau.logpdf", "profile": "identity",
+   "note": "a density outside the float64 range whose logarithm is not",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e200]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [-921.4856199029077], "tolerance": 1e-11}],
+   "expect_source": "the upper tail of the stable law at alpha = 1, beta = 1 is 2 / (pi x) to log(x) / x of itself, so the density is 2 / (pi x^2) and its logarithm log(2 / pi) - 400 log 10 = -0.4515827052894549 - 921.0340371976183 = -921.4856199029077. (By Nolan's integral, whose value is of the size x^-2: -inf.) Fault arm w874-unit-lean: 1 for the 2: -922.1788: WRONG"},
+  {"lane": "identity.w874.levy-stable-far-sides", "function": "stats.levy_stable.sf", "profile": "identity",
+   "note": "the upper tail at alpha = 1 at the two ends of the float64 line, for a law that leans to the left",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [-1e306, 1e306]}, {"key": "alpha", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}, {"key": "beta", "dtype": "F64", "rows": 1, "cols": 0, "data": [-0.5]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [1.0, 1.5915494309189535e-307], "tolerance": 1e-320}],
+   "expect_source": "at alpha = 1 the upper tail is (1 + beta) / (pi x): 0.5 / pi / 1e306 = 1.5915494309189535e-307; at -1e306 it is 1 less 1.5 / (pi 1e306), which is 1. Fault arm w874-unit-lean: 3.18e-307: WRONG"}
+ ]}
