@@ -614,30 +614,63 @@ def _mix_logpdf_at_peak(x: D64, p: D64, a: D64, b: D64, root: D64, rest: D64) ->
     return dadd(dadd(change, level), dsub(_bessel_rest(q, dmul(a, d)), rest))
 
 
+@always_inline
+def _mix_sides(x: D64, ax: D64, d: D64, far: D64, a: D64, b: D64) -> SIMD[DType.uint64, 2]:
+    """s = a d - b x and t = a |x| - |b| d or its negative (only its square is read), ax = |x|, far = a d: with b and x on one side
+    from a - |b| and |b| (d - |x|) = |b| / (d + |x|), sums of terms of one sign that do not hold a d itself."""
+    var ab = dabs(b)
+    if dgt(b, D64_ZERO) == dgt(x, D64_ZERO):  # b and x on one side
+        var near = ddiv(ab, dadd(d, ax))
+        var gap = dsub(a, ab)
+        return SIMD[DType.uint64, 2](dadd(dmul(gap, d), near), dsub(dmul(gap, ax), near))
+    return SIMD[DType.uint64, 2](dadd(far, dmul(ab, ax)), dadd(dmul(a, ax), dmul(ab, d)))
+
+
+def _mix_logpdf_far(x: D64, ax: D64, d: D64, p: D64, a: D64, b: D64, root: D64, norm: D64) -> D64:
+    """`mix_logpdf` where z = a d is past the float64 range (lane w861; -inf was answered there, and before lanes w831 and w836
+    too). The exponent b x - a d + r = -t^2 / (s + r) does not hold z: with b and x on one side s = (a - |b|) d + |b| / (d + |x|),
+    which stays small where a - |b| is (at a = |b|, an order below 0, s = -t = |b| / (d + |x|): the density falls as a power of
+    x, it is not 0). Where s itself is infinite the exponent is -inf. log(2 e^z K_q(z)) is log(2 pi) / 2 - log(z) / 2 there, its
+    next term (4 q^2 - 1) / (8 z) below 1e-308 of it, and log z = log a + log d; so the density's logarithm is
+      q (log d - log a) - t^2 / (s + r) - (log a + log d) / 2 - (the normalizer's logarithm).
+    At an order above 1 `norm` is the peak's (`mix_log_shape`): the normalizer is `mix_log_norm` then, formed here, once an
+    element of this far region alone. An infinite x has no density."""
+    if deq(ax, D64_INF):
+        return D64_NEG_INF
+    var sides = _mix_sides(x, ax, d, D64_INF, a, b)
+    var s = sides[0]
+    var t = sides[1]
+    if deq(s, D64_INF):
+        return D64_NEG_INF
+    var fall = D64_ZERO if deq(t, D64_ZERO) else dmul(t, ddiv(t, dadd(s, root)))
+    var whole = norm
+    if _mix_at_peak(p, root):
+        whole = mix_log_norm(p, a, b)
+    var size = dlog(a)
+    var reach = dlog(d)
+    var power = dmul(dsub(p, D64_HALF), dsub(reach, size))
+    return dsub(dsub(dsub(power, fall), dmul(D64_HALF, dadd(size, reach))), whole)
+
+
 def mix_logpdf(x: D64, p: D64, a: D64, b: D64, norm: D64) -> D64:
     """genhyperbolic's log density, `norm` its `mix_log_shape`: at an order above 1 from the peak (`_mix_logpdf_at_peak`), else
     e^(b x - a d + r) (d / a)^q 2 e^(a d) K_q(a d) / sqrt(2 pi), d = sqrt(1 + x^2), q = p - 1/2, r = sqrt(a^2 - b^2). With
     s = a d - b x and t = a x - b d, s^2 = r^2 + t^2, so the exponent is -t^2 / (s + r), and s and t are sums of terms of one sign
     over a - |b| (lane w831; the same square as lane w836's -(r x - b)^2 / (a d + r + b x), whose r x - b is taken from two
-    terms of the size b where a - |b| is small). Past the float64 range (a d infinite) both forms would divide inf by inf: the
-    density is 0 there, as before either (lane w836)."""
+    terms of the size b where a - |b| is small). Where a d is past the float64 range both forms would divide inf by inf:
+    `_mix_logpdf_far`."""
     var ax = dabs(x)
     var d = dsqrt(dadd(D64_ONE, dmul(x, x))) if dlt(ax, dfrom_int(1 << 40)) else ax
     var far = dmul(a, d)
-    if deq(far, D64_INF):
-        return D64_NEG_INF
     var root = _mix_root(a, b)
+    if deq(far, D64_INF):
+        return _mix_logpdf_far(x, ax, d, p, a, b, root, norm)
     if _mix_at_peak(p, root):
         return _mix_logpdf_at_peak(x, p, a, b, root, norm)
     var q = dsub(p, D64_HALF)
-    var ab = dabs(b)
-    var s = dadd(far, dmul(ab, ax))
-    var t = dadd(dmul(a, ax), dmul(ab, d))
-    if dgt(b, D64_ZERO) == dgt(x, D64_ZERO):  # b and x on one side
-        var near = ddiv(ab, dadd(d, ax))
-        var gap = dsub(a, ab)
-        s = dadd(dmul(gap, d), near)
-        t = dsub(dmul(gap, ax), near)
+    var sides = _mix_sides(x, ax, d, far, a, b)
+    var s = sides[0]
+    var t = sides[1]
     var fall = D64_ZERO if deq(t, D64_ZERO) else dmul(t, ddiv(t, dadd(s, root)))
     var head = dsub(dmul(q, dlog(ddiv(d, a))), fall)
     return dsub(dsub(dadd(head, log_two_ke(q, far)), _LOG_SQRT_2PI), norm)

@@ -105,5 +105,10 @@
    "values": [{"key": "xa", "kind": "float", "number": 0.5}, {"key": "xb", "kind": "float", "number": 0.5000000009313226}, {"key": "ya", "kind": "float", "number": 0.5}, {"key": "yb", "kind": "float", "number": 0.5000000009313226}, {"key": "kx", "kind": "int", "integer": 3}, {"key": "ky", "kind": "int", "integer": 3}],
    "arrays": [{"key": "tx", "dtype": "F64", "rows": 8, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]}, {"key": "ty", "dtype": "F64", "rows": 8, "cols": 0, "data": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0]}, {"key": "c", "dtype": "F64", "rows": 16, "cols": 0, "data": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}],
    "expect": [{"name": "integral", "dtype": "F64", "values": [8.673617379884035e-19], "tolerance": 1e-32, "shape": []}],
-   "expect_source": "2^-60: the B-splines add up to 1. Fault arm w834-area-width: the pieces' widths left out: WRONG"}
+   "expect_source": "2^-60: the B-splines add up to 1. Fault arm w834-area-width: the pieces' widths left out: WRONG"},
+  {"lane": "identity.w861.genhyperbolic-far-edge", "function": "stats.genhyperbolic.logpdf", "profile": "identity",
+   "note": "lane w861: b = a at the order -1/2, x = a = 1e200: a sqrt(1 + x^2) is past the float64 range, the density is not 0",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e200]}, {"key": "p", "dtype": "F64", "rows": 1, "cols": 0, "data": [-0.5]}, {"key": "a", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e200]}, {"key": "b", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e200]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [-461.9359571320139], "tolerance": 1e-10}],
+   "expect_source": "with r = 0 and p = -1/2 the density is a K_1(a d) e^(b x) / (pi d), d = x; K_1(z) = sqrt(pi / (2 z)) e^-z to 1e-400 of itself and b x - a d = -a / (d + x) = -1/2, so f = e^(-1/2) / (sqrt(2 pi) 1e200) and log f = -200 log 10 - 1/2 - log(2 pi) / 2 = -460.5170185988092 - 0.5 - 0.9189385332046727. Fault arm w861-mix-far: -inf wherever a d is past the float64 range, as before: WRONG"}
  ]}

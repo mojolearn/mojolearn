@@ -1,0 +1,12 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -640,7 +640,7 @@
+     var sides = _mix_sides(x, ax, d, D64_INF, a, b)
+     var s = sides[0]
+     var t = sides[1]
+-    if deq(s, D64_INF):
++    if dgt(s, D64_ZERO):  # SABOTAGE w861-mix-far: -inf wherever a d is past the float64 range, both columns
+         return D64_NEG_INF
+     var fall = D64_ZERO if deq(t, D64_ZERO) else dmul(t, ddiv(t, dadd(s, root)))
+     var whole = norm
