@@ -160,6 +160,8 @@ def meta_admit_pipeline(e: SchemaEstimator, keys: List[String], values: List[Sch
                          MselSplitSpec())
     if marks != 0 and len(plan.params) == META_PARAM_COUNT:
         plan.params[META_PARAM_KIND_RENEW] = Float64(marks)  # its own word (word 5 may mark a nested search)
+    # (the last step that is an estimator: the nested plans are in step order)
+    plan.answers_sparse = len(made) > 0 and made[len(made) - 1].plan.answers_sparse
     return plan^
 
 

@@ -61,6 +61,7 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_NOTICES, MEMBER_BORROWS_FIT,
     MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
+from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
 from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_PREP
 from core.prep_kinds import PREP_KIND_SC_POINTWISE
@@ -797,6 +798,8 @@ def pipe_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List[
     call.out_cols = member_outputs_of(plans[target], inner, asked)
     call.out_dtype = inner.out_dtype
     call.classes = classes
+    if asked == MEMBER_OP_TRANSFORM and member_said_sparse(plans[target], inner):
+        call.dst.dtype |= MEMBER_OUTPUTS_SPARSE  # the last step's transform is a sparse matrix, so the Pipeline's is
 
 
 def pipe_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: MemberCall, classes: Int,

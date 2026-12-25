@@ -270,7 +270,7 @@ from std.sys.info import size_of
 from std.memory import unsafe_memcpy, bitcast
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.admitted_refusals import admitted_finite_wording  # FunctionTransformer's validate
-from core.host_finite_scan import host_all_finite_f32
+from core.host_finite_scan import host_all_finite_f32_strided
 from core.seed_u64 import seed_of_word
 from x_prep.x_prep_native_owner_run import XprepRunInput
 from x_prep.prep_x_record import (
@@ -354,7 +354,6 @@ from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
 # lane w550-a1 (audit w550-a1a: the Session's elements and kw_args): FunctionTransformer's function words
 from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
-from core.sparse_result import dense_csr_result  # OneHotEncoder's sparse_output=True
 from core.sparse_result import dense_f32_result  # fix-csmoke audit: TargetEncoder's held fit output
 from x_prep.prep_encode_ordinal_run import (
     OrdinalApply, OrdinalInverse, ordinal_transform_stage, ordinal_inverse_stage, ordinal_cards_clash,
@@ -1680,7 +1679,7 @@ def _func_validate(slot: _Slot, call: _Call) raises:
     transformer that asks for it; one compare otherwise."""
     if slot[].words[_FUNC_VALIDATE_WORD] == 0.0 or not call[].x.dense_host(MEMBER_F32):
         return
-    if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+    if not host_all_finite_f32_strided(call[].x.data, call[].x.cols * 4, 4, call[].x.rows, call[].x.cols):
         raise Error("ValueError: " + admitted_finite_wording(String("FunctionTransformer"), "X"))
 
 
@@ -4357,26 +4356,6 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.encoded, count=n * total)
     _ = arena^
-
-
-def _transform_onehot_csr(slot: _Slot, call: _Call) raises:
-    """sparse_output=True: `_transform_onehot`'s blocks as a CSR matrix in the call's result list
-    (core/sparse_result.mojo `dense_csr_result`: the entries that are not zero, so a dropped category's or an ignored
-    value's row holds fewer). The dense blocks are held for the one conversion, rows x the encoded columns."""
-    if not slot[].fitted:
-        raise Error(_prep_not_fitted(_name(slot)))
-    var total = onehot_total(_onehot_widths(slot))
-    var rows = call[].x.rows
-    var dense = List[Float32](length=max(rows * total, 1), fill=0.0)
-    var sink = call[].result_sink
-    call[].result_sink = 0
-    call[].dst = MemberMatrix(Int(dense.unsafe_ptr()), rows, total, MEMBER_F32)
-    try:
-        _transform_onehot(slot, call, 0)
-    finally:
-        call[].dst = MemberMatrix()
-        call[].result_sink = sink
-    dense_csr_result(sink, dense, rows, total)
 
 
 def _inverse_onehot(slot: _Slot, call: _Call) raises:
@@ -8483,10 +8462,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         elif kind == PREP_KIND_ORDINAL:
             _transform_ordinal(slot, call, 0)
         elif kind == PREP_KIND_ONEHOT:
-            if call[].result_sink != 0 and not call[].dst.given():
-                _transform_onehot_csr(slot, call)  # sparse_output=True
-            else:
-                _transform_onehot(slot, call, 0)
+            _transform_onehot(slot, call, 0)
         elif kind == PREP_KIND_TARGET:
             _transform_target(slot, call)
         elif kind == PREP_KIND_SC_POINTWISE:
