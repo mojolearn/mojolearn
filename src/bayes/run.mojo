@@ -159,9 +159,8 @@ struct McmcRequest(Movable):
 
 def mvn_precision(cov_addr: Int, k: Int) raises -> List[Float32]:
     """The inverse of the k x k covariance (float32 words at `cov_addr`, its lower triangle read) as float32:
-    Cholesky in float64 (cholesky/chol_cell.mojo) and two substitutions a column,
-    then each word rounded to float32. Once per call, k-sized: the documented host step of the
-    multivariate normal target (bayes/models.mojo). A matrix that is not positive definite is refused."""
+    Cholesky in float64 and `chol_inverse64` (cholesky/chol_cell.mojo; symmetric word for word), then each word
+    rounded to float32. Once per call, k-sized: the documented host step of the multivariate normal target (bayes/models.mojo). A matrix that is not positive definite is refused."""
     var a = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cov_addr)
     var l = List[Float64](length=k * k, fill=0.0)
     for i in range(k):  # small-loop(k x k: the covariance's words)
@@ -171,9 +170,8 @@ def mvn_precision(cov_addr: Int, k: Int) raises -> List[Float32]:
         raise Error("ValueError: covariance_matrix must be symmetric positive definite")
     var inverse = chol_inverse64(l, k)
     var res = List[Float32](length=k * k, fill=Float32(0.0))
-    for i in range(k):  # small-loop(k x k: the precision's words)
-        for j in range(k):  # (its lower triangle, for both: the two solves of one pair round apart)
-            res[i * k + j] = Float32(inverse[max(i, j) * k + min(i, j)])
+    for i in range(k * k):  # small-loop(k x k: the precision's words)
+        res[i] = Float32(inverse[i])
     return res^
 
 

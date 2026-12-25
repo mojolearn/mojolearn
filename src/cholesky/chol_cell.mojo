@@ -105,14 +105,15 @@ def chol_factor64(mut a: List[Float64], n: Int, stride: Int) -> Int:
 
 
 @always_inline
-def chol_solve64(l: List[Float64], n: Int, stride: Int, mut b: List[Float64]):
-    """(L L') x = b in place over the first n numbers of b: forward, then backward."""
-    for i in range(n):  # small-loop(the unknowns)
+def chol_solve64(l: List[Float64], n: Int, stride: Int, mut b: List[Float64], first: Int = 0):
+    """(L L') x = b in place over the first n numbers of b: forward, then backward. `first`: b is 0 before that place, where
+    its half solution is 0 too, and x is wanted from there on; the numbers before it are not read or written."""
+    for i in range(first, n):  # small-loop(the unknowns)
         var t = b[i]
-        for k in range(i):  # small-loop(the solved ones)
+        for k in range(first, i):  # small-loop(the solved ones)
             t = trsm_term64(l[i * stride + k], b[k], t)
         b[i] = trsm_pivot64(t, l[i * stride + i])
-    for back in range(n):  # small-loop(the unknowns, the last first)
+    for back in range(n - first):  # small-loop(the unknowns, the last first)
         var i = n - 1 - back
         var t = b[i]
         for k in range(i + 1, n):  # small-loop(the solved ones, ascending)
@@ -121,13 +122,17 @@ def chol_solve64(l: List[Float64], n: Int, stride: Int, mut b: List[Float64]):
 
 
 def chol_inverse64(l: List[Float64], n: Int) -> List[Float64]:
-    """(L L')^-1, n x n, one solve a column."""
+    """(L L')^-1, n x n, one solve a column: from its unit's place down, and those numbers stand on both sides of the diagonal.
+    So n^3 / 3 products, as many as the inverse of L and its square take (whole columns take n^3), and an answer that is
+    symmetric word for word."""
     var inverse = List[Float64](length=n * n, fill=0.0)
     var column = List[Float64](length=n, fill=0.0)
     for c in range(n):  # small-loop(the columns of the inverse)
-        for i in range(n):  # small-loop(one unit vector)
-            column[i] = 1.0 if i == c else 0.0
-        chol_solve64(l, n, n, column)
-        for i in range(n):  # small-loop(one column)
+        column[c] = 1.0
+        for i in range(c + 1, n):  # small-loop(the rest of one unit vector)
+            column[i] = 0.0
+        chol_solve64(l, n, n, column, c)
+        for i in range(c, n):  # small-loop(one column, and the row that mirrors it)
             inverse[i * n + c] = column[i]
+            inverse[c * n + i] = column[i]
     return inverse^
