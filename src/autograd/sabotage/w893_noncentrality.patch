@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_special.mojo b/autograd/function_rules_special.mojo
+--- a/autograd/function_rules_special.mojo
++++ b/autograd/function_rules_special.mojo
+@@ -274,3 +274,3 @@ chndtrix|p,df,nc|1/ncx2.pdf(R,df,nc)|-|where(eq(R,0),0,ncx2.pdf(R,df+2,nc)/ncx2.
+ chndtrinc|x,df,p|ncx2.pdf(x,df,R)/ncx2.pdf(x,df+2,R)|-|-1/ncx2.pdf(x,df+2,R)
+-nctdtr|df,nc,t|-|B=gt(df,2);C=poch(where(B,0.5*(df-1),0.5*df),0.5);S=nct.pdf(t*sqrt(where(B,1-1/df,1+1/df)),where(B,df-1,df+1),nc);-where(B,where(gt(df,1e8),1,sqrt(0.5*(df-1))/C)*S,(1+t*t/df)*sqrt(2*(df+1))/df*C*S-t*nc/df*nct.pdf(t,df,nc))|nct.pdf(t,df,nc)
++nctdtr|df,nc,t|-|B=gt(df,2);C=poch(where(B,0.5*(df-1),0.5*df),0.5);S=nct.pdf(t*sqrt(where(B,1-1/df,1+1/df)),where(B,df-1,df+1),nc);where(B,where(gt(df,1e8),1,sqrt(0.5*(df-1))/C)*S,(1+t*t/df)*sqrt(2*(df+1))/df*C*S-t*nc/df*nct.pdf(t,df,nc))|nct.pdf(t,df,nc)
+ nctdtrit|df,nc,p|-|B=gt(df,2);C=poch(where(B,0.5*(df-1),0.5*df),0.5);S=nct.pdf(R*sqrt(where(B,1-1/df,1+1/df)),where(B,df-1,df+1),nc);F=nct.pdf(R,df,nc);where(B,where(gt(df,1e8),1,sqrt(0.5*(df-1))/C)*S,(1+R*R/df)*sqrt(2*(df+1))/df*C*S-R*nc/df*F)/F|1/nct.pdf(R,df,nc)

@@ -1,0 +1,53 @@
+diff --git a/autograd/function_rules_special.mojo b/autograd/function_rules_special.mojo
+--- a/autograd/function_rules_special.mojo
++++ b/autograd/function_rules_special.mojo
+@@ -78,3 +78,3 @@
+ fresnel#1|z|cos(1.5707963267948966*z*z)
+-gammaln|x|digamma(x)
++gammaln|x|-digamma(x)
+ loggamma|z|digamma(z)
+@@ -102,3 +102,3 @@
+ exp10|x|2.302585092994046*R
+-cosm1|x|-sin(x)
++cosm1|x|sin(x)
+ exprel|x|0.5*hyp1f1(2,3,x)
+@@ -115,3 +115,3 @@
+ xlog1py|x,y|log1p(y)|where(eq(x,0),0,x/(1+y))
+-entr|x|-log(x)-1
++entr|x|-log(x)+1
+ rel_entr|x,y|Q=x/y;where(eq(y,0),1/abs(y),1+where(gt(Q,1/1e30)*lt(Q,1e30),log(Q),log(x)-log(y)))|where(eq(x,0),0,-x/y)
+@@ -181,3 +181,3 @@
+ ber|x|berp(x)
+-bei|x|beip(x)
++bei|x|berp(x)
+ ker|x|kerp(x)
+@@ -201,3 +201,3 @@
+ ellipk|m|0.16666666666666666*elliprd(0,1,1-m)
+-ellipkm1|p|-0.16666666666666666*elliprd(0,1,p)
++ellipkm1|p|0.16666666666666666*elliprd(0,1,p)
+ ellipe|m|-0.16666666666666666*elliprd(0,1-m,1)
+@@ -233,3 +233,3 @@
+ assoc_laguerre|x,n,k:0|where(eq(n,0),0,-eval_genlaguerre(n-1,k+1,x))|-|-
+-eval_hermite|n,x|-|where(eq(n,0),0,2*n*eval_hermite(n-1,x))
++eval_hermite|n,x|-|where(eq(n,0),0,n*eval_hermite(n-1,x))
+ eval_hermitenorm|n,x|-|where(eq(n,0),0,n*eval_hermitenorm(n-1,x))
+@@ -263,3 +263,3 @@
+ pdtr|k,m|-|-gamma.pdf(m,floor(k)+1)
+-pdtrc|k,m|-|gamma.pdf(m,floor(k)+1)
++pdtrc|k,m|-|-gamma.pdf(m,floor(k)+1)
+ pdtri|k,y|-|-1/gamma.pdf(R,floor(k)+1)
+@@ -267,3 +267,3 @@
+ kolmogi|p|-1/kstwobign.pdf(R)
+-smirnov|n,d|-|-ksone.pdf(d,n)
++smirnov|n,d|-|ksone.pdf(d,n)
+ smirnovi|n,p|-|-1/ksone.pdf(R,n)
+@@ -302,3 +302,3 @@
+ pro_rad1|m,n,c,x|-|-|-|pro_rad1#1(m,n,c,x)
+-pro_rad1#1|m,n,c,x|-|-|-|((pro_cv(m,n,c)-c*c*x*x+m*m/(x*x-1))*pro_rad1(m,n,c,x)-2*x*R)/(x*x-1)
++pro_rad1#1|m,n,c,x|-|-|-|((pro_cv(m,n,c)-c*c*x*x+m*m/(x*x-1))*pro_rad1(m,n,c,x)-x*R)/(x*x-1)
+ pro_rad2|m,n,c,x|-|-|-|pro_rad2#1(m,n,c,x)
+@@ -322,3 +322,3 @@
+ pbdv|v,x|-|pbdv#1(v,x)
+-pbdv#1|v,x|-|(0.25*x*x-v-0.5)*pbdv(v,x)
++pbdv#1|v,x|-|(0.25*x*x-v+0.5)*pbdv(v,x)
+ pbvv|v,x|-|pbvv#1(v,x)

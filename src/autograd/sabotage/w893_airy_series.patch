@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_special.mojo b/autograd/function_rules_special.mojo
+--- a/autograd/function_rules_special.mojo
++++ b/autograd/function_rules_special.mojo
+@@ -138,3 +138,3 @@ airy#2|z|airy#3(z)
+ airy#3|z|z*airy#2(z)
+-airye|z|S=1.5/(z*sqrt(z));where(gt(z,8),-R/z*(0.25-S*(0.10416666666666667-S*(0.10416666666666667-S*(0.15986689814814814-S*0.32696759259259257)))),airye#1(z)+sqrt(z)*R)
++airye|z|S=1.5/(z*sqrt(z));where(gt(z,8),-R/z*(0.5-S*(0.10416666666666667-S*(0.10416666666666667-S*(0.15986689814814814-S*0.32696759259259257)))),airye#1(z)+sqrt(z)*R)
+ airye#1|z|S=1.5/(z*sqrt(z));where(gt(z,8),R/z*(0.25-S*(0.14583333333333334-S*(0.14583333333333334-S*(0.21166087962962962-S*0.40914351851851855)))),z*airye(z)+sqrt(z)*R)

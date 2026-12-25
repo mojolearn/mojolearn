@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_expr.mojo b/autograd/function_rules_expr.mojo
+--- a/autograd/function_rules_expr.mojo
++++ b/autograd/function_rules_expr.mojo
+@@ -991,3 +991,3 @@
+         var pulled = a.g.mul(weight, total)
+-        var gradient = a.g.sub(part, pulled)
++        var gradient = a.g.add(part, pulled)  # SABOTAGE w893-softmax-sum (lane w893): the sum along the axis added
+         a.give(0, gradient)
