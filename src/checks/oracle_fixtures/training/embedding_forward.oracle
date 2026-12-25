@@ -3,7 +3,7 @@ oracle 1
 family training
 endpoint mojolearn.training.embedding_forward
 reference torch 2.15.0 torch.nn.functional.embedding(ids, weight)
-call mojolearn.training.embedding_forward(weight, ids)
+call mojolearn.training.embedding_forward(input, weight)
 regenerate python3 -I tools/oracle/gen_training.py --write
 case base
 op TRAIN_OP_EMB_FWD
