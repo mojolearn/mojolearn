@@ -68,6 +68,8 @@ comptime OF_A = 0
 comptime OF_AT = 1
 comptime OF_M = 2
 comptime OF_MT = 3
+comptime OF_M2 = 4
+comptime OF_M2T = 5
 
 
 @fieldwise_init
@@ -99,13 +101,23 @@ struct KrylovCsr(Copyable, Movable):
         return F32Ptr(unsafe_from_address=self.values)
 
 
-@fieldwise_init
 struct KrylovMatrices(Copyable, Movable):
-    """A, its transpose, the preconditioner M and its transpose; `KrylovCsr.none()` where the solver asks for none."""
+    """A, its transpose, the preconditioner M (qmr's M1) and its transpose, qmr's M2 and its transpose;
+    `KrylovCsr.none()` where the solver asks for none."""
     var a: KrylovCsr
     var at: KrylovCsr
     var m: KrylovCsr
     var mt: KrylovCsr
+    var m2: KrylovCsr
+    var m2t: KrylovCsr
+
+    def __init__(out self, var a: KrylovCsr, var at: KrylovCsr, var m: KrylovCsr, var mt: KrylovCsr):
+        self.a = a^
+        self.at = at^
+        self.m = m^
+        self.mt = mt^
+        self.m2 = KrylovCsr.none()
+        self.m2t = KrylovCsr.none()
 
     @staticmethod
     def of(a: KrylovCsr) -> Self:
@@ -117,6 +129,10 @@ struct KrylovMatrices(Copyable, Movable):
             return self.a.copy()
         if of == OF_AT:
             return self.at.copy()
+        if of == OF_M2:
+            return self.m2.copy()
+        if of == OF_M2T:
+            return self.m2t.copy()
         return self.m.copy() if of == OF_M else self.mt.copy()
 
 

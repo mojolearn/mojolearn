@@ -199,11 +199,14 @@
       "doc": "Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).",
       "signature": ["A", "b", "x0", "*", "rtol", "atol", "maxiter", "M1", "M2", "callback", "device"],
       "entry": {"operation": 12},
-      "arrays": ["A", "b", "x0"],
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "mr": {"int": 33}, "mc": {"int": 34}, "ir": {"int": 44}, "ic": {"int": 45}},
+      "arrays": [
+        "A", "b", "x0",
+        {"like": "B", "name": "M1", "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: M1 has dtype {dtype_name}; it is a real matrix (float32, float64, int32 or int64), sparse or dense", "doc": "The left preconditioner, a matrix of A's shape, sparse or dense, that M1 @ v is taken with; M1 and M2 together stand for A's inverse, M2 @ M1. None: the identity."},
+        {"like": "Minv", "name": "M2", "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: M2 has dtype {dtype_name}; it is a real matrix (float32, float64, int32 or int64), sparse or dense", "doc": "The right preconditioner, likewise."}
+      ],
       "params": [
         "rtol", "atol", "maxiter",
-        {"name": "M1", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.qmr: M1 must be None: qmr runs without preconditioners here; bicg, bicgstab, cgs, tfqmr, gmres, lgmres and gcrotmk take M", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's left preconditioner: only None is taken."},
-        {"name": "M2", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.qmr: M2 must be None: qmr runs without preconditioners here; bicg, bicgstab, cgs, tfqmr, gmres, lgmres and gcrotmk take M", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's right preconditioner: only None is taken."},
         "callback", "device"
       ],
       "outputs": [

@@ -491,15 +491,15 @@ def _transpose_free_step[STEP: Int](w: F32Ptr, j: Int):
 
 @always_inline
 def _qmr_step[STEP: Int](w: F32Ptr, j: Int):
-    """scipy/sparse/linalg/_isolve/iterative.py qmr without preconditioners (y is v~, z is w~), step j of the run. v and w
+    """scipy/sparse/linalg/_isolve/iterative.py qmr, step j of the run (without M1 and M2 y is v~ and z is w~). y and z
     are unit vectors, so delta is measured against float32's eps as SciPy measures it; rho, xi and epsilon carry the
     scale of A and are breakdowns at 0 alone."""
     var zero = Float32(0.0)
     var one = Float32(1.0)
     comptime if STEP == KS_QM_START:
-        var norm = _root(w.unsafe_load(KW_RR))
-        w.unsafe_store(QM_RHO, norm)
-        w.unsafe_store(QM_XI, norm)
+        # j 1 (lane w844): with M1 and M2 the norms of M1 r and of M2^T r, else both are r's
+        w.unsafe_store(QM_RHO, _root(w.unsafe_load(QM_VV if j == 1 else KW_RR)))
+        w.unsafe_store(QM_XI, _root(w.unsafe_load(KW_WW if j == 1 else KW_RR)))
         w.unsafe_store(QM_GAMMA, one)
         w.unsafe_store(KW_ETA, Float32(-1.0))
         w.unsafe_store(KW_THETA, zero)

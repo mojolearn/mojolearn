@@ -20,8 +20,8 @@ commutes with A; and rtol is relative to norm(b), as its documentation says, whe
 
 The iterations are serial by nature; each operation is parallel. State: none."""
 from spectral.krylov import (
-    KB_W, KB_X, KrylovAsk, KrylovOps, OF_A, OF_AT, OF_MT, PRE_JACOBI, PRE_MATRIX, PRE_NONE, _jacobi, _jacobi_check,
-    _left_range, _norm_word, _precondition,
+    KB_W, KB_X, KrylovAsk, KrylovOps, OF_A, OF_AT, OF_M, OF_M2, OF_M2T, OF_MT, PRE_JACOBI, PRE_MATRIX, PRE_NONE, _jacobi,
+    _jacobi_check, _left_range, _norm_word, _precondition,
 )
 from spectral.krylov_cells import (
     KRY_HUGE, KW_WORDS,
@@ -90,6 +90,8 @@ comptime QM_VTILDE = 9
 comptime QM_WTILDE = 10
 comptime QM_D = 11
 comptime QM_S = 12
+comptime QM_Y = 13
+comptime QM_Z = 14
 
 
 def short_sizes(method: Int, n: Int, pre: Int) -> List[Int]:
@@ -108,7 +110,7 @@ def short_sizes(method: Int, n: Int, pre: Int) -> List[Int]:
         plain = 4
     elif method == SHORT_QMR:
         plain = 8
-        extra = 0
+        extra = 2
     var sizes: List[Int] = [KW_WORDS, n, n, n, n if pre == PRE_JACOBI else 1]
     for _ in range(plain):  # small-loop(the method's vectors)
         sizes.append(n)
@@ -384,28 +386,49 @@ def _tfqmr_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) 
 
 
 def _qmr_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) raises -> Int:
-    """Without preconditioners (SciPy's M1 and M2 are refused): y is v~ and z is w~."""
+    """With M1 and M2 (lane w844; OF_M and OF_M2, both or neither) y = M1 v~ and z = M2^T w~ have rho and xi, and the
+    directions start from M2 y and M1^T z; without them y is v~ and z is w~."""
+    var with_m = ask.pre == PRE_MATRIX
+    var y = QM_Y if with_m else QM_V
+    var z = QM_Z if with_m else QM_W
     var small = List[Float32](length=1, fill=Float32(0.0))
     var first = made
-    ops.step[KS_QM_START](KB_W, KB_W, 0)
     ops.cells[KC_COPY, 0, 0](QM_VTILDE, 0, n, SH_R, 0, SH_R, 0)
     ops.cells[KC_COPY, 0, 0](QM_WTILDE, 0, n, SH_R, 0, SH_R, 0)
+    if with_m:
+        ops.apply(OF_M, QM_Y, 0, QM_VTILDE, 0)
+        ops.apply(OF_M2T, QM_Z, 0, QM_WTILDE, 0)
+        ops.dot(QM_VV, QM_Y, QM_Y, n)
+        ops.dot(KW_WW, QM_Z, QM_Z, n)
+    ops.step[KS_QM_START](KB_W, KB_W, 1 if with_m else 0)
     while made < ask.maxiter:  # driver-loop: over the iterations, each made from the one before
         ops.step[KS_QM_OPEN](KB_W, KB_W, 0)
         ops.cells[KC_SCALE, QM_IV, 0](QM_V, 0, n, QM_VTILDE, 0, QM_VTILDE, 0)
         ops.cells[KC_SCALE, QM_IW, 0](QM_W, 0, n, QM_WTILDE, 0, QM_WTILDE, 0)
-        ops.dot(QM_DELTA, QM_W, QM_V, n)
+        if with_m:
+            ops.cells[KC_SCALE, QM_IV, 0](QM_Y, 0, n, QM_Y, 0, QM_Y, 0)
+            ops.cells[KC_SCALE, QM_IW, 0](QM_Z, 0, n, QM_Z, 0, QM_Z, 0)
+        ops.dot(QM_DELTA, z, y, n)
         ops.step[KS_QM_COEF](KB_W, KB_W, made - first)
-        ops.cells[KC_XMBY, KW_COEF, 0](QM_P, 0, n, QM_V, 0, QM_V, 0)
-        ops.cells[KC_XMBY, KW_COEF2, 0](QM_Q, 0, n, QM_W, 0, QM_W, 0)
+        if with_m:
+            ops.apply(OF_M2, QM_PT, 0, QM_Y, 0)
+            ops.cells[KC_XMBY, KW_COEF, 0](QM_P, 0, n, QM_PT, 0, QM_PT, 0)
+            ops.apply(OF_MT, QM_PT, 0, QM_Z, 0)
+            ops.cells[KC_XMBY, KW_COEF2, 0](QM_Q, 0, n, QM_PT, 0, QM_PT, 0)
+        else:
+            ops.cells[KC_XMBY, KW_COEF, 0](QM_P, 0, n, QM_V, 0, QM_V, 0)
+            ops.cells[KC_XMBY, KW_COEF2, 0](QM_Q, 0, n, QM_W, 0, QM_W, 0)
         ops.apply(OF_A, QM_PT, 0, QM_P, 0)
         ops.dot(QM_EPS, QM_Q, QM_PT, n)
         ops.step[KS_QM_BETA](KB_W, KB_W, 0)
         ops.cells[KC_AMB, KW_BETA, 0](QM_VTILDE, 0, n, QM_PT, 0, QM_V, 0)
         ops.apply(OF_AT, QM_WTILDE, 0, QM_Q, 0)
         ops.cells[KC_AXMY, KW_BETA, 0](QM_WTILDE, 0, n, QM_W, 0, QM_W, 0)
-        ops.dot(QM_VV, QM_VTILDE, QM_VTILDE, n)
-        ops.dot(KW_WW, QM_WTILDE, QM_WTILDE, n)
+        if with_m:
+            ops.apply(OF_M, QM_Y, 0, QM_VTILDE, 0)
+            ops.apply(OF_M2T, QM_Z, 0, QM_WTILDE, 0)
+        ops.dot(QM_VV, QM_Y if with_m else QM_VTILDE, QM_Y if with_m else QM_VTILDE, n)
+        ops.dot(KW_WW, QM_Z if with_m else QM_WTILDE, QM_Z if with_m else QM_WTILDE, n)
         ops.step[KS_QM_STEP](KB_W, KB_W, 0)
         ops.cells[KC_LIN, QM_ADD, QM_KEEP](QM_D, 0, n, QM_P, 0, QM_P, 0)
         ops.cells[KC_LIN, QM_ADD, QM_KEEP](QM_S, 0, n, QM_PT, 0, QM_PT, 0)

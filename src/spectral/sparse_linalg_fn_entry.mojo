@@ -290,6 +290,20 @@ def _solve[O: KrylovOps](operation: Int, mut ops: O, m: Int, n: Int, ask: Krylov
     _word(fields, 1, info)
 
 
+def _preconditioner(address: Int, dtype: Int, n: Int, who: String) raises -> SparseOperand:
+    """The matrix given, or the identity for the one of qmr's M1 and M2 that was not (0)."""
+    if address != 0:
+        return sparse_operand(address, dtype, n, n, who)
+    var one = SparseOperand()
+    for i in range(n):  # driver-loop: over the identity's rows (structure)
+        one.offsets.append(Int32(i))
+        one.columns.append(Int32(i))
+        one.values.append(Float32(1.0))
+    one.offsets.append(Int32(n))
+    one.own(n, n)
+    return one^
+
+
 def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     var who = _name(operation)
     var m = q[_Q_ROWS]
@@ -308,6 +322,10 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         if pre != PRE_NONE:
             raise Error("ValueError: mojolearn.sparse.linalg." + who + ": M and preconditioner are two preconditioners; "
                 + "pass one of them")
+        pre = PRE_MATRIX
+    if a[_A_MINV] != 0:  # qmr's M2 (its M1 is M; lane w844)
+        if q[_Q_MINV + 1] != m or q[_Q_MINV + 2] != n:
+            raise Error("ValueError: matrix and preconditioner have different shapes")
         pre = PRE_MATRIX
     if a[_A_X0] != 0:
         _vector(who, String("x0"), a[_A_X0], _dims(q, _Q_X0_RANK), n, m, n)
@@ -380,15 +398,27 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var m_turned = SparseOperand()
     var held_m = List[Float32]()
     if pre == PRE_MATRIX:
-        m_op = sparse_operand(a[_A_M], q[_Q_M_DTYPE], n, n, who)
+        m_op = _preconditioner(a[_A_M], q[_Q_M_DTYPE], n, who)
         # M's scale changes no iterate (but minres' tests), so its norm is brought to 1 where that keeps it in range
         var g = sparse_mild_exponent(sparse_row_norm(m_op.csr, who))
         if g != 0 and operation != SL_OP_MINRES:
             held_m = sparse_scaled(m_op.csr, g)
             m_op.csr.values = Int(held_m.unsafe_ptr())
-        if operation == SL_OP_BICG:
+        if operation == SL_OP_BICG or operation == SL_OP_QMR:
             m_turned = sparse_transposed(m_op.csr, who)
     var matrices = KrylovMatrices(system.copy(), turned.csr.copy(), m_op.csr.copy(), m_turned.csr.copy())
+    var right = SparseOperand()
+    var right_turned = SparseOperand()
+    var held_right = List[Float32]()
+    if pre == PRE_MATRIX and operation == SL_OP_QMR:
+        right = _preconditioner(a[_A_MINV], q[_Q_MINV], n, who)
+        var g = sparse_mild_exponent(sparse_row_norm(right.csr, who))  # its scale changes no iterate either
+        if g != 0:
+            held_right = sparse_scaled(right.csr, g)
+            right.csr.values = Int(held_right.unsafe_ptr())
+        right_turned = sparse_transposed(right.csr, who)
+        matrices.m2 = right.csr.copy()
+        matrices.m2t = right_turned.csr.copy()
     var sizes: List[Int]
     if operation == SL_OP_GMRES:
         sizes = gmres_sizes(n, restart, pre)
@@ -415,6 +445,9 @@ def _linear[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     _ = turned^
     _ = m_op^
     _ = m_turned^
+    _ = right^
+    _ = right_turned^
+    _ = len(held_right)
     _ = len(held_a)
     _ = len(held_b)
     _ = len(held_x)
