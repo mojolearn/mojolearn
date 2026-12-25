@@ -58,15 +58,16 @@ def device_answer_end(ctx: DeviceContext, address: Int, count: Int, dtype: Int, 
         ctx.synchronize()
 
 
-def device_words_copy(ctx: DeviceContext, dst: Int, src: Int, words: Int) raises:
-    """`words` float32 words from device `src` to device `dst`, an answer that is its input (the publishing pass over
-    them); waits."""
-    if words <= 0:
+def device_words_copy(ctx: DeviceContext, dst: Int, src: Int, count: Int, dtype: Int = FN_F32) raises:
+    """`count` elements of member dtype `dtype` (each 4 bytes or more) from device `src` to device `dst`, an answer that
+    is its input (the publishing pass over them); waits."""
+    if count <= 0:
         return
+    var words = count * fn_item_bytes(dtype) // 4
     var to = device_view[DType.float32](ctx, dst, words)
     var source = device_view[DType.float32](ctx, src, words)
     ctx.enqueue_copy(dst_buf=to, src_buf=source)
-    device_answer_end(ctx, dst, words, FN_F32)
+    device_answer_end(ctx, dst, count, dtype)
     _ = to^  # views, read by the copy above
     _ = source^
 
