@@ -2888,8 +2888,10 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     # routed it); one length compare otherwise
     member_host_call_result(entry[].plan, entry[].record, query, op, List[String](), List[SchemaValue](), kept, True,
                             Int(entry) if len(entry[].record.devices) > 0 else 0)
-    if len(kept) > first:
-        kept[first].name = name^  # the fit method's output name (fit_transform's), not the operation's
+    if len(kept) > first and not (len(kept) >= first + 4 and kept[first + 1].name == "indices"):
+        # the fit method's output name (fit_transform's), not the operation's; a CSR answer's four fields (OneHotEncoder's
+        # sparse_output=True) keep their own
+        kept[first].name = name^
 
 
 def _sparse_keyword_rows(call: MemberCall) -> Int:

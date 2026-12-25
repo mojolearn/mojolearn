@@ -136,6 +136,9 @@ struct MiniBatchParams(Copyable, Movable):
     # the entry's int word 13; one row [ewa inertia, batch inertia, squared center shift] per step the convergence
     # test runs (every step after the first), from the values the host replay already reads; 0 none.
     var history: Int
+    # compute_labels (the entry's int word 14): False skips the assignment of every row after the steps; the inertia
+    # is then the steps' weighted average of the batch inertia times the rows, as scikit-learn's
+    var labels: Bool
 
 
 @fieldwise_init
@@ -523,6 +526,13 @@ def _minibatch_fit[O: ClusterOps, HIST: Bool](
 
     c = ops.get(cslot, k * d)
     var loop = fit_loop_stop(loop_start, steps_done)
+    if not p.labels and have_ewa:
+        # compute_labels=False. (A fit of one step has no average, scikit-learn's test skips the first step: it takes
+        # the exact inertia below.)
+        centers = c^
+        counts = w^
+        return MiniBatchResult(identical_mul64(ewa, Float64(n)), steps_done, (steps_done * batch + n - 1) // n,
+                               loop.loop_ns)
     var dist = List[Float32]()
     nearest_all(ops, xs, n, c, k, d, labels, dist)
     centers = c^

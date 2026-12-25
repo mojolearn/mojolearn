@@ -212,7 +212,7 @@ def x_linear_fit_host(
             for i in range(n):
                 ycopy[n * t_c + i] = y.unsafe_load(n + i)
         y = FP(unsafe_from_address=Int(ycopy.unsafe_ptr()))
-    if a == ALGO_LARS and n_fp > LARS_FP_JITTER:
+    if a == ALGO_LARS and n_fp > LARS_FP_JITTER and fpl[LARS_FP_JITTER] > 0:  # (0: a request with eps only)
         # lane w706: `jitter`, the device's kernel body (x_linear/lars.mojo `lars_jitter_row`) over a copy of the
         # caller's targets, the rows split across the host's workers; once per fit that asks for it
         ycopy = List[Float32](unsafe_uninit_length=n)

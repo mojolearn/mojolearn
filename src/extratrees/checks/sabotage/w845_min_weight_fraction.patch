@@ -1,0 +1,12 @@
+diff --git a/extratrees/impl/randomforest/randomforest.mojo b/extratrees/impl/randomforest/randomforest.mojo
+--- a/extratrees/impl/randomforest/randomforest.mojo
++++ b/extratrees/impl/randomforest/randomforest.mojo
+@@ -125,7 +125,7 @@
+     count c satisfies c >= frac * total exactly when c >= ceil(frac * total),
+     so the bound is `min_samples_leaf` raised to that ceiling. frac == 0
+     changes nothing."""
+-    if not (frac > 0.0):
++    if True:  # SABOTAGE w845-min-weight-fraction: min_weight_fraction_leaf is not read
+         return
+     var bound = frac * Float64(n_tree_rows)
+     var need = Int(bound)

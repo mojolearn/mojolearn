@@ -125,6 +125,7 @@ def minibatch_entry_ptr_idn(
             init_size=ip[6], n_init=ip[7], reassignment_ratio=fp[1], seed=UInt64(ip[9]),
             has_init=ip[8] != 0, init_random=len(ip) > 10 and ip[10] != 0,
             history=ip[13] if len(ip) > 13 else 0,  # store_history (lane w530-t11b)
+            labels=len(ip) <= 14 or ip[14] != 0,  # compute_labels
         )
         var n_c = p.k * d if p.has_init else 0
         if len(a) < n_c:

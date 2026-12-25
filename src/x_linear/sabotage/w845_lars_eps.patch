@@ -1,0 +1,12 @@
+diff --git a/x_linear/lars.mojo b/x_linear/lars.mojo
+--- a/x_linear/lars.mojo
++++ b/x_linear/lars.mojo
+@@ -300,7 +300,7 @@
+ def lars_ask_floor(mut ip: List[Int], mut fp: List[Float64], eps: Float64):
+     """The caller's `eps` into a LARS request: nothing at or under 1e-7 (the default), else the flag and the word (the
+     words between are zeros: no jitter). Once per request."""
+-    if not (eps > 1e-7):
++    if True:  # SABOTAGE w845-lars-eps: a stated eps is not read
+         return
+     while len(ip) < LARS_IP_WORDS:  # small-loop(the request's padding words)
+         ip.append(0)

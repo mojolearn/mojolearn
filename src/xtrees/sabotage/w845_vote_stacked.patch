@@ -1,0 +1,12 @@
+diff --git a/xtrees/trees_meta_vote_run.mojo b/xtrees/trees_meta_vote_run.mojo
+--- a/xtrees/trees_meta_vote_run.mojo
++++ b/xtrees/trees_meta_vote_run.mojo
+@@ -386,7 +386,7 @@
+             for i in range(n * k):  # small-loop(one rounding pass over one member's placed block)
+                 words[i] = p[i].cast[DType.float32]()
+             _ = p^
+-            if stacked:
++            if False:  # SABOTAGE w845-vote-stacked: the blocks are laid side by side whatever flatten_transform says
+                 for i in range(n):  # small-loop(the row numbers of member j's block, for a caller who asked it)
+                     order[i] = Int32(j * n + i)
+                 _ = xt_scatter(glue, out_words, Int(words.unsafe_ptr()), order_at, len(members) * n, k, n, k, 0)

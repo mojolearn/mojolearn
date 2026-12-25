@@ -597,6 +597,8 @@ comptime _STORE = MemberStore[XClusterMemberSlot, "MojolearnXClusterMemberStoreV
 # store_history (lane w530-t11b): the FIT option word 0 of MiniBatchKMeans, BisectingKMeans and SelfOrganizingMap
 # (core/schema/xcluster.json "fit_option": 0), read once per fit (core/member_history.mojo history_asked)
 comptime _FIT_OPTION_HISTORY = 0
+#: MiniBatchKMeans' compute_labels, the FIT option word 1
+comptime _FIT_OPTION_LABELS = 1
 comptime _Slot = MutPointer[XClusterMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -836,6 +838,14 @@ def _fit_done(slot: _Slot, call: _Call, output: Int, rows: Int) raises:
 
 
 # ---------------------------------------------------------------- MiniBatchKMeans
+def _labels_wanted(call: _Call) -> Bool:
+    """compute_labels: False only where the FIT option word 1 says so (a caller that sends no options wants them).
+    Read once per fit or partial step."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or not call[].params or call[].param_count <= _FIT_OPTION_LABELS:
+        return True
+    return _Words(unsafe_from_address=call[].params)[_FIT_OPTION_LABELS] != 0.0
+
+
 def _minibatch_fit(slot: _Slot, call: _Call) raises:
     var kind = slot[].kind
     _whole_x(call, kind)
@@ -875,6 +885,9 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
                 count=weights.count)
         auxiliary = VariantsSpan(Int(aux.unsafe_ptr()), len(aux))
     var output = _fit_output(call, kind, rows, k)
+    var wanted = _labels_wanted(call)
+    if output == MEMBER_OP_PREDICT and not wanted:
+        raise Error("AttributeError: 'MiniBatchKMeans' object has no attribute 'labels_'")  # fit(X).labels_
     _release_resident(slot, call)
     slot[].clear()
     # store_history (lane w530-t11b): the FIT option word 0, read once per fit; one row [ewa inertia, batch inertia,
@@ -886,7 +899,8 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
         history = slot[].history.address()
     var request = MiniBatchFitRequest(VariantsSpan(call[].x.data, rows * cols), auxiliary, rows, cols, k,
         Int(w[4]), Int(w[7]), Int(w[8]), Int(w[9]), Int(w[3]), has_init, Int(bitcast[DType.int64](w[6])),
-        w[2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[5], w[10], history)
+        w[2] == 1.0, weights.count > 0, (call[].route.flags & VARIANTS_CAP_DEVSCAN) != 0, w[5], w[10], history,
+        wanted)
     var result = VariantsResultSlot()
     try:
         _driver(call).minibatch_fit(request, result)
@@ -897,7 +911,8 @@ def _minibatch_fit(slot: _Slot, call: _Call) raises:
     _ = len(aux)  # the auxiliary words outlive the entry
     swap(slot[].centers, result.storage[0].centers)
     swap(slot[].counts, result.storage[0].counts)
-    swap(slot[].labels, result.storage[0].labels)
+    if wanted:
+        swap(slot[].labels, result.storage[0].labels)
     var scalars: List[Float64] = [result.storage[0].inertia, Float64(result.storage[0].steps),
         Float64(result.storage[0].iterations)]
     slot[].scalars = scalars^
@@ -1063,7 +1078,8 @@ def _minibatch_partial_kept(slot: _Slot, call: _Call) raises:
     slot[].clear()  # the kept fit loop and stream stay (XClusterMemberSlot.clear)
     swap(slot[].centers, result.storage[0].centers)
     swap(slot[].counts, result.storage[0].counts)
-    swap(slot[].labels, result.storage[0].labels)
+    if _labels_wanted(call):
+        swap(slot[].labels, result.storage[0].labels)
     var scalars: List[Float64] = [result.storage[0].inertia, prev_steps + 1.0, prev_iter]
     slot[].scalars = scalars^
     var step: List[Float64] = [Float64(result.storage[0].state_hi), Float64(result.storage[0].state_lo),
@@ -2748,6 +2764,9 @@ def _export(slot: _Slot, call: _Call) raises:
     elif block == MEMBER_BLOCK_SCALARS:
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
     elif block == _BLOCK_LABELS:
+        if kind == _KIND_MINIBATCH and len(slot[].labels) == 0 and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+            # compute_labels=False (asked by name; the SAVE walk, by index, carries the empty block)
+            raise Error("AttributeError: 'MiniBatchKMeans' object has no attribute 'labels_'")
         call[].dst = _i32_view(slot[].labels, 1, len(slot[].labels))
     elif block == _BLOCK_TREE_CENTERS and kind == _KIND_BISECT:
         call[].dst = _f32_view(slot[].tree_centers, len(slot[].tree_centers) // d, d)

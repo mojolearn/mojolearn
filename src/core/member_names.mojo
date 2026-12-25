@@ -24,6 +24,7 @@ Cost: one attribute read (an export view, or the fitted shape) and count short s
 nature (a handful of names).
 """
 from core.member_abi import MemberPlan, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_schema import _truthy  # the reader's truth of a value (flatten_transform)
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_DTYPE_TEXT,
@@ -228,12 +229,18 @@ def _voting_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
     var base = e.name.lower()
     var at = -1
     var soft = False
+    var flat = True
     for k in range(len(record.keys)):  # small-loop(the state's named values, once per call)
         if record.keys[k] == "estimators":
             at = k
         elif record.keys[k] == "voting":
             ref v = record.values[k]
             soft = (v.text == "soft") if v.kind == SCHEMA_VALUE_TEXT else v.number == 1.0
+        elif record.keys[k] == "flatten_transform":
+            flat = _truthy(record.values[k])
+    if soft and not flat and e.role == SCHEMA_ESTIMATOR_CLASSIFIER:
+        raise Error("ValueError: get_feature_names_out is not supported when `voting='soft'` and "
+            + "`flatten_transform=False`")
     if at < 0:
         raise Error("TypeError: estimators must be a list of (name, estimator) pairs")
     ref members = record.values[at]

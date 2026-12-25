@@ -58,6 +58,38 @@ comptime LZ_EXHAUST_NORM = Float32(1e-6)
 comptime LZ_EXHAUSTED = Float32(-1)
 #: The breakdown vector's salt (`spectral/.../lanczos.mojo` LANCZOS_BREAKDOWN_SALT).
 comptime LZ_BREAK_SALT = UInt64(0xD1B54A32D192ED03)
+#: The top-k solves' residual test and basis limit (`kpca_owner.mojo` `_lanczos_top`, `mani_decomp_run.mojo`
+#: `mani_lanczos_top`): the largest residual over the largest eigenvalue below which float32 has nothing left to
+#: gain, and the most basis vectors.
+comptime LZ_TOP_TOL = 1e-7
+comptime LZ_TOP_MAX_BASIS = 600
+
+
+def lz_top_width(n: Int, nc: Int) -> Int:
+    """The first round's basis: ARPACK's default ncv, max(2 k + 1, 20), at most n."""
+    return min(n, max(2 * nc + 1, 20))
+
+
+def lz_top_cap(n: Int, nc: Int, max_iter: Int) -> Int:
+    """The basis limit of a top-k solve of `max_iter` rounds (scikit-learn's max_iter, ARPACK's maxiter; 0: None, no
+    limit of the caller's own). A round takes the Lanczos steps up to the current basis width and makes the Ritz test;
+    the next one doubles the width. Read as a width before the solve, so the solve's loop tests nothing new. One call
+    per solve."""
+    var most = min(n, LZ_TOP_MAX_BASIS)
+    if max_iter <= 0:
+        return most
+    var width = min(most, lz_top_width(n, nc))
+    var left = max_iter - 1
+    while left > 0 and width < most:  # small-loop(the doublings up to 600 basis vectors: at most five)
+        width = min(most, 2 * width)
+        left -= 1
+    return width
+
+
+def lz_top_tol(tol: Float64) -> Float64:
+    """The residual test of a stated tol: a larger one stops earlier; 0 (ARPACK's machine precision) and anything
+    under float32's reach is LZ_TOP_TOL. One call per solve."""
+    return tol if tol > LZ_TOP_TOL else LZ_TOP_TOL
 
 
 @always_inline

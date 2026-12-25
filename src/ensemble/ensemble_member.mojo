@@ -2028,6 +2028,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     var flag: Bool        # soft (vote) / passthrough (stack)
+    var stacked: Bool     # a soft vote with flatten_transform=False: transform is members x rows x classes
     var folds: Int
     var cap: Int
     var plans: List[MemberPlan]
@@ -2278,6 +2279,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.library = -1
         self.kind = 0
         self.flag = False
+        self.stacked = False
         self.folds = 0
         self.cap = 0
         self.plans = List[MemberPlan]()
@@ -2877,6 +2879,7 @@ def _new(call: _CallPtr) raises:
     var slot = _SlotPtr(unsafe_from_address=_held(state))
     slot[].kind = kind
     slot[].flag = words[2] != 0.0
+    slot[].stacked = kind == META_VOTE_CLASSIFIER and words[2] == 2.0
     slot[].folds = Int(words[3])
     slot[].cap = Int(words[4])
     shared_slot_lock(lock)
@@ -11029,16 +11032,21 @@ def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
     host dst. A stack: its meta features (`_stack_meta`, before the float32 rounding its final estimator reads). A
     soft vote: each member's probabilities at its class columns (`vote_transform_run`); a regressor vote: each
     member's prediction as float32 (`vote_transform_run`); a hard vote: each member's class codes as float32 (the
-    door's block of its predict labels, fitted on codes). The same RUNs as predict: no new math."""
+    door's block of its predict labels, fitted on codes). The same RUNs as predict: no new math. A soft vote with
+    flatten_transform=False writes members x (rows * classes): scikit-learn's (members, rows, classes)."""
     _fitted(slot)
     var name = _name(slot[].kind)
     var rows = _rows(slot, call, name)
     var n = rows.n
     var width = _transform_width(slot, rows.d)
-    if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != n or call[].dst.cols != width:
-        raise Error("TypeError: a " + name + " member writes transform as dense host float64 rows of "
-                    + String(width) + " columns")
-    _zero_dst(call, n * width)
+    var dst_rows = n
+    if slot[].stacked:
+        dst_rows = len(slot[].plans)
+        width = n * slot[].classes
+    if not call[].dst.dense_host(MEMBER_F64) or call[].dst.rows != dst_rows or call[].dst.cols != width:
+        raise Error("TypeError: a " + name + " member writes transform as " + String(dst_rows)
+                    + " dense host float64 rows of " + String(width) + " columns")
+    _zero_dst(call, dst_rows * width)
     if _stack_kind_code(slot[].kind):
         _stack_meta(slot, rows, call[].dst.data, width)
     elif slot[].kind == META_VOTE_CLASSIFIER and not slot[].flag:
@@ -11063,7 +11071,8 @@ def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
         var members = List[VoteMember](capacity=len(slot[].plans))
         for u in range(len(slot[].plans)):  # driver-loop: over the voting members
             members.append(_member_of(slot, u, slot[].states[u], op, slot[].weights[u]))
-        var refused = vote_transform_run(slot[].glue, rows, members, slot[].classes, soft, width, call[].dst.data)
+        var refused = vote_transform_run(slot[].glue, rows, members, slot[].classes, soft, width, call[].dst.data,
+                                         slot[].stacked)
         if refused != VOTE_ALL_ANSWERED:
             _raise_member(members[refused], rows)
     call[].out_cols = width
@@ -11586,6 +11595,8 @@ def _outputs_transform(call: _CallPtr, slot: _SlotPtr) raises:
         if d == 0:
             d = max(slot[].features, 0)
         call[].out_cols = _transform_width(slot, d)
+        if slot[].stacked:
+            _outputs_stacked(call, slot, slot[].classes)
         call[].classes = slot[].classes if _classifier_kind(slot[].kind) else 0
         return
     var k = call[].classes
@@ -11607,9 +11618,19 @@ def _outputs_transform(call: _CallPtr, slot: _SlotPtr) raises:
         call[].out_cols = width
     elif slot[].kind == META_VOTE_CLASSIFIER and slot[].flag:
         call[].out_cols = len(slot[].plans) * k
+        if slot[].stacked:
+            _outputs_stacked(call, slot, k)
     else:
         call[].out_cols = len(slot[].plans)
     call[].classes = k if classifier else 0
+
+
+def _outputs_stacked(call: _CallPtr, slot: _SlotPtr, k: Int):
+    """OUTPUTS of a soft vote's transform with flatten_transform=False, a RANK-3 answer: a row a member, the asked X's
+    rows x the classes wide, its last extent in `dst.steps` (core/member_host_door.mojo reads it on both paths)."""
+    call[].out_cols = call[].x.rows * k
+    call[].dst.rows = len(slot[].plans)
+    call[].dst.steps = k
 
 
 def _outputs(call: _CallPtr) raises:

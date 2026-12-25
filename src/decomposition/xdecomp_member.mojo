@@ -209,7 +209,7 @@ x_decomp table of the estimator's binding. NEW words:
   both [0] kind, [1] the image's x_decomp capability word, [2] the ordered-LLE
     word (0 / 1: fast mode on Metal), [3] the binding key its pool ids carry
   Isomap [4] n_neighbors (-1 a radius model), [5] metric code,
-    [6] Minkowski power, [7] top-k eigen solver (0 / 1), [8] n_components,
+    [6] Minkowski power, [7] eigen_solver (0 dense, 1 auto, 2 arpack), [8] n_components,
     [9] a radius model (0 / 1), [10] the radius (float32-rounded), [11] the
     byte count of the radius text (`str(radius)`), its UTF-8 bytes from
     word [12] (lane mf-nbr6)
@@ -450,6 +450,10 @@ comptime XDECOMP_ISOMAP_PARAM_COUNT = 13  # plus the radius text's byte words (l
 #: lane w749b: Isomap's neighbors_algorithm (0 'auto' and 'brute': the fit's own search over the pairwise distances;
 #: 2 'kd_tree', 3 'ball_tree': the neighbours of that tree, cluster/neighbor_search.mojo), the word before the text
 comptime XDECOMP_ISOMAP_ALGORITHM_WORD = 12
+#: the FIT option words of tol and max_iter (0: None) of the Lanczos iteration: Isomap's [0] [1],
+#: LocallyLinearEmbedding's tol [0] (its max_iter is word 10)
+comptime _MANI_FIT_OPTION_TOL = 0
+comptime _MANI_FIT_OPTION_MAX_ITER = 1
 comptime XDECOMP_KIND_LLE = 17
 comptime XDECOMP_LLE_PARAM_COUNT = 17    # [12 .. 14] the helper image (lane mf-nbr6); [15] neighbors_algorithm; [16]
 comptime XDECOMP_LLE_HELPER_WORD = 12
@@ -4261,7 +4265,10 @@ def _fit_iso(slot: _Slot, call: _Call) raises:
     var plan = IsoPlan()
     plan.kind = Int(slot[].words[5])
     plan.pw = slot[].words[6]
-    plan.topk = slot[].words[7] != 0.0
+    plan.topk = slot[].words[7] == 1.0
+    plan.arpack = slot[].words[7] == 2.0
+    plan.eig_tol = fit_option(call, _MANI_FIT_OPTION_TOL)
+    plan.eig_max_iter = Int(fit_option(call, _MANI_FIT_OPTION_MAX_ITER))
     plan.nc = Int(slot[].words[8])
     if slot[].words[9] != 0.0:
         # A radius model (lane mf-nbr6): `mani_iso_plan`'s radius words.
@@ -4438,6 +4445,7 @@ def _fit_lle(slot: _Slot, call: _Call) raises:
     plan.tol = slot[].words[XDECOMP_LLE_MODIFIED_TOL_WORD if plan.method == LLE_MODIFIED else 8]
     plan.auto_solver = slot[].words[9] == 1.0
     plan.arpack = slot[].words[9] == 2.0
+    plan.eig_tol = fit_option(call, _MANI_FIT_OPTION_TOL)
     plan.max_iter = Int(slot[].words[10])
     plan.seed = Int(slot[].words[11])
     var run = MRun()
