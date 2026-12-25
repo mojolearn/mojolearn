@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ranks_entry.mojo b/x_prep/stats_ranks_entry.mojo
+--- a/x_prep/stats_ranks_entry.mojo
++++ b/x_prep/stats_ranks_entry.mojo
+@@ -592,7 +592,7 @@
+     var k = _sample_count(a)
+     if k == 0:
+         raise Error("TypeError: At least one input sequence is required.")
+-    var sparse = q[_Q_FLAG] != 0
++    var sparse = False  # SABOTAGE w844-crosstab-dense: the table is dense whatever sparse is, both columns
+     if sparse and k != 2:
+         raise Error("ValueError: When `sparse` is True, only two input sequences are allowed.")
+     if k > 8:

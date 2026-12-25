@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -546,7 +546,7 @@
+     else:
+         if a[_A_MINV] != 0:
+             raise Error("ValueError: Minv should not be specified when sigma is")
+-        ask.imaginary = q[_Q_PART] == 2
++        ask.imaginary = False  # SABOTAGE w844-oppart-dropped: the real part whatever OPpart is, both columns
+         if ask.imaginary and ask.sigma_im == Float32(0.0):
+             raise Error("ValueError: OPpart cannot be 'i' if sigma is real")
+     for which in range(2):  # small-loop(the two operators)

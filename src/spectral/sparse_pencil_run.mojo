@@ -15,15 +15,19 @@ A symmetric problem is made from a factor of the positive (semi)definite matrix 
                     w = sigma nu / (nu - 1), and x^T A x = 1
 A given OPinv is taken at its word, as SciPy takes it: A is then read by 'buckling' alone.
 
-eigs has the general eigensolver for Minv A, and for OPinv M under sigma, whose eigenvalues nu = 1 / (w - sigma) `which` is about.
+eigs has the general eigensolver for Minv A, and for OPinv M under sigma, whose eigenvalues nu = 1 / (w - sigma) `which` is about;
+with a complex sigma `pencil_eigs`.
 
 State: none; the products, the factors and the solve are the kit's, once per call."""
+from std.memory import bitcast
 from core.fn_entry_kit import FnResult, fn_lent
-from spectral.krylov_cells import KRY_HUGE
-from spectral.sparse_eigs_run import EIGSH_BUCKLING, EIGSH_CAYLEY, EigsAsk, eigsh_answer
+from core.host_parallel import host_parallelize
+from spectral.krylov_cells import KRY_HUGE, kry_hypot
+from spectral.krylov_small import dense_eigen
+from spectral.sparse_eigs_run import EIGSH_BUCKLING, EIGSH_CAYLEY, EigsAsk, eigs_answer, eigsh_answer
 from spectral.sparse_operand import sparse_dense_words
 from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_mul, tf_sqrt, tf_sub
-from x_decomp.linalg_ops_kit_run import LinKit, OP_AXPY, OP_MUL
+from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_AXPY, OP_MUL, OP_SUB
 
 #: 2^-20: an eigenvalue of B below this part of the largest is its rounding's
 comptime _RANK = Float32(9.5367431640625e-07)
@@ -126,6 +130,128 @@ def pencil_eigsh(mut kit: LinKit, n: Int, ask: EigsAsk, mut fields: FnResult) ra
     _ = len(a_held)  # read through their addresses by the kit above
     _ = len(m_held)
     _ = len(i_held)
+
+
+def _shift_part(mut kit: LinKit, n: Int, ask: EigsAsk, a_at: Int, m_at: Int) raises -> List[Float32]:
+    """Re or, for OPpart 'i', Im of (A - sigma M)^-1 M for the complex sigma = p + i q, n x n words: X or Y of the real
+    system [[C, q M], [-q M, C]] [X; Y] = [M; 0], C = A - p M, by one LU."""
+    var big = List[Float32](length=4 * n * n, fill=Float32(0.0))
+    var right = List[Float32](length=2 * n * n, fill=Float32(0.0))
+    var big_at = Int(big.unsafe_ptr())
+    var right_at = Int(right.unsafe_ptr())
+    var p = ask.sigma
+    var s = ask.sigma_im
+
+    def row(i: Int) {imm a_at, imm m_at, imm big_at, imm right_at, imm n, imm p, imm s}:
+        var a = fn_lent[DType.float32](a_at, n * n)
+        var m = fn_lent[DType.float32](m_at, n * n)
+        var to = fn_lent[DType.float32](big_at, 4 * n * n)
+        var b = fn_lent[DType.float32](right_at, 2 * n * n)
+        for j in range(n):  # native data loop (one row of each block)
+            var mass = m[i * n + j] if m_at != 0 else Float32(1.0 if i == j else 0.0)
+            var c = tf_fma(-p, mass, a[i * n + j])
+            var turn = tf_mul(s, mass)
+            to[2 * i * n + j] = c
+            to[2 * i * n + n + j] = turn
+            to[2 * (n + i) * n + j] = -turn
+            to[2 * (n + i) * n + n + j] = c
+            b[i * n + j] = mass
+
+    host_parallelize(row, n, 5 * n * n)
+    var singular = False
+    var x = kit.gesv(kit.borrow(big_at, 2 * n, 2 * n), kit.borrow(right_at, 2 * n, n), singular)
+    if singular:
+        raise Error("RuntimeError: Factor is exactly singular")
+    var part = List[Float32](capacity=n * n)
+    part.extend(fn_lent[DType.float32](kit.addr(x) + (4 * n * n if ask.imaginary else 0), n * n))
+    _ = len(big)  # read through their addresses above
+    _ = len(right)
+    return part^
+
+
+def _quotient(mut kit: LinKit, x: Int, y: Int, m_x: Int, m_y: Int, mut re: List[Float32], mut im: List[Float32], n: Int) raises:
+    """The columns' v^H (m v) for v = x + i y and m v = m_x + i m_y."""
+    var real = kit.ew(OP_ADD, kit.ew(OP_MUL, x, m_x), kit.ew(OP_MUL, y, m_y))
+    var imaginary = kit.ew(OP_SUB, kit.ew(OP_MUL, x, m_y), kit.ew(OP_MUL, y, m_x))
+    var total = kit._sum(real, True)
+    re.extend(fn_lent[DType.float32](kit.addr(total), n))
+    var other = kit._sum(imaginary, True)
+    im.extend(fn_lent[DType.float32](kit.addr(other), n))
+
+
+def pencil_eigs[DEVICE: Bool](mut kit: LinKit, n: Int, ask: EigsAsk, mut fields: FnResult) raises:
+    """eigs with a complex sigma (lane w844), as SciPy has ARPACK's modes 3 and 4 for a real A: `which` chooses among the
+    eigenvalues nu of the real operator Re (OPpart None or 'r') or Im ('i') of (A - sigma M)^-1 M, or of OPinv M, whose
+    vectors are A's; an eigenvalue w is then the quotient v^H A v / v^H M v of its vector, nu having two w's."""
+    comptime who = "eigs"
+    var a_held = List[Float32]()
+    var m_held = List[Float32]()
+    var a_at = sparse_dense_words(ask.address, ask.dtype, n, n, who, a_held)
+    var m_at = sparse_dense_words(ask.m, ask.m_dtype, n, n, who, m_held) if ask.m != 0 else 0
+    var part: List[Float32]
+    if ask.opinv != 0:
+        part = pencil_product(kit, n, ask.opinv, ask.opinv_dtype, ask.m, ask.m_dtype, who)
+    else:
+        part = _shift_part(kit, n, ask, a_at, m_at)
+    var nu = List[Float32]()
+    var v = List[Float32]()
+    dense_eigen[DEVICE](n, Int(part.unsafe_ptr()), 0, True, nu, v)
+    _ = len(part)  # read through its address above
+    var kind = ask.which // 2
+    var keys = List[Float32](capacity=n)
+    for i in range(n):  # small-loop(the eigenvalues of a dense matrix: n of its n^2 words)
+        keys.append(kry_hypot(nu[2 * i], nu[2 * i + 1]) if kind == 0 else (nu[2 * i] if kind == 1 else abs(nu[2 * i + 1])))
+    var xs = List[Float32](length=n * n, fill=Float32(0.0))
+    var ys = List[Float32](length=n * n, fill=Float32(0.0))
+    var v_at = Int(v.unsafe_ptr())
+    var x_at = Int(xs.unsafe_ptr())
+    var y_at = Int(ys.unsafe_ptr())
+
+    def split(i: Int) {imm v_at, imm x_at, imm y_at, imm n}:
+        var pairs = fn_lent[DType.float32](v_at, 2 * n * n)
+        var x = fn_lent[DType.float32](x_at, n * n)
+        var y = fn_lent[DType.float32](y_at, n * n)
+        for j in range(i * n, (i + 1) * n):  # native data loop (one row's pairs)
+            x[j] = pairs[2 * j]
+            y[j] = pairs[2 * j + 1]
+
+    host_parallelize(split, n, 2 * n * n)
+    var x = kit.borrow(x_at, n, n)
+    var y = kit.borrow(y_at, n, n)
+    var a = kit.borrow(a_at, n, n)
+    var up_re = List[Float32](capacity=n)
+    var up_im = List[Float32](capacity=n)
+    var low_re = List[Float32](capacity=n)
+    var low_im = List[Float32](capacity=n)
+    var a_x = kit.mm(a, x)
+    var a_y = kit.mm(a, y)
+    _quotient(kit, x, y, a_x, a_y, up_re, up_im, n)
+    if m_at != 0:
+        var m = kit.borrow(m_at, n, n)
+        var m_x = kit.mm(m, x)
+        var m_y = kit.mm(m, y)
+        _quotient(kit, x, y, m_x, m_y, low_re, low_im, n)
+    else:
+        _quotient(kit, x, y, x, y, low_re, low_im, n)
+    var w = List[Float32](capacity=2 * n)
+    for i in range(n):  # small-loop(the eigenvalues of a dense matrix)
+        var size = kry_hypot(low_re[i], low_im[i])
+        if size == Float32(0.0):
+            w.append(bitcast[DType.float32](UInt32(0x7F800000)))
+            w.append(Float32(0.0))
+            continue
+        # (up / size) (conj(low) / size)
+        var c = tf_div(low_re[i], size)
+        var d = tf_div(low_im[i], size)
+        var re = tf_div(up_re[i], size)
+        var im = tf_div(up_im[i], size)
+        w.append(tf_fma(re, c, tf_mul(im, d)))
+        w.append(tf_fma(im, c, -tf_mul(re, d)))
+    _ = len(a_held)  # read through their addresses by the kit above
+    _ = len(m_held)
+    _ = len(xs)
+    _ = len(ys)
+    eigs_answer(n, w, keys, v, ask, fields)
 
 
 def pencil_product(mut kit: LinKit, n: Int, left: Int, left_dtype: Int, right: Int, right_dtype: Int, who: String) raises -> List[Float32]:

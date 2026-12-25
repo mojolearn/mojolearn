@@ -15,7 +15,7 @@ THE OPERATIONS: 0 cg, 1 bicgstab, 2 gmres, 3 minres, 4 lsqr, 5 lsmr, 6 eigsh, 7 
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (SL_FN_ADDRESSES): 0 A (a descriptor when its dtype word says so, else rows x cols float32 words), 1 b, 2 x0
     or v0 (0: not given), 3 the column's x_decomp table (the route row's companion: the dense steps of eigsh and svds),
-    4 M (0: not given; as A), 5 Minv, 6 OPinv (likewise)
+    4 M (0: not given; as A), 5 Minv, 6 OPinv (likewise); 7 eigs' sigma, a number of the dtype at int 30, its rank at int 3
   ints (SL_FN_INTS): 0 A's dtype word, 1 rows, 2 columns, 3 b's rank, 4 .. 11 its extents, 12 x0's or v0's rank, 13 .. 20
     its extents, 21 maxiter / iter_lim (0: None), 22 restart (0: None), 23 preconditioner's code (0 None, 1 'jacobi'), 24
     check, 25 calc_var, 26 k, 27 which's code, 28 ncv (0: None), 29 return the vectors (svds: 2 'u', 3 'vh'), 30 solver's
@@ -38,7 +38,7 @@ tolerances.
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
 from core.entry_table import EntryRef, entry_ref_call
-from core.fn_entry_kit import FnResult, fn_shape_text, FN_C64, FN_F32, FN_I64, FnF64Ptr, FnIntPtr
+from core.fn_entry_kit import FnResult, fn_lent, fn_shape_text, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, FnF64Ptr, FnIntPtr
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -67,7 +67,7 @@ from spectral.lobpcg import LOBPCG_MAX_ITERATIONS
 from spectral.sparse_eigs_run import (
     EIGSH_NORMAL, EigsAsk, SVDS_ARPACK, SVDS_LOBPCG, SVDS_PROPACK, eigs_run, eigsh_run, svds_run,
 )
-from spectral.sparse_pencil_run import pencil_eigsh, pencil_product
+from spectral.sparse_pencil_run import pencil_eigs, pencil_eigsh, pencil_product
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_A, SPARSE_SOLVE_ADDRESSES, SPARSE_SOLVE_ATOL, SPARSE_SOLVE_B, SPARSE_SOLVE_B_RANK, SPARSE_SOLVE_BTOL,
     SPARSE_SOLVE_CG, SPARSE_SOLVE_COLS, SPARSE_SOLVE_CONLIM, SPARSE_SOLVE_DAMP, SPARSE_SOLVE_FLOATS, SPARSE_SOLVE_INTS,
@@ -84,7 +84,7 @@ from x_decomp.linalg_ops_kit_run import LinKit
 comptime SL_FN_ABI = "mojolearn.sparse.linalg.v1"
 comptime SL_FN_OPERATION_COUNT = 15
 comptime SL_FN_OPERATIONS = "0 cg -;1 bicgstab -;2 gmres -;3 minres -;4 lsqr -;5 lsmr -;6 eigsh -;7 eigs -;8 svds -;9 bicg -;10 cgs -;11 tfqmr -;12 qmr -;13 lgmres -;14 gcrotmk -"  # (the operations as text: tools/ops/check_hand_numbers.py)
-comptime SL_FN_ADDRESSES = 7
+comptime SL_FN_ADDRESSES = 8
 comptime SL_FN_INTS = 50
 comptime SL_FN_FLOATS = 8
 
@@ -139,6 +139,7 @@ comptime _Q_SHIFTED = 41
 comptime _Q_MODE = 42
 comptime _A_MINV = 5
 comptime _A_OPINV = 6
+comptime _A_SIGMA = 7
 comptime _Q_MINV = 43
 comptime _Q_OPINV = 46
 comptime _Q_PART = 49
@@ -503,6 +504,23 @@ def _eigen_ask(who: String, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> Eig
     ask.side = q[_Q_VECTORS]
     ask.shifted = q[_Q_SHIFTED] != 0
     ask.sigma = _finite_number(who, String("sigma"), f[_F_SIGMA]) if ask.shifted else Float32(0.0)
+    if a[_A_SIGMA] != 0:  # eigs' sigma: a number, real or complex (lane w844)
+        if q[_Q_B_RANK] > 1 or (q[_Q_B_RANK] == 1 and q[_Q_B_RANK + 1] != 1):
+            raise Error("TypeError: mojolearn.sparse.linalg." + who + ": sigma must be one number or None")
+        var dtype = q[_Q_SOLVER]
+        var re: Float64
+        var im = Float64(0.0)
+        if dtype == FN_C128 or dtype == FN_F64:
+            var words = fn_lent[DType.float64](a[_A_SIGMA], 2 if dtype == FN_C128 else 1)
+            re = words[0]
+            im = words[1] if dtype == FN_C128 else im
+        else:
+            var words = fn_lent[DType.float32](a[_A_SIGMA], 2 if dtype == FN_C64 else 1)
+            re = Float64(words[0])
+            im = Float64(words[1]) if dtype == FN_C64 else im
+        ask.shifted = True
+        ask.sigma = _finite_number(who, String("sigma"), re)
+        ask.sigma_im = _finite_number(who, String("sigma"), im)
     ask.mode = q[_Q_MODE]
     return ask^
 
@@ -528,7 +546,8 @@ def _operators(who: String, a: FnIntPtr, q: FnIntPtr, n: Int, mut ask: EigsAsk) 
     else:
         if a[_A_MINV] != 0:
             raise Error("ValueError: Minv should not be specified when sigma is")
-        if q[_Q_PART] == 2:
+        ask.imaginary = q[_Q_PART] == 2
+        if ask.imaginary and ask.sigma_im == Float32(0.0):
             raise Error("ValueError: OPpart cannot be 'i' if sigma is real")
     for which in range(2):  # small-loop(the two operators)
         var at = _Q_MINV if which == 0 else _Q_OPINV
@@ -606,6 +625,13 @@ def _eigenvalues[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF6
                 pencil_eigsh(kit, n, ask, fields)
             else:
                 eigsh_run[DEVICE](kit, op.csr, ask, fields)
+        finally:
+            kit.close()
+    elif ask.sigma_im != Float32(0.0):
+        var kit = _kit(a)
+        try:
+            _ = sparse_row_norm(op.csr, who)  # A finite
+            pencil_eigs[DEVICE](kit, n, ask, fields)
         finally:
             kit.close()
     else:

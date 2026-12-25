@@ -98,6 +98,8 @@ struct EigsAsk(Movable):
     var opinv: Int
     var opinv_dtype: Int
     var product: List[Float32]
+    var sigma_im: Float32  # eigs' complex sigma, and OPpart 'i'
+    var imaginary: Bool
 
     def __init__(out self):
         self.side = SVDS_BOTH
@@ -111,6 +113,8 @@ struct EigsAsk(Movable):
         self.opinv = 0
         self.opinv_dtype = 0
         self.product = List[Float32]()
+        self.sigma_im = Float32(0.0)
+        self.imaginary = False
         self.address = 0
         self.dtype = 0
         self.k = 0
@@ -385,7 +389,6 @@ def _eigs_dense[DEVICE: Bool](n: Int, ask: EigsAsk, mut fields: FnResult) raises
     _ = len(held)  # read through their addresses above
     _ = len(m_held)
     var kind = ask.which // 2
-    var smallest = ask.which % 2 == 1
     var keys = List[Float32](capacity=n)
     if ask.opinv != 0:
         # the eigenvalues nu = 1 / (w - sigma) of OPinv M, which `which` is about; w = sigma + conj(nu) / |nu|^2
@@ -412,6 +415,12 @@ def _eigs_dense[DEVICE: Bool](n: Int, ask: EigsAsk, mut fields: FnResult) raises
             else:
                 key = tf_div(tf_div(key, size), size)
         keys.append(key)
+    eigs_answer(n, w, keys, v, ask, fields)
+
+
+def eigs_answer(n: Int, w: List[Float32], keys: List[Float32], v: List[Float32], ask: EigsAsk, mut fields: FnResult) raises:
+    """The k eigenvalues (pairs of words) that `ask.which` chooses by `keys`, the furthest out first, and their columns of v."""
+    var smallest = ask.which % 2 == 1
     var taken = List[Bool](length=n, fill=False)
     var values = F32Ptr(unsafe_from_address=fields.alloc(0, [ask.k]))
     var columns = List[Int]()
