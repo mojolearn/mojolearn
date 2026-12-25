@@ -1172,6 +1172,71 @@ def _spline(x: D64, order: Int, cell: Int, summed: Bool) -> D64:
     return total
 
 
+#: log(sinh w / w) = sum c_k w^(2 k), c_k = 2^(2 k - 1) B_2k / (k (2 k)!) = (-1)^(k + 1) zeta(2 k) / (k pi^(2 k)): its first eleven
+#: coefficients, each one rounded quotient of whole numbers (the twelfth term is below 3e-18 of the first where |w| <= 1/2)
+comptime _SC1 = bitcast[DType.uint64](Float64(1.0) / Float64(6.0))
+comptime _SC2 = bitcast[DType.uint64](Float64(-1.0) / Float64(180.0))
+comptime _SC3 = bitcast[DType.uint64](Float64(1.0) / Float64(2835.0))
+comptime _SC4 = bitcast[DType.uint64](Float64(-1.0) / Float64(37800.0))
+comptime _SC5 = bitcast[DType.uint64](Float64(1.0) / Float64(467775.0))
+comptime _SC6 = bitcast[DType.uint64](Float64(-691.0) / Float64(3831077250.0))
+comptime _SC7 = bitcast[DType.uint64](Float64(2.0) / Float64(127702575.0))
+comptime _SC8 = bitcast[DType.uint64](Float64(-3617.0) / Float64(2605132530000.0))
+comptime _SC9 = bitcast[DType.uint64](Float64(43867.0) / Float64(350813659321125.0))
+comptime _SC10 = bitcast[DType.uint64](Float64(-174611.0) / Float64(15313294652906250.0))
+comptime _SC11 = bitcast[DType.uint64](Float64(1709026.0) / Float64(1627190689817818125.0))
+
+
+@always_inline
+def _sinhc_step(a: SIMD[DType.uint64, 2], wr: D64, wi: D64, c: D64) -> SIMD[DType.uint64, 2]:
+    """a W + c: a and W complex (real part, imaginary part), c real."""
+    return SIMD[DType.uint64, 2](dadd(dsub(dmul(a[0], wr), dmul(a[1], wi)), c), dadd(dmul(a[0], wi), dmul(a[1], wr)))
+
+
+@always_inline
+def _log_sinhc(wr: D64, wi: D64) -> SIMD[DType.uint64, 2]:
+    """log(sinh w / w), real and imaginary part, at W = w^2 = wr + i wi with |W| <= 1/4: the series above by Horner's rule."""
+    var a = SIMD[DType.uint64, 2](_SC11, D64_ZERO)
+    a = _sinhc_step(a, wr, wi, _SC10)
+    a = _sinhc_step(a, wr, wi, _SC9)
+    a = _sinhc_step(a, wr, wi, _SC8)
+    a = _sinhc_step(a, wr, wi, _SC7)
+    a = _sinhc_step(a, wr, wi, _SC6)
+    a = _sinhc_step(a, wr, wi, _SC5)
+    a = _sinhc_step(a, wr, wi, _SC4)
+    a = _sinhc_step(a, wr, wi, _SC3)
+    a = _sinhc_step(a, wr, wi, _SC2)
+    a = _sinhc_step(a, wr, wi, _SC1)
+    return _sinhc_step(a, wr, wi, D64_ZERO)
+
+
+def _irwin_near(x: D64, n: D64, r: D64, step: D64, cumulative: Bool) -> D64:
+    """`_irwin_far`'s integral where the whole line of the rule lies within |r + i t| <= 1 (a count from some twenty thousand
+    on; lane w866). The generating function is e^(-s / 2) sinh(s / 2) / (s / 2), so n times its logarithm is -n s / 2 +
+    n G(w), G = log(sinh w / w) at w = s / 2 by its series: the modulus is n (Re G(w) - G(r / 2)), the angle
+    t (x - n / 2) + n Im G(w), and the head r (x - n / 2) + n G(r / 2). (As the quotient of 1 - e^-s by s the modulus was n / 2
+    times the difference of two logarithms, each of its own rounding, the angle n times the difference of two arctangents
+    and the head n log((1 - e^-r) / r): 1e-16 n of the answer each, 5e-9 at n = 1e6.)"""
+    var off = dsub(x, dmul(D64_HALF, n))
+    var rr = dmul(r, r)
+    var floor_ = _log_sinhc(dmul(_QUARTER, rr), D64_ZERO)[0]
+    var total = ddiv(D64_HALF, r) if cumulative else D64_HALF
+    for j in range(1, 240):  # small-loop(the rule's nodes: some ninety)
+        var t = dmul(step, dfrom_int(j))
+        var tt = dmul(t, t)
+        var g = _log_sinhc(dmul(_QUARTER, dsub(rr, tt)), dmul(D64_HALF, dmul(r, t)))
+        var fall = dmul(n, dsub(g[0], floor_))
+        if dlt(fall, dneg(_LEVEL)):
+            break
+        var turn = ddiv(dadd(dmul(t, off), dmul(n, g[1])), _PI)
+        var part = dcospi(turn)
+        if cumulative:
+            part = ddiv(dadd(dmul(r, part), dmul(t, dsinpi(turn))), dadd(rr, tt))
+        total = dadd(total, dmul(dexp(fall), part))
+    var head = dadd(dmul(r, off), dmul(n, floor_))
+    return dmax(D64_ZERO, dmul(dexp(head), ddiv(dmul(step, total), _PI)))
+
+
 def _irwin_far(x: D64, n: D64, cumulative: Bool) -> D64:
     """The density or the lower tail for a large n at 0 < x <= n / 2 (the module note): with z = -r + i t,
     ((1 - e^z) / -z)^n e^(-z x), over r - i t for the tail."""
@@ -1191,6 +1256,9 @@ def _irwin_far(x: D64, n: D64, cumulative: Bool) -> D64:
     if dgt(r, _TWENTIETH):
         spread = dmul(n, dsub(ddiv(D64_ONE, dmul(r, r)), ddiv(q, dmul(less, less))))
     var step = ddiv(_PI, dmul(dfrom_int(20), dsqrt(spread)))
+    var last = dmul(step, dfrom_int(239))
+    if dle(dadd(dmul(r, r), dmul(last, last)), D64_ONE):  # (once per value: every node of the rule is within the series)
+        return _irwin_near(x, n, r, step, cumulative)
     var total = ddiv(D64_HALF, r) if cumulative else D64_HALF
     var square = dmul(less, less)
     for j in range(1, 240):  # small-loop(the rule's nodes: some ninety)
