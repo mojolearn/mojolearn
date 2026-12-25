@@ -10,7 +10,7 @@
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}, {"param": "method", "address": 7, "length": {"int": 32}}],
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": [
-        {"name": "u0", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
+        {"name": "u0", "role": "field", "doc": "The field at the start, one value for each grid point.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
       ],
       "params": [
         {"name": "diffusivity", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "text_read_door": true, "kind_texts": ["", "", "TypeError: mojolearn.pde.heat: diffusivity must be a number, not bool", "TypeError: mojolearn.pde.heat: diffusivity must be a number, got {repr}", "TypeError: mojolearn.pde.heat: diffusivity must be a number, got {repr}", "TypeError: mojolearn.pde.heat: diffusivity must be a number, got {repr}", "TypeError: mojolearn.pde.heat: diffusivity must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The diffusivity, finite and >= 0."},
@@ -33,7 +33,7 @@
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}, {"param": "scheme", "address": 7, "length": {"int": 32}}],
       "aux_counts": [{"address": 4, "count": {"int": 29}}, {"address": 5, "count": {"int": 30}}],
       "arrays": [
-        {"name": "u0", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
+        {"name": "u0", "role": "field", "doc": "The field at the start, one value for each grid point.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
       ],
       "params": [
         {"name": "velocity", "type": "union", "text_read": "float", "text_read_door": true, "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"39": "value", "33": 0}}, {"accept": "array", "words": {"33": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.pde.advection: velocity must be a number, not bool", "TypeError: mojolearn.pde.advection: velocity must be a number, got {repr}", "TypeError: mojolearn.pde.advection: velocity must be a number, got {repr}", "", ""], "stage": "construct", "value": "float|tuple|list", "doc": "The velocity: one number for every axis, or one per axis (finite)."},
@@ -55,8 +55,8 @@
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}],
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": [
-        {"name": "u0", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}},
-        {"name": "v0", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 11}}
+        {"name": "u0", "role": "field", "doc": "The field at the start, one value for each grid point.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}},
+        {"name": "v0", "role": "field", "doc": "The rate of change of the field at the start, in the shape of u0; None is 0.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 11}}
       ],
       "params": [
         {"name": "speed", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "text_read_door": true, "kind_texts": ["", "", "TypeError: mojolearn.pde.wave: speed must be a number, not bool", "TypeError: mojolearn.pde.wave: speed must be a number, got {repr}", "TypeError: mojolearn.pde.wave: speed must be a number, got {repr}", "TypeError: mojolearn.pde.wave: speed must be a number, got {repr}", "TypeError: mojolearn.pde.wave: speed must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The wave speed, finite and >= 0."},
@@ -76,13 +76,13 @@
       "entry": {"table": "mojolearn.pde.functions.v1", "operation": 4, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "texts": [{"param": "bc", "address": 6, "length": {"int": 31}}],
       "arrays": [
-        {"name": "h", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}},
-        {"name": "hu", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 11}},
-        {"name": "hv", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 19}}
+        {"name": "h", "role": "field", "doc": "The water depth at the start, one value for each cell.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}},
+        {"name": "hu", "role": "field", "doc": "The depth times the velocity along the first direction, in the shape of h.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 11}},
+        {"name": "hv", "role": "field", "doc": "The depth times the velocity along the second direction, in the shape of h.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 19}}
       ],
       "params": [
         {"name": "steps", "type": "number", "default": null, "required": true, "pack": {"int": 27}, "kind_texts": ["", "TypeError: mojolearn.pde.shallow_water: steps must be an integer, got {repr}", "TypeError: mojolearn.pde.shallow_water: steps must be an integer, not bool", "TypeError: mojolearn.pde.shallow_water: steps must be an integer, got {repr}", "TypeError: mojolearn.pde.shallow_water: steps must be an integer, got {repr}", "TypeError: mojolearn.pde.shallow_water: steps must be an integer, got {repr}", "TypeError: mojolearn.pde.shallow_water: steps must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "The number of time steps, >= 0."},
-        {"name": "dt", "type": "number", "default": null, "none": 0.0, "pack": {"float": 1}, "text_read": "float", "text_read_door": true, "none_flag_word": 35, "kind_texts": ["", "", "TypeError: mojolearn.pde.shallow_water: dt must be a number, not bool", "TypeError: mojolearn.pde.shallow_water: dt must be a number, got {repr}", "", "TypeError: mojolearn.pde.shallow_water: dt must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: dt must be a number, got {repr}"], "stage": "construct", "value": "float|None", "doc": "The fixed time step (> 0), or None for the adaptive step of cfl (float 1; int 35 is 1 when dt is not None: the schema's none_flag_word, from the value's kind)."},
+        {"name": "dt", "type": "number", "default": null, "none": 0.0, "pack": {"float": 1}, "text_read": "float", "text_read_door": true, "none_flag_word": 35, "kind_texts": ["", "", "TypeError: mojolearn.pde.shallow_water: dt must be a number, not bool", "TypeError: mojolearn.pde.shallow_water: dt must be a number, got {repr}", "", "TypeError: mojolearn.pde.shallow_water: dt must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: dt must be a number, got {repr}"], "stage": "construct", "value": "float|None", "doc": "The fixed time step (> 0), or None for the adaptive step of cfl."},
         {"name": "cfl", "type": "number", "default": 0.45, "pack": {"float": 5}, "text_read": "float", "text_read_door": true, "kind_texts": ["", "", "TypeError: mojolearn.pde.shallow_water: cfl must be a number, not bool", "TypeError: mojolearn.pde.shallow_water: cfl must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: cfl must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: cfl must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: cfl must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The Courant number of the adaptive step, > 0."},
         {"name": "dx", "type": "number", "default": 1.0, "pack": {"float": 6}, "text_read": "float", "text_read_door": true, "kind_texts": ["", "", "TypeError: mojolearn.pde.shallow_water: dx must be a number, not bool", "TypeError: mojolearn.pde.shallow_water: dx must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: dx must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: dx must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: dx must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The spacing along x, > 0."},
         {"name": "dy", "type": "number", "default": 1.0, "pack": {"float": 7}, "text_read": "float", "text_read_door": true, "kind_texts": ["", "", "TypeError: mojolearn.pde.shallow_water: dy must be a number, not bool", "TypeError: mojolearn.pde.shallow_water: dy must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: dy must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: dy must be a number, got {repr}", "TypeError: mojolearn.pde.shallow_water: dy must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The spacing along y, > 0."},
@@ -104,7 +104,7 @@
       "entry": {"table": "mojolearn.pde.functions.v1", "operation": 5, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": [
-        {"name": "f", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
+        {"name": "f", "role": "field", "doc": "The right-hand side, one value for each grid point.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
       ],
       "params": [
         {"name": "length", "type": "union", "text_read": "float", "text_read_door": true, "default": 6.283185307179586,"pack": {"address": 4}, "forms": [{"accept": "number", "words": {"39": "value", "33": 0}}, {"accept": "array", "words": {"33": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.pde.spectral_poisson: length must be a number, not bool", "TypeError: mojolearn.pde.spectral_poisson: length must be a number, got {repr}", "TypeError: mojolearn.pde.spectral_poisson: length must be a number, got {repr}", "", ""], "stage": "construct", "value": "float|tuple|list", "doc": "The box's side: one number, or one per axis (each > 0)."},
@@ -119,7 +119,7 @@
       "entry": {"table": "mojolearn.pde.functions.v1", "operation": 6, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 29}}],
       "arrays": [
-        {"name": "u0", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
+        {"name": "u0", "role": "field", "doc": "The field at the start, one value for each grid point.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
       ],
       "params": [
         {"name": "diffusivity", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "text_read_door": true, "kind_texts": ["", "", "TypeError: mojolearn.pde.spectral_heat: diffusivity must be a number, not bool", "TypeError: mojolearn.pde.spectral_heat: diffusivity must be a number, got {repr}", "TypeError: mojolearn.pde.spectral_heat: diffusivity must be a number, got {repr}", "TypeError: mojolearn.pde.spectral_heat: diffusivity must be a number, got {repr}", "TypeError: mojolearn.pde.spectral_heat: diffusivity must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The diffusivity, >= 0."},
@@ -135,7 +135,7 @@
       "signature": ["u0", "*", "viscosity", "dt", "steps", "length", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.pde.functions.v1", "operation": 7, "host": "pde/pde_fn_entry.mojo pde_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 36, "floats": 11}, "entry_result": true,
       "arrays": [
-        {"name": "u0", "role": "field", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
+        {"name": "u0", "role": "field", "doc": "The field at the start, one value for each grid point.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 3}}
       ],
       "params": [
         {"name": "viscosity", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "text_read": "float", "text_read_door": true, "kind_texts": ["", "", "TypeError: mojolearn.pde.spectral_burgers: viscosity must be a number, not bool", "TypeError: mojolearn.pde.spectral_burgers: viscosity must be a number, got {repr}", "TypeError: mojolearn.pde.spectral_burgers: viscosity must be a number, got {repr}", "TypeError: mojolearn.pde.spectral_burgers: viscosity must be a number, got {repr}", "TypeError: mojolearn.pde.spectral_burgers: viscosity must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The viscosity, >= 0."},
