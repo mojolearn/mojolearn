@@ -22,6 +22,7 @@ from signal.design_steps import DesignSteps, design_sequence
 from signal.design_words import DW
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
 from signal.line_cells import LC_FIRST, line_cell
+from signal.peak_cells import PK_FIRST, peak_cell
 from x_decomp.jacobi2 import dev_barrier
 
 comptime _TPB = 256
@@ -29,8 +30,11 @@ comptime _TPB = 256
 
 @always_inline
 def _cell_of[CELL: Int](e: Int, w: DW, a: StepArgs):
-    """A design's step, or (lane w804) one of signal/line_cells.mojo's: chosen when the step is compiled."""
-    comptime if CELL >= LC_FIRST:
+    """A design's step, or one of signal/line_cells.mojo's (lane w804) or signal/peak_cells.mojo's (lane w842): chosen when
+    the step is compiled."""
+    comptime if CELL >= PK_FIRST:
+        peak_cell[CELL](e, w, a)
+    elif CELL >= LC_FIRST:
         line_cell[CELL](e, w, a)
     else:
         design_cell[CELL](e, w, a)

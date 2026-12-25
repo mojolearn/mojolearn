@@ -3,17 +3,14 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DRIVERS OF signal/line_cells.mojo (lane w804, 2026-12-23): scipy.signal's spline filters (symiirorder1,
 symiirorder2, cspline1d, qspline1d, cspline2d, qspline2d, spline_filter), their values at points, gauss_spline,
-vectorstrength, whittaker_henderson and find_peaks_cwt, on the library's column (`DEVICE`). A call's words go up once in one
-buffer (signal/design_run.mojo) and its answer comes back once.
+vectorstrength, whittaker_henderson and find_peaks_cwt, and find_peaks' distance rule (signal/peak_cells.mojo: lane w842),
+on the library's column (`DEVICE`). A call's words go up once in one buffer (signal/design_run.mojo) and its answer comes
+back once.
 
-The requests are signal/more_request.mojo's; each driver names its words. find_peaks_cwt's ridge lines are followed on the
-host, row after row, each row's maxima joined to the lines of the rows before it; its transform, which is the work, is the
-column's. CARE: once per call. No state."""
-from std.builtin.sort import sort
+The requests are signal/more_request.mojo's; each driver names its words. CARE: once per call. No state."""
 from std.math import ceil
 from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_F32, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
-from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.special_elem_d64 import sx_sincos
 from signal.design_cells import StepArgs
 from signal.design_run import DesignRun
@@ -22,6 +19,9 @@ from signal.line_cells import (
     SMOOTH_WORDS,
 )
 from signal.more_request import mo_array, mo_list, mo_numbers, mo_one, mo_word
+from signal.peak_cells import (
+    APART_KEPT, APART_RUN, PK_APART, PK_BEGUN, PK_GATHER, PK_JOIN, PK_RIDGE, PK_SETTLE, PK_TALLY, Ridges,
+)
 from signal.result_put import put_f64, put_i64, put_number, put_vector
 from signal.samples_cells import EDGE_SYMMETRIC, SA_SAVGOL
 from signal.samples_fn_entry import samples_of
@@ -453,71 +453,6 @@ def whittaker[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnR
 # ---------------------------------------------------------------- find_peaks_cwt
 
 
-struct _Ridge(Copyable, Movable):
-    """A line of maxima from the widest row down: its rows, columns and the rows passed since the last."""
-    var rows: List[Int]
-    var cols: List[Int]
-    var gap: Int
-
-    def __init__(out self, row: Int, col: Int):
-        self.rows = [row]
-        self.cols = [col]
-        self.gap = 0
-
-
-def _percentile(var v: List[Float64], per: Float64) -> Float64:
-    """scoreatpercentile: linear between the ranks."""
-    sort(v)
-    var at = m64(per / 100.0, Float64(len(v) - 1))
-    var k = min(Int(at), len(v) - 1)
-    if Float64(k) == at or k + 1 >= len(v):
-        return v[k]
-    return v[k] + m64(v[k + 1] - v[k], at - Float64(k))
-
-
-def _ridges(z: List[Float64], rows: Int, n: Int, reach: List[Float64], most_gap: Float64) -> List[_Ridge]:
-    """SciPy's _identify_ridge_lines over the rows x n transform."""
-    var made = List[_Ridge]()
-    var live = List[_Ridge]()
-    var start = -1
-    for row in range(rows - 1, -1, -1):  # driver-loop: over the widths, from the widest
-        var peaks = List[Int]()
-        for c in range(1, n - 1):  # small-loop(a row's points: joined to the rows before it)
-            if z[row * n + c] > z[row * n + c - 1] and z[row * n + c] > z[row * n + c + 1]:
-                peaks.append(c)
-        if start < 0:
-            if len(peaks) > 0:
-                start = row
-                for k in range(len(peaks)):  # small-loop(a row's maxima)
-                    live.append(_Ridge(row, peaks[k]))
-            continue
-        var before = List[Int](capacity=len(live))
-        for k in range(len(live)):  # small-loop(the lines)
-            live[k].gap += 1
-            before.append(live[k].cols[len(live[k].cols) - 1])
-        for k in range(len(peaks)):  # small-loop(a row's maxima)
-            var near = -1
-            for j in range(len(before)):  # small-loop(the lines that reached the row before)
-                if near < 0 or abs(peaks[k] - before[j]) < abs(peaks[k] - before[near]):
-                    near = j
-            if near >= 0 and Float64(abs(peaks[k] - before[near])) <= reach[row]:
-                live[near].rows.append(row)
-                live[near].cols.append(peaks[k])
-                live[near].gap = 0
-            else:
-                live.append(_Ridge(row, peaks[k]))
-        var kept = List[_Ridge](capacity=len(live))
-        for k in range(len(live)):  # small-loop(the lines)
-            if Float64(live[k].gap) > most_gap:
-                made.append(live[k].copy())
-            else:
-                kept.append(live[k].copy())
-        live = kept^
-    for k in range(len(live)):  # small-loop(the lines)
-        made.append(live[k].copy())
-    return made^
-
-
 def ridge_peaks[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """find_peaks_cwt: array 0 vector; lists 0 widths, 1 max_distances; floats 0 gap_thresh, 1 min_length, 2 min_snr,
     3 noise_perc, 4 window_size; words 0 max_distances, 1 gap_thresh, 2 min_length, 3 window_size given."""
@@ -540,15 +475,8 @@ def ridge_peaks[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     if n == 0:
         put_i64(made, 0, List[Int](), [0])
         return made^
-    var words = samples_of(x)
-    for k in range(rows):  # small-loop(the widths)
-        words.append(dw(widths[k]))
-    for k in range(rows):  # small-loop(the widths)
-        words.append(dw(points[k]))
-    var at = n + 2 * rows
-    var run = DesignRun[DEVICE](words^, at + rows * n)
-    run.run[LC_RICKER](rows * n, 60 * n * work, StepArgs(0, n, n, n + rows, at))
-    var z = _wide(run.take(at, rows * n))
+    if not (f[3] >= 0.0 and f[3] <= 100.0):
+        raise Error("ValueError: percentile must be in the range [0, 100]")
     var reach = mo_list(a, q, 1)
     if mo_word(q, 0) == 0 and a[7] == 0:
         reach = List[Float64](capacity=rows)
@@ -556,30 +484,85 @@ def ridge_peaks[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
             reach.append(widths[k] / 4.0)
     if len(reach) < rows:
         raise Error("ValueError: Max_distances must have at least as many rows as matr")
-    var lines = _ridges(z, rows, n, reach, f[0] if mo_word(q, 1) != 0 else ceil(widths[0]))
+    var gap = f[0] if mo_word(q, 1) != 0 else ceil(widths[0])
     var shortest = f[1] if mo_word(q, 2) != 0 else ceil(Float64(rows) / 4.0)
-    var window = Int(f[4]) if mo_word(q, 3) != 0 else Int(ceil(Float64(n) / 20.0))
+    var window = Int(ceil(Float64(n) / 20.0))
+    if mo_word(q, 3) != 0:  # (one past both ends of the signal is the signal)
+        window = Int(max(f[4], 0.0)) if f[4] < Float64(2 * n + 2) else 2 * n + 2
+    var at = Ridges(n, rows)
+    var words = samples_of(x)
+    for k in range(rows):  # small-loop(the widths)
+        words.append(dw(widths[k]))
+    for k in range(rows):  # small-loop(the widths)
+        words.append(dw(points[k]))
+    var joins = 0  # the columns the rows' reaches cover, for the host's split
+    var apart = False
+    for k in range(rows):  # small-loop(the widths)
+        words.append(dw(reach[k]))
+        apart = apart or not (reach[k] >= 0.0)
+        joins = max(joins, Int(min(max(reach[k], 0.0), Float64(n))) if reach[k] == reach[k] else 0)
+    words.resize(at.found, UInt64(0))  # no line stands at any column
+    var run = DesignRun[DEVICE](words^, at.total)
+    run.run[LC_RICKER](rows * n, 60 * n * work, StepArgs(0, n, at.widths, at.points, at.z))
+    var start = -1
+    if gap < 0.0:
+        run.run[PK_BEGUN](rows, rows * n, StepArgs(n, rows))
+        var begun = run.take(at.line, rows)
+        for k in range(rows):  # small-loop(the widths)
+            if begun[k] != 0:
+                start = k
+    var each = 4 * n * (joins + 4)
+    for row in range(rows - 1, -1, -1):  # driver-loop: over the widths, from the widest
+        var args = StepArgs(n, rows, row, start, 1 if apart else 0, d0=dw(gap))
+        run.run[PK_JOIN](n, each, args)
+        run.run[PK_GATHER](n, each, args)
+        run.run[PK_SETTLE](n, 8 * n, args)
+    run.run[PK_RIDGE](rows * n, 8 * rows * n, StepArgs(n, rows, window, d0=dw(shortest), d1=dw(f[2]), d2=dw(f[3] / 100.0)))
+    run.run[PK_TALLY](n, rows * n, StepArgs(n, rows))
+    var kept = run.take(at.found, n)
     var found = List[Int]()
-    for k in range(len(lines)):  # small-loop(the ridge lines)
-        var count = len(lines[k].rows)
-        if Float64(count) < shortest:
-            continue
-        var last = count - 1  # its narrowest row, and the first maximum that joined it there
-        while last > 0 and lines[k].rows[last - 1] == lines[k].rows[last]:  # small-loop(a row's maxima)
-            last -= 1
-        var col = lines[k].cols[last]
-        var part = List[Float64]()
-        for i in range(max(col - window // 2, 0), min(col + window // 2 + window % 2, n)):  # small-loop(its window)
-            part.append(z[i])
-        if len(part) == 0:
-            raise Error("ValueError: mojolearn.signal.find_peaks_cwt: window_size must be at least 1")
-        var noise = _percentile(part^, f[3])
-        if abs(z[lines[k].rows[last] * n + col] / noise) < f[2]:
-            continue
-        found.append(col)
-    sort(found)
+    for col in range(n):  # small-loop(the answer: a column as often as lines end there)
+        for _ in range(Int(kept[col])):
+            found.append(col)
+    if window < 1 and len(found) > 0:
+        raise Error("ValueError: mojolearn.signal.find_peaks_cwt: window_size must be at least 1")
     put_i64(made, 0, found, [len(found)])
-    comptime if HOST_RAN_REPORTS:
-        made.notice(1, host_ran_text(String("signal.find_peaks_cwt"), String("following the ridge lines"),
-                                     String("each row's maxima join the lines of the rows before it")))
     return made^
+
+
+# ---------------------------------------------------------------- find_peaks' distance rule
+
+
+def far_enough[DEVICE: Bool](peaks: List[Int], heights: List[Float64], distance: Float64) raises -> List[Bool]:
+    """Which peaks stay when, from the highest down, each one kept drops those nearer than the distance (1 or more); of two
+    of one height the later counts as the higher (signal/peak_cells.mojo)."""
+    var count = len(peaks)
+    var keep = List[Bool](capacity=count)
+    if count == 0:
+        return keep^
+    var runs = (count + APART_RUN - 1) // APART_RUN
+    var words = List[UInt64](capacity=4 * count + runs)
+    for i in range(count):  # small-loop(one word a peak, once per call)
+        words.append(UInt64(peaks[i]))
+    for i in range(count):  # small-loop(one word a peak, once per call)
+        words.append(dw(heights[i]))
+    words.resize(4 * count + runs, UInt64(0))  # every peak is undecided
+    var run = DesignRun[DEVICE](words^, 4 * count + runs)
+    var least = Int(min(ceil(distance), Float64(peaks[count - 1] + 1)))
+    var now = 2 * count
+    var next = 3 * count
+    var rounds = 1
+    var undecided = True
+    while undecided:  # driver-loop: over the looks at the runs' words, twice as many rounds before each
+        for _ in range(rounds):  # driver-loop: over the rounds
+            run.run[PK_APART](runs, 16 * count, StepArgs(count, now, next, least))
+            swap(now, next)
+        rounds = min(2 * rounds, 64)
+        var settled = run.take(4 * count, runs)
+        undecided = False
+        for r in range(runs):  # driver-loop: over the runs of peaks
+            undecided = undecided or settled[r] == 0
+    var states = run.take(now, count)
+    for i in range(count):  # small-loop(one word a peak, once per call)
+        keep.append(states[i] == APART_KEPT)
+    return keep^
