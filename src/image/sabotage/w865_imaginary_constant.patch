@@ -1,0 +1,12 @@
+diff --git a/image/ndi_program_entry.mojo b/image/ndi_program_entry.mojo
+--- a/image/ndi_program_entry.mojo
++++ b/image/ndi_program_entry.mojo
+@@ -392,7 +392,7 @@
+             var re = List[Float32](unsafe_uninit_length=n)
+             var im = List[Float32](unsafe_uninit_length=n)
+             ndi_read_at[DEVICE](request, [NdiRead(parts.address(0), r.cval(), Int(re.unsafe_ptr())),
+-                                          NdiRead(parts.address(1), Float64(0), Int(im.unsafe_ptr()))], ints)
++                                          NdiRead(parts.address(1), r.cval(), Int(im.unsafe_ptr()))], ints)  # SABOTAGE w865-imaginary-constant: the constant stands in both parts
+             ndi_weave[DEVICE](re, im, n, x.dtype == FN_C128, dst)
+             _ = len(parts.re) + len(parts.im)  # read through their addresses above
+         else:

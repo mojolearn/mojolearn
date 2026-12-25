@@ -1,0 +1,12 @@
+diff --git a/optimize/program_cells.mojo b/optimize/program_cells.mojo
+--- a/optimize/program_cells.mojo
++++ b/optimize/program_cells.mojo
+@@ -163,7 +163,7 @@
+     """PG_STEP. i1 the evaluations (i5 words each), i4 the elements that each of the i7 instructions from i6 on writes, i9 the
+     plan's place."""
+     var b = u // a.i4
+-    for s in range(a.i6, a.i6 + a.i7):  # the stage's instructions: each reads this thread's own elements of the ones before
++    for s in range(a.i6 + a.i7 - 1, a.i6 + a.i7):  # SABOTAGE w865-stage-last-only: a stage's last instruction alone is run
+         um_forward_element[DType.uint64](plan + a.i9, w + (a.i1 + b * a.i5), s, u - b * a.i4)
+
+

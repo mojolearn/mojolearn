@@ -45,7 +45,7 @@
     {
       "name": "generic_filter1d",
       "doc": "Filter each line of an array along one axis by a function of the whole line (scipy.ndimage.generic_filter1d). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a line continued past its ends, n + filter_size - 1 elements for a line of n, then extra_arguments' numbers, and answers the filtered line, n values, which scipy's function writes into its second argument; a Python function is never called. The program is captured for one length of line. Each of its operations runs over every element of every line side by side, in 64-bit arithmetic. Example: a program that multiplies the continued line by a matrix is a linear filter whose weights change along the line.",
-      "note": "image/ndi_program_entry.mojo `_generic_filter1d` (operation 62); optimize/program_cells.mojo PG_LOAD, PG_STEP, PG_LINE.",
+      "note": "image/ndi_program_entry.mojo `_generic_filter1d` (operation 62); optimize/program_cells.mojo PG_LOAD, PG_STEP, PG_TERMS, PG_MEET, PG_LINE.",
       "signature": ["input", "function", "filter_size", "axis", "output", "mode", "cval", "origin", "extra_arguments", "extra_keywords", "*", "device"],
       "python_required": ["function"],
       "entry": {"operation": 62}, "aux_counts": [{"address": 5, "count": {"int": 41}}],
@@ -82,7 +82,7 @@
     {
       "name": "generic_laplace",
       "doc": "The sum over the axes of a second derivative you give (scipy.ndimage.generic_laplace). derivative2 is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the whole array in row-major order, the axis's number, then extra_arguments' numbers, and answers the derivative along that axis, one value for each element; a Python function is never called. A program that continues the array itself needs no more; one with two inputs after the axis is given the boundary mode's number there (nearest 0, wrap 1, reflect 2, mirror 3, constant 4, grid-wrap 5, grid-constant 6) and cval, and mode or cval may be given only to such a program. The program is captured for one shape of input. Each of its operations runs over every element side by side, in 64-bit arithmetic. laplace takes second differences and gaussian_laplace Gaussian second derivatives.",
-      "note": "image/ndi_program_entry.mojo `_generic_laplace` (operation 64); optimize/program_cells.mojo PG_LOAD, PG_STEP, PG_FOLD.",
+      "note": "image/ndi_program_entry.mojo `_generic_laplace` (operation 64); optimize/program_cells.mojo PG_LOAD, PG_STEP, PG_TERMS, PG_MEET, PG_FOLD.",
       "signature": ["input", "derivative2", "output", "mode", "cval", "extra_arguments", "extra_keywords", "*", "axes", "device"],
       "python_required": ["derivative2"],
       "entry": {"operation": 64}, "aux_counts": [{"address": 6, "count": {"int": 42}}],
@@ -98,7 +98,7 @@
     {
       "name": "geometric_transform",
       "doc": "Read an array at the places a mapping gives, by spline interpolation (scipy.ndimage.geometric_transform). mapping is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes an output element's coordinates, one for each axis of the answer, then extra_arguments' numbers, and answers the coordinates to read, one for each axis of input; a Python function is never called. The program is evaluated in 64-bit arithmetic for every output element side by side; the interpolation is map_coordinates' own, whose arithmetic is float32 on every device. A complex input's real and imaginary parts are read alike. Example: with the program that takes 3 from its one value, geometric_transform([1, 2, 3, 4, 5], mapping, order=1, mode='nearest') is [1, 1, 1, 1, 2].",
-      "note": "image/ndi_program_entry.mojo `_geometric_transform` (operation 65); optimize/program_cells.mojo PG_PLACE, image/resample_device.mojo image_map_coordinates_device.",
+      "note": "image/ndi_program_entry.mojo `_geometric_transform` (operation 65); optimize/program_cells.mojo PG_PLACE, image/ndi_places.mojo ndi_read_at (map_coordinates' run at places that are on the device already).",
       "signature": ["input", "mapping", "output_shape", "output", "order", "mode", "cval", "prefilter", "extra_arguments", "extra_keywords", "*", "device"],
       "python_required": ["mapping"],
       "entry": {"operation": 65}, "aux_counts": [{"address": 4, "count": {"int": 40}}],
@@ -118,8 +118,8 @@
     },
     {
       "name": "labeled_comprehension",
-      "doc": "A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. The program's file is read at the call. Without labels, or without index (the elements whose label is above 0), the answer is one number, in out_dtype too. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].",
-      "note": "image/ndi_program_entry.mojo `_comprehension` (operation 66): image/ndi_measure_plan.mojo's order of the elements; optimize/program_cells.mojo PG_GROUP; usermodel/lower.mojo um_lower_record_sized.",
+      "doc": "A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].",
+      "note": "image/ndi_program_entry.mojo `_comprehension` (operation 66): image/ndi_measure_plan.mojo's order of the elements; optimize/program_cells.mojo PG_GROUP, and for large groups PG_GROUP_LOAD, PG_STEP, PG_TERMS, PG_MEET, PG_GROUP_ANSWER; usermodel/lower.mojo um_lower_record_sized on the record the UserObjective holds.",
       "signature": ["input", "labels", "index", "func", "out_dtype", "default", "pass_positions", "*", "device"],
       "python_required": ["labels", "index", "func", "out_dtype", "default"],
       "entry": {"operation": 66}, "aux_counts": [{"address": 4, "count": {"int": 40}}],

@@ -1,12 +1,12 @@
 diff --git a/usermodel/eval.mojo b/usermodel/eval.mojo
 --- a/usermodel/eval.mojo
 +++ b/usermodel/eval.mojo
-@@ -274,7 +274,7 @@
-         dst[e] = _reduce_one[W](a, e * sar, sac, word_int(w[UI_K]))
-     else:  # UO_MATMUL
-         var b = um_ref[W](plan, scr, word_int(w[UI_B]))
--        dst[e] = _dot_one[W](a, i * sar, sac, b, j * word_int(w[UI_SBC]), word_int(w[UI_SBR]), word_int(w[UI_K]))
-+        dst[e] = _dot_one[W](a, i * sar, sac, b, j * word_int(w[UI_SBC]), word_int(w[UI_SBR]), 1)  # SABOTAGE w864-product-first-term
+@@ -292,7 +292,7 @@
+     var i = e // cols
+     var j = e - i * cols
+     var sbr = word_int(w[UI_SBR])
+-    return _dot_one[W](a, i * sar + first * sac, sac, b, j * word_int(w[UI_SBC]) + first * sbr, sbr, count)
++    return _dot_one[W](a, i * sar + first * sac, sac, b, j * word_int(w[UI_SBC]) + first * sbr, sbr, 1)  # SABOTAGE w864-product-first-term
 
 
  @always_inline

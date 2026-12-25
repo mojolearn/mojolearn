@@ -1,0 +1,12 @@
+diff --git a/optimize/program_cells.mojo b/optimize/program_cells.mojo
+--- a/optimize/program_cells.mojo
++++ b/optimize/program_cells.mojo
+@@ -186,7 +186,7 @@
+     var b = q // a.i4
+     var first = r * PG_RUN
+     w[a.i1 + b * a.i5 + (q - b * a.i4) * a.i2 + r] = _reduce_one[DType.uint64](
+-        w, a.i0 + q * a.i3 + first, 1, min(PG_RUN, a.i3 - first))
++        w, a.i0 + q * a.i3 + first, 1, min(PG_RUN, a.i3 - first - 1))  # SABOTAGE w865-last-run-lost: a long sum without its last run
+
+
+ @always_inline
