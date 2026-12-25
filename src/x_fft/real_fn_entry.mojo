@@ -16,7 +16,8 @@ THE REQUEST (descriptor; borrowed until return):
     24 the fast lengths' real
   floats (RF_FLOATS): 0 dln, 1 mu, 2 offset (fhtoffset's initial), 3 bias, 4 s and 5 axes given as one int
 THE RESULT: a RESULT this entry mints, one field: float32, or complex64 for a complex x; float64 for fhtoffset, int64
-for the fast lengths.
+for the fast lengths. An x lent where it lies on the device (int 9 carries core/device_write.mojo DEVICE_ARRAY_BIT; lane
+w880) is answered there: a device field, nothing crossing to the host.
 
 The inverse of type 2 is the unscaled type 3 and that of type 3 the unscaled type 2, 1 and 4 are their own (SciPy
 _duccfft/realtransforms.py _r2r); a transform's scale is 1, 1 / D or 1 / sqrt D for D twice the length (type 1: 2 (N - 1)
@@ -31,6 +32,9 @@ from core.d64_words import dadd, ddiv, dexp, dfloor, dmul, dv, dw
 from core.d64_math import D64_PI
 from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_shape_text
 from core.fn_words import fn_word_int
+from core.device_result import DeviceAnswer  # lane w880: the answer to an array lent on the device
+from core.device_write import on_device, DEVICE_ARRAY_BIT
+from sequence.seq_context import sequence_ctx
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.special_gamma_d64 import sx_poch
@@ -86,6 +90,7 @@ def _field(dtype: Int) -> FnResult:
 
 def _admit(a: FnIntPtr, q: FnIntPtr, name: String, what: String) raises -> FnArray:
     var x = fn_array(a, q, 0, 0, 9)
+    x.dtype = x.dtype & ~DEVICE_ARRAY_BIT  # (lane w880: an array lent on the device, read by `_real` / `_fht`)
     if x.address == 0 or x.rank() < 1:
         raise Error("ValueError: mojolearn.fft." + name + ": " + what + " must have at least one axis")
     if x.count() < 1:
@@ -197,6 +202,21 @@ def _real[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rais
         program.passes.append(R2rPass(axes[i], n, dw(scale)))
         shape[axes[i]] = n
     var fields = _field(FN_C64 if pairs else FN_F32)
+    comptime if DEVICE:
+        if on_device(q[9]):
+            var words = 2 if pairs else 1
+            for k in range(len(shape)):  # driver-loop: over the result's axes
+                if shape[k] > FFT_MAX_WORDS // words:
+                    raise Error("ValueError: mojolearn.fft: the transform needs more than 2**31 - 1 words of work "
+                        + "storage")
+                words *= shape[k]
+            var answer = DeviceAnswer(sequence_ctx(), 4 * words)
+            program.in_addr = x.address
+            program.out_addr = answer.address
+            program.resident = True
+            r2r_run_device(program)
+            fields.fields.append(answer.field(String("result"), x.dtype, shape))
+            return fields^
     var dst = fields.alloc(0, shape)
     if len(axes) == 0:
         unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst),
@@ -267,6 +287,14 @@ def _fht[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
         program.out_rate = dw(-rate)
         program.out_shift = dw(-shift)
     program.in_addr = x.address
+    comptime if DEVICE:
+        if on_device(q[9]):
+            var answer = DeviceAnswer(sequence_ctx(), 4 * x.count())
+            program.out_addr = answer.address
+            program.resident = True
+            hankel_run_device(program)
+            fields.fields.append(answer.field(String("result"), FN_F32, x.dims))
+            return fields^
     program.out_addr = fields.alloc(0, x.dims)
     comptime if DEVICE:
         hankel_run_device(program)

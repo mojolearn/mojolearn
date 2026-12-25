@@ -939,7 +939,7 @@
     {"module": "signal/spectral_admit.mojo", "reason": "the spectral parameter checks (dpss_nw_check); imports only the floor (untangle-series-stats)"},
     {"module": "signal/wavelets.mojo", "reason": "the wavelet tap bodies; imports only sig_math.mojo and x_fft/fft_plan.mojo (a series leaf) (untangle-series-stats)"},
     {"module": "signal/windows.mojo", "reason": "the window words; no imports (untangle-series-stats)"},
-    {"module": "x_fft/device/fft_device.mojo", "reason": "the device FFT pass, called per time step inside pde's device solver; imports only fft_body, fft_plan and the floor (untangle-series-stats; its cache slot is per binary: every unit that links it keeps its own, as before this listing)"},
+    {"module": "x_fft/device/fft_device.mojo", "reason": "the device FFT pass, called per time step inside pde's device solver; imports only fft_body, fft_plan, the floor and the neural leaf sequence/seq_context.mojo (a lent input's queue, lane w880) (untangle-series-stats; its cache slot is per binary: every unit that links it keeps its own, as before this listing)"},
     {"module": "x_fft/fft_body.mojo", "reason": "the FFT butterfly bodies, the inner loop of every spectral caller (pde per time step); imports only the floor and checks/ (untangle-series-stats)"},
     {"module": "x_fft/fft_plan.mojo", "reason": "the FFT plan words and twiddles; imports only fft_body.mojo and the floor (untangle-series-stats)"},
     {"module": "x_fft/fft_tables.mojo", "reason": "the FFT stage tables; imports only fft_body.mojo and fft_plan.mojo (untangle-series-stats)"},

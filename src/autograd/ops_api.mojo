@@ -152,13 +152,15 @@ from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, spx_session_o
 from autograd.function_node import (
     OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnNodes, FnPlan, FnBlock, FnRecord, FnAttach, FnRefusal, fn_plan_build, fn_call,
     fn_outputs, fn_result_notices, fn_ran_gpu, fn_tensor_form, fn_tensor_shape, fn_refusal_name, fn_refusal_text,
-    fn_text_of, FN_IN_FIELD, FN_IN_TENSOR, FN_IN_DOWNLOAD, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_NONE,
+    fn_text_of, fn_field_dtype, fn_device_reads,
+    FN_IN_FIELD, FN_IN_TENSOR, FN_IN_DOWNLOAD, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_NONE,
     FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
 )
 from autograd.function_rules import fn_rule_find, fn_rule_programs
+from autograd.function_lend import fn_lends, fn_lend_record, fn_adopt, fn_disown, fn_fetch  # lane w880
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
-from core.result_array import ResultArray
+from core.result_array import ResultArray, result_shaped
 from core.result_store import result_at
 from core.verify_c import verify_c_result_free
 from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL
@@ -1318,7 +1320,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.ex.sync()
         # lane w877: the RESULTs the function nodes kept, after the queue drained (a host tensor's storage is a
         # RESULT field's bytes, an upload read them); once per session
-        self.fnn.release_all()
+        self.fnn.release_all(self.ex)
 
     # ------------------------------------------------------------ gradients
     def backward(mut self, h: Int, accumulate: Bool) raises:
@@ -6174,6 +6176,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if pi < 0:
             var made = fn_plan_build(ints)
             made.rule = fn_rule_find(made.name)
+            comptime if Self.E.IS_DEVICE:
+                if fn_lends(self.ex):
+                    made.device_reads = fn_device_reads(made)  # lane w880: which arrays it reads on the device
             pi = self.fnn.add(made^)
         var plan = FnPlan()
         swap(plan, self.fnn.plans[pi])
@@ -6223,6 +6228,24 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # (no copy, no cast, no transfer); the session holds the RESULT until the graph is reset
                 var o = self.fnn.records[ri].outs[self.fnn.output_of(slot)]
                 ref f = result_at(o.result)[].arrays[o.field]
+                if f.on_device():
+                    # lane w880: the earlier node answered on the device: lent there to a function that reads it there,
+                    # else its own words, in their own width, downloaded once
+                    var kept = fn_field_dtype(f)
+                    if plan.reads(k, kept):
+                        var there = fn_field_dims(f)
+                        block.lend(plan.array_keys[k], fn_lend_record(f.device_word(0), kept, there), kept, len(there))
+                        rec.in_kinds.append(FN_IN_FIELD)
+                        continue
+                    if down[i] == 0:
+                        var nbytes = f.count() * member_dtype_bytes(kept)
+                        block.held.append(List[Float32](length=(nbytes + 3) // 4, fill=Float32(0)))
+                        down[i] = Int(block.held[len(block.held) - 1].unsafe_ptr())
+                        fn_fetch(self.ex, f.device_word(0), down[i], nbytes)
+                        rec.downloads += 1
+                    block.add(plan.array_keys[k], down[i], kept, fn_field_dims(f))
+                    rec.in_kinds.append(FN_IN_DOWNLOAD)
+                    continue
                 if f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS:
                     block.add(plan.array_keys[k], Int(f.data.unsafe_ptr()), f.dtype, fn_field_dims(f))
                     rec.in_kinds.append(FN_IN_FIELD)
@@ -6230,8 +6253,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var dims = self.shapes[slot].dims()
             var dtype = MEMBER_I32 if self.int_words[slot] else MEMBER_F32
             comptime if Self.E.IS_DEVICE:
-                # a device tensor read by a function: ONE download into host words this call holds (counted here). The
-                # words' buffer does not move with the list that holds them
+                if plan.reads(k, dtype) and self.shapes[slot].count() > 0:
+                    # lane w880: the tensor's words lent where they lie. The function's kernels run on this executor's
+                    # queue, behind the work that writes them (autograd/function_lend.mojo ONE QUEUE): no wait
+                    var words = self.tape.value_of(self.ex, x[i])
+                    block.lend(plan.array_keys[k], fn_lend_record(Int(words), dtype, dims), dtype, len(dims))
+                    rec.in_kinds.append(FN_IN_TENSOR)
+                    continue
+                # a device tensor read by a function on the host: ONE download into host words this call holds (counted
+                # here). The words' buffer does not move with the list that holds them
                 if down[i] == 0:
                     var n = self.shapes[slot].count()
                     var device_words = self.tape.value_of(self.ex, x[i])
@@ -6273,24 +6303,31 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 if o.result == 0:
                     rec.out_dtypes.append(-1)
                     rec.out_texts.append(String(""))
+                    rec.resident.append(False)
                     continue
                 ref f = result_at(o.result)[].arrays[o.field]
-                rec.out_dtypes.append(f.dtype)
+                rec.out_dtypes.append(fn_field_dtype(f))
                 rec.out_texts.append(fn_text_of(f))
-                if plan.primary < 0 and fn_tensor_form(f.dtype) != FN_T_NONE:
+                rec.resident.append(f.on_device())
+                if f.on_device():
+                    rec.on_device = True
+                if plan.primary < 0 and fn_tensor_form(rec.out_dtypes[k]) != FN_T_NONE:
                     plan.primary = k
             if plan.primary < 0:
                 raise Error("ValueError: Session.function: " + plan.name + " answered no array of numbers in this "
                             + "call (every output is absent, text or an object); a function node answers a tensor")
             h = self._function_tensor(rec, plan.primary)
         except error:
+            if len(rec.adopted) > 0:
+                self.ex.sync()
+                fn_disown(self.ex, rec.adopted)
             for j in range(len(rec.held)):  # small-loop(the RESULTs of a call whose output is refused: one or two)
                 verify_c_result_free(rec.held[j])
             raise error^
         # the graph this node joins: the RESULTs of the graph this tape held before its last reset go now
         var slot0 = self._slot(h)
         var t0 = self.tensors[slot0]
-        self.fnn.enter(t0._owner, t0._generation)
+        self.fnn.enter(self.ex, t0._owner, t0._generation)
         self.fnn.serial += 1
         rec.serial = self.fnn.serial
         rec.owner = t0._owner
@@ -6303,8 +6340,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
 
     def _function_tensor(mut self, mut rec: FnRecord, k: Int) raises -> Int:
         """Visible output `k` of the call `rec` describes, as a tensor of this session: a float32, complex64 or int32
-        field's words ARE the tensor on a host session (a leaf over the field's bytes: no copy). Every other width,
-        every field of a device session and an output of no element is a LAZY LEAF (autograd/tape.mojo): nothing is
+        field's words ARE the tensor where the field lives with the session: a host field of a host session, a device
+        field of a device session (a leaf over the field's bytes: no copy). Every other width, a host field of a device
+        session and an output of no element is a LAZY LEAF (autograd/tape.mojo): nothing is
         copied here, and its one cast or upload is made by the first session operation that reads it
         (`function_records` counts it). An output that is not an array of numbers, or is absent in this call, is
         refused in words."""
@@ -6315,30 +6353,37 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             raise Error("ValueError: Session.function: " + rec.name + ": output '" + rec.out_names[k]
                         + "' does not exist in this call")
         ref f = result_at(o.result)[].arrays[o.field]
-        var form = fn_tensor_form(f.dtype)
+        var dtype = fn_field_dtype(f)
+        var form = fn_tensor_form(dtype)
         if form == FN_T_NONE:
             raise Error("TypeError: Session.function: " + rec.name + ": output '" + rec.out_names[k]
-                        + "' is not an array of numbers (dtype code " + String(f.dtype)
+                        + "' is not an array of numbers (dtype code " + String(dtype)
                         + "): Session.function_report lists it")
         var shape = fn_tensor_shape(f)
+        var resident = f.on_device()  # lane w880: the function answered on this session's device
         var source = dummy_ptr()  # the field's words, alive in the RESULT the record holds until the graph is reset
         if f.count() > 0:
-            source = FP(unsafe_from_address=Int(f.data.unsafe_ptr()))
+            source = FP(unsafe_from_address=f.device_word(0) if resident else Int(f.data.unsafe_ptr()))
         var t: Tensor
-        if not Self.E.IS_DEVICE and (form == FN_T_FLOAT or form == FN_T_IDS) and f.count() > 0:
+        if resident == Self.E.IS_DEVICE and (form == FN_T_FLOAT or form == FN_T_IDS) and f.count() > 0:
             rec.out_kinds[k] = FN_OUT_ALIAS
+            comptime if Self.E.IS_DEVICE:
+                # the executor's own readers find the words by address; named once however many tensors view the field
+                if Int(source) not in rec.adopted:
+                    fn_adopt(self.ex, source, shape.count())
+                    rec.adopted.append(Int(source))
             t = self.tape.variable_nd(self.ex, source, shape, False)
         else:
             # float32 words from a float field (4 or 8 bytes an element, a complex field's parts its last axis), int32
             # words from an integer one: autograd/cast_ops.mojo's upload, the Session upload's own
             var integers = form == FN_T_IDS or form == FN_T_IDS_CAST
-            var item = member_dtype_bytes(f.dtype)
+            var item = member_dtype_bytes(dtype)
             var kind = CAST_KIND_FLOAT
             if integers:
-                kind = CAST_KIND_UNSIGNED if f.dtype == MEMBER_BOOL else fn_cast_kind(f.dtype)
+                kind = CAST_KIND_UNSIGNED if dtype == MEMBER_BOOL else fn_cast_kind(dtype)
             else:
                 item = 4 if form == FN_T_FLOAT else 8
-            t = self.tape.lazy_leaf(self.ex, source, kind, item, integers, shape)
+            t = self.tape.lazy_leaf(self.ex, source, kind, item, integers, shape, resident)
             if rec.out_kinds[k] == FN_OUT_NONE:
                 rec.out_kinds[k] = FN_OUT_FIELD
             if f.count() > 0:
@@ -6519,7 +6564,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     self.fnn.records[j].out_kinds[k] = FN_OUT_CAST
                     self.fnn.records[j].copies += 1
                 comptime if Self.E.IS_DEVICE:
-                    self.fnn.records[j].uploads += 1
+                    if not self.fnn.records[j].resident[k]:  # (a device answer's cast crosses nothing: lane w880)
+                        self.fnn.records[j].uploads += 1
                 _ = self.fnn.records[j].lazy.pop(q)
                 _ = self.fnn.records[j].lazy_out.pop(q)
         return shown^
@@ -6547,8 +6593,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var o = self.fnn.records[ri].outs[k]
             if o.result == 0:
                 continue
-            var dtype = result_at(o.result)[].arrays[o.field].dtype
-            if fn_tensor_form(dtype) == FN_T_NONE:
+            if fn_tensor_form(self.fnn.records[ri].out_dtypes[k]) == FN_T_NONE:
                 continue
             one.clear()
             one.append(first)
@@ -6568,19 +6613,28 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             texts.append(self.fnn.records[ri].notices[k].copy())
             categories.append(self.fnn.records[ri].notice_categories[k])
 
-    def function_value(self, h: Int, mut found: Bool) raises -> ResultArray:
+    def function_value(mut self, h: Int, mut found: Bool) raises -> ResultArray:
         """A copy of the field kept beside tensor `h` (a function node's output in the function's own width: float64,
         int64, complex128, ...), named "array"; `found` False for a tensor no function node made (the caller reads
-        its float32 words instead). One copy of the field's bytes, once per read."""
+        its float32 words instead). One copy of the field's bytes (a device field's one download), once per read."""
         var slot = self._slot(h)
         var ri = self.fnn.record_of(slot, self.generation[slot])
         if ri < 0:
             found = False
             return ResultArray(String("array"), MEMBER_F32, 0, 1, 0, List[UInt8]())
         var o = self.fnn.records[ri].outs[self.fnn.output_of(slot)]
-        var field = result_at(o.result)[].arrays[o.field].copy()
-        field.name = String("array")
+        ref kept = result_at(o.result)[].arrays[o.field]
         found = True
+        if kept.on_device():
+            var dtype = fn_field_dtype(kept)
+            var nbytes = kept.count() * member_dtype_bytes(dtype)
+            var data = List[UInt8](length=max(nbytes, 8), fill=UInt8(0))
+            fn_fetch(self.ex, kept.device_word(0), Int(data.unsafe_ptr()), nbytes)
+            var answer = result_shaped(String("array"), dtype, fn_field_dims(kept), data^)
+            answer.published = True  # (its float words were, on the device)
+            return answer^
+        var field = kept.copy()
+        field.name = String("array")
         return field^
     # lane w877 end
 

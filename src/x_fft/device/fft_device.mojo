@@ -26,8 +26,9 @@ from core.fitted_resident_store import FittedResidentStore, fitted_lease_open, f
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
-from core.device_write import device_write  # lane w701b: a caller's device `out`
-from core.member_dtypes import MEMBER_F32
+from core.device_nan_words import device_nan_words  # lane w701b: an answer in device memory, one NaN word
+from core.nan_canon import NAN_CANON_ON
+from sequence.seq_context import sequence_ctx  # lane w880: a lent input's queue
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_fft.fft_body import (
     FftPtr, fft_stage_point, fft_gather_point, fft_scatter_point, fft_pointwise_point, fft_chirp_line_point,
@@ -605,6 +606,55 @@ def _device_filter(ctx: DeviceContext, chirp: DeviceBuffer[DType.float32], tw: D
     return spectrum^
 
 
+# ---------------------------------------------------------------- where a program's words are (lane w880)
+# A program's input is in host memory (uploaded once) or lent where it lies on the device; its answer goes to the host
+# (one download) or into device memory (a caller's `out`, or a RESULT's device field: x_fft/fn_entry.mojo). A program
+# given a lent input runs on the shared session context: the words were written on that queue, or are a finished
+# caller's tensor, and a Metal kernel reads only a buffer of its own context (autograd/function_lend.mojo ONE QUEUE).
+
+
+def fft_program_ctx(resident: Bool) raises -> DeviceContext:
+    """The context a program runs on: the session's for a lent input, else this binding's own."""
+    if resident:
+        return sequence_ctx()
+    return process_ctx[_FFT_DEVCTX_SLOT]()
+
+
+def _fft_view(ctx: DeviceContext, address: Int, words: Int) -> DeviceBuffer[DType.float32]:
+    """`words` words of device memory another owner keeps past the program."""
+    return DeviceBuffer[DType.float32](ctx, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=address), words,
+                                       owning=False)
+
+
+def fft_input_words(ctx: DeviceContext, address: Int, resident: Bool, words: Int) raises -> DeviceBuffer[DType.float32]:
+    """The program's input on the device: the lent words where they lie, else the one upload."""
+    if resident:
+        return _fft_view(ctx, address, words)
+    return transfer_upload_ptr[DType.float32](ctx, f32_ptr(address), words, words)
+
+
+def fft_answer_words(ctx: DeviceContext, address: Int, resident: Bool, words: Int) raises -> DeviceBuffer[DType.float32]:
+    """What the program's last launch writes: the answer's own device memory, else a buffer to download."""
+    if resident:
+        return _fft_view(ctx, address, words)
+    return ctx.enqueue_create_buffer[DType.float32](words)
+
+
+def fft_answer_done(ctx: DeviceContext, answer: DeviceBuffer[DType.float32], address: Int, resident: Bool, words: Int,
+                    float_bits: Int = 32) raises:
+    """The program's end, its one wait: an answer in device memory gets the publishing pass there (core/nan_canon.mojo's
+    one NaN word, where the host's runs after the download), any other is downloaded."""
+    if not resident:
+        transfer_download_f32_into[_FFT_POOL](ctx, answer, words, f32_ptr(address))  # waits inside
+        return
+    comptime if NAN_CANON_ON:
+        if float_bits == 32:
+            device_nan_words(ctx, address, words)
+        elif float_bits == 64:
+            device_nan_words[DType.uint64](ctx, address, words // 2)
+    ctx.synchronize()
+
+
 def _device_shift(ctx: DeviceContext, p: FftProgram) raises:
     var rank = len(p.dims)
     var total = p.count()
@@ -613,24 +663,23 @@ def _device_shift(ctx: DeviceContext, p: FftProgram) raises:
     for i in range(rank):  # driver-loop: over the array's axes
         dims[i] = Int32(p.dims[i])
         shifts[i] = Int32(p.shifts[i])
-    var src = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), total, total)
+    var src = fft_input_words(ctx, p.in_addr, p.in_device, total)
     var nd = len(dims)
     var dd = transfer_upload_ptr[DType.int32](
         ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(dims.unsafe_ptr())), nd, nd)
     var sd = transfer_upload_ptr[DType.int32](
         ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(shifts.unsafe_ptr())), nd, nd)
-    var dst = ctx.enqueue_create_buffer[DType.float32](total)
+    var dst = fft_answer_words(ctx, p.out_addr, p.out_device, total)
     ctx.enqueue_function[fft_shift_kernel](
         src.unsafe_ptr(), dst.unsafe_ptr(), dd.unsafe_ptr(), sd.unsafe_ptr(), Int32(rank), Int32(total),
         grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
     )
-    ctx.synchronize()
-    _ = len(dims)  # copied by the uploads above, drained by the synchronize
+    fft_answer_done(ctx, dst, p.out_addr, p.out_device, total, p.float_bits)
+    _ = len(dims)  # copied by the uploads above, which waited
     _ = len(shifts)
-    _ = src^
+    _ = src^  # read by the launch above, drained by the wait
     _ = dd^
     _ = sd^
-    transfer_download_f32_into[_FFT_POOL](ctx, dst, total, f32_ptr(p.out_addr))
     _ = dst^
 
 
@@ -748,30 +797,27 @@ def fft_pairs_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: MutPointer[Flo
 
 
 def _device_unchanged(ctx: DeviceContext, p: FftProgram) raises:
-    """fftn over no axes into a caller's DEVICE `out` (lane w701b): the input's pairs as they are, a real input as
-    (x, 0) pairs: one upload, one launch for a real input, one device-to-device copy."""
+    """fftn over no axes when its input or its answer is in device memory (lanes w701b, w880): the input's pairs as they
+    are (one device copy), a real input as (x, 0) pairs (one launch), into the answer's words."""
     var count = p.count()
-    var in_words = count * (1 if p.in_real else 2)
-    var src = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
-    if not p.in_real:
-        device_write[DType.float32](ctx, src, p.out_addr, in_words, MEMBER_F32)
-        ctx.synchronize()
-        _ = src^
-        return
-    var pairs = ctx.enqueue_create_buffer[DType.float32](2 * count)
-    ctx.enqueue_function[fft_pairs_kernel](
-        src.unsafe_ptr(), pairs.unsafe_ptr(), Int64(count),
-        grid_dim=(_grid(count), 1, 1), block_dim=(FFT_TPB, 1, 1),
-    )
-    device_write[DType.float32](ctx, pairs, p.out_addr, 2 * count, MEMBER_F32)
-    ctx.synchronize()
-    _ = src^
+    var src = fft_input_words(ctx, p.in_addr, p.in_device, count * (1 if p.in_real else 2))
+    var pairs = fft_answer_words(ctx, p.out_addr, p.out_device, 2 * count)
+    if p.in_real:
+        ctx.enqueue_function[fft_pairs_kernel](
+            src.unsafe_ptr(), pairs.unsafe_ptr(), Int64(count),
+            grid_dim=(_grid(count), 1, 1), block_dim=(FFT_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_copy(dst_buf=pairs, src_buf=src)
+    fft_answer_done(ctx, pairs, p.out_addr, p.out_device, 2 * count)
+    _ = src^  # read by the launch or the copy above, drained by the wait
     _ = pairs^
 
 
 def fft_run_device(p: FftProgram) raises:
-    """RUN on the device: the program's passes in order, one upload and one download."""
-    var ctx = process_ctx[_FFT_DEVCTX_SLOT]()
+    """RUN on the device: the program's passes in order, one upload and one download (neither for an array lent where it
+    lies and answered there: lane w880)."""
+    var ctx = fft_program_ctx(p.in_device)
     if p.op == FFT_OP_SHIFT:
         _device_shift(ctx, p)
         return
@@ -792,7 +838,7 @@ def fft_run_device(p: FftProgram) raises:
     if npass == 0:
         # fftn over no axes: the complex input as it is (numpy returns it unchanged); a real input as (x, 0)
         # pairs (lane fft-2); no device work.
-        if p.out_device:
+        if p.out_device or p.in_device:
             _device_unchanged(ctx, p)
         elif p.in_real:
             fft_complex_copy(p.in_addr, p.out_addr, p.count())
@@ -801,7 +847,7 @@ def fft_run_device(p: FftProgram) raises:
         return
     var dims = p.dims.copy()
     var in_words = p.count() * (1 if p.in_real else 2)
-    var cur = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), in_words, in_words)
+    var cur = fft_input_words(ctx, p.in_addr, p.in_device, in_words)
     var src_real = p.in_real
     var out_words = 0
     # every pass's work buffers and inputs, kept until the download's one wait (no drain per pass)
@@ -811,7 +857,9 @@ def fft_run_device(p: FftProgram) raises:
         var last = pi == npass - 1
         var dst_real = p.out_real and last
         out_words = _count_after(dims, ps) * (1 if dst_real else 2)
-        var dst = ctx.enqueue_create_buffer[DType.float32](out_words)
+        # (the last pass writes an answer in device memory where it lies; it reads its input whole, into its work buffer,
+        # before it writes one word of the answer, so a caller's `out` may be the array it transforms)
+        var dst = fft_answer_words(ctx, p.out_addr, p.out_device and last, out_words)
         fft_device_pass(ctx, cur.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), src_real, dims, ps,
                         p.pre_conj and pi == 0, p.post_conj and last, dst_real,
                         dst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), hold)
@@ -819,12 +867,7 @@ def fft_run_device(p: FftProgram) raises:
         hold.append(cur^)  # this pass's input, read by its queued launches
         cur = dst^
         src_real = False
-    if p.out_device:
-        # lane w701b: the caller's `out` is a device array: device to device, nothing downloaded
-        device_write[DType.float32](ctx, cur, p.out_addr, out_words, MEMBER_F32)
-        ctx.synchronize()
-    else:
-        transfer_download_f32_into[_FFT_POOL](ctx, cur, out_words, f32_ptr(p.out_addr))  # waits inside
+    fft_answer_done(ctx, cur, p.out_addr, p.out_device, out_words)  # waits inside
     _ = hold^
     _ = cur^
 

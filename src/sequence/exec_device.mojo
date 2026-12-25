@@ -799,6 +799,47 @@ struct DeviceExec(Exec, Movable):
                 return
         raise Error("sequence: free names no buffer this device Exec allocated")
 
+    # lane w880 begin: DEVICE WORDS ANOTHER OWNER KEEPS, named as a buffer of this executor (a RESULT's device field that
+    # a Session's function node made: autograd/function_lend.mojo). They get a row of the same lookup lists every
+    # allocation has, over a view that owns nothing, so every reader (`_find`, `_sub`) finds them by the tests it already
+    # makes. Called by function nodes only.
+    def adopt(mut self, p: FP, n: Int) raises:
+        """Name the n words at p, device memory on this executor's own context whose owner keeps them until `disown`."""
+        var view = DeviceBuffer[DType.float32](self.ctx, p.unsafe_origin_cast[MutAnyOrigin](), n, owning=False)
+        self.base.append(Int(p))
+        self.size.append(n)
+        if self.pooled:
+            # a slot of the sub-pool held out of every lease; its size is 0, so no request of a later owner matches it
+            var pool = self._own_pool()
+            pool[].dev.append(view^)
+            pool[].dev_n.append(0)
+            pool[].dev_free.append(False)
+            self.pdev.append(len(pool[].dev) - 1)
+            return
+        self.bufs.append(view^)
+
+    def disown(mut self, p: FP) raises:
+        """Forget the words `adopt` named at p, before their owner frees them. The caller has drained the queue
+        (`sync`). A pooled slot becomes a trimmed one (`_pool_trim`), refilled by the next new buffer."""
+        var addr = Int(p)
+        for i in range(len(self.base)):  # small-loop(base: buffers this Exec holds): address lookup, no data
+            if self.base[i] != addr:
+                continue
+            _ = self.base.pop(i)
+            _ = self.size.pop(i)
+            if self.pooled:
+                var slot = self.pdev.pop(i)
+                var pool = self._own_pool()
+                pool[].dev[slot] = self.ctx.enqueue_create_buffer[DType.float32](1)
+                pool[].dev_free[slot] = True
+                return
+            for j in range(len(self.bufs)):  # small-loop(bufs: buffers this Exec holds): address lookup, no data
+                if Int(self.bufs[j].unsafe_ptr()) == addr:
+                    _ = self.bufs.pop(j)
+                    return
+            return
+    # lane w880 end
+
     def _alloc(mut self, n: Int, zero: Bool) raises -> FP:
         var count = n if n > 0 else 1
         if self.pooled:
