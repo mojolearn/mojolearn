@@ -18,17 +18,19 @@ estimator's mathematics: G is the gradient of the answer Y, and
       log_logistic   two classes: dZ = G1 P0 - G0 P1; more: dZ = G - P sum(G), P = exp(Y)
       sigmoid        dZ = G Y (1 - Y), each output its own
 
-The other forms (kernels, Gaussian densities, distances, elementwise maps, networks, and an affine map whose matrix is
-asked of the state) are autograd/member_rules_maps.mojo's; the gradient through a fit is autograd/member_rules_fit.mojo's.
+The other forms are other modules': Gaussian densities, distances, elementwise maps, networks and an affine map whose
+matrix is asked of the state autograd/member_rules_maps.mojo's; kernels, kernel objects and kernel densities
+member_rules_kernels.mojo's; copulas, the tensor sketch and the spherical transforms member_rules_smooth.mojo's; the
+gradient through a fit member_rules_fit.mojo's.
 
 A LINE is: the methods | the form | the fitted attribute that is s, C or W | the construction parameters the rule reads |
 the link. The parameters: with_std and with_scaling (False: the scaler does not divide, dX = G), whiten, clip with
-feature_range or the bounds -1 and 1, max_value (a clipped value is constant: dX = 0 there and on the bound), link and
-power.
+feature_range or the bounds -1 and 1, max_value (with zero_center on both sides, else above only) and clip_bounds (a clipped
+value is constant: dX = 0 there and on the bound), link and power.
 
 NO RULE, so that a backward that needs one is refused by name before a gradient is written: every method that is not here
 (a map that is piecewise constant or drawn at random has no derivative and never gets one: MEMBER_REASONS says which
-mathematics); a fit's own answer (fit_transform); an X that is no matrix.
+mathematics); a fit's own answer (fit_transform); an X that is no matrix, but for the spherical transforms' grids.
 
 CARE: `fn_member_find` is one pass over the table's text, once per node per session; the programs are built once per node,
 set of shapes and set of parameters. A recorded call of a ruled method pays one attribute read per attribute its rule
@@ -179,11 +181,12 @@ LSTMRegressor,LSTMClassifier,GRURegressor,GRUClassifier,RNNRegressor,RNNClassifi
 WeibullAFTFitter,ExponentialAFTFitter,LogNormalAFTFitter,LogLogisticAFTFitter,FineGrayFitter,CauseSpecificCoxFitter,CoxTimeVaryingFitter|which of its parameters depend on X is an argument of the fit call, which no attribute states: no rule can tell which map it is
 Harmony,AlternatingLeastSquares,IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
 ComBat|each row is corrected as the batch of the fitted row in its place: which correction a row takes is an index
-GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its density is smooth in the data, but no rule is written for its columns' quantiles
-ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,MinMaxKernel,Sum,Product,CompoundKernel,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation,VariogramModel|a kernel object answers a matrix over pairs of rows, for which no rule is written: the models that hold a kernel have theirs
-RealSHT,InverseRealSHT,RealVectorSHT,InverseRealVectorSHT|the transform is linear over grids, not over rows, and no rule is written for it
+GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its densities and its distribution function have rules; a sample is a random draw, and a fit counts orderings
+ConstantKernel,WhiteKernel,RBF,Matern,TanimotoKernel,Sum,Product,RationalQuadratic,ExpSineSquared,DotProduct,PairwiseKernel,Exponentiation|its matrix K(X, Y), the call of the object itself, has a rule: differentiate that
+MinMaxKernel|it takes the smaller and the larger count column by column: its derivative jumps where two counts tie, as zeros do
+CompoundKernel|it answers a stack of matrices: differentiate the kernels inside it, each alone
+VariogramModel|it answers a function of each distance, a constant beyond the range of its bounded models: no rule reads its model
 WaveletPacket|its signal is an argument of its construction, not of a method: the wavelet functions are the nodes to use
-PolynomialCountSketch|it is smooth, but its derivative is a circular correlation of hashed columns a row, which no operation of a rule computes
 RANSACRegressor|its answer is its own inner estimator's, chosen on a random subset: differentiate that estimator (the node estimator_)
 """
 
