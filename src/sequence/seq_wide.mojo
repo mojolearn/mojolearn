@@ -80,7 +80,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.label_cast import host_unique_inverse_cast
 from sequence.label_cast_device import device_unique_inverse_cast
-from sequence.seq_context import sequence_ctx
+from core.session_context import sequence_ctx
 from sequence.ops import Args, FP
 from sequence.mlp import mlp_epoch_key
 from checks.fixture_rng import murmur3_fmix32
@@ -2740,7 +2740,7 @@ def _launch_coded[S: DType, A: DType, OP: Int, DEV: Bool](mut rt: WideRun[DEV], 
 
 struct WideRun[DEV: Bool](Movable):
     """One call's storage (one arena: a device buffer on a GPU column, host words on the CPU column) and its
-    launches, on the image's one sequence context (sequence/seq_context.mojo).
+    launches, on the image's one sequence context (core/session_context.mojo).
 
     lane wide-left (2026-12-08): a step / predict call of a model with a training session (`sess`, its arena
     address) BORROWS the session's scratch arena (`_ws_lend`: sized once, grown only when a larger call arrives,

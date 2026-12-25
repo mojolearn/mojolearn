@@ -671,6 +671,17 @@ them from SciPy 1.18.1 (the expression and its imports: the end of `~/mojolearn-
 
 ## E0. Scientific computations compose, with each other and with neural networks (Andrew, 2026-12-25: "lets do it in this release just do everything now"; "we should refactor to put things into the composition format so we do not have code bloat")
 
+**The seven requirements (Andrew, 2026-12-25: "What I would insist on now"). Every lane of this programme and every
+later change is judged against them; a report says, for each, how the change meets it.**
+
+1. One implementation of each mathematical operation.
+2. Standalone functions and composed functions use the same underlying kernels.
+3. Ordinary standalone calls incur no additional graph overhead.
+4. Intermediate results remain on the device wherever possible.
+5. Composition is available through the common C ABI.
+6. Every future operation is designed to participate in composition from its introduction.
+7. Remove redundant infrastructure as the migration progresses.
+
 In 0.9.2, not after it. One composition format; the ordinary scientific functions take part in it through the
 bodies they already have, never through a second implementation. Design and matrix:
 `docs/plans/SCIENTIFIC_COMPOSITION.md` (lane w877 writes it and keeps it current).
@@ -682,7 +693,8 @@ bodies they already have, never through a second implementation. Design and matr
   admission through the library's own C function, so every language reaches it through the C interface. The core
   mechanism and one workflow end to end (filter, FFT, power, peaks, curve fit, statistics), with verify tests
   (`verify_lanes.d/composition_w877.json`), member cases and fault arms. What it left is tasks T1 to T11 of
-  `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 (lane w878) and T7 and T8 (lane w884) are written,
+  `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d). T1, T3 and T6 (lane w878), T7 and T8 (lane w884) and T2's shared
+  half with its first family group, fft (lane w880; groups 2 to 5 by the recipe in part (d)) are written,
   not compiled, not run, and the first compile gates the others; C1 below is
   its T7 and T8, C2 its T2, C3 its T4 and T5, C4 its T10, C5 its T11. With this mechanism every function
   is a node whatever its arguments are (the node is the single call; sparse, text and list arguments: lane w884), so C1
@@ -723,6 +735,35 @@ bodies they already have, never through a second implementation. Design and matr
   cannot be shown free of cost by reading gets its A/B in section G. Function internals are NOT re-expressed as
   programs of nodes (dispatch on a hot path, no kernel removed). Result: part (e) of
   `docs/plans/SCIENTIFIC_COMPOSITION.md`.
+- **C8. Classical machine learning composes too (Andrew, 2026-12-25: "I would explicitly make classical ML
+  composition part of the objective too. Someone should ultimately be able to combine filtering, PCA, clustering,
+  neural networks, regression and statistical analysis in a single computational workflow"; lane w887, running).**
+  An estimator's `fit`, `transform`, `predict`, `predict_proba`, `score` and its fitted attributes are nodes of the
+  same session and the same saved program as a function node and a tensor operation: tensors in, tensors out, the
+  estimator's existing body, through the same C interface from every language, written as the reference writes it
+  (`pca = s.PCA(n_components=3).fit(x)`, `z = pca.transform(x)`, `labels = s.KMeans(4).fit_predict(z)`).
+  **Differentiability wherever it is mathematically appropriate** (Andrew: "Operations such as decision trees can
+  still participate in forward computation without requiring gradients"): a fitted linear map, scaler, PCA
+  projection, kernel map, a linear / GLM / SVM decision function, a Gaussian process mean, a mixture's log
+  density carry a gradient to their input (and, where the fit is an implicit solution, to the training data by
+  the solver rules of C3); trees, forests, boosting, nearest neighbours' votes, clustering labels and any step
+  whose answer is piecewise constant run forward and refuse `backward` in words naming the step, before any
+  gradient is written (or pass a gradient only where the reference's mathematics defines one).
+- **C9. Classical ML is refactored onto the composition parts, with CARE (Andrew, 2026-12-25: "we should refactor
+  so that existing classical ml uses the composition parts so we don't have duplicate code and are doing things
+  cleanly as possible ... make sure that we don't add unnecessary calls inside loops. use care per agents.md").**
+  `Pipeline`, `FeatureUnion`, `ColumnTransformer`, the meta-estimators (grid and randomized search, cross
+  validation, calibration, stacking, voting, multi-output, conformal wrappers, transformed targets) and every
+  estimator that runs another estimator or a public function inside it reach that inner step through ONE
+  composition mechanism (the node's direct native call), and the private chaining code each of them carries is
+  deleted in the same change. An estimator's inner mathematics that a public function also has (a scaler's
+  moments, PCA's SVD, KDE's log-sum-exp, a GLM's link, a metric) is the function's kernel, called directly. The
+  binding rule: a fold is made at the level of whole steps (one step, one call), never inside a row, element,
+  tree-node, iteration or batch loop; no added call, lookup, copy, allocation, lock or branch anywhere a loop can
+  reach; resolve once at construction, call through the resolved entry, pass buffers by view. Every lane's report
+  lists, per converted site, the loop it sits in and what the old code did there; an audit lane checks every wave
+  against "No refactor adds cost on a hot path" before the compile; a fold that cannot be shown free of cost by
+  reading keeps the old body until an A/B (section G) decides it.
 - **Status board (2026-12-25 evening).** Verify defects of run r44: fixes written and compiled locally, box round
   r45 running. Composition: core, audit, arguments, gradient rules r1 to r5 merged (compile of the merged rules in
   progress, nothing run); device residency (w880), solver rules (w883), syntax (w885), one body (w886) running.

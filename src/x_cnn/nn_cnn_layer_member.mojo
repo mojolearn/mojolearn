@@ -726,7 +726,7 @@ def _backward(slot: _SlotP, call: _CallP, cls: String) raises:
 # Through C a device tensor is a tensor id of an ops.Session state (the one mechanism, autograd/session_tensor_io.mojo):
 # `forward_tensor(x, session=)` / `backward_tensor(grad_out, session=)` read the session tensor's words in place and
 # answer a new tensor id of the same session. ORDER (GPU column): the layer's kernels run on the session's own queue
-# (x_cnn `cnn_ctx` is the image's one sequence context, sequence/seq_context.mojo): nothing is drained per call, as
+# (x_cnn `cnn_ctx` is the image's one sequence context, core/session_context.mojo): nothing is drained per call, as
 # Python's DeviceTensor path (leftovers 2026-12-07; was a session sync before and a one-word read-back after).
 
 

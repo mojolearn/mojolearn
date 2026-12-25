@@ -14,7 +14,8 @@ same column. The Python door keeps its own UNPACK until the Python pass, which s
 
 THE OPERATION WORD: the door's codes (x_fft/fft_door_plan.mojo FFT_DOOR_FFT 1 .. FFT_DOOR_IFFTSHIFT 18).
 THE REQUEST (borrowed until return; FFT_FN_ADDRESSES / _INTS / _FLOATS):
-  addresses 0 a (float32 words, row-major, as the call body hands them: taken as given or cast once; 0 for fftfreq),
+  addresses 0 a (float32 words, row-major, as the call body hands them: taken as given or cast once; 0 for fftfreq;
+              device memory when int 27 carries core/device_write.mojo DEVICE_ARRAY_BIT, lane w880),
             1 out (the caller's buffer, written in place; 0 when not given; device memory when int 28 carries
               core/device_write.mojo DEVICE_ARRAY_BIT), 2 the column's FFT program entry
             (the address of a `NativeDescriptorCall`), 3 s (float64 elements lent by the schema; 0 None),
@@ -34,7 +35,8 @@ THE REQUEST (borrowed until return; FFT_FN_ADDRESSES / _INTS / _FLOATS):
 THE RESULT WORD: a RESULT handle this entry mints (core/result_store.mojo `result_mint`) holding one field "result" of
 the dtype and shape Python returns (`_output` of bindings/x_fft_door.mojo): a complex result is complex64 of its logical
 shape (the '<c8' Array of pairs=False), or, with pairs=True, float32 of its logical shape and a last axis of 2; a real
-result float32; or 0 when `out` was given (the result is in the caller's buffer, as Python returns `out`). SHARED NEED
+result float32; or 0 when `out` was given (the result is in the caller's buffer, as Python returns `out`). The field of an
+input lent on the device is a DEVICE FIELD (`_lent_answer`). SHARED NEED
 SN2: the call body returns this word as the call's RESULT.
 
 COMPLEX VALUES IN C (audit P3-F3b: the orchestrator's decision, MOJOLEARN_DTYPE_C64 / _C128, SHARED NEED SN4). A
@@ -67,7 +69,10 @@ from std.sys.info import num_logical_cores  # audit w649a: SciPy's workers bound
 from core.member_schema_text import schema_float_repr
 from core.tensor_view import shape_text
 from core.device_write import on_device, DEVICE_ARRAY_BIT
-from x_fft.fft_plan import FFT_OUT_ON_DEVICE
+from core.device_result import DeviceAnswer  # lane w880: the answer to a lent input
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
+from x_fft.fft_plan import FFT_OUT_ON_DEVICE, FFT_IN_ON_DEVICE, FFT_WORDS_F64, FFT_WORDS_INT
 from x_fft.native_abi import FFT_OP_RUN_WORDS
 from x_fft.fft_door_plan import (
     FFT_DOOR_FFT, FFT_DOOR_IFFT, FFT_DOOR_RFFT, FFT_DOOR_IRFFT, FFT_DOOR_HFFT, FFT_DOOR_IHFFT, FFT_DOOR_FFTN,
@@ -200,13 +205,14 @@ def _admit(fname: String, a: _IntP, q: _IntP, want: Int, pairs: Bool) raises -> 
     """`_admit_input` (bindings/x_fft_door.mojo:197-234) after the core's admission: the rank and emptiness refusals,
     then the complex forms, in the door's order and words."""
     var shape = _dims(q, _I_A_RANK)
+    var dtype = q[_I_A_DTYPE] & ~DEVICE_ARRAY_BIT
     if len(shape) < 1:
         # lane w649 (item 3, T5): the input is SciPy's `x` (was numpy's `a`); the words name it so
         raise Error("ValueError: mojolearn.fft." + fname + ": x must have at least one axis")
     for i in range(len(shape)):  # driver-loop: over the array's axes
         if shape[i] < 1:
             raise Error("ValueError: mojolearn.fft." + fname + ": x has no elements, shape " + shape_text(shape))
-    if q[_I_A_DTYPE] == FFT_FN_DTYPE_C64:
+    if dtype == FFT_FN_DTYPE_C64:
         if want == _WANT_REAL:
             raise Error("TypeError: mojolearn.fft." + fname + ": x is complex ('<c8'); this transform takes real "
                         + "input (numpy refuses it too); pass the real part")
@@ -241,6 +247,27 @@ def _mint(shape: List[Int], dtype: Int, var data: List[UInt8]) raises -> Int:
     return result_mint(-1, fields^)
 
 
+def _lent_answer(var words: List[Int64], in_address: Int, shape: List[Int], dtype: Int, nbytes: Int,
+                 program: NativeDescriptorCall) raises -> Int:
+    """The RESULT of a program over an array lent where it lies on the device (int 27's DEVICE_ARRAY_BIT; lane w880): the
+    answer is made there too, on the session's context, written by the program's last launch: nothing crosses to the
+    host. A GPU column's code: the CPU library is never lent one."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: fft functions entry: a device array in the CPU library")
+    else:
+        var answer = DeviceAnswer(sequence_ctx(), nbytes)
+        words[0] = words[0] | Int64(FFT_IN_ON_DEVICE | FFT_OUT_ON_DEVICE)
+        words[1] = Int64(in_address)
+        words[2] = Int64(answer.address)
+        var addresses: List[Int] = [Int(words.unsafe_ptr())]
+        var ints: List[Int] = [len(words)]
+        _ = native_descriptor_call(program, FFT_OP_RUN_WORDS, addresses, ints, List[Float64]())
+        _ = len(words)  # read by the program through its address: named again past the call
+        var fields = List[ResultArray]()
+        fields.append(answer.field(String("result"), dtype, shape))
+        return result_mint(-1, fields^)
+
+
 def _run(fname: String, var words: List[Int64], dims: List[Int], complex_out: Bool, pairs: Bool, in_address: Int,
          a: _IntP, q: _IntP, program: NativeDescriptorCall) raises -> Int:
     """`_transform` / `_job` / `_output` of the door: the destination (the caller's `out`, admitted in `_output`'s
@@ -261,6 +288,11 @@ def _run(fname: String, var words: List[Int64], dims: List[Int], complex_out: Bo
         count *= shape[k]
     var dst = a[_A_OUT]
     var own = List[UInt8]()
+    if on_device(q[_I_A_DTYPE]):
+        if dst == 0:
+            return _lent_answer(words^, in_address, field_shape, FFT_FN_DTYPE_C64 if as_c64 else MEMBER_F32, count * 4,
+                                program)
+        words[0] = words[0] | Int64(FFT_IN_ON_DEVICE)
     if dst != 0:
         var given = _dims(q, _I_OUT_RANK)
         var out_dtype = q[_I_OUT_DTYPE] & ~DEVICE_ARRAY_BIT
@@ -351,7 +383,7 @@ def _shift(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raises ->
     # lane cast to float32) and the program moves each element as a
     # whole run of 32-bit words; the field takes the input's dtype. Was: every input cast to float32 (an int64 or
     # float64 value float32 cannot hold came back changed; plan defect 5). One compare chain per call
-    var dtype = q[_I_A_DTYPE]
+    var dtype = q[_I_A_DTYPE] & ~DEVICE_ARRAY_BIT
     var size = _shift_item_bytes(fname, dtype)
     var elements = 1
     for k in range(len(input.dims)):  # driver-loop: over the array's axes
@@ -380,6 +412,13 @@ def _shift(op: Int, a: _IntP, q: _IntP, program: NativeDescriptorCall) raises ->
     var item_words = size // 4
     var words = fft_shift_words(op, item_words, input.dims, form != 0, axes)
     var count = item_words * elements
+    if on_device(q[_I_A_DTYPE]):
+        # (lane w880: the schema lends the dtypes of whole 32-bit words; what the words are decides the NaN words)
+        if dtype == MEMBER_F64 or dtype == MEMBER_C128:
+            words[0] = words[0] | Int64(FFT_WORDS_F64)
+        elif dtype != MEMBER_F32 and dtype != MEMBER_C64:
+            words[0] = words[0] | Int64(FFT_WORDS_INT)
+        return _lent_answer(words^, input.address, input.dims, dtype, count * 4, program)
     var own = List[UInt8](unsafe_uninit_length=max(count * 4, 8))
     words[1] = Int64(input.address)
     words[2] = Int64(Int(own.unsafe_ptr()))

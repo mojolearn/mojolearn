@@ -55,6 +55,14 @@ comptime FFT_OP_VSHT_INVERSE = 7
 #: lane w701b: or-ed into a transform program's op word: out_addr is the caller's DEVICE array (fft's `out=` a CUDA /
 #: ROCm tensor; x_fft/fn_entry.mojo writes it, on a GPU column only)
 comptime FFT_OUT_ON_DEVICE = 256
+#: lane w880: or-ed into any program's op word: in_addr is device memory too (an array lent where it lies: a Session's
+#: function node, a CUDA / ROCm tensor); the program runs on the session's queue
+comptime FFT_IN_ON_DEVICE = 512
+#: lane w880: or-ed into a shift program's op word beside FFT_OUT_ON_DEVICE: what its words are when they are not
+#: float32 (the shift moves any dtype's bits, and a float answer leaves with the one NaN word of its width): halves of
+#: float64 values, or integers
+comptime FFT_WORDS_F64 = 1024
+comptime FFT_WORDS_INT = 2048
 comptime FFT_SHT_WORDS = 11
 comptime FFT_HEAD_WORDS = 9
 comptime FFT_PASS_WORDS = 6
@@ -105,9 +113,13 @@ struct FftProgram(Movable):
     var sht_lease: Int
     var sht_vector: Bool
     var out_device: Bool  # lane w701b: out_addr is device memory (FFT_OUT_ON_DEVICE)
+    var in_device: Bool  # lane w880: in_addr is device memory (FFT_IN_ON_DEVICE)
+    var float_bits: Int  # lane w880: the width of the answer's floats, 0 for integers (FFT_WORDS_*)
 
     def __init__(out self):
         self.out_device = False
+        self.in_device = False
+        self.float_bits = 32
         self.sht_vector = False
         self.sht_table = 0
         self.sht_batch = 0
@@ -173,8 +185,12 @@ def fft_program_read(addr: Int, length: Int) raises -> FftProgram:
     if addr == 0 or length < 1:
         raise Error("RuntimeError: x_fft: empty program")
     var p = FftProgram()
-    p.op = _word(addr, 0) & ~FFT_OUT_ON_DEVICE
-    p.out_device = p.op != _word(addr, 0)
+    var head = _word(addr, 0)
+    p.op = head & ~(FFT_OUT_ON_DEVICE | FFT_IN_ON_DEVICE | FFT_WORDS_F64 | FFT_WORDS_INT)
+    if p.op != head:
+        p.out_device = (head & FFT_OUT_ON_DEVICE) != 0
+        p.in_device = (head & FFT_IN_ON_DEVICE) != 0
+        p.float_bits = 0 if (head & FFT_WORDS_INT) != 0 else (64 if (head & FFT_WORDS_F64) != 0 else 32)
     if p.op == FFT_OP_SHT_FORWARD or p.op == FFT_OP_SHT_INVERSE:
         _read_sht(addr, length, p, 1)
         return p^

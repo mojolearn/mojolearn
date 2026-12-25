@@ -34,6 +34,7 @@ CARE: once per array per public call (a handful of word reads, at most eight axe
 from core.admission_array import ADMIT_LAYOUT_STRIDED, ADMIT_STRIDED_WORDS, admission_item_bytes
 from core.admission_array import ADMIT_STRIDED_READ_ONLY  # lane w701: a read-only host tensor's mark
 from core.device_route import VENDOR_CUDA, VENDOR_HIP, DEVICE_ARRAY_WORDS
+from core.device_array_rule import DEVICE_ARRAY_OWN  # lane w880: a Session's own lend
 from core.interchange_out import dlpack_export_read_only  # lane w701a: a 0.x tensor this library lent read-only
 from core.checked_size import checked_mul  # lane w461 (safe input): a tensor's count and strides cannot wrap
 from core.text_utf8 import text_admitted  # lane w687: an array's name in a refusal of the direct form
@@ -346,6 +347,8 @@ def dlpack_lower_block(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, 
             count += 1
         elif word >= 0 and (word & (DLPACK_LAYOUT_DLPACK | DLPACK_LAYOUT_DEVICE)) != 0:
             if (word & DLPACK_LAYOUT_DLPACK) == 0:
+                if (word & DEVICE_ARRAY_OWN) != 0:
+                    continue  # lane w880: a Session's function node lends its own tensor, the record made already
                 raise Error("ValueError: " + _c_name(keys, i) + ": a device array is given as its DLPack tensor "
                     + "(MOJOLEARN_LAYOUT_DLPACK, the DLManagedTensor's address where the array goes); the device "
                     + "record is the core's own")

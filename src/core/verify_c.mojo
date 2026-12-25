@@ -23,7 +23,8 @@ mojolearn_dlpack_describe, left with the export: a function lane's array handed 
 mojolearn_function_call AS THE TENSOR ITSELF, VERIFY_C_LAYOUT_DLPACK in its dtype word, lowered by the call's entry:
 core/verify_types.mojo VERIFY_ARRAY_DLPACK, core/verify_run.mojo `_dlpack_in`.) mojolearn_estimator_notice (lane w708a:
 a function form's warnings) and mojolearn_function_describe / _output (lane w877: what a Session's function node asks
-of the function it calls, autograd/function_node.mojo).
+of the function it calls, autograd/function_node.mojo), and (lane w880) the C root's inside entry that says which of its
+arrays the function reads on the device.
 
 WHERE THE ENTRIES COME FROM (the layering: only capi/ imports capi/, and core/verify_run.mojo is core, compiled into
 the front). The C root PUBLISHES the addresses of its own entries into THIS library's slot (capi/mojolearn_core_capi.mojo
@@ -150,7 +151,10 @@ comptime VERIFY_C_NOTICE = 23  # mojolearn_estimator_notice (VerifyC8)
 # per session, never per call
 comptime VERIFY_C_FUNCTION_DESCRIBE = 24  # mojolearn_function_describe (VerifyC7)
 comptime VERIFY_C_FUNCTION_OUTPUT = 25  # mojolearn_function_output (VerifyC8)
-comptime VERIFY_C_ENTRIES = 26
+# lane w880: in which dtypes a function reads one of its arrays where it lies on the device (the C root's inside entry
+# `_function_reads_inside`, no export: a caller asks nothing, its device tensor is taken or refused by the call)
+comptime VERIFY_C_FUNCTION_READS = 26  # (VerifyC3)
+comptime VERIFY_C_ENTRIES = 27
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -198,15 +202,16 @@ struct VerifyCEntries(Defaultable, Movable):
 # trailing V4, audit w683a: 24 entries, mojolearn_dlpack_describe added; a build of 23 keeps its V3 slot. The trailing
 # V5, lane w691: 23 entries again, mojolearn_dlpack_describe deleted; a build of 24 keeps its V4 slot. The trailing V6,
 # lane w708a: 24 entries, mojolearn_estimator_notice added; a build of 23 keeps its V5 slot. The trailing V7, lane w877:
-# 26 entries, mojolearn_function_describe and mojolearn_function_output added; a build of 24 keeps its V6 slot)
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V7", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V7", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V7", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V7", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V7", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V7", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V7", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V7", 1]
+# 26 entries, mojolearn_function_describe and mojolearn_function_output added; a build of 24 keeps its V6 slot. The
+# trailing V8, lane w880: 27 entries, `_function_reads_inside` added; a build of 26 keeps its V7 slot)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V8", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V8", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V8", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V8", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V8", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V8", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V8", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V8", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -1255,6 +1260,20 @@ def verify_c_function_output(function: Int, index: Int, mut kind: Int) raises ->
     var text = _text_of(name, n)
     _ = len(name)  # written through its address above
     return text^
+
+
+def verify_c_function_reads(function: Int, array: String) raises -> Int:
+    """The dtypes in which function `function` reads its array argument `array` in device memory, one bit 1 << MEMBER
+    dtype code each (core/function_call.mojo `function_device_read`); 0: on the host. Once per array argument of a
+    device Session's function node per session (autograd/function_lend.mojo)."""
+    var name = _c_text(array)
+    var word = List[Int64](length=1, fill=Int64(0))
+    var rc = column_call3(_entry(VERIFY_C_FUNCTION_READS), function, Int(name.unsafe_ptr()), Int(word.unsafe_ptr()))
+    _ = len(name)  # read through its address during the call
+    var codes = Int(word[0])
+    _ = len(word)  # written through its address above
+    _check(rc)
+    return codes
 
 
 # (Deleted, lane w691: `verify_c_dlpack_describe`, the wrapper of mojolearn_dlpack_describe, which left the header: a

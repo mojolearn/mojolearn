@@ -910,7 +910,11 @@ typedef struct mojolearn_table {
  * is the ONE public way a DLPack tensor is handed over (lane w691: a function's array was the exception, given as
  * mojolearn_dlpack_describe's descriptor of a host tensor because mojolearn_function_call_form took no array address;
  * it takes them now, and the describe entry is deleted). A function READS host arrays: a CUDA / ROCm tensor given where
- * a function only reads is refused in words. An array a function WRITES (its schema's "device_write") may be one: the
+ * a function only reads is refused in words, unless its schema marks the array "device_read" (lane w880: the input of the
+ * transforms and shifts of mojolearn.fft, float32 or complex64, and for the shifts any dtype of 4 bytes or more). Such a
+ * tensor, C-order on this library's device 0, its stream synchronized by the caller, is read where it lies and the call
+ * answers a RESULT field on the device (MOJOLEARN_LAYOUT_DEVICE, handed out by mojolearn_result_dlpack), or writes the
+ * `out` it is given, on the host or the device. An array a function WRITES (its schema's "device_write") may be one: the
  * tensor of mojolearn.nn.init's functions, the `out` of the functions of mojolearn.special and mojolearn.fft and of
  * mojolearn.spatial.distance.cdist / pdist, and every gradient of clip_grad_norm_ (all of them, or none). It is a C-order
  * tensor on this library's device 0, of the dtype the function writes (float32 or float64 for special's `out`,
@@ -2949,9 +2953,9 @@ int64_t mojolearn_array_nested(int64_t depth, const int64_t *const *counts, cons
  * them with mojolearn_result_get). Arrow out: rank 0 / 1 a primitive array, rank 2 a fixed-size list "+w:<cols>" of
  * the rows; a TEXT field utf8 (large_utf8 past 2^31 - 1 bytes) over its own bytes; no validity bitmap; refused: rank
  * above 2, a strided lend, booleans (bits), complex, bfloat16, date-time. Every deleter / release may run on any
- * thread. ABI 17 (lane w683; was "No public RESULT field lives on a device"): the one kind of RESULT field that lives
- * on a device is a Program run's core-allocated output (MOJOLEARN_LAYOUT_DEVICE in its dtype word, the device-array
- * note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
+ * thread. ABI 17 (lane w683; was "No public RESULT field lives on a device"): the RESULT fields that live
+ * on a device are a Program run's core-allocated outputs and (lane w880) the answer of a function given a device tensor it
+ * reads there (MOJOLEARN_LAYOUT_DEVICE in the dtype word, the device-array note above); mojolearn_result_dlpack hands it out as kDLCUDA (CUDA library) or kDLROCM (ROCm library) with its device
  * id over its device bytes, NOT READ_ONLY (no handle reads them), held as any export; mojolearn_result_arrow refuses it.
  * LIFETIME AND THREADS (audit interchange): the holders of a result's bytes (its handle, each export) are counted with
  * one atomic word; an export takes its hold under the result store's lock, so a mojolearn_result_free on another

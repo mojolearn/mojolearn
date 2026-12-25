@@ -1,0 +1,40 @@
+{
+ "source": "lane w880 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2): a chain of functions on a Session's tensors that stays on the device (autograd/function_lend.mojo). The cases state what the verify tests of core/schema/verify_lanes.d/composition_w880.json cannot: that each node of the chain is the SINGLE CALL's, bit for bit (a plain function call given the plain call before it), and what a function that reads the host pays for an answer that lives on the device.",
+ "cases": [
+  {"name": "w880_device_chain_is_the_single_calls",
+   "fixture": "x = (0.1, -0.7, 1.3, 2.9, -3.1, 0.4, 5.5, -1.2), no value exact in float32: fft.dct, then fft.rfft of it, then fft.fftshift, as function nodes, and the same three as plain function calls, each given the plain answer before it. Every node's answer in the function's own width is the plain call's, the same bits, on every library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [8], "data": [0.1, -0.7, 1.3, 2.9, -3.1, 0.4, 5.5, -1.2]}]},
+     {"method": "function", "as": "$c", "values": [{"key": "function", "kind": "str", "text": "fft.dct"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$r", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$c.outputs", "kind": "tensors"}]},
+     {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "fft.fftshift"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$r.outputs", "kind": "tensors"}]},
+     {"function": "fft.dct", "as": "$one", "arrays": [{"key": "x", "dtype": "F32", "shape": [8], "data": [0.1, -0.7, 1.3, 2.9, -3.1, 0.4, 5.5, -1.2]}]},
+     {"function": "fft.rfft", "as": "$two", "arrays": [{"key": "x", "ref": "$one.result"}]},
+     {"function": "fft.fftshift", "as": "$three", "arrays": [{"key": "x", "ref": "$two.result"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$c.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$one.result"}, {"of": "array", "dtype": "F32", "shape": [8]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$r.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$two.result"}, {"of": "array", "dtype": "C64", "shape": [5]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$s.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$three.result"}, {"of": "array", "dtype": "C64", "shape": [5]}]}
+   ]},
+  {"name": "w880_device_answer_read_on_the_host",
+   "fixture": "fft.ifftshift of (0, 3, 0, 0, 5, 0) rolls it by 6 - 6 // 2 = 3 to (0, 5, 0, 0, 3, 0); signal.find_peaks reads the host, and finds the two samples higher than both neighbours, 1 and 4. A CPU library lends it the shifted answer; a GPU library downloads that answer once (the shift itself crossed nothing).",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [6], "data": [0.0, 3.0, 0.0, 0.0, 5.0, 0.0]}]},
+     {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "fft.ifftshift"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}],
+      "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"fft.ifftshift\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}]},
+     {"method": "function", "as": "$p", "values": [{"key": "function", "kind": "str", "text": "signal.find_peaks"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$s.outputs", "kind": "tensors"}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$p.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "values": [1, 4], "tolerance": 0, "dtype": "I64", "shape": [2]}]},
+     {"method": "function_report",
+      "expect": [{"of": "report", "contains": "\"from\": \"field\"", "column": "cpu"}, {"of": "report", "contains": "\"from\": \"download\"", "column": "gpu"},
+                 {"of": "report", "contains": "\"downloads\": 1", "column": "gpu"}]}
+   ]}
+ ]
+}

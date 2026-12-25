@@ -11,7 +11,7 @@
       "entry": {"table": "mojolearn.fft.functions.v1", "operation": 1, "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
       "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128 (complex128 cast once), or float32 / float64 (re, im) pairs with pairs=True. Real input cast once to float32."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128 (complex128 cast once), or float32 / float64 (re, im) pairs with pairs=True. Real input cast once to float32."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape (with its pair axis); the result is written there."}
       ],
       "params": [
@@ -38,7 +38,7 @@
       "entry": {"table": "mojolearn.fft.functions.v1", "operation": 2, "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
       "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape."}
       ],
       "params": [
@@ -64,7 +64,7 @@
       "entry": {"table": "mojolearn.fft.functions.v1", "operation": 3, "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
       "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Real input of any rank (pairs does not apply to the input)."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Real input of any rank (pairs does not apply to the input)."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape."}
       ],
       "params": [
@@ -90,7 +90,7 @@
       "entry": {"table": "mojolearn.fft.functions.v1", "operation": 4, "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
       "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The non-negative frequency terms: complex (re, im) pairs with pairs=True, or real."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The non-negative frequency terms: complex (re, im) pairs with pairs=True, or real."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; it must be float32", "doc": "Row-major float32 destination of the real result's shape."}
       ],
       "params": [
@@ -116,7 +116,7 @@
       "entry": {"table": "mojolearn.fft.functions.v1", "operation": 5, "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
       "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The first half of the signal: complex (re, im) pairs with pairs=True, or real."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The first half of the signal: complex (re, im) pairs with pairs=True, or real."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; it must be float32", "doc": "Row-major float32 destination of the real result's shape."}
       ],
       "params": [
@@ -142,7 +142,7 @@
       "entry": {"table": "mojolearn.fft.functions.v1", "operation": 6, "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
       "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Real input of any rank."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Real input of any rank."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape."}
       ],
       "params": [
@@ -169,7 +169,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape."}
       ],
       "params": [
@@ -196,7 +196,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape."}
       ],
       "params": [
@@ -223,7 +223,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Real input of any rank."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Real input of any rank."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape."}
       ],
       "params": [
@@ -250,7 +250,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Complex (re, im) pairs with pairs=True, or real."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Complex (re, im) pairs with pairs=True, or real."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; it must be float32", "doc": "Row-major float32 destination of the real result's shape."}
       ],
       "params": [
@@ -277,7 +277,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape."}
       ],
       "params": [
@@ -304,7 +304,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank: real, complex64 / complex128, or (re, im) pairs with pairs=True."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape."}
       ],
       "params": [
@@ -331,7 +331,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Real input of any rank."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Real input of any rank."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; a complex result is written to a complex64 array (float32 pairs with pairs=True), a real one to float32", "doc": "Row-major float32 destination of the result's shape."}
       ],
       "params": [
@@ -358,7 +358,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Complex (re, im) pairs with pairs=True, or real."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "Complex (re, im) pairs with pairs=True, or real."},
         {"name": "out", "role": "data", "dtypes": ["F32", "C64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 1}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.fft.{fn}: out has dtype code {dtype}; it must be float32", "doc": "Row-major float32 destination of the real result's shape."}
       ],
       "params": [
@@ -423,7 +423,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U32", "U64", "C64", "C128", "U8", "I8", "I16", "U16", "F16", "BOOL"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array", "doc": "The input, of any rank: bool, int8, uint8, int16, uint16, float16, float32, float64, int32, int64, uint32, uint64, complex64 or complex128. Its elements are moved as they are, their bytes unchanged (SciPy's roll keeps the dtype)."}
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U32", "U64", "C64", "C128", "U8", "I8", "I16", "U16", "F16", "BOOL"], "device_read": ["F32", "F64", "I32", "I64", "U32", "U64", "C64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array", "doc": "The input, of any rank: bool, int8, uint8, int16, uint16, float16, float32, float64, int32, int64, uint32, uint64, complex64 or complex128. Its elements are moved as they are, their bytes unchanged (SciPy's roll keeps the dtype)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -443,7 +443,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 5}}],
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U32", "U64", "C64", "C128", "U8", "I8", "I16", "U16", "F16", "BOOL"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array", "doc": "The input, of any rank and any of fftshift's dtypes; its elements move as fftshift's do, their bytes unchanged."}
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U32", "U64", "C64", "C128", "U8", "I8", "I16", "U16", "F16", "BOOL"], "device_read": ["F32", "F64", "I32", "I64", "U32", "U64", "C64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array", "doc": "The input, of any rank and any of fftshift's dtypes; its elements move as fftshift's do, their bytes unchanged."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},

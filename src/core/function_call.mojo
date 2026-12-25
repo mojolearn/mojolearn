@@ -117,7 +117,9 @@ from core.host_finite_scan import host_all_finite_f32_strided, host_all_finite_f
 from core.text_values import text_longest_value, text_extent  # lane caps2-core: a TEXT list item, sized once
 from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE, MEMBER_ROUTE_F64_OPEN
-from core.device_array_rule import device_array_check, device_array_written  # lane w701a: `_device_views`
+from core.device_array_rule import (  # lane w701a: `_device_views`
+    device_array_check, device_array_written, device_array_layout, DEVICE_ARRAY_OWN,
+)
 from core.device_write import DEVICE_ARRAY_BIT
 from core.member_schema import (
     SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
@@ -418,6 +420,10 @@ struct FunctionArraySpec(Copyable, Movable):
     # lane w701b (schema "device_write": true): an in-place array whose entry also writes a caller's DEVICE array where it
     # lies (core/device_write.mojo; the array's dtype word carries the device bit); any other array refuses one
     var device_write: Bool
+    # lane w880 (schema "device_read": ["F32", "C64"]): the FUNCTION_DTYPE_* bits of an array the entry also READS in
+    # DEVICE memory where it lies, in these dtypes, answering its RESULT there (core/device_result.mojo); the array's
+    # dtype word carries the device bit. 0: a device array is refused
+    var device_read: Int
     # lane w3-audit (schema "unchanged_pack": {"int": k}): the int slot the entry sets to 1 when it left this in-place
     # array as it was (clip_grad_norm_ under max_norm: coefficient 1); a cast array is then not written back, so the
     # caller's float64 values stay bit-for-bit (torch's). -1: written back whenever cast
@@ -498,6 +504,7 @@ struct FunctionArraySpec(Copyable, Movable):
         self.inplace = False
         self.overwrite = False
         self.device_write = False
+        self.device_read = 0
         self.unchanged_slot = -1
         self.axes = List[Int]()
         self.column_major = False  # audit P3-F9: schema "order": "F"
@@ -3073,8 +3080,8 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
         if (arrays[i].dtype & _FUNCTION_LAYOUT_DEVICE) != 0 and arrays[i].data != 0:
             # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor in the direct form, lowered by capi
             # mojolearn_function_call into the core's device record; lane w691): written where it lies by a function whose
-            # array is marked "device_write" (lanes w701a, w701b), refused in words by every other. One more bit of the
-            # same word test per array
+            # array is marked "device_write" (lanes w701a, w701b) or read there by one marked "device_read" (lane w880),
+            # refused in words by every other. One more bit of the same word test per array
             var lent = _device_views(plan, array_keys, arrays)
             return _function_call_described(plan, keys, values, array_keys, lent, dsts, values_out, n_values, present,
                                             base)
@@ -3088,12 +3095,32 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
     return _function_call_described(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present, base)
 
 
+#: the numeric dtype codes are below this (core/member_dtypes.mojo: uint64 is 19)
+comptime _DTYPE_CODES = 20
+
+
+def function_device_read(plan: FunctionPlan, key: String) -> Int:
+    """Lane w880: the dtypes in which the function reads its array `key` in device memory (FunctionArraySpec.device_read),
+    one bit 1 << MEMBER dtype code each; 0: it reads that array on the host. What a Session asks once per function node
+    (capi `_function_reads_inside`)."""
+    var owner = function_list_owner(plan, key)
+    if owner < 0 or plan.layout.arrays[owner].device_read == 0:
+        return 0
+    var codes = 0
+    for c in range(_DTYPE_CODES):  # small-loop(the numeric dtype codes)
+        if (plan.layout.arrays[owner].device_read & _mask_of(c)) != 0:
+            codes |= 1 << c
+    return codes
+
+
 def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView]) raises -> List[FunctionView]:
     """The call's arrays with each DEVICE array (the core's record of a CUDA / ROCm DLPack tensor, core/dlpack_in.mojo)
     given to a spec the entry writes in device memory (`device_write`: nn.init's tensor, clip_grad_norm_'s gradients, an
     out=; lanes w701a, w701b): the view of the device memory itself, its dtype word with the device bit, which
     `_admit_view` lends untouched and the entry's dtype word (or its list's table) carries. Nothing of it is
-    read, copied or allocated here. Refused in words before anything runs: a device array of any other argument or
+    read, copied or allocated here. Lane w880: an array the entry READS in device memory (`device_read`, the dtypes it
+    reads there) is lent the same way, a read-only one too; a Session's own lend (DEVICE_ARRAY_OWN) needs no vendor
+    test. Refused in words before anything runs: a device array of any other argument or
     function (it reads host arrays, and the core copies none to the host for the caller), one of another vendor or
     ordinal (`device_array_check`), one its producer marked read-only, a dtype the entry does not write as given (none is
     cast on the device: the cast target alone where the array has one), and a
@@ -3107,24 +3134,31 @@ def _device_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fun
         var owner = function_list_owner(plan, which)
         var writes = owner >= 0 and plan.layout.arrays[owner].inplace
         var what = plan.params.name + ": " + which
-        if owner < 0 or not plan.layout.arrays[owner].device_write:
+        if owner < 0 or not (plan.layout.arrays[owner].device_write or plan.layout.arrays[owner].device_read != 0):
             raise Error("TypeError: " + what + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function "
                 + (String("writes a host array in place; give it the host copy (PyTorch: .cpu(), CuPy: .get()) and copy "
                           + "the result back") if writes else String(
                     "reads host arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get())")))
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=arrays[i].data)
-        device_array_check(what, Int(words[3]), Int(words[4]))
+        if (arrays[i].dtype & DEVICE_ARRAY_OWN) == 0:
+            device_array_check(what, Int(words[3]), Int(words[4]))
         ref spec = plan.layout.arrays[owner]
         var code = Int(words[1])
         var taken = _mask_of(spec.cast) if spec.cast >= 0 else spec.dtypes
+        if spec.device_read != 0:
+            taken = spec.device_read
         if (taken & _mask_of(code)) == 0:
             var names = String("")
-            for c in range(12):  # small-loop(the numeric dtype codes, refusal words only)
+            for c in range(_DTYPE_CODES):  # small-loop(the numeric dtype codes, refusal words only)
                 if (taken & _mask_of(c)) != 0:
                     names += (" or " if names.byte_length() > 0 else "") + _dtype_name(c)
-            raise Error("TypeError: " + what + " on a device is written in place, so it must be " + names + " (got "
+            raise Error("TypeError: " + what + " on a device is " + (String("read where it lies") if spec.device_read != 0
+                else String("written in place")) + ", so it must be " + names + " (got "
                 + _dtype_name(code) + "); give a tensor of that dtype, or a host array")
-        device_array_written(what, arrays[i].data, _cast_item_bytes(code))
+        if spec.device_read != 0:
+            device_array_layout(what, arrays[i].data, _cast_item_bytes(code))
+        else:
+            device_array_written(what, arrays[i].data, _cast_item_bytes(code))
         # (an empty tensor's NULL address: the record's own, never read, so the tensor stays "given" to the entry)
         var address = Int(words[0]) if Int(words[0]) != 0 else arrays[i].data
         views.append(FunctionView.ranked(address, Int(words[2]), arrays[i].data + 6 * 8,

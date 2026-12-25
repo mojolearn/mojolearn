@@ -20,7 +20,9 @@ and, where the function takes NUMBERS and not an array (lane w883: SciPy's args 
                                         the argument can carry a gradient (autograd/function_rules_solvers.mojo)
 
 Each part of a sparse matrix is lent as every input is (autograd/ops_api.mojo `_function_lend`): the field an earlier
-function answered, in its own width (float64 values, int64 offsets: no copy, no cast), or the tensor's own words. The
+function answered, in its own width (float64 values, int64 offsets: no copy, no cast), or the tensor's own words; in a
+device session, where they lie on the device when the function's array is marked "device_read" (lane w880: the part's
+dtype word then carries core/device_write.mojo DEVICE_ARRAY_BIT, as a dense array's does). The
 descriptor (core/c_array_block.mojo) says how many elements each part holds, so the core refuses a short part before it
 reads one, and the function's own admission checks the rest, as for a single call. Whether the function takes a list, a
 sparse matrix or a text there is the call's to say: nothing here knows a function.
@@ -35,6 +37,7 @@ from core.json_schema_value import json_integer_token
 from core.c_array_block import (
     CArrayBlock, C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_CSC, C_SPARSE_COO, c_sparse_words, c_sparse_counted,
 )
+from autograd.function_lend import fn_lend_word
 from core.fn_entry_kit import fn_lent
 from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64
 from core.result_array import RESULT_DTYPE_TEXT
@@ -114,12 +117,19 @@ struct FnView(Copyable, Movable):
     var dtype: Int
     var dims: List[Int]
     var kind: Int
+    #: lane w880: the address is device memory (autograd/function_lend.mojo), read there by the function
+    var on_device: Bool
 
-    def __init__(out self, address: Int, dtype: Int, var dims: List[Int], kind: Int):
+    def __init__(out self, address: Int, dtype: Int, var dims: List[Int], kind: Int, on_device: Bool = False):
         self.address = address
         self.dtype = dtype
         self.dims = dims^
         self.kind = kind
+        self.on_device = on_device
+
+    def part_word(self) -> Int:
+        """The dtype word of these words as a part of a descriptor: with the device bit when they lie on the device."""
+        return fn_lend_word(self.dtype) if self.on_device else self.dtype
 
 
 struct FnLending(Movable):
@@ -349,8 +359,8 @@ def fn_lend_sparse(who: String, key: String, s: FnSparse, views: List[FnView], m
             raise Error("ValueError: Session.function: " + who + ": argument '" + key + "': \"" + s.names[p]
                 + "\" must have 1 dimension, got " + String(len(views[p].dims)))
     var stored = views[1].dims[0]
-    var words = c_sparse_words(s.layout, rows, cols, stored, views[0].address, views[0].dtype, views[1].address,
-                               views[1].dtype, views[2].address, views[2].dtype)
+    var words = c_sparse_words(s.layout, rows, cols, stored, views[0].address, views[0].part_word(), views[1].address,
+                               views[1].part_word(), views[2].address, views[2].part_word())
     c_sparse_counted(words, views[2].dims[0], stored, views[0].dims[0])
     var dims: List[Int] = [rows, cols]
     block.add_described(key, words^, C_LAYOUT_SPARSE, dims)

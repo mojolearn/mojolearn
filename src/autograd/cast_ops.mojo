@@ -311,6 +311,25 @@ def upload_cast_i32[E: Exec](mut ex: E, dst: FP, src: CastIn, what: String) rais
     ex.free(raw)
 
 
+def cast_resident[E: Exec](mut ex: E, dst: FP, src: CastIn, integers: Bool) raises:
+    """`upload_cast` / `upload_cast_i32` (`integers`) of an array whose bytes are already on this executor's device, on
+    its own context (a function's device answer, autograd/tape.mojo `lazy_leaf`): their one launch, over the bytes where
+    they lie. `src` must have passed CastIn.check, in C order."""
+    var a = Args()
+    a.p0 = FP(unsafe_from_address=src.addr)
+    a.p1 = dst
+    a.i0 = src.kind
+    a.i1 = src.itemsize
+    a.i2 = src.cols
+    a.i3 = src.s0
+    a.i4 = src.s1
+    a.i5 = src.origin()
+    if integers:
+        ex.launch[OP_CAST_I32](a, src.count())
+    else:
+        ex.launch[OP_CAST_F32](a, src.count())
+
+
 def gather_labels[E: Exec](
     mut ex: E, codes_addr: Int, n: Int, classes_addr: Int, k: Int, itemsize: Int, out_addr: Int,
 ) raises:

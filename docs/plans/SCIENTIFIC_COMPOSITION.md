@@ -13,6 +13,19 @@ intermediate is reused without a copy between the nodes that can share it, the b
 every language reaches it through the same generated C interface, and it is saved from one language and run from
 another.
 
+## The seven requirements
+
+**The seven requirements (Andrew, 2026-12-25: "What I would insist on now"). Every lane of this programme and every
+later change is judged against them; a report says, for each, how the change meets it.**
+
+1. One implementation of each mathematical operation.
+2. Standalone functions and composed functions use the same underlying kernels.
+3. Ordinary standalone calls incur no additional graph overhead.
+4. Intermediate results remain on the device wherever possible.
+5. Composition is available through the common C ABI.
+6. Every future operation is designed to participate in composition from its introduction.
+7. Remove redundant infrastructure as the migration progresses.
+
 ## (a) The capability matrix
 
 One row per module, in `~/mojolearn-evidence/w877/matrix.tsv`, with the commands that produced each number.
@@ -26,7 +39,7 @@ every row and were read from the code:
 
 | question | answer for every function today |
 |---|---|
-| takes a resident handle? | No. `core/function_call.mojo` admits caller arrays (borrowed, strided, a table, sparse parts, a DLPack tensor). A device tensor is taken only by an array marked `device_write` (nn.init, clip_grad_norm_, an `out=`). |
+| takes a resident handle? | No. `core/function_call.mojo` admits caller arrays (borrowed, strided, a table, sparse parts, a DLPack tensor). A device tensor is taken only by an array marked `device_write` (nn.init, clip_grad_norm_, an `out=`) and, since lane w880, `device_read` (the input of `mojolearn.fft`'s 30 transforms and shifts; its other 5 functions take no array). |
 | what do two chained calls cost? | Call 1 allocates each output once and moves it into its RESULT. The adapter copies each field once into a language array (or holds it in place through DLPack / Arrow). Call 2 borrows that array, or casts it once when its entry takes another width. On a GPU library each call uploads what it reads and downloads what it answers. |
 | differentiable? | No function is. The Session's own operations are (tape kernels). |
 | result kinds | Arrays and scalars (1,451 float64 outputs, 513 float32, 269 int64, 92 uint8, 81 int32, 95 complex, 298 whose dtype the entry decides), 54 text outputs, 92 result objects (in 16 modules), 3 state outputs, sparse parts in 12 modules. |
@@ -103,10 +116,12 @@ How each requirement is met:
 
 5. **Transfers, truthfully.** On a CPU library a float32, complex64 or int32 field IS the tensor's storage (a tape
    leaf over the field's bytes: no copy in either direction), and a host tensor's words are lent to a function by
-   address. Every other width, and every answer on a GPU library, is a lazy leaf of the tape (`Tape.lazy_leaf`, lane
-   w878): its one cast or upload is made when a session operation first reads it, and never when only functions do. On
-   a GPU library a tensor a function reads is downloaded once per call. Each transfer is written in the node's record:
-   per input `field`, `tensor` or `download`; per output `alias`, `upload`, `cast`, `field` (no operation has read it)
+   address. On a GPU library the same holds on the device for a function that reads its array there (its schema's
+   `device_read`, lane w880; today `mojolearn.fft`): the tensor's words are lent where they lie, and the answer, a RESULT
+   device field, IS the tensor's storage. Every other width, and a host answer on a GPU library, is a lazy leaf of the
+   tape (`Tape.lazy_leaf`, lane w878): its one cast or upload is made when a session operation first reads it, and never
+   when only functions do. A function that reads the host downloads a device tensor once per call. Each transfer is
+   written in the node's record: per input `field`, `tensor` or `download`; per output `alias`, `upload`, `cast`, `field` (no operation has read it)
    or `none`; and `copies`, `uploads`, `downloads`. Nothing is silent. An answer of no element is a tensor of length
    0: numpy, function_value, shape and a later function take it, a session operation that reads values refuses it.
 
@@ -160,10 +175,10 @@ How each requirement is met:
     of its function once), and the front publishes the table at the handshake (`mojolearn_core_abi_version`), which
     every adapter calls first and a library opened beside another is asked.
 
-Limits of the format as written, each a task of part (d): a device tensor is downloaded for a function even when the
-function's body runs on the device, and its answer uploaded when an operation reads it (T2). A
-saved program's shapes are fixed, so a replay whose function answers another number of elements than at capture is
-refused in words; `run(dynamic_shapes=True)` serves it.
+Limits of the format as written, each a task of part (d): outside `mojolearn.fft` a device tensor is downloaded for a
+function even when the function's body runs on the device, and its answer uploaded when an operation reads it (T2, groups
+2 to 5). A saved program's shapes are fixed, so a replay whose function answers another number of elements than at
+capture is refused in words; `run(dynamic_shapes=True)` serves it.
 
 ## (c) What the format makes unnecessary
 
@@ -206,18 +221,106 @@ lanes `identity.w877.*` on the CPU column. What it settled, each from the code:
   further ones (which were constants without a word when the first output was integers).
 - A Program's int32 output (`find_peaks`' peaks, an int32 argmax) is answered, described and saved as int32.
 
-**T2. Device residency (C2): a function reads a device tensor and answers a device field.** Shared half, one lane:
-`tools/ops/gen_function_schema.py`, `src/core/function_layout_decode.mojo`, `src/core/function_call.mojo`
-(`FunctionArraySpec.device_read`, read beside `device_write` in `_device_views`: the same word test, so an ordinary
-call still pays nothing), `src/autograd/ops_api.mojo` `_function_run` (lend the device record for a device tensor
-when the function's array is marked, in place of the download) and `_function_tensor` (a RESULT device field,
-`RESULT_LAYOUT_DEVICE`, adopted as the tensor's storage in place of the upload). Then one lane per family group,
-each marking its arrays and making its device entry read the view and mint a device field: (1) fft (35 functions,
-`x_fft/fn_entry.mojo`); (2) special and the distributions (322 + about 2,700, the shared entries
-`core/special_elem_entry.mojo`, `special_tails_entry.mojo`, `stats_dist_device.mojo`); (3) signal filters and
-convolutions; (4) linalg (107); (5) metrics and spatial distances. Decided by: the member case
-`w877_function_report_column_facts` reading `"downloads": 0` and `"uploads": 0` on the GPU column for a chain of two
-functions of that group. Must not touch: a family's host body, or any entry of another group.
+**T2. Device residency (C2): a function reads a device tensor and answers a device field.** The shared half and group (1),
+fft: **done by lane w880 (2026-12-25); written, not compiled, not run.** Groups (2) to (5) remain, one lane each, by the
+recipe below. Decided by: `w877_function_report_column_facts` (a chain of two fft functions: no conversion, upload or
+download on any library), `member_cases_w880.json` (each node's bits are the single call's), the verify tests
+`identity.w880.device-chain`, `-device-chain-transfers`, `-device-reset`, and `device_out_check.mojo`
+`test_a_lent_array_is_answered_where_it_lies`.
+
+What the shared half is, each piece once:
+
+| piece | where |
+|---|---|
+| the schema key `"device_read": ["F32", "C64"]`, the dtypes the entry reads in device memory | `tools/ops/gen_function_schema.py` (it refuses the key on an array the entry writes, without a `dtype_pack`, with a `finite_text`, or on a function with no gpu), `FunctionArraySpec.device_read` |
+| the admission: the array's address stays device memory and its dtype word carries `DEVICE_ARRAY_BIT` | `src/core/function_call.mojo` `_device_views`, on the word test `device_write` already made |
+| the session asks once per node, per array argument | `capi` `_function_reads_inside` (published to the session, no export), `core/verify_c.mojo` `verify_c_function_reads`, `FnPlan.device_reads` |
+| the lend: a branch of the one way an input reaches a function, so a tensor, an item of a list and a part of a sparse matrix take it alike; the adoption of the answer (each output, each part of one), its release after the queue drained | `src/autograd/ops_api.mojo` `_function_lend`, `_function_tensor`, `src/autograd/function_lend.mojo`, `DeviceExec.adopt` / `disown`, `FnNodes._release` |
+| the answer an entry makes in device memory, owned until the RESULT takes it | `src/core/device_result.mojo` `DeviceAnswer` |
+| the one queue a lent array is read on | `src/core/session_context.mojo` `sequence_ctx` (moved from `sequence/`, so an entry in `core/` may import it) |
+
+A caller's own CUDA / ROCm tensor takes the same way in (it was refused where a function only reads): the RESULT field
+is then on the device, handed out by `mojolearn_result_dlpack`. The Python adapter still gives a function the host copy of
+a framework's tensor and moves the answer back. On Apple no caller can lend an array, and a session's chain stays on the
+GPU by the library's own lend (`DEVICE_ARRAY_OWN`). An array in a dtype outside `device_read` (an int32 tensor given to
+`fft.fft`) is downloaded by the session, as before, and refused in words from a caller. Not exercised by group (1): a
+float64 device answer read by a session operation, cast on the device (`cast_resident`), is judged by the native check
+only until group (2) answers one.
+
+THE RECIPE, per group. In this order, in the group's own files:
+
+1. **Schema.** On each array the device body reads, add `"device_read": [...]` with the dtypes that body takes WITHOUT a
+   cast (a subset of `dtypes`). An array without a `dtype_pack` gets one: the next free int of its entry's request (raise
+   the entry's `*_INTS` and the schema's `"ints"` together). An array with a `finite_text` first moves that test into the
+   entry: the host scan for a host array, and for a lent one the family's kernel raising a word read back with its wait.
+   An array read on the host for a number or a shape (a scale, a knot count) is not marked.
+   An ARRAY LIST carries each item's word in its table. A SPARSE array's list names the dtypes of its values and, beside
+   them, the integer dtypes of its index parts; the entry finds the device bit in each part's own dtype word of the
+   descriptor and reads every part by its word (a session lends each part by itself, so one may lie on the host).
+2. **The entry's words.** Where the entry reads the array's dtype word, `on_device(word)` is the lent case and
+   `word & ~DEVICE_ARRAY_BIT` the dtype (`core/device_write.mojo`). Read once, at admission.
+3. **The context.** The device run takes its context from one place: `sequence_ctx()` when any array is lent, else the
+   `process_ctx[...]` it has (`fft_program_ctx` is the model). Every buffer, table and pool of the run follows it: a
+   cache keyed by `ctx_cache_key(ctx)` is right as it is; one that is not keyed by the context gets that key first.
+4. **The input.** Where the run uploads the array, take a view of the lent words instead (`fft_input_words`): a
+   non-owning `DeviceBuffer` on the run's context. No kernel changes. A run that WRITES its input buffer copies it on the
+   device first; a session's tensor is never written.
+5. **The answer.** When an array is lent and no `out` is given: `var answer = DeviceAnswer(ctx, nbytes)`, the last launch
+   writes at `answer.address`, then on that queue the publishing pass for a float answer (`device_nan_words`, by its width,
+   under `comptime if NAN_CANON_ON`), ONE `ctx.synchronize()`, then the field: `fields.fields.append(answer.field(name,
+   dtype, shape))` for an `FnResult`, or appended to the list the entry mints. `nbytes` is the field's bytes rounded up to
+   whole words. A second output is a second `DeviceAnswer`; a scalar output stays a host value. With `out` given,
+   `land_words` serves a host and a device `out` as today. The buffers the launches read are named after the wait.
+6. **The host column** compiles none of it: the lent branch sits under `comptime if DEVICE` (or `not
+   MEMBER_ROUTE_COLUMN_HOST`). The host body, the host route and the kernels are not edited.
+7. **Tests.** `src/core/schema/verify_lanes.d/composition_<lane>.json`: one lane chaining two functions of the group with
+   the answer by hand, and one whose `function_report` text states `copies`, `uploads`, `downloads` (copy
+   `identity.w880.device-chain-transfers`); `src/capi/tests/member_cases_<lane>.json`: the chain beside the plain calls,
+   `same_as` (copy `w880_device_chain_is_the_single_calls`). Fault arms: `w880-nothing-lent` and `w880-lent-one-word-on`
+   gain the new lanes in their row; a new arm only for a new kernel.
+8. **Report** one cost row per changed function: a host array pays one bit test per array, once per call.
+
+The groups, with what each touches:
+
+- **(2) special and the distributions.** Schemas `special*.json`, `stats*.json` of the tables below; operands F32 and F64.
+  `core/tails_request.mojo` `_bytes_up` gains the lent case (a view when the operand's word says so), which serves
+  `core/special_tails_device.mojo` (`_device_special`, `device_dist_family`), `core/special_group_run.mojo`
+  (`_device_run_group`), `core/special_elem_entry.mojo` (`_device_run`) and `core/stats_dist_device.mojo` (`_device_run`)
+  at once; `core/special_fn_entry.mojo` `_run_device` has its own two copies up. The answers: `land_words` already writes
+  device memory, so `r.alloc(k, shape)` becomes a `DeviceAnswer` where an operand is lent, and its address goes with
+  `DEVICE_ARRAY_BIT` in the word `land_words` reads (it publishes too: no second pass). An operand given as one number
+  stays a host word beside a lent one. An operand is read in whole 64-bit words: a lent float32 tensor of an odd count is
+  read by its own count, never the rounded one. Entries: `mojolearn.special.functions.v1`, `.elementwise.v1`,
+  `.tails.v1`, `.lse.v1` (`core/lse_fn_entry.mojo`), `mojolearn.stats.distributions.v1`
+  (`core/stats_dist_entry.mojo`). `mojolearn.stats.objects.v1` (`core/dist_law_entry.mojo`) takes its state from the host
+  and is marked only where its x goes to the same runs. Apple: a float64 operand is already words there. Test chain:
+  `special.expit` then `special.logit` (gives x back), float32 and float64; and `stats.norm.cdf` then `stats.norm.ppf`,
+  which also judges the float64 device answer read by a session operation (`copies` 1, `uploads` 0).
+- **(3) signal.** `signal/fn_entry.mojo`, `extra_fn_entry.mojo`, `more_fn_entry.mojo`, `samples_fn_entry.mojo`,
+  `systems_fn_entry.mojo`; the uploads are `signal/device/sig_device.mojo` line 713 (the one float32 upload helper) and
+  the downloads the `transfer_download_f32_into[_SIG_POOL]` ends of its runs, the context line 719 (`sig_run_device`);
+  `signal/device/spectral_entry_device.mojo` and `cross_entry_device.mojo` have their own context lines. The program words
+  (`SigProgram`) carry the two device bits as `x_fft/fft_plan.mojo`'s do. The signal array only; the coefficients (`sos`,
+  `b`, `a`, a window) are small host arrays the design code reads and stay on the host. `signal_cross.json` and
+  `signal_spectral.json` have finite rules (step 1). Not marked: the designs (`signal_filters.json`) and `find_peaks`,
+  whose bodies are the host's. Test chain: `signal.sosfilt` then `signal.sosfilt` on a moving average.
+- **(4) linalg.** `gemm/linalg_fn_entry.mojo` reaches its device bodies through the route's companions;
+  `gemm/linalg_dev_arrays.mojo` holds arrays on the device between two of them and is the place a lent matrix enters as
+  one; `gemm/linalg_native.mojo` the context lines; `x_decomp/fn_entry.mojo`, `decomposition/matrix_fn_entry.mojo`,
+  `structured_fn_entry.mojo`, `tridiag_fn_entry.mojo`, `eig_general_fn_entry.mojo`. Matrices are float32. A factorization
+  that works in place copies the lent matrix on the device first (step 4). `check_finite` is a rule of the entry: for a
+  lent matrix it is a kernel's raised word (step 1). An `overwrite_a` never overwrites a session's tensor. Test chain:
+  `linalg.solve` then `linalg.matmul` with the matrix (gives b back).
+- **(5) metrics and spatial distances.** `spatial/distance_fn_entry.mojo`: `_up` gains the lent case, `_dist_ctx` the
+  context, and `land_words` at the end of its run writes the `DeviceAnswer`; `spatial/points_fn_entry.mojo` the same;
+  `metrics/metrics_fn_entry.mojo` for the pairwise tables (`metrics_pairwise*.json`). The scores of `metrics.json` answer
+  one number, which is a host value: their arrays are marked, and only the download goes. `metrics.json`,
+  `spatial_kdtree.json` and `spatial_geometry.json` have finite rules (step 1). The operands are float32 words (`_up`), the
+  distances float64. Test chain: `fft.dct` of a 2 x 2 matrix, whose float32 device answer is given to
+  `spatial.distance.cdist` as both operands; a session operation then reads the float64 distances (`copies` 1, `uploads` 0,
+  `downloads` 0).
+
+Must not touch: a family's host body, or any entry of another group.
 
 **T3. Widths in session operations (C1): done (lane w878).** The tensor of a function's answer is a lazy leaf
 (`autograd/tape.mojo` `lazy_leaf`): one more pending node, so its one cast is made by the first operation that reads it
@@ -364,7 +467,7 @@ spans. Listed with its cost for Andrew: it changes two interfaces used by every 
 the Python adapter's idiom for the arguments mapping (keywords and Tensor objects written as the markers by the
 generator: value conversion only). Decided by: `tools/ops/adapter_forms.sh`.
 
-**T11. Verify on every column (C5).** The thirteen lanes on NVIDIA, AMD and Apple at the release's one verification; the
+**T11. Verify on every column (C5).** The thirteen lanes of w877 and the three of w880 on NVIDIA, AMD and Apple at the release's one verification; the
 GPU expectations of `member_cases_w877.json` in the C replay's GPU part.
 
 ## The workflow of this lane, node by node
@@ -375,7 +478,7 @@ GPU expectations of `member_cases_w877.json` in the C replay's GPU part.
 |---|---|---|---|
 | `signal.butter(1, 0.5, output='sos')` | `signal/fn_entry.mojo`, float64, a few numbers | cpu; `sos` float64: field kept, never cast (only sosfilt reads it) | no array of data (host_ran: no notice) |
 | `signal.sosfilt(sos, x)` | the same entry, float32 | cpu; `sos` lent as the field, `x` lent as the tensor's words; `y` is the tensor's storage | `x` downloaded once; `y` not uploaded (only rfft reads it) |
-| `fft.rfft(y)` | `x_fft/fn_entry.mojo`, complex64 | cpu; `y` lent as the field; the answer is a (5, 2) float32 tensor, no copy | the device body; one upload of the answer when `square` reads it (T2 removes it) |
+| `fft.rfft(y)` | `x_fft/fn_entry.mojo`, complex64 | cpu; `y` lent as the field; the answer is a (5, 2) float32 tensor, no copy | the device body; one upload of the answer when `square` reads it (`y` is a host field: T2 group 3 lends it on the device, and nothing is uploaded) |
 | power: `square`, `sum` | session operations | the session's executor | the device |
 | `signal.find_peaks(power)` | `signal/more_fn_entry.mojo`, float64 | cpu; `power` lent as the tensor's words (the admission casts to float64); peaks int64: field kept, ids tensor by one cast | one download |
 | `index_select`, `sub` | session operations | executor | device |
