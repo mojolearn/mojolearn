@@ -169,12 +169,12 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
 
   {"lane": "identity.w877.composition-refused-backward", "profile": "identity",
-   "note": "A backward that needs a derivative no rule gives is refused before any gradient changes. w = (1, 3, 2, 4) requires a gradient; loss = mean(w^2) is differentiated; then two losses that add to it the mean of fft.rfft(w), and the mean of the heights signal.find_peaks answers beside its integer peaks, are refused, each naming its function. The gradient of w is still the first backward's. The tamper moves w[0].",
+   "note": "A backward that needs a derivative no rule gives is refused before any gradient changes. w = (1, 3, 2, 4) requires a gradient; loss = mean(w^2) is differentiated; then two losses that add to it the mean of signal.medfilt(w), and the mean of the heights signal.find_peaks answers beside its integer peaks, are refused, each naming its function. The gradient of w is still the first backward's. The tamper moves w[0].",
    "expect": {"values": [0.5, 1.5, 1.0, 2.0], "atol": 1e-6},
    "expect_source": "d mean(w^2) / d w_i = 2 w_i / 4 = w_i / 2: (0.5, 1.5, 1, 2). The functions are called before the product, so a backward that ran would add w / 2 again before it reached them. Fault arm w878-late-refusal: the check at the backward's start is gone, each refused backward leaves its part, and the gradient reads three times the answer: WRONG.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 3.0, 2.0, 4.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$w"}], "also": {"$f": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "signal.medfilt"}, {"key": "arguments", "kind": "str", "text": "{\"volume\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$w"}], "also": {"$f": "field:outputs#0"}},
              {"method": "mean", "values": [{"key": "x", "ref": "$f"}], "as": "$mf"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "signal.find_peaks"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"height\": 0.5}"}, {"key": "inputs", "ref": "$w"}], "also": {"$heights": "field:outputs#1"}},
              {"method": "mean", "values": [{"key": "x", "ref": "$heights"}], "as": "$mh"},
@@ -183,7 +183,7 @@
              {"method": "add", "values": [{"key": "input", "ref": "$mf"}, {"key": "other", "ref": "$loss"}], "as": "$t1"},
              {"method": "add", "values": [{"key": "input", "ref": "$mh"}, {"key": "other", "ref": "$loss"}], "as": "$t2"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
-             {"method": "backward", "refusal": "the function 'fft.rfft' has no derivative rule", "values": [{"key": "loss", "ref": "$t1"}]},
+             {"method": "backward", "refusal": "the function 'signal.medfilt' has no derivative rule", "values": [{"key": "loss", "ref": "$t1"}]},
              {"method": "backward", "refusal": "the function 'signal.find_peaks' has no derivative rule", "values": [{"key": "loss", "ref": "$t2"}]},
              {"method": "grad", "values": [{"key": "h", "ref": "$w"}], "digest": true}]},
 
