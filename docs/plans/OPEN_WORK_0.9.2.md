@@ -774,7 +774,8 @@ bodies they already have, never through a second implementation. Design and matr
   (written, not compiled, not run): F1 (unions, targets), F2 (stacking, voting), F3 (one unit's answer) and F4 (causal
   exports) of part (f.d) of `docs/plans/SCIENTIFIC_COMPOSITION.md`, with a verify test and a fault arm each; the folds the
   rule forbids are named there. Left: one rounding pass, which waits for its measurement (section G, lane w892).
-- **Status board (2026-12-25, 18:00 ET).** Full state and exact merge order: `docs/plans/handoff-2026-12-25/HANDOFF.md`.
+- **Status board (2026-12-25, 18:00 ET).** The edits and patches the remaining merges need are in
+  `docs/plans/handoff-2026-12-25/`; the session handoff is outside git: `~/mojolearn-evidence/HANDOFF_2026-12-25_NIGHT_COMPOSITION.md`.
   - DONE, last green box round r44 (`20f5441019`, before composition): compile, 974 native checks, C adapter.
   - DONE, first composition round r46 (`03cec10c25`: core, rules r1 to r5, fft residency): compile green on every target,
     native 974 of 974, 3 of 9,350 member cases red; the verify lanes of composition have not run.
@@ -782,10 +783,21 @@ bodies they already have, never through a second implementation. Design and matr
     (w887), classical ML folds (w892), residency of special functions and distributions (w889), join audit (w888).
   - WRITTEN, NOT MERGED: w897, w893, w894, w895, w890, w891.
 - **What to do next, in order.**
-  1. Merge the six lanes in the handoff's order, each with its patch or edits. Join the three device-lending mechanisms of
+  1. Merge the six lanes into `lane/w888`, in this order (conflicts tried one lane at a time against `73e2ceadbe`):
+
+     | lane, head | conflicts | goes in with it (`docs/plans/handoff-2026-12-25/`) |
+     |---|---|---|
+     | w897 `2b5daf239c` adapters, `s.PCA(...)` | none | all of `w897_core.patch`; conflicts near line 30 of `src/autograd/function_bind.mojo`: `git apply --3way`, then by hand |
+     | w893 `88ed0d58d9` special gradients | none | `w893_needs.txt`; item 0 first: loc and scale given as numbers are ignored, a silently wrong gradient |
+     | w894 `7d6404e258` distributions, statistics | the composition plan, `function_rules_stats.mojo` | `w894_expr_laws_on_w888.patch`; it edits the same function as w893's item 0: combine the two |
+     | w895 `6e2c6d3f01` linalg, filters | `sabotage/w882_rfft_whole.patch` | `w895_needs.txt` |
+     | w890 `835c3b34cb` residency: signal, linalg | both plans, `device_out_check.mojo`, `linalg_fn_entry.mojo` | `w890_needs.txt` |
+     | w891 `c8773c64ef` residency: the rest | `device_out_check.mojo` | `w891_needs.txt` |
+
+     Join the three device-lending mechanisms of
      w889, w890 and w891 into one.
-  2. Audit and fix, divided by file: the node core; the estimator nodes and Pipeline chain; the solver rules (w896's
-     brief, never run); the folds of w886 and w892; device residency.
+  2. Audit and fix, divided by file: the node core; the estimator nodes and Pipeline chain; the solver rules (brief
+     `w896_brief_solver_audit.md`, never run); the folds of w886 and w892; device residency.
   3. Finish what is open: residency of the 899 functions that still download (84 signal and linalg, 815 others) and a check
      that none of them records "gpu" for a CPU run; `s.PCA(3)` by position; `s.GridSearchCV(s.Ridge(), ..)`; data frames
      given whole; gradients of `linalg.det` at a singular matrix.
