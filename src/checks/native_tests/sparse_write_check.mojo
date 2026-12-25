@@ -104,6 +104,10 @@ def test_the_same_layout_changes_base_and_dtypes_alone() raises:
     src[4] = 0
     require(sparse_write(Int(src.unsafe_ptr()), Int(dst.unsafe_ptr()), 0) == 3, "a pattern's three entries")
     _are(nzval, [1.0, 1.0, 1.0], "a pattern's values")
+    _is(colptr, [0, 1, 2, 3], "a pattern's offsets, from 0")
+    _is(rowval, [0, 1, 0], "a pattern's rows, from 0")
+    # (lane w855: the second call writes through colptr's and rowval's addresses too; both were freed at the reads
+    # before it, and that call wrote into freed memory: the reads just above keep them)
     _ = len(data) + len(rows) + len(offsets) + len(src) + len(dst)
 
 

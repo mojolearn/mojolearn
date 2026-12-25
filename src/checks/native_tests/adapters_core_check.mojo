@@ -323,6 +323,9 @@ def test_a_table_of_numbers_is_the_matrix_its_columns_spell() raises:
     require(Int(desc[1]) == MEMBER_I32 and Int(desc[4]) == 4 and Int(desc[15]) == 12, "the int32 matrix's words")
     var q = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(desc[0]))
     require(q[0] == 1 and q[1] == _INT_MIN and q[2] == 3 and q[3] == 1 and q[4] == 0 and q[5] == 1, "the int32 matrix")
+    # (lane w855: the matrix is `held`'s memory; the assignment below ends that value, so without this line it was freed
+    # at the call above, before the reads through its address)
+    _ = len(held)
     # one column is its own memory, here every second element of b read backwards: 2, 0.5
     held = List[UInt64]()
     var back: List[Int] = [Int(b.unsafe_ptr()) + 16, MEMBER_F64, 0, -16]
@@ -335,6 +338,7 @@ def test_a_table_of_numbers_is_the_matrix_its_columns_spell() raises:
     require(table_matrix(_numbers_table(pair, 2, table), False, desc, held), "two stepped columns are a matrix")
     var r = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(desc[0]))
     require(r[0] == 2.0 and r[1] == 0.5 and r[2] == 2.0 and r[3] == 0.5, "stepped columns")
+    _ = len(held)  # (the same: read through its address just above)
     # a sizing question copies nothing; a column of cells, or fewer rows than the table's, is not this body's
     held = List[UInt64]()
     require(table_matrix(_numbers_table(three, 3, table), True, desc, held) and len(held) == 0, "a sizing question")
