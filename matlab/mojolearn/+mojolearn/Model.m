@@ -1570,7 +1570,9 @@ classdef Model < handle
             elseif isa(v, 'mojolearn.Model')
                 v = struct('ml_estimator', v.live());
             elseif ((isnumeric(v) || islogical(v)) && ~isempty(v) && (~isscalar(v) || issparse(v) || ~isreal(v))) ...
-                    || (isstruct(v) && isscalar(v) && isfield(v, 'mojolearn_shaped'))
+                    || (isstruct(v) && isscalar(v) && isfield(v, 'mojolearn_shaped')) ...
+                    || (isstruct(v) && isscalar(v) && all(isfield(v, {'data', 'indices', 'indptr', 'shape'})) ...
+                        && isnumeric(v.data)) || isa(v, 'table') || isa(v, 'categorical') || isa(v, 'datetime')
                 block{end + 1} = v;
                 v = struct('ml_item', int64(numel(block) - 1));
             elseif iscell(v)
@@ -1595,6 +1597,8 @@ classdef Model < handle
                 end
             elseif mojolearn.Model.is_string(v) && isscalar(v)
                 v = char(v);
+            elseif mojolearn.Model.is_string(v)
+                v = cellstr(v);
             end
         end
 
