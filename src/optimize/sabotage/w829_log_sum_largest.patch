@@ -1,8 +1,8 @@
 diff --git a/core/special_d64.mojo b/core/special_d64.mojo
 --- a/core/special_d64.mojo
 +++ b/core/special_d64.mojo
-@@ -1014,3 +1014,3 @@
+@@ -1042,3 +1042,3 @@
          return high
--    return dadd(high, sd_log1p(dexp(dsub(low, high))))
+-    return dadd(high, sd_log1p_core(dexp(dsub(low, high))))  # (its argument is in [0, 1]: no edge test)
 +    return high  # SABOTAGE (w829-log-sum-largest; lane w886: the one body): of two terms only the larger counts
  

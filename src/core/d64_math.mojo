@@ -339,3 +339,11 @@ def dfactorial(n: Int) -> D64:
     for i in range(2, n + 1):  # small-loop(the factors)
         product = dmul(product, dfrom_int(i))
     return product
+
+
+@always_inline
+def dtau_b(more: Int, x_pairs: Int, y_pairs: Int) -> D64:
+    """Kendall's tau-b: the concordant pairs less the discordant ones over the root of the pairs untied in x times those untied
+    in y, both above 0; two divisions, as SciPy's kendalltau writes it, so no product of two pair counts is rounded (lane
+    w886a: the copulas' fit held the one-division form)."""
+    return ddiv(ddiv(dfrom_int(more), dsqrt(dfrom_int(x_pairs))), dsqrt(dfrom_int(y_pairs)))

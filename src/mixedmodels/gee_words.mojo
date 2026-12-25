@@ -22,6 +22,7 @@ from core.d64_words import (
     dcanon, dfrom_int, disnan,
 )
 from cholesky.chol_cell import chol_factor_d64, chol_forward_d64, chol_backward_d64  # lane w886: the one small Cholesky
+from core.special_d64 import sd_expit_core
 
 comptime WP = MutPointer[UInt64, MutAnyOrigin]
 comptime SP = MutPointer[Int64, MutAnyOrigin]
@@ -83,7 +84,7 @@ def mmw_mean(family: Int, eta: D64) -> D64:
             e = MMW_ETA_CAP
         if dlt(e, dneg(MMW_ETA_CAP)):
             e = dneg(MMW_ETA_CAP)
-        return ddiv(D64_ONE, dadd(D64_ONE, dexp(dneg(e))))
+        return sd_expit_core(e)
     if family == MMW_FAMILY_POISSON:
         var e = eta
         if dgt(e, MMW_POISSON_ETA_CAP):

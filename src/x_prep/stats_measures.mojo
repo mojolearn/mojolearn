@@ -76,7 +76,7 @@ from core.d64_words import (
     dgt, dneg, dabs, dfrom_int, dfrom_f32, dcanon,
 )
 from core.tails_d64 import d_student_p, d_normal_p, d_fdtrc, d_chdtrc, d_betainc, D_TAIL_LESS, D_TAIL_GREATER
-from core.d64_math import dfactorial
+from core.d64_math import dfactorial, dtau_b
 from core.special_d64 import sd_ndtri
 
 #: The op range of these units: right after the statistics tests' (x_prep/stats_tests.mojo ST_BASE 500 .. 530) and before
@@ -1344,7 +1344,7 @@ def sm_kt_fin_unit(t: Int, f: FP, q: IP):
         var dis = st_get64(f, p(q, 2) + 2 * t)
         var cmd = tot - xt - yt + nt - 2 * dis
         if (flags & SM_KT_VARIANT_C) == 0:
-            tau = ddiv(ddiv(dfrom_int(cmd), dsqrt(dfrom_int(tot - xt))), dsqrt(dfrom_int(tot - yt)))
+            tau = dtau_b(cmd, tot - xt, tot - yt)
         else:
             var mc = min(st_get64(f, at + 20), st_get64(f, at + 22))
             var den = ddiv(dmul(dfrom_int(size * size), dfrom_int(mc - 1)), dfrom_int(mc))

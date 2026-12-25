@@ -43,7 +43,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from checks.numerics import identical_exp64, identical_log64, identical_mul64
 from core.soft_f64 import (
     SF64_ONE, SF64_SIGN, SF64_ZERO, sf64_add, sf64_div, sf64_exp, sf64_from_f32, sf64_from_int, sf64_is_nan, sf64_log, sf64_lt,
-    sf64_mul, sf64_neg, sf64_sub, sf64_to_f32,
+    sf64_mul, sf64_neg, sf64_sigmoid_f64, sf64_sub, sf64_to_f32,
 )
 from xtrees.fold_order import FOLD_CHUNK, fold_chunk_size, fold_chunks, fold_tree_device
 from xtrees.ops import PlattSums, platt_drive, platt_targets, samme_alpha, median_total
@@ -799,12 +799,7 @@ def platt_apply_kernel(
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     while i < Int(n):
         var z = sf64_add(sf64_mul(f.unsafe_load(i * Int(fs)), a), b)
-        var r: UInt64
-        if _ge64(z, SF64_ZERO):
-            var e = sf64_exp(sf64_neg(z))
-            r = sf64_div(e, sf64_add(SF64_ONE, e))
-        else:
-            r = sf64_div(SF64_ONE, sf64_add(SF64_ONE, sf64_exp(z)))
+        var r = sf64_sigmoid_f64(sf64_neg(z))  # core/soft_f64.mojo, the one logistic in this arithmetic
         res.unsafe_store(i * Int(rs), r)
         i += stride
 

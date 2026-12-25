@@ -47,7 +47,7 @@ Simpson rule on DEBYE_NODES intervals.
 # mathlint audit (2026-12-09): the fit's finish takes the owned float64 math (dsqrt64: IEEE on the host;
 # identical_exp64: the portable exp, not the machine's libm), never std.math under an alias
 from core.d64_words import dw, dv, dsqrt64
-from core.d64_math import dsinpi
+from core.d64_math import dsinpi, dtau_b
 from mcrisk.arith import (
     FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_expm1, mc_log, mc_log1p, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
 )
@@ -567,11 +567,13 @@ def copula_param_from_tau(family: Int, tau: Float64) -> Float64:
 
 
 def kendall_tau_b(c: Int64, dis: Int64, ta: Int64, tb: Int64, n: Int) -> Float64:
-    var n0 = Float64(n) * Float64(n - 1) / 2.0
-    var den = dsqrt64((n0 - Float64(ta)) * (n0 - Float64(tb)))
-    if not (den > 0.0):
+    """tau-b of the counts (core/d64_math.mojo `dtau_b`, the one body); 0 for a line of one value. Once per pair of columns."""
+    var pairs = n * (n - 1) // 2
+    var untied_a = pairs - Int(ta)
+    var untied_b = pairs - Int(tb)
+    if untied_a <= 0 or untied_b <= 0:
         return 0.0
-    return (Float64(c) - Float64(dis)) / den
+    return dv(dtau_b(Int(c) - Int(dis), untied_a, untied_b))
 
 
 def copula_fit_finish(family: Int, d: Int, n: Int, totals: LPtr, dst: MutPointer[Float64, MutAnyOrigin]):

@@ -46,7 +46,7 @@ comptime XTREES_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 
 # lane w530-t1: the one logit (`logit` below); lane w886: the one softplus on a double
 from core.d64_words import dw, dv
-from core.special_d64 import sd_logit
+from core.special_d64 import sd_expit_core, sd_logit
 from core.tails64 import softplus64
 
 comptime GOLDEN: UInt64 = 0x9E3779B97F4A7C15
@@ -1146,11 +1146,7 @@ def platt_apply_strided(
     column of the probability block; the same operations per element)."""
     for i in range(n):
         var z = identical_mul64(f[unsafe_offset=i * fs], a) + b
-        if z >= 0.0:
-            var e = identical_exp64(-z)
-            res[unsafe_offset=i * rs] = e / (1.0 + e)
-        else:
-            res[unsafe_offset=i * rs] = 1.0 / (1.0 + identical_exp64(z))
+        res[unsafe_offset=i * rs] = dv(sd_expit_core(dw(-z)))
 
 
 def isotonic_fit(
