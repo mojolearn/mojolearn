@@ -25,6 +25,7 @@
     {"name": "halflogistic", "why": "the unit mean log 4", "fit": [[[1.0, 3.0], {"method": "MM", "floc": 0.0}, {"loc": 0.0, "scale": 1.4426950409}, 1e-3]]},
     {"name": "hypsecant", "why": "symmetric about loc", "fit": [[[1.0, 3.0], {"method": "MM", "fscale": 1.0}, {"loc": 2.0, "scale": 1.0}, 1e-3]]},
     {"name": "invweibull", "why": "the unit mean Gamma(1 - 1 / c), at c = 2 sqrt pi", "fit": [[[1.0, 3.0], {"method": "MM", "f0": 2.0, "floc": 0.0}, {"c": 2.0, "loc": 0.0, "scale": 1.1283791671}, 1e-3]]},
+    {"name": "irwinhall", "why": "lane w841: the sum of two uniform numbers has the mean 1", "fit": [[[1.0, 3.0], {"method": "MM", "f0": 2.0, "floc": 0.0}, {"n": 2.0, "loc": 0.0, "scale": 2.0}, 1e-3]]},
     {"name": "jf_skew_t", "why": "at a = b a t law, symmetric about loc", "fit": [[[1.0, 3.0], {"method": "MM", "f0": 2.0, "f1": 2.0, "fscale": 1.0}, {"a": 2.0, "b": 2.0, "loc": 2.0, "scale": 1.0}, 1e-3]]},
     {"name": "kappa3", "why": "at a = 2 the survival function 1 - x / sqrt(2 + x^2), whose integral is sqrt 2", "fit": [[[1.0, 3.0], {"method": "MM", "f0": 2.0, "floc": 0.0}, {"a": 2.0, "loc": 0.0, "scale": 1.4142135624}, 1e-3]]},
     {"name": "kappa4", "why": "h = -1 and k = 0 is the logistic law, symmetric about loc", "fit": [[[1.0, 3.0], {"method": "MM", "f0": -1.0, "f1": 0.0, "fscale": 1.0}, {"h": -1.0, "k": 0.0, "loc": 2.0, "scale": 1.0}, 1e-3]]},

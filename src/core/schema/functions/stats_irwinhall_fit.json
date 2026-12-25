@@ -1,6 +1,6 @@
 {
   "module": "stats.irwinhall", "template": "stats_fit",
-  "row": {"name": "irwinhall", "title": "Irwin-Hall", "code": 116, "shapes": [{"name": "n", "doc": "How many uniform values are summed, an integer from 1 up."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "SciPy's irwinhall has no fit",
-    "estimate": "SciPy's irwinhall has no fit"},
-  "functions": [{"name": "nnlf"}]
+  "row": {"name": "irwinhall", "title": "Irwin-Hall", "code": 116, "shapes": [{"name": "n", "doc": "How many uniform values are summed, an integer from 1 up."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
+    "estimate": "the parameters that are not held, all by the search described below; n is an integer, which the search steps past, so hold it with f0"},
+  "functions": [{"name": "fit"}, {"name": "nnlf"}]
 }

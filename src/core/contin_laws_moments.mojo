@@ -213,18 +213,19 @@ def _cells[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s1: D64) 
             count = 100
             width = ddiv(half, dfrom_int(50))
     else:
-        # steps of 1 / n (kstwo's of 1 / (2 n)), up to a hundred. For a larger n 40 pieces up to 7 / sqrt n (the rest: e^-98), and for
-        # ksone sixteen steps before them: its density jumps by 1 at 1 / n, turns at 2 / n and so on, a trace that falls as
-        # e^(-2.09 n x) (the first zeros of z - 1 + e^-z); kstwo's stands where the law has no mass left (lane w817)
+        # steps of 1 / n (kstwo's of 1 / (2 n)), up to a hundred. For a larger n 40 pieces up to 7 / sqrt n (the rest: e^-98), and
+        # sixteen steps of 1 / n before them: ksone's density jumps by 1 at 1 / n, turns at 2 / n and so on, a trace that falls as
+        # e^(-2.09 n x) (the first zeros of z - 1 + e^-z), and kstwo's turns at the same places. (lane w841: kstwo's were left inside the
+        # pieces: 1e-8 of the moments at n = 51 and 1e-10 at n = 140, where it has mass from its third step on. Its turns between two
+        # steps, at an odd multiple of 1 / (2 n), are of twice the order and leave 1e-12)
         var steps = dsub(dmul(D64_TWO, s1), D64_ONE) if DIST == LAW_KSTWO else s1
         count = 100
         if dgt(steps, dfrom_int(count)):
             count = 40
             upper = dmin(D64_ONE, ddiv(dfrom_int(7), root))
-            comptime if DIST == LAW_KSONE:
-                fine = 16
-                fine_width = ddiv(D64_ONE, s1)
-                lower = dmul(dfrom_int(fine), fine_width)
+            fine = 16
+            fine_width = ddiv(D64_ONE, s1)
+            lower = dmul(dfrom_int(fine), fine_width)
         else:
             count = dto_int(steps)
         width = ddiv(dsub(upper, lower), dfrom_int(count))

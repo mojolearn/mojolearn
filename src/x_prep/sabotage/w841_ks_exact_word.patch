@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
+--- a/x_prep/stats_ktests.mojo
++++ b/x_prep/stats_ktests.mojo
+@@ -1116,7 +1116,7 @@
+         sign = 1 if plus else -1
+         if alt == D_TAIL_LESS or alt == D_TAIL_GREATER:
+             pv = _ks_smirnov(m, stat)
+-        elif p(q, 6) == KS_APPROX:
++        elif p(q, 6) != KS_ASYMP:  # SABOTAGE w841-ks-exact-word: 'exact' runs 'approx', both columns
+             pv = dmul(D64_TWO, _ks_smirnov(m, stat))
+         elif p(q, 6) == KS_ASYMP:
+             pv = sx_kolmogorov(dmul(stat, dsqrt(dfrom_int(m))))

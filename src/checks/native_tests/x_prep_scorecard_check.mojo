@@ -33,6 +33,7 @@ from x_prep.scorecard_table import (
     sc_ops_check_spans,
 )
 from x_prep.host.scorecard_host import scorecard_ops_host_v1
+from core.contin_laws_integral import _ks_matrix, _ks_modes
 from core.d64_words import dw, dv
 from x_prep.scorecard import sc_iv_rank_unit, sc_iv_count_unit
 from x_prep.scorecard import (
@@ -319,18 +320,35 @@ def test_scales_and_tails() raises:
     require(_near(scale[0], factor, 1e-3) and _near(scale[1], 600.0 - factor * log(50.0), 1e-2), "pdo_odds")
     require(_near(sc_ndtri(Float32(0.975)), 1.959963985, 2e-5), "the normal quantile at 0.975")
     # ks_2samp's asymptotic two-sided p-value is scipy's kstwo.sf(x, n) (oracle-1, 2026-12-05; it was the Kolmogorov
-    # limit Q(z)). The values are scipy 1.18.1's, one per branch of `_kolmogn`: Pomeranz (n <= 140, n x^2 <= 4),
-    # 2 smirnov (x >= 0.5; n > 140 and n x^2 >= 2.2) and 1 - Pelz-Good (n > 140, n x^2 < 2.2).
-    # The port runs scipy's statements in the double, so it agrees to rounding (1e-9 relative leaves room for the
-    # direct convolution's and the Smirnov sum's order).
+    # limit Q(z)). The first two are scipy 1.18.1's, exact there (Pomeranz; twice Smirnov's sum at x >= 0.5). The other two are
+    # the law itself, by hand (lane w841), where scipy answers an approximation: at n = 500, n x^2 = 2.45, its 2 smirnov
+    # 0.01416832020019071 less the paths that leave on both sides, 2 e^(-19.6 - 8 x / 3 - 64 y x^2 / 9) = 4.69e-9 (known to a
+    # hundredth of itself); at n = 1000, x = 0.03 the residues of verify's identity.judged.kstwo-many-samples (scipy's
+    # Pelz-Good: 0.3226902143914636).
     var kstwo_n: List[Int] = [86, 20, 500, 1000]
     var kstwo_x: List[Float64] = [0.155, 0.6, 0.07, 0.03]
-    var kstwo_want: List[Float64] = [0.028591167314677368, 2.0483011649719853e-07, 0.01416832020019071,
-                                     0.3226902143914636]
+    var kstwo_want: List[Float64] = [0.028591167314677368, 2.0483011649719853e-07, 0.0141683155151,
+                                     0.3226902444349]
+    var kstwo_tol: List[Float64] = [1e-9, 1e-9, 1e-8, 1e-9]
     for i in range(len(kstwo_n)):  # small-loop(four literal cases)
         var got = dv(sc_kstwo_sf(kstwo_n[i], dw(kstwo_x[i])))
-        require(abs(got - kstwo_want[i]) <= 1e-9 * kstwo_want[i], "kstwo.sf(" + String(kstwo_x[i]) + ", "
-                + String(kstwo_n[i]) + ") = " + String(got) + ", scipy " + String(kstwo_want[i]))
+        require(abs(got - kstwo_want[i]) <= kstwo_tol[i] * kstwo_want[i], "kstwo.sf(" + String(kstwo_x[i]) + ", "
+                + String(kstwo_n[i]) + ") = " + String(got) + ", expected " + String(kstwo_want[i]))
+    # the law's two bodies, Durbin's matrix and the zeros of the scale function, know nothing of each other: at n x = 15.5 they are
+    # the same number to 1e-15 (what the second leaves out there), and so are their slopes in x; at n x^2 = 4.5 the second is one less
+    # twice Smirnov's tail and the paths that leave on both sides
+    var t = dw(15.5)
+    for size in [100, 300]:  # small-loop(two sample sizes)
+        var n = dw(Float64(size))
+        var one = dv(_ks_matrix[False](t, size))
+        var other = dv(_ks_modes[False](t, n))
+        require(abs(one - other) <= 1e-12 * one, "kstwo's lower tail by its two bodies: " + String(one) + ", " + String(other))
+        var rise = dv(_ks_matrix[True](t, size))
+        var slope = dv(_ks_modes[True](t, n))
+        require(abs(rise - slope) <= 1e-11 * rise, "kstwo's density by its two bodies: " + String(rise) + ", " + String(slope))
+    var far = 1.0 - dv(_ks_modes[False](dw(67.0), dw(1000.0)))
+    var want = dv(sc_kstwo_sf(1000, dw(0.067)))
+    require(abs(far - want) <= 1e-10 * want, "kstwo.sf(0.067, 1000) by its two bodies: " + String(far) + ", " + String(want))
     _ = dummy_f^
     _ = dummy_i^
 

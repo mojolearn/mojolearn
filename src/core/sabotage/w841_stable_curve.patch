@@ -1,0 +1,11 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -726,6 +726,6 @@
+         var one = ddiv(ddiv(dmul(left, right), s.length), first)
+         var two = dmul(ddiv(one, first), dsub(ddiv(dsub(above_cut, below_cut), s.length), ddiv(second, first)))
+         comptime if WHAT == SI_DENSITY:
+-            return dsub(one, dmul(_EULER, two))
++            return one  # SABOTAGE w841-stable-curve: log h is a line across the transition, both columns
+         else:
+             var beyond = dsub(dmul(_EULER, one), dmul(_HALF_LOG_SQUARE, two))

@@ -1,12 +1,12 @@
 diff --git a/core/contin_laws_moments.mojo b/core/contin_laws_moments.mojo
 --- a/core/contin_laws_moments.mojo
 +++ b/core/contin_laws_moments.mojo
-@@ -222,7 +222,7 @@
+@@ -223,7 +223,7 @@
+         if dgt(steps, dfrom_int(count)):
              count = 40
              upper = dmin(D64_ONE, ddiv(dfrom_int(7), root))
-             comptime if DIST == LAW_KSONE:
--                fine = 16
-+                fine = 0  # SABOTAGE w817-smirnov-cells: the pieces go across the density's jumps, both columns
-                 fine_width = ddiv(D64_ONE, s1)
-                 lower = dmul(dfrom_int(fine), fine_width)
+-            fine = 16
++            fine = 0  # SABOTAGE w817-smirnov-cells: the pieces go across the density's jumps, both columns
+             fine_width = ddiv(D64_ONE, s1)
+             lower = dmul(dfrom_int(fine), fine_width)
          else:
