@@ -1323,10 +1323,51 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
 # ================================================================ the entropy
 
 
+def _entropy_rest[DIST: Int](side: Int, at: D64, step: D64, root: D64, shape: D64, s1: D64, s2: D64,
+                             s3: D64) -> SIMD[DType.uint64, 2]:
+    """What `_density_entropy`'s rule leaves past its last node `at` (|w| = 700, where x nears an end of the float64 range):
+    its sum's part and its mass's, in the rule's units (node values). There the density is a power of x, so on the way out
+    t the weight p falls as e^(-k t) and the log density moves by s t: the mass p / k and the integral -(p / k) (lp + s / k)
+    over the step, less half the node itself and with the first term of Euler and Maclaurin's sum (the rule ends at a
+    node: step / 12 times the integrand's slope there). k and s: at 0 of ncx2 and ncf df / 2 (dfn / 2) and 1 - k; at ncf's
+    upper end dfd / 2 and -(k + 1); at both of nct's ends df and -(k + 1). (Lane w866: a small shape leaves most of the law
+    there, 0.7 of ncx2(0.001, 0.001) below e^-700, and the rule divided by the mass it had seen: -321 for -1990.)"""
+    var none = SIMD[DType.uint64, 2](D64_ZERO, D64_ZERO)
+    var k: D64
+    var slope: D64
+    var x: D64
+    var p: D64
+    comptime if DIST == CONT_NCT:
+        k = s1
+        slope = dneg(dadd(k, D64_ONE))
+        x = dmul(root, _sinh_exact(at))
+    else:
+        comptime if DIST == CONT_NCX2:
+            if side == 0:
+                return none  # (its upper tail is an exponential's: the rule ends itself)
+        k = dmul(D64_HALF, s2 if side == 0 else s1)
+        slope = dneg(dadd(k, D64_ONE)) if side == 0 else dsub(D64_ONE, k)
+        x = dexp(at)
+    var lp = cont_logpdf_at[DIST](x, s1, s2, s3, shape)
+    comptime if DIST == CONT_NCT:
+        p = dmul(dexp(lp), dmul(root, dcosh(at)))
+    else:
+        p = dexp(dadd(lp, at))
+    if not (dgt(p, D64_ZERO) and dlt(p, D64_INF)):
+        return none
+    var far = ddiv(p, dmul(k, step))
+    var twelfth = ddiv(dmul(step, p), dfrom_int(12))
+    var mass = dadd(dsub(far, dmul(D64_HALF, p)), dmul(twelfth, k))
+    var total = dsub(dmul(D64_HALF, dmul(p, lp)), dmul(far, dadd(lp, ddiv(slope, k))))
+    total = dsub(total, dmul(twelfth, dsub(dmul(k, lp), slope)))
+    return SIMD[DType.uint64, 2](total, mass)
+
+
 def _density_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     """-integral f log f of nct, ncx2 and ncf by the trapezoid rule on `cont_logpdf`: over w = log x for the laws on x > 0,
     from the centre (df + nc or (dfn + nc) / dfn); over x = sqrt(df) sinh(w) for nct (x = w for an infinite df: the normal's
-    entropy is answered by the caller), from nc. The step is a sixth of the law's relative width, at most 1/8."""
+    entropy is answered by the caller), from nc. The step is a sixth of the law's relative width, at most 1/8. A side that
+    reaches |w| = 700 is closed by the power the density is there (`_entropy_rest`)."""
     var w0: D64
     var width: D64
     var root = D64_ONE  # nct's sqrt(df)
@@ -1354,6 +1395,11 @@ def _density_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
         for j in range(side, CONT_NODES):  # small-loop(the rule's nodes)
             var w = dadd(w0, dmul(step, dfrom_int(j if side == 0 else -j)))
             if dgt(dabs(w), _W_END):
+                if j > side:
+                    var past = _entropy_rest[DIST](side, dsub(w, step) if side == 0 else dadd(w, step), step, root, shape,
+                                                   s1, s2, s3)
+                    sum_.total = dadd(sum_.total, past[0])
+                    mass.total = dadd(mass.total, past[1])
                 break
             var x: D64
             var jacobian: D64
