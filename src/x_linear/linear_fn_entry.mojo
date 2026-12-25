@@ -30,8 +30,8 @@ THE REQUEST (LMF_ADDRESSES 8, LMF_INTS 40, LMF_FLOATS 8; every word borrowed unt
   addresses 0 the first array (X float32 n x d; lars_path_gram's Xy, d; isotonic_regression's y, n; check_increasing's
             x, n), 1 the second (y float32 n, or n x t for ridge_regression; lars_path_gram's Gram, d x d; l1_min_c's
             labels, float64 n), 2 sample_weight (float32 n; 0 none), 3 the alphas array (lent float64 elements, their
-            count in ints 2), 4 coef_init (float32 d; 0 none), 5 the x_linear operations entry (the companion), 6 7
-            reserved
+            count in ints 2), 4 coef_init (float32 d; 0 none), 5 the x_linear operations entry (the companion), 6 the
+            paths' Xy (float32 d; 0 none), 7 reserved
   result    the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
   ints      0 n, 1 d, 2 the alphas array's element count, 3 y's second extent (ridge_regression), 4 y's rank, 5 6 7
             reserved, 8 .. the operation's parameters (each `_op_*` names its words), every enum the code of the
@@ -67,7 +67,7 @@ from x_linear.linear_entry_table_ext import XL_SPEARMAN_ADDRESSES_SUMS, XL_SPEAR
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from x_linear.lars import LARS_GRAM, lars_ask_floor, lars_path_words
 # the path request's words: ip[8] ECV_IP_PATH = 1 and ip[9] ECV_IP_COEF_INIT, written in place in `_op_cd_path`'s list
-from x_linear.cd import ecv_path_base, ecv_path_words
+from x_linear.cd import ecv_path_base, ecv_path_words, ECV_IP_XY
 from solver.impl.cd_selection import cd_seed_word  # lane w689: random_state's low 32 bits as a signed request word
 
 comptime LMF_ABI = "mojolearn.linear_model.functions.v1"
@@ -87,6 +87,8 @@ comptime LMF_INTS = 40
 comptime LMF_FLOATS = 8
 #: the companion's address slot: the x_linear operations entry of this column (the route row's companion)
 comptime LMF_XL = 5
+#: the address slot of lasso_path's and enet_path's Xy (lane w849)
+comptime LMF_XY = 6
 #: The operation list a later tool reads (code, public name, the body it runs).
 comptime LMF_OPERATIONS = "0 ridge_regression Ridge;1 lars_path lars_fit;2 lars_path_gram lars_fit;3 lasso_path enetcv_fit;4 enet_path enetcv_fit;5 isotonic_regression IsotonicRegression;6 check_increasing spearman;7 l1_min_c coded_xty;8 optimize.isotonic_regression IsotonicRegression"
 
@@ -333,8 +335,8 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     alphas' form (0 'warn', the default 100-point grid; 1 a count, at 9; 2 the array at address 3, its count in ints 2;
     3 None, deprecated: the 100-point grid with scikit-learn's FutureWarning), 9 the count, 10 n_alphas given (its
     value at 11; deprecated), 11 n_alphas, 12 return_n_iter, 13 positive, 14 max_iter, 15 selection (lane w689: 0
-    'cyclic', 1 'random'), 16 random_state (the draws' seed); floats 0 l1_ratio (enet_path),
-    1 eps, 2 tol. coef_init at address 4. Returns alphas (descending),
+    'cyclic', 1 'random'), 16 random_state (the draws' seed), 17 precompute (0 False, 1 True, 2 'auto': whether Xy is
+    read); floats 0 l1_ratio (enet_path), 1 eps, 2 tol. coef_init at address 4, Xy at address 6. Returns alphas (descending),
     coefs (d x alphas), dual_gaps (each the gap / n_samples, scikit-learn's scale) and n_iters with return_n_iter.
     The FutureWarnings scikit-learn raises for n_alphas and alphas=None are the RESULT's notices."""
     var n = q[_N]
@@ -387,8 +389,9 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     var seed_word = Int(cd_seed_word(fn_word_int(q, _I + 8)))
     var ip: List[Int] = [fn_word_int(q, _I + 6), 0, count, 0, 1, 1 if len(explicit) > 0 else 0,
                          1 if q[_I + 5] != 0 else 0, 0, 1, 1 if has_init else 0, random_word, seed_word,
-                         0]  # (ip[12] ECV_IP_GRAM: a path is given no Gram matrix to judge; audit w742a: it was missing,
+                         0,  # (ip[12] ECV_IP_GRAM: a path is given no Gram matrix to judge; audit w742a: it was missing,
                          # and both columns refuse a request that is not ECV_IP_WORDS long)
+                         0]  # (ip[13] ECV_IP_XY: where the caller's X'y starts in fp, below)
     var fp: List[Float64] = [f[1], f[2], l1_ratio]
     for k in range(len(explicit)):  # small-loop(the caller's alphas, descending)
         fp.append(explicit[k])
@@ -396,6 +399,14 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
         var init = _F32P(unsafe_from_address=a[4])
         for j in range(d):  # small-loop(coef_init: one value per feature)
             fp.append(Float64(init[j]))
+    # lane w849: Xy is read where scikit-learn descends on the Gram matrix (its `_pre_fit`: precompute=True, or 'auto'
+    # with more rows than features), and not read otherwise, as there ("cannot use Xy if precompute is not Gram")
+    var precompute = fn_word_int(q, _I + 9)
+    if a[LMF_XY] != 0 and (precompute == 1 or (precompute == 2 and n > d)):
+        ip[ECV_IP_XY] = len(fp)
+        var given = _F32P(unsafe_from_address=a[LMF_XY])
+        for j in range(d):  # small-loop(X'y: one value per feature)
+            fp.append(Float64(given[j]))
     # y | n zero fold ids (the path request's targets: the fold-id words its statistics read, none excluded)
     var parts = List[Float32](length=max(2 * n, 1), fill=Float32(0))
     if n > 0:
