@@ -645,7 +645,11 @@ def portable_exp64[pinned: Bool = True](x: Float64) -> Float64:
         return x
     if x > 709.782712893384:
         return bitcast[DType.float64](UInt64(0x7FF0000000000000))  # +inf
-    if x < -708.3964185322641:
+    # GRADUAL UNDERFLOW (lane w868, box round r40): 0 only where e^x is below half the least subnormal (fdlibm's bound,
+    # -1075 log 2). It was 0 from -708.396, the least NORMAL double, on: a density or a tail of 1e-311 was answered as 0,
+    # and a sum of falling terms beside the end of the range lost them (stats.logser.sf: 1e-6 of itself). The scaling below
+    # is two exact powers of two (k1 and k2 stay above -1023), so a subnormal result is rounded once.
+    if x < -745.133219101941108420:
         return Float64(0.0)
     # one rounding, as the default contract=fast build fused it (portable_expf's note)
     var k = floor(fma(x, 1.4426950408889634, 0.5))
