@@ -15,9 +15,16 @@ its check oracle (mixture/), the CTC normaliser and its pair fold (autograd/nn_c
 (bayes/common.mojo), and the KernelDensity row kernels' terms (kde/: their chunk loops stay, see below). Each caller
 keeps its own loop, launch and buffers and calls these bodies; none carries its own copy of the math.
 
-A LINE. Every body works on one line of a float32 array: element k (0 <= k < n) is the word at base + k * stride. A
+A LINE. Every body works on one line of an array: element k (0 <= k < n) is the word at base + k * stride. A
 row of a row-major matrix is stride 1; a column, or the line of any axis of an n-dimensional array, is stride = the
-product of the later extents. Loads are flushed (`ftz`), as the tape's `ld`.
+product of the later extents. Loads are flushed (`uflush`), as the tape's `ld`.
+
+TWO WIDTHS, ONE BODY (lane w874, 2026-12-25). The element word W is a compile-time parameter that a caller never writes: it is
+its pointer's. Float32 is every caller's in the library; UInt64 holds a binary64 (core/width_words.mojo: the Apple GPU has no
+float64 type), for `special.logsumexp` / `softmax` / `log_softmax` of float64 arrays (core/lse_fn_run.mojo; lane w871 had
+given them a second copy of these statements). The statements, the order of every sum and the rules below are one text; the
+width decides how one word is read (a float32 flushed), added, multiplied and published (a binary64 NaN is the one canonical
+word). A float32 instance compiles to the operations it had.
 
 THE ORDER (the fold32 order of core/fold32.mojo; the IDENTICAL route of the tape's rows since 2026-11-15, now the
 only order). The maximum is the serial `>` scan from element 0: the first maximum wins, a NaN at element 0 sticks and a
@@ -65,9 +72,11 @@ the loss contract their device rows make. The checks of training/checks/ compare
 `@always_inline` bodies only: no launch, no allocation, no state, so they inline into every caller on every column. A
 second binary that compiles this file holds nothing.
 """
-from std.memory import bitcast
-from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_mul
+from checks.numerics import ftz, identical_exp, identical_log1p
 from core.fold32 import FOLD_L
+from core.width_words import (
+    ucanon, ueq, uexp, uflush, ugt, uisnan, ulog, ult, uminus, unan, uneg, uneg_inf, unum, uover, uplus, upos_inf, utimes,
+)
 
 #: The slots of every sum and of the parallel maximum: the fold32 slots (a device cell's lanes, the public function's
 #: threads per line).
@@ -75,37 +84,38 @@ comptime LSE_SLOTS = FOLD_L
 
 
 @always_inline
-def lse_neg_inf() -> Float32:
+def lse_neg_inf[W: DType = DType.float32]() -> Scalar[W]:
     """-inf, log(0)."""
-    return bitcast[DType.float32](UInt32(0xFF800000))
+    return uneg_inf[W]()
 
 
 @always_inline
-def lse_pos_inf() -> Float32:
-    return bitcast[DType.float32](UInt32(0x7F800000))
+def lse_is_infinite[W: DType](m: Scalar[W]) -> Bool:
+    return ueq(m, upos_inf[W]()) or ueq(m, uneg_inf[W]())
 
 
 @always_inline
-def lse_is_infinite(m: Float32) -> Bool:
-    return m == lse_pos_inf() or m == lse_neg_inf()
-
-
-@always_inline
-def lse_exp(x: Float32, m: Float32) -> Float32:
+def lse_exp[W: DType](x: Scalar[W], m: Scalar[W]) -> Scalar[W]:
     """exp(x - m), flushed: the term of every sum of this module (and of the KDE folds)."""
-    return ftz(identical_exp(ftz(x - m)))
+    return uexp(uminus(x, m))
 
 
 @always_inline
-def lse_finish(m: Float32, total: Float32) -> Float32:
+def lse_finish[W: DType](m: Scalar[W], total: Scalar[W]) -> Scalar[W]:
     """m + log(total), flushed: the log-sum-exp of a line from its shift and its shifted sum."""
-    return ftz(m + ftz(identical_log(total)))
+    return uplus(m, ulog(total))
 
 
 @always_inline
-def lse_div(e: Float32, total: Float32) -> Float32:
-    """A softmax output: the parked exponential over the line's sum."""
-    return ftz(identical_div(e, total))
+def lse_div[W: DType](e: Scalar[W], total: Scalar[W]) -> Scalar[W]:
+    """A softmax output: the parked exponential over the line's sum, as it is published."""
+    return ucanon(uover(e, total))
+
+
+@always_inline
+def lse_log_div[W: DType](x: Scalar[W], m: Scalar[W], log_total: Scalar[W]) -> Scalar[W]:
+    """A log-softmax output, (x - m) - log(total), as it is published."""
+    return ucanon(uminus(uminus(x, m), log_total))
 
 
 @always_inline
@@ -123,34 +133,34 @@ def lse_pair(a: Float32, b: Float32) -> Float32:
 
 
 @always_inline
-def lse_load[o: MutOrigin, //](x: MutPointer[Float32, o], base: Int, stride: Int, k: Int) -> Float32:
+def lse_load[W: DType, o: MutOrigin, //](x: MutPointer[Scalar[W], o], base: Int, stride: Int, k: Int) -> Scalar[W]:
     """Element k of the line, flushed."""
-    return ftz(x.unsafe_load(base + k * stride))
+    return uflush(x.unsafe_load(base + k * stride))
 
 
 @always_inline
-def lse_value[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, k: Int,
-) -> Float32:
+def lse_value[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, k: Int,
+) -> Scalar[W]:
     """Element k as the maximum sees it: -inf where its weight is 0 (WEIGHTED; b is read at the same position)."""
     comptime if WEIGHTED:
-        if ftz(b.unsafe_load(base + k * stride)) == Float32(0.0):
-            return lse_neg_inf()
+        if ueq(lse_load(b, base, stride, k), unum[W, 0.0]()):
+            return lse_neg_inf[W]()
     return lse_load(x, base, stride, k)
 
 
 @always_inline
-def lse_lane_takes(m: Float32, i: Int, v: Float32, c: Int) -> Bool:
+def lse_lane_takes[W: DType](m: Scalar[W], i: Int, v: Scalar[W], c: Int) -> Bool:
     """A slot's scan step: does element c (value v) replace the slot's candidate (m, i)? i < 0 is no candidate yet.
     Element 0 is always taken (it starts the serial scan, NaN or not); another element starts a candidate only when it
     is not NaN, then replaces by `>`."""
     if i < 0:
-        return c == 0 or v == v
-    return v > m
+        return c == 0 or not uisnan(v)
+    return ugt(v, m)
 
 
 @always_inline
-def lse_best_takes(ma: Float32, ia: Int32, mb: Float32, ib: Int32) -> Bool:
+def lse_best_takes[W: DType](ma: Scalar[W], ia: Int32, mb: Scalar[W], ib: Int32) -> Bool:
     """Does partial (mb, ib) win over (ma, ia)? The serial scan's answer is element 0 when it is NaN, else the lowest
     element holding the largest non-NaN value (== ties, so -0.0 and +0.0 tie). This is a total order on distinct
     elements, so any tree of these choices gives that element, and the two lanes of a butterfly pair pick the same
@@ -159,32 +169,34 @@ def lse_best_takes(ma: Float32, ia: Int32, mb: Float32, ib: Int32) -> Bool:
         return False
     if ia < 0:
         return True
-    if ia == 0 and ma != ma:
+    if ia == 0 and uisnan(ma):
         return False
-    if ib == 0 and mb != mb:
+    if ib == 0 and uisnan(mb):
         return True
-    if mb > ma:
+    if ugt(mb, ma):
         return True
-    return mb == ma and ib < ia
+    return ueq(mb, ma) and ib < ia
 
 
 @always_inline
-def lse_line_argmax[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int,
+def lse_line_argmax[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, n: Int,
 ) -> Int:
     """The position of the line's first maximum (the serial `>` scan from element 0); n >= 1."""
     var best = 0
     var m = lse_value[WEIGHTED](x, b, base, stride, 0)
     for k in range(1, n):
         var v = lse_value[WEIGHTED](x, b, base, stride, k)
-        if v > m:
+        if ugt(v, m):
             m = v
             best = k
     return best
 
 
 @always_inline
-def lse_line_max[o: MutOrigin, //](x: MutPointer[Float32, o], base: Int, stride: Int, n: Int) -> Float32:
+def lse_line_max[W: DType, o: MutOrigin, //](
+    x: MutPointer[Scalar[W], o], base: Int, stride: Int, n: Int,
+) -> Scalar[W]:
     """The line's maximum as the serial scan takes it (flushed word of its first maximum); n >= 1."""
     # (unweighted: `b` is never read; a second view of x under another origin, since one mutable pointer may not
     # be passed as two arguments)
@@ -192,11 +204,11 @@ def lse_line_max[o: MutOrigin, //](x: MutPointer[Float32, o], base: Int, stride:
 
 
 @always_inline
-def lse_slot_max[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int, slot: Int,
-) -> Tuple[Float32, Int32]:
+def lse_slot_max[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, n: Int, slot: Int,
+) -> Tuple[Scalar[W], Int32]:
     """Slot `slot`'s candidate (value, position) over elements slot, slot + 32, ...; position -1: none."""
-    var m = Float32(0.0)
+    var m = unum[W, 0.0]()
     var i = -1
     var k = slot
     while k < n:
@@ -209,58 +221,58 @@ def lse_slot_max[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
 
 
 @always_inline
-def lse_term[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, k: Int, m: Float32,
-) -> Float32:
+def lse_term[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, k: Int, m: Scalar[W],
+) -> Scalar[W]:
     """Element k's term of the shifted sum: exp(x_k - m), times b_k (WEIGHTED; a weight of 0 is no term: the caller
     skips it, `lse_has_term`)."""
     var e = lse_exp(lse_load(x, base, stride, k), m)
     comptime if WEIGHTED:
-        e = ftz(identical_mul(ftz(b.unsafe_load(base + k * stride)), e))
+        e = utimes(lse_load(b, base, stride, k), e)
     return e
 
 
 @always_inline
-def lse_has_term[bo: MutOrigin, //, WEIGHTED: Bool](
-    b: MutPointer[Float32, bo], base: Int, stride: Int, k: Int,
+def lse_has_term[W: DType, bo: MutOrigin, //, WEIGHTED: Bool](
+    b: MutPointer[Scalar[W], bo], base: Int, stride: Int, k: Int,
 ) -> Bool:
     comptime if WEIGHTED:
-        return ftz(b.unsafe_load(base + k * stride)) != Float32(0.0)
+        return not ueq(lse_load(b, base, stride, k), unum[W, 0.0]())
     return True
 
 
 @always_inline
-def lse_slot_sum[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int, m: Float32, slot: Int,
-) -> Float32:
+def lse_slot_sum[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, n: Int, m: Scalar[W], slot: Int,
+) -> Scalar[W]:
     """Slot `slot` of the shifted sum: the terms of elements slot, slot + 32, ... ascending from +0.0."""
-    var acc = Float32(0.0)
+    var acc = unum[W, 0.0]()
     var k = slot
     while k < n:
         if lse_has_term[WEIGHTED](b, base, stride, k):
-            acc = ftz(acc + lse_term[WEIGHTED](x, b, base, stride, k, m))
+            acc = uplus(acc, lse_term[WEIGHTED](x, b, base, stride, k, m))
         k += LSE_SLOTS
     return acc
 
 
 @always_inline
-def lse_slot_park_sum[xo: MutOrigin, yo: MutOrigin, //](
-    x: MutPointer[Float32, xo], y: MutPointer[Float32, yo], base: Int, stride: Int, n: Int, m: Float32, slot: Int,
-) -> Float32:
+def lse_slot_park_sum[W: DType, xo: MutOrigin, yo: MutOrigin, //](
+    x: MutPointer[Scalar[W], xo], y: MutPointer[Scalar[W], yo], base: Int, stride: Int, n: Int, m: Scalar[W], slot: Int,
+) -> Scalar[W]:
     """`lse_slot_sum` (no weights) that also parks each exponential in y at the element's position (softmax: each
     exponential once). y may be x (element k is read before it is written)."""
-    var acc = Float32(0.0)
+    var acc = unum[W, 0.0]()
     var k = slot
     while k < n:
         var e = lse_exp(lse_load(x, base, stride, k), m)
-        acc = ftz(acc + e)
+        acc = uplus(acc, e)
         y.unsafe_store(base + k * stride, e)
         k += LSE_SLOTS
     return acc
 
 
 @always_inline
-def lse_tree(mut s: Array[Float32, LSE_SLOTS], live: Int) -> Float32:
+def lse_tree[W: DType, //](mut s: Array[Scalar[W], LSE_SLOTS], live: Int) -> Scalar[W]:
     """`tree32` of slots of which the first `live` hold sums and the others would hold +0.0, without adding those
     +0.0 operands (audit lane w530-t5a, 2026-12-20). Level h (16, 8, 4, 2, 1) adds s[l + h] into s[l] only where slot
     l + h is live; where it is not, tree32 adds +0.0, which returns s[l] itself for every word but -0.0. A slot sum
@@ -269,50 +281,50 @@ def lse_tree(mut s: Array[Float32, LSE_SLOTS], live: Int) -> Float32:
     tree32's word, the device cells' and the slot kernels' (which add every one of the 32 slots), and a line of n <= 32
     elements pays n - 1 adds (was 31) and fills nothing. live <= 0 (an empty line) is +0.0."""
     if live <= 0:
-        return Float32(0.0)
+        return unum[W, 0.0]()
     var have = min(live, LSE_SLOTS)
     comptime for e in range(5):
         comptime off = LSE_SLOTS >> (e + 1)
         if have > off:
             for l in range(have - off):  # small-loop(the live pairs of one tree level: at most 16)
-                s[l] = ftz(s[l] + s[l + off])
+                s[l] = uplus(s[l], s[l + off])
             have = off
     return s[0]
 
 
 @always_inline
-def lse_line_sum[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int, m: Float32,
-) -> Float32:
+def lse_line_sum[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, n: Int, m: Scalar[W],
+) -> Scalar[W]:
     """sum_k (b_k) exp(x_k - m) over the line, in the fold32 order (slot j adds the terms of elements j, j + 32, ...
     ascending from +0.0, then the tree). The line is read in element order, 32 at a time, each element into its slot,
     so each slot adds exactly `lse_slot_sum`'s terms in its order. A slot's first term is stored as it is: +0.0 + t is
     t for every term but -0.0 (an unweighted term is never negative; a weighted one only moves the sign of a zero
     total, `lse_tree`), so the line pays n - 1 adds in all, as a serial sum, and fills nothing."""
-    var s = Array[Float32, LSE_SLOTS](uninitialized=True)
+    var s = Array[Scalar[W], LSE_SLOTS](uninitialized=True)
     var live = min(LSE_SLOTS, n)
     for j in range(live):  # small-loop(the line's first 32 elements: each slot's first term)
         if lse_has_term[WEIGHTED](b, base, stride, j):
             s[j] = lse_term[WEIGHTED](x, b, base, stride, j, m)
         else:
-            s[j] = Float32(0.0)
+            s[j] = unum[W, 0.0]()
     var k0 = LSE_SLOTS
     while k0 < n:
         for j in range(min(LSE_SLOTS, n - k0)):
             var k = k0 + j
             if lse_has_term[WEIGHTED](b, base, stride, k):
-                s[j] = ftz(s[j] + lse_term[WEIGHTED](x, b, base, stride, k, m))
+                s[j] = uplus(s[j], lse_term[WEIGHTED](x, b, base, stride, k, m))
         k0 += LSE_SLOTS
     return lse_tree(s, live)
 
 
 @always_inline
-def lse_line_park_sum[xo: MutOrigin, yo: MutOrigin, //](
-    x: MutPointer[Float32, xo], y: MutPointer[Float32, yo], base: Int, stride: Int, n: Int, m: Float32,
-) -> Float32:
+def lse_line_park_sum[W: DType, xo: MutOrigin, yo: MutOrigin, //](
+    x: MutPointer[Scalar[W], xo], y: MutPointer[Scalar[W], yo], base: Int, stride: Int, n: Int, m: Scalar[W],
+) -> Scalar[W]:
     """`lse_line_sum` (no weights) that also parks each exponential in y at its element's position (softmax: each
     exponential once). y may be x (element k is read before it is written); otherwise the lines must not overlap."""
-    var s = Array[Float32, LSE_SLOTS](uninitialized=True)
+    var s = Array[Scalar[W], LSE_SLOTS](uninitialized=True)
     var live = min(LSE_SLOTS, n)
     for j in range(live):  # small-loop(the line's first 32 elements: each slot's first term)
         var e = lse_exp(lse_load(x, base, stride, j), m)
@@ -323,34 +335,35 @@ def lse_line_park_sum[xo: MutOrigin, yo: MutOrigin, //](
         for j in range(min(LSE_SLOTS, n - k0)):
             var k = k0 + j
             var e = lse_exp(lse_load(x, base, stride, k), m)
-            s[j] = ftz(s[j] + e)
+            s[j] = uplus(s[j], e)
             y.unsafe_store(base + k * stride, e)
         k0 += LSE_SLOTS
     return lse_tree(s, live)
 
 
 @always_inline
-def lse_line_expsum[o: MutOrigin, //](x: MutPointer[Float32, o], base: Int, stride: Int, n: Int, m: Float32) -> Float32:
+def lse_line_expsum[W: DType, o: MutOrigin, //](
+    x: MutPointer[Scalar[W], o], base: Int, stride: Int, n: Int, m: Scalar[W],
+) -> Scalar[W]:
     """sum_k exp(x_k - m), no weights (the tape's rows and the estimators' rows)."""
     return lse_line_sum[False](x, x.unsafe_origin_cast[MutAnyOrigin](), base, stride, n, m)  # (b is never read)
 
 
 @always_inline
-def lse_settle_nan[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int,
+def lse_settle_nan[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, n: Int,
 ) -> Int:
     """The position of the line's first NaN among the elements that count (weight not 0), -1 when none."""
     for k in range(n):
         if lse_has_term[WEIGHTED](b, base, stride, k):
-            var v = lse_load(x, base, stride, k)
-            if v != v:
+            if uisnan(lse_load(x, base, stride, k)):
                 return k
     return -1
 
 
 @always_inline
-def lse_slot_settle[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int, slot: Int,
+def lse_slot_settle[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, n: Int, slot: Int,
 ) -> Tuple[Int32, Int32]:
     """Slot `slot`'s part of the settle of an infinite maximum: (its first NaN's position or -1, the signs of the
     weights at its +inf elements: bit 0 a positive weight, bit 1 a negative one; without weights bit 0 for any +inf)."""
@@ -360,15 +373,15 @@ def lse_slot_settle[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
     while k < n:
         if lse_has_term[WEIGHTED](b, base, stride, k):
             var v = lse_load(x, base, stride, k)
-            if v != v:
+            if uisnan(v):
                 if first < 0:
                     first = k
-            elif v == lse_pos_inf():
+            elif ueq(v, upos_inf[W]()):
                 comptime if WEIGHTED:
-                    var w = ftz(b.unsafe_load(base + k * stride))
-                    if w > Float32(0.0):
+                    var w = lse_load(b, base, stride, k)
+                    if ugt(w, unum[W, 0.0]()):
                         signs |= 1
-                    elif w < Float32(0.0):
+                    elif ult(w, unum[W, 0.0]()):
                         signs |= 2
                     else:
                         signs |= 3  # a NaN weight: +inf times NaN
@@ -379,58 +392,59 @@ def lse_slot_settle[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
 
 
 @always_inline
-def lse_settle_value(m: Float32, nan_word: Float32, has_nan: Bool, signs: Int) -> Tuple[Float32, Float32]:
+def lse_settle_value[W: DType](
+    m: Scalar[W], nan_word: Scalar[W], has_nan: Bool, signs: Int,
+) -> Tuple[Scalar[W], Scalar[W]]:
     """(result, sign) of a line whose maximum m is infinite, from its first NaN (has_nan, its word) and the signs of
     the weights at its +inf elements (module note)."""
     if has_nan:
         return (nan_word, nan_word)
-    if m == lse_neg_inf():
-        return (m, Float32(0.0))
+    if ueq(m, lse_neg_inf[W]()):
+        return (m, unum[W, 0.0]())
     if signs == 1:
-        return (m, Float32(1.0))
+        return (m, unum[W, 1.0]())
     if signs == 2:
-        return (m, Float32(-1.0))
-    var q = bitcast[DType.float32](UInt32(0x7FC00000))
-    return (q, q)
+        return (m, uneg(unum[W, 1.0]()))
+    return (unan[W](), unan[W]())
 
 
 @always_inline
-def lse_signed(m: Float32, total: Float32) -> Tuple[Float32, Float32]:
+def lse_signed[W: DType](m: Scalar[W], total: Scalar[W]) -> Tuple[Scalar[W], Scalar[W]]:
     """(result, sign) of a line with a finite maximum m and its weighted shifted sum: m + log(|total|) with the sign of
     total; a zero total is -inf with sign 0; a NaN total is NaN, sign NaN."""
-    if total > Float32(0.0):
-        return (lse_finish(m, total), Float32(1.0))
-    if total < Float32(0.0):
-        return (lse_finish(m, ftz(-total)), Float32(-1.0))
-    if total == Float32(0.0):
-        return (lse_neg_inf(), Float32(0.0))
+    if ugt(total, unum[W, 0.0]()):
+        return (lse_finish(m, total), unum[W, 1.0]())
+    if ult(total, unum[W, 0.0]()):
+        return (lse_finish(m, uflush(uneg(total))), uneg(unum[W, 1.0]()))
+    if ueq(total, unum[W, 0.0]()):
+        return (lse_neg_inf[W](), unum[W, 0.0]())
     return (total, total)
 
 
 @always_inline
-def lse_line[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int,
-) -> Tuple[Float32, Float32]:
+def lse_line[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, n: Int,
+) -> Tuple[Scalar[W], Scalar[W]]:
     """(log-sum-exp, sign) of the line, serially (the host's and the one-thread forms; the slot kernels give the same
     words). An empty line is (-inf, 0), as SciPy's."""
     if n <= 0:
-        return (lse_neg_inf(), Float32(0.0))
+        return (lse_neg_inf[W](), unum[W, 0.0]())
     var m = lse_value[WEIGHTED](x, b, base, stride, lse_line_argmax[WEIGHTED](x, b, base, stride, n))
     return lse_line_from_max[WEIGHTED](x, b, base, stride, n, m)
 
 
 @always_inline
-def lse_line_from_max[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int, m: Float32,
-) -> Tuple[Float32, Float32]:
+def lse_line_from_max[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, n: Int, m: Scalar[W],
+) -> Tuple[Scalar[W], Scalar[W]]:
     """`lse_line` after its maximum: for a caller that keeps the line's maximum m (the GMM E-step stores it), n >= 1."""
-    var r: Tuple[Float32, Float32]
+    var r: Tuple[Scalar[W], Scalar[W]]
     if lse_is_infinite(m):
         var first = lse_settle_nan[WEIGHTED](x, b, base, stride, n)
         var signs = 0
         for j in range(min(LSE_SLOTS, n)):
             signs |= Int(lse_slot_settle[WEIGHTED](x, b, base, stride, n, j)[1])
-        var word = lse_load(x, base, stride, first) if first >= 0 else Float32(0.0)
+        var word = lse_load(x, base, stride, first) if first >= 0 else unum[W, 0.0]()
         r = lse_settle_value(m, word, first >= 0, signs)
     else:
         r = lse_signed(m, lse_line_sum[WEIGHTED](x, b, base, stride, n, m))
@@ -440,79 +454,78 @@ def lse_line_from_max[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
 
 
 @always_inline
-def lse_nan_products[xo: MutOrigin, bo: MutOrigin, //](
-    x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int, n: Int,
+def lse_nan_products[W: DType, xo: MutOrigin, bo: MutOrigin, //](
+    x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int, stride: Int, n: Int,
 ) -> Bool:
     """Does the plain weighted sum sum_k b_k exp(x_k) hold a NaN product: a NaN weight, a weight of 0 at +inf or NaN
     (0 * inf), or an infinite weight at -inf (inf * 0)? Serial over the line; read only for a line whose result is
     infinite (`lse_settle_products`), never on a line with a finite result."""
     for k in range(n):
-        var w = ftz(b.unsafe_load(base + k * stride))
+        var w = lse_load(b, base, stride, k)
         var v = lse_load(x, base, stride, k)
-        if w != w:
+        if uisnan(w):
             return True
-        if w == Float32(0.0) and (v != v or v == lse_pos_inf()):
+        if ueq(w, unum[W, 0.0]()) and (uisnan(v) or ueq(v, upos_inf[W]())):
             return True
-        if lse_is_infinite(w) and v == lse_neg_inf():
+        if lse_is_infinite(w) and ueq(v, lse_neg_inf[W]()):
             return True
     return False
 
 
 @always_inline
-def lse_settle_products[xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
-    value: Float32, sign: Float32, x: MutPointer[Float32, xo], b: MutPointer[Float32, bo], base: Int, stride: Int,
-    n: Int,
-) -> Tuple[Float32, Float32]:
+def lse_settle_products[W: DType, xo: MutOrigin, bo: MutOrigin, //, WEIGHTED: Bool](
+    value: Scalar[W], sign: Scalar[W], x: MutPointer[Scalar[W], xo], b: MutPointer[Scalar[W], bo], base: Int,
+    stride: Int, n: Int,
+) -> Tuple[Scalar[W], Scalar[W]]:
     """SciPy's rule where a weighted line's result is not finite: scipy.special.logsumexp then returns
     log(sum(b * exp(a))) over every element, so a NaN product there (`lse_nan_products`: a zero weight at +inf or NaN,
     an infinite weight at -inf, a NaN weight) makes the result NaN, sign NaN, even where the shifted sum skipped that
     element. A finite result, or a NaN one, is returned as it is; without weights there is no such product."""
     comptime if WEIGHTED:
-        if value == value and lse_is_infinite(value) and lse_nan_products(x, b, base, stride, n):
-            var q = bitcast[DType.float32](UInt32(0x7FC00000))
-            return (q, q)
+        if not uisnan(value) and lse_is_infinite(value) and lse_nan_products(x, b, base, stride, n):
+            return (unan[W](), unan[W]())
     return (value, sign)
 
 
 @always_inline
-def lse_softmax_from_max[xo: MutOrigin, yo: MutOrigin, //](
-    x: MutPointer[Float32, xo], y: MutPointer[Float32, yo], base: Int, stride: Int, n: Int, m: Float32,
+def lse_softmax_from_max[W: DType, xo: MutOrigin, yo: MutOrigin, //](
+    x: MutPointer[Scalar[W], xo], y: MutPointer[Scalar[W], yo], base: Int, stride: Int, n: Int, m: Scalar[W],
 ):
     """y_k = exp(x_k - m) / sum_k exp(x_k - m) along the line, m the caller's shift (the line's maximum): each
     exponential once, parked in y and read back for the division; the sum in the fold32 order. y may be x; otherwise
     the lines must not overlap."""
-    var total = lse_line_park_sum(x, y, base, stride, n, ftz(m))
+    var total = lse_line_park_sum(x, y, base, stride, n, uflush(m))
     for k in range(n):
         y.unsafe_store(base + k * stride, lse_div(lse_load(y, base, stride, k), total))
 
 
 @always_inline
-def lse_softmax_gathered[xo: MutOrigin, yo: MutOrigin, io: MutOrigin, //](
-    x: MutPointer[Float32, xo], y: MutPointer[Float32, yo], idx: MutPointer[Int32, io], first: Int, n: Int,
+def lse_softmax_gathered[W: DType, xo: MutOrigin, yo: MutOrigin, io: MutOrigin, //](
+    x: MutPointer[Scalar[W], xo], y: MutPointer[Scalar[W], yo], idx: MutPointer[Int32, io], first: Int, n: Int,
     width: Int, off: Int,
 ):
     """`lse_softmax_from_max` (its maximum, its terms, the fold32 order, its division) of a line whose element k is the
     word at idx[first + k] * width + off, in x and in y alike: a graph row's edges, head `off` of `width`. n >= 1; the
     positions are distinct; y and x are different arrays."""
-    var m = ftz(x.unsafe_load(Int(idx.unsafe_load(first)) * width + off))
+    var m = uflush(x.unsafe_load(Int(idx.unsafe_load(first)) * width + off))
     for k in range(1, n):  # the first maximum, as `lse_line_argmax` takes it
-        var v = ftz(x.unsafe_load(Int(idx.unsafe_load(first + k)) * width + off))
-        if v > m:
+        var v = uflush(x.unsafe_load(Int(idx.unsafe_load(first + k)) * width + off))
+        if ugt(v, m):
             m = v
-    var s = Array[Float32, LSE_SLOTS](uninitialized=True)
+    var s = Array[Scalar[W], LSE_SLOTS](uninitialized=True)
     var live = min(LSE_SLOTS, n)
     for k in range(n):
         var at = Int(idx.unsafe_load(first + k)) * width + off
-        var e = lse_exp(ftz(x.unsafe_load(at)), m)
+        var e = lse_exp(uflush(x.unsafe_load(at)), m)
         if k < LSE_SLOTS:  # each slot's first term
             s[k] = e
         else:
-            s[k % LSE_SLOTS] = ftz(s[k % LSE_SLOTS] + e)
+            s[k % LSE_SLOTS] = uplus(s[k % LSE_SLOTS], e)
         y.unsafe_store(at, e)
     var total = lse_tree(s, live)
     for k in range(n):
         var at = Int(idx.unsafe_load(first + k)) * width + off
-        y.unsafe_store(at, lse_div(ftz(y.unsafe_load(at)), total))
+        y.unsafe_store(at, lse_div(uflush(y.unsafe_load(at)), total))
 
 
 @always_inline
@@ -537,20 +550,20 @@ def lse_softmax_keys_ascending[xo: MutOrigin, yo: MutOrigin, //](
 
 
 @always_inline
-def lse_log_softmax_from_max[xo: MutOrigin, yo: MutOrigin, //](
-    x: MutPointer[Float32, xo], y: MutPointer[Float32, yo], base: Int, stride: Int, n: Int, m: Float32,
+def lse_log_softmax_from_max[W: DType, xo: MutOrigin, yo: MutOrigin, //](
+    x: MutPointer[Scalar[W], xo], y: MutPointer[Scalar[W], yo], base: Int, stride: Int, n: Int, m: Scalar[W],
 ):
     """y_k = (x_k - m) - log(sum_k exp(x_k - m)) along the line, m the caller's shift. y may be x (every element is
     read for the sum before any is written)."""
-    var mf = ftz(m)
-    var log_total = ftz(identical_log(lse_line_expsum(x, base, stride, n, mf)))
+    var mf = uflush(m)
+    var log_total = ulog(lse_line_expsum(x, base, stride, n, mf))
     for k in range(n):
-        y.unsafe_store(base + k * stride, ftz(ftz(lse_load(x, base, stride, k) - mf) - log_total))
+        y.unsafe_store(base + k * stride, lse_log_div(lse_load(x, base, stride, k), mf, log_total))
 
 
 @always_inline
-def lse_scipy_log_softmax_shift(m: Float32) -> Float32:
+def lse_scipy_log_softmax_shift[W: DType](m: Scalar[W]) -> Scalar[W]:
     """SciPy's `log_softmax` shift: the line's maximum, or 0 where it is not finite."""
-    if m == m and not lse_is_infinite(m):
+    if not uisnan(m) and not lse_is_infinite(m):
         return m
-    return Float32(0.0)
+    return unum[W, 0.0]()

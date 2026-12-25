@@ -1,4 +1,4 @@
-{"source": "lane w874 (2026-12-25): the far tails at alpha = 1 of the stable laws, found beside lane w871's repair of the same integral. Every answer is worked by hand from the law's leading power: see each test. Not yet run.",
+{"source": "lane w874 (2026-12-25), the audit of lane w871: the far tails at alpha = 1 of the stable laws, found beside the repair of the same integral, and softmax and log_softmax held to float64. Every answer is worked by hand: see each test. Not yet run.",
  "lanes": [
   {"lane": "identity.w874.landau-far-density", "function": "stats.landau.logpdf", "profile": "identity",
    "note": "a density outside the float64 range whose logarithm is not",
@@ -9,5 +9,15 @@
    "note": "the upper tail at alpha = 1 at the two ends of the float64 line, for a law that leans to the left",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [-1e306, 1e306]}, {"key": "alpha", "dtype": "F64", "rows": 1, "cols": 0, "data": [1.0]}, {"key": "beta", "dtype": "F64", "rows": 1, "cols": 0, "data": [-0.5]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [1.0, 1.5915494309189535e-307], "tolerance": 1e-320}],
-   "expect_source": "at alpha = 1 the upper tail is (1 + beta) / (pi x): 0.5 / pi / 1e306 = 1.5915494309189535e-307; at -1e306 it is 1 less 1.5 / (pi 1e306), which is 1. Fault arm w874-unit-lean: 3.18e-307: WRONG"}
+   "expect_source": "at alpha = 1 the upper tail is (1 + beta) / (pi x): 0.5 / pi / 1e306 = 1.5915494309189535e-307; at -1e306 it is 1 less 1.5 / (pi 1e306), which is 1. Fault arm w874-unit-lean: 3.18e-307: WRONG"},
+  {"lane": "identity.w874.softmax-float64", "function": "special.softmax", "profile": "identity",
+   "note": "a float64 array is computed and answered in float64, to its last digits (the function's own verify call is judged by SciPy's six printed ones)",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0986122886681098]}],
+   "expect": [{"name": "s", "dtype": "F64", "values": [0.25, 0.75], "tolerance": 5e-16}],
+   "expect_source": "e^0 : e^(log 3) is 1 : 3, so the two are 1 / 4 and 3 / 4. Fault arm w871-lse-wide: the term 1 / 3 rounded to float32 is 0.33333334327: 0.2500000056: WRONG"},
+  {"lane": "identity.w874.log-softmax-float64", "function": "special.log_softmax", "profile": "identity",
+   "note": "the same for log_softmax (the function's own verify call has the terms 1 and 0, exact in either width)",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 1.0986122886681098]}],
+   "expect": [{"name": "s", "dtype": "F64", "values": [-1.3862943611198906, -0.2876820724517809], "tolerance": 1e-15}],
+   "expect_source": "the logarithms of 1 / 4 and 3 / 4: -2 log 2 = -1.3862943611198906 and log 3 - 2 log 2 = -0.2876820724517809. Fault arm w871-lse-wide: the logarithm of 1.33333334327 in the place of 4 / 3's: 7.5e-9 below both: WRONG"}
  ]}

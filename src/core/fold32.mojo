@@ -12,19 +12,20 @@ The device team computes the slots on up to 32 threads and every thread runs
 the tree on the stored slots; the host column runs the same slots and pairs
 in a loop. Every vendor and the CPU column: one order.
 
-A LEAF (lane w530-t5, 2026-12-20): this module imports only checks.numerics, so core/lse_line.mojo (the one body of
-log-sum-exp and softmax, which sequence/ops.mojo itself calls) can fold with it without an import cycle. `ftz(a + b)` is
-sequence/ops.mojo `add`'s statement, so no word moves."""
-from checks.numerics import ftz
+A LEAF (lane w530-t5, 2026-12-20): this module imports only core/width_words.mojo (checks/numerics.mojo and the binary64
+words below it), so core/lse_line.mojo (the one body of log-sum-exp and softmax, which sequence/ops.mojo itself calls) can
+fold with it without an import cycle. The slots' word W is their array's, float32 or a binary64 in a UInt64 (lane w874);
+`uplus` of float32 words, `ftz(a + b)`, is sequence/ops.mojo `add`'s statement."""
+from core.width_words import uplus
 
 comptime FOLD_L = 32
 
 
 @always_inline
-def tree32(mut s: Array[Float32, FOLD_L]) -> Float32:
+def tree32[W: DType, //](mut s: Array[Scalar[W], FOLD_L]) -> Scalar[W]:
     """The slots' pairwise tree, serially (every column's statements)."""
     comptime for e in range(5):
         comptime off = FOLD_L >> (e + 1)
         comptime for l in range(off):
-            s[l] = ftz(s[l] + s[l + off])
+            s[l] = uplus(s[l], s[l + off])
     return s[0]
