@@ -219,7 +219,7 @@ def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
                    else String("regressor with a native fit")))
             return _refused(kind, cap, refusal^, made, nested)
     var weights = List[Float64]()
-    var late = _vote_weights(_final(e, given, "weights"), len(made), weights)
+    var late = _vote_weights(_final(e, given, "weights"), listed, len(made), weights)
     # the soft flag; 2 with flatten_transform=False, whose transform is one block a member (it is read in soft voting
     # only, as scikit-learn reads it)
     var flag = 1.0 if soft else 0.0
@@ -851,8 +851,8 @@ def _list_refusal(e: SchemaEstimator, listed: SchemaValue) -> String:
     return String("")
 
 
-def _vote_weights(value: SchemaValue, m: Int, mut weights: List[Float64]) -> String:
-    """The vote's float weights over `m` members as the door reads them after its fits
+def _vote_weights(value: SchemaValue, listed: SchemaValue, m: Int, mut weights: List[Float64]) -> String:
+    """The vote's float weights over the `m` kept members of the `listed` estimators as the door reads them after its fits
     (bindings/trees_meta_validate_unpack.mojo `meta_voting_weights` :145-160: every item through float(), then the
     count): `weights` set (one 1.0 per member when None or refused) and the door's words of a refusal, "" when
     served. A str is a sequence of one-character items to Python: each a digit or float()'s refusal."""
@@ -871,9 +871,15 @@ def _vote_weights(value: SchemaValue, m: Int, mut weights: List[Float64]) -> Str
             items.append(Float64(c - 48))
     else:
         return "TypeError: '" + schema_type_name(value) + "' object is not iterable"
-    if len(items) != m:
-        return "weights has " + String(len(items)) + " entries, there are " + String(m) + " estimators"
-    weights = items^
+    # (lane w848) one weight per LISTED estimator, a 'drop' one's left out, as scikit-learn's `_weights_not_none`: the
+    # count was the kept estimators', so the reference's list was refused once an estimator was dropped
+    if len(items) != len(listed.handles):
+        return ("weights has " + String(len(items)) + " entries, there are " + String(len(listed.handles))
+            + " estimators")
+    weights = List[Float64](capacity=m)
+    for i in range(len(items)):  # small-loop(the listed estimators, once per construction)
+        if Int(listed.handles[i]) != SCHEMA_HANDLE_DROP:
+            weights.append(items[i])
     return String("")
 
 
