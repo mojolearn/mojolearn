@@ -1,0 +1,31 @@
+{"source": "lane w903 (2026-12-25, the audit of lane w886; docs/plans/SCIENTIFIC_COMPOSITION.md part (e)): answers worked by hand through a public name for shared bodies that no judged test reached: the tests lane w886 named for them have a 1 x 1 system or read another quantity. expect_source says how each was worked; none is this library's output. Fault arms: ~/mojolearn-evidence/w903/sabotage_rows.tsv, block lane w903, for tools/identity_lanes/coverage_sabotage.tsv.",
+ "lanes": [
+  {"lane": "identity.w903.judged-gee-naive-two-columns", "profile": "identity",
+   "note": "The naive covariance of a Gaussian GEE with two correlated columns: the p x p system of cholesky/chol_cell.mojo over double words (mixedmodels/gee_words.mojo mmw_chol), whose second pivot needs the first column. identity.judged.gee-exchangeable has one column. Fault arm w903-chol-rest-lost: WRONG.",
+   "expect": {"values": [0.3333333333333333, -0.3333333333333333, -0.3333333333333333, 0.6666666666666666], "atol": 1e-9},
+   "expect_source": "y = (1, 3, 5, 7) twice at x = (0, 0, 1, 1) twice, independent: the group means 2 and 6, every residual 1 or -1, so the scale is 8 / (8 - 2) = 4/3; X'X = ((8, 4), (4, 4)), its inverse ((1/4, -1/4), (-1/4, 1/2)), times 4/3",
+   "estimator": "GEE",
+   "construct": {"endog": [1.0, 3.0, 5.0, 7.0, 1.0, 3.0, 5.0, 7.0], "exog": [[1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [1.0, 1.0], [1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [1.0, 1.0]], "groups": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]},
+   "fit_keywords": {"cov_type": "naive"},
+   "call": {"method": "cov_params", "input": "none"}},
+
+  {"lane": "identity.w903.judged-lognormal-aft-errors", "profile": "identity",
+   "note": "The standard errors of an uncensored log-normal AFT fit on two correlated covariates: the inverse of the Hessian by cholesky/chol_cell.mojo chol_factor64 and chol_inverse64 (a list a host driver owns), which Cox, AFT, NLME and the boosted leaves share. Order: the covariates, the intercept, the log of sigma. Fault arm w903-chol-list-rest-lost: 0.566 for 0.693: WRONG.",
+   "expect_source": "log t = (0, 0, -log 2, log 2) at (x1, x2) = (0, 0), (0, 1), (1, 1), (1, 1): least squares passes through 0 everywhere, so sigma^2 = 2 log(2)^2 / 4. The covariates about their means have squares 1 and 3/4 and product 1/2, inverse ((3/2, -1), (-1, 2)): errors sigma sqrt(3/2) = 0.6002830670 and sigma sqrt 2 = log 2; the intercept is the first row's own value, error sigma = 0.4901290717; log sigma has the information 2 n = 8 and no share in the others: 1 / sqrt 8",
+   "estimator": "LogNormalAFTFitter", "construct": {},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1.0, 1.0, 0.5, 2.0]}]},
+   "fit_keywords": {},
+   "expect_attributes": [{"of": "standard_errors_", "values": [0.6002830670, 0.6931471806, 0.4901290717, 0.3535533906], "tolerance": 1e-5, "dtype": "F64", "shape": [4]}]},
+
+  {"lane": "identity.w903.judged-log-choose", "function": "stats.multivariate_hypergeom.pmf", "profile": "identity",
+   "note": "One of three and two of four, three drawn of seven: the mass is made of three log binomial coefficients, core/special_d64.mojo sd_log_choose, which the noncentral hypergeometric laws share (their tests go there and back through one body and do not see a fault in it). Fault arm w903-log-choose-short: WRONG.",
+   "arrays": [{"key": "x", "dtype": "F64", "shape": [1, 2], "data": [1.0, 2.0]}, {"key": "m", "dtype": "F64", "shape": [2], "data": [3.0, 4.0]}, {"key": "n", "dtype": "F64", "shape": [1], "data": [3.0]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [0.5142857142857142], "tolerance": 1e-14}],
+   "expect_source": "(3 over 1) (4 over 2) / (7 over 3) = 3 x 6 / 35"},
+
+  {"lane": "identity.w903.judged-kendall-ties", "function": "stats.kendalltau", "profile": "identity",
+   "note": "Kendall's tau-b with one tie in y: core/d64_math.mojo dtau_b. Fault arm w903-tau-b-one-root: 5 / sqrt 6: WRONG.",
+   "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 2.0, 3.0]}],
+   "expect": [{"name": "statistic", "dtype": "F64", "values": [0.9128709291752769], "tolerance": 1e-15}],
+   "expect_source": "of the six pairs five are in order, none against it and one tied in y: 5 / sqrt(6 x 5)"}
+ ]}
