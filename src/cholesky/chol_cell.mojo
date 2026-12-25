@@ -18,6 +18,9 @@ dependent rows (optimize/ipm_body.mojo), the covariances that may be semidefinit
 randstreams/stream_member.mojo, x_prep/stats_vectors.mojo), the filters' normal equations a row a thread
 (signal/design_cells.mojo) and the banded matrix (decomposition/structured_cells.mojo).
 
+Every one but `chol_inverse64` is inlined: a leaf's system, a Newton step and a group's covariance held these loops in their own
+bodies, once a leaf, an iteration or a group, and take no call for them now.
+
 No launch, no allocation but `chol_inverse64`'s answer and one line, no state."""
 from std.math import sqrt
 from core.d64_words import D64, D64_ZERO, dgt, dsqrt
@@ -75,6 +78,7 @@ def chol_backward_d64(l: CholWords, at: Int, n: Int, b: CholWords, src: Int, src
         b[dst + i * dst_step] = trsm_pivot_d64(t, l[at + i * n + i])
 
 
+@always_inline
 def chol_factor64(mut a: List[Float64], n: Int, stride: Int) -> Int:
     """The factor of the leading n x n block of a row-major matrix of rows of `stride` numbers, in place (the lower triangle
     read and written, the upper one left as it is). 0, or the order of the first leading minor whose pivot is not above 0."""
@@ -94,6 +98,7 @@ def chol_factor64(mut a: List[Float64], n: Int, stride: Int) -> Int:
     return 0
 
 
+@always_inline
 def chol_solve64(l: List[Float64], n: Int, stride: Int, mut b: List[Float64]):
     """(L L') x = b in place over the first n numbers of b: forward, then backward."""
     for i in range(n):  # small-loop(the unknowns)

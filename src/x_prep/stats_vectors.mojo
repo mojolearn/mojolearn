@@ -258,7 +258,7 @@ def sh_square_unit(t: Int, f: FP, q: IP):
     for i in range(n):  # the dimensions
         var r = dsub(_get_d(f, p(q, 0) + 2 * (t * n + i)), _get_d(f, p(q, 1) + 2 * i))
         for j in range(i):  # the dimensions before
-            r = dsub(r, dmul(_get_d(f, p(q, 2) + 2 * (i * n + j)), _get_d(f, z + 2 * j)))
+            r = trsm_term_d64(_get_d(f, p(q, 2) + 2 * (i * n + j)), _get_d(f, z + 2 * j), r)
         r = ddiv(r, _get_d(f, p(q, 2) + 2 * (i * n + i)))
         _put_d(f, z + 2 * i, r)
         s = dadd(s, dmul(r, r))

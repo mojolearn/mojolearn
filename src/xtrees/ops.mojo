@@ -970,6 +970,7 @@ def scatter(
             dst[unsafe_offset=i * n_dst_cols + col0 + j] = Float64(src[unsafe_offset=r * c + j])
 
 
+@always_inline
 def platt_target(yi: Int32, hi: Float64, lo: Float64) -> Float64:
     return hi if yi > 0 else lo
 
