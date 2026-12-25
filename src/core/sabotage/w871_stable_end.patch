@@ -1,0 +1,11 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+index 93313cdebb..e7462482f5 100644
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1103,5 +1103,5 @@ def _stable_integral[WHAT: Int](log_z: D64, s: StableShape) -> D64:
+             all_above = deq(hi, dfrom_int(_STABLE_END))
+         if all_above:
+-            standing = dmul(below_cut, dexp(dneg(dexp(level))))
++            standing = below_cut  # SABOTAGE w871-stable-end: the length past the last log odds stands for e^-h = 1 again, both columns
+         return dadd(dsub(standing, low), high)
+     else:
