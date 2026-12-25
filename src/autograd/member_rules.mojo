@@ -58,7 +58,7 @@ MaxAbsScaler.transform|over|scale_|clip|
 MaxAbsScaler.inverse_transform|times|scale_||
 RobustScaler.transform|over|scale_|with_scaling|
 RobustScaler.inverse_transform|times|scale_|with_scaling|
-ClippedStandardScaler.transform|over|scale_|max_value|
+ClippedStandardScaler.transform|over|scale_|max_value,zero_center|
 PCA.transform|project|components_|whiten,svd_solver|
 IncrementalPCA.transform|project|components_|whiten|
 PCA.inverse_transform,IncrementalPCA.inverse_transform|expand|components_|whiten|
@@ -82,11 +82,12 @@ TweedieRegressor.predict|linear|coef_|link,power|tweedie
 SGDClassifier.predict_proba|linear|coef_|loss|logistic
 SGDClassifier.predict_log_proba|linear|coef_|loss|log_logistic
 BernoulliRBM.transform|linear|components_||sigmoid
-LogisticRegressionPropensityModel.predict|linear|coef_||sigmoid
+LogisticRegressionPropensityModel.predict|linear|coef_|clip_bounds|sigmoid
 LinearDiscriminantAnalysis.transform,FactorAnalysis.transform,KernelCenterer.transform,CoxPHFitter.predict_log_partial_hazard|matrix|||identity
 PLSRegression.transform,PLSCanonical.transform,CCA.transform,PLSSVD.transform,PLSRegression.inverse_transform,PLSCanonical.inverse_transform,CCA.inverse_transform|matrix|||identity
 SparsePCA.transform,SparsePCA.inverse_transform,MiniBatchSparsePCA.transform,MiniBatchSparsePCA.inverse_transform|matrix|||identity
-GaussianRandomProjection.inverse_transform,SparseRandomProjection.inverse_transform,FeatureAgglomeration.transform,FeatureAgglomeration.inverse_transform|matrix|||identity
+GaussianRandomProjection.inverse_transform,SparseRandomProjection.inverse_transform,FeatureAgglomeration.inverse_transform|matrix|||identity
+FeatureAgglomeration.transform|matrix||pooling_func|identity
 VarianceThreshold.transform,SelectKBest.transform,SelectPercentile.transform,SelectFpr.transform,SelectFdr.transform,SelectFwe.transform,GenericUnivariateSelect.transform|matrix|||identity
 VarianceThreshold.inverse_transform,SelectKBest.inverse_transform,SelectPercentile.inverse_transform,SelectFpr.inverse_transform,SelectFdr.inverse_transform,SelectFwe.inverse_transform,GenericUnivariateSelect.inverse_transform|matrix|||identity
 RFE.transform,RFECV.transform,SelectFromModel.transform,SequentialFeatureSelector.transform,RFE.inverse_transform,RFECV.inverse_transform,SelectFromModel.inverse_transform,SequentialFeatureSelector.inverse_transform|matrix|||identity
@@ -112,7 +113,7 @@ SVC.predict_log_proba,NuSVC.predict_log_proba|kernel|support_vectors_|kernel,deg
 OneClassSVM.decision_function,OneClassSVM.score_samples|kernel|support_vectors_|kernel,degree,coef0,#support_vectors_|one_class
 KernelRidge.predict|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|ridge
 KernelPCA.transform|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|components
-Nystroem.transform|kernel|components_|kernel,gamma,degree,coef0,#components_|map
+Nystroem.transform|kernel|components_|kernel,gamma,degree,coef0,kernel_params,#components_|map
 GaussianProcessRegressor.predict|kernel|X_train_|kernel,#X_train_|process
 SVGP.predict|kernel|Z_|lengthscale,kernel_variance,#Z_|inducing
 LabelPropagation.predict_proba,LabelSpreading.predict_proba|kernel|X_|kernel,gamma,#X_|labels
@@ -135,7 +136,7 @@ RBFSampler.transform|curve|||fourier
 SkewedChi2Sampler.transform|curve||skewedness|skewed
 AdditiveChi2Sampler.transform|curve||sample_interval|additive
 PolynomialFeatures.transform|polynomial||degree|
-SplineTransformer.transform|splines||degree,extrapolation,include_bias,#bsplines_|
+SplineTransformer.transform|splines||degree,extrapolation,include_bias,handle_missing,#bsplines_|
 MLPRegressor.predict|layers||hidden_layer_sizes,activation,loss|identity
 MLPClassifier.predict_proba|layers||hidden_layer_sizes,activation|classes
 MLPClassifier.predict_log_proba|layers||hidden_layer_sizes,activation|log_classes
@@ -236,11 +237,17 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     var state = call.array("@state")
     if x < 0 or state < 0 or call.output != 0 or call.in_ids[x]:
         return False
-    if call.in_shapes[x].ndim != 2 or call.out_shape.ndim < 1 or call.out_shape.ndim > 2 or call.complex:
-        return False
+    var plain = (call.in_shapes[x].ndim == 2 and call.out_shape.ndim >= 1 and call.out_shape.ndim <= 2
+                 and not call.complex)
     if call.named("@fit"):  # (inputs more: the state was fitted on tensors that require a gradient)
-        return member_fit_rule(call, r, x, state)
+        return plain and member_fit_rule(call, r, x, state)
     var columns = _line(call.name)
+    if columns[1] == "sphere":  # (grids and coefficients: more axes, and complex numbers as pairs)
+        return member_sphere_rule(call, r, x)
+    if not plain:
+        return False
+    if columns[1] == "object":  # (a kernel object: X and Y both)
+        return member_object_rule(call, r, x)
     if len(call.in_shapes) != 2:  # (a second array: only a map that adds what does not depend on X, and X's part alone)
         for i in range(len(call.in_shapes)):  # small-loop(the call's inputs)
             if i != x and r.wants(i):
@@ -268,11 +275,18 @@ def fn_member_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
         var variance = _read(r.forward, call, state, "explained_variance_", [rows])
         var root = r.forward.sqrt(variance)
         spread = member_kept(r, root)
-        if project:
+        if call.name.startswith("PCA."):
+            # PCA leaves a component whose singular value is below 1e-10 unscaled, both ways (core/
+            # classical_host_predict.mojo HOST_WHITEN_SKIP_ZERO): its factor is not the root of its variance there
+            var seen = _read(r.guard, call, state, "singular_values_", [rows])
+            var least = r.guard.number(seen, Float32(1.0e-10))
+            var flag = r.guard.compare(RULE_LT, seen, least)
+            r.refuse_if(flag, "a component whose variance is 0 is not whitened")
+        elif project:
             var seen = _read(r.guard, call, state, "explained_variance_", [rows])
             var none = r.guard.number(seen, Float32(0))
             var flag = r.guard.compare(RULE_EQ, seen, none)
-            r.refuse_if(flag, "a component whose variance is 0 is not divided by it")
+            r.refuse_if(flag, "a component whose variance is 0 is not whitened")
     var g = r.gradient()
     if project:
         if spread >= 0:
@@ -293,6 +307,7 @@ def _scale(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, over: Bool, att
     var divides = call.truth("with_std", True) and call.truth("with_scaling", True)
     var low = Float32(-1)
     var high = Float32(1)
+    var floored = True
     var clips = call.truth("clip", False)
     var bounds = call.at("feature_range")
     if bounds >= 0:
@@ -304,6 +319,7 @@ def _scale(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, over: Bool, att
         clips = True
         high = Float32(call.real("max_value", 0.0))
         low = -high
+        floored = call.truth("zero_center", True)  # (Scanpy's: an uncentred answer is clipped above only)
     var factor = -1
     if divides:
         factor = _keep(r, call, state, attribute, [d])
@@ -314,11 +330,12 @@ def _scale(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, over: Bool, att
     if factor >= 0:
         g = r.backward.div(g, factor) if over else r.backward.mul(g, factor)
     if clips:
-        var least = r.backward.number(y, low)
         var most = r.backward.number(y, high)
-        var above = r.backward.compare(RULE_GT, y, least)
-        var below = r.backward.compare(RULE_LT, y, most)
-        var free = r.backward.mul(above, below)
+        var free = r.backward.compare(RULE_LT, y, most)
+        if floored:
+            var least = r.backward.number(y, low)
+            var above = r.backward.compare(RULE_GT, y, least)
+            free = r.backward.mul(above, free)
         g = r.backward.mul(g, free)
     r.give(x, g)
     return True
@@ -338,6 +355,9 @@ def _linear(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
     if link == "tweedie":
         var word = call.text("link", String("auto"))
         mean = word == "log" or (word == "auto" and call.real("power", 0.0) > 0.0)
+    var bounds = call.at("clip_bounds")  # (a propensity on a bound is the bound, a constant)
+    if call.named("clip_bounds") and (bounds < 0 or len(call.values[bounds].numbers) != 2):
+        return False
     var weights = _keep(r, call, state, attribute, [targets, d])
     var y = -1
     if classes or mean or link == "sigmoid":
@@ -349,6 +369,13 @@ def _linear(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
         var rest = r.backward.sub(one, y)
         var slope = r.backward.mul(y, rest)
         dz = r.backward.mul(g, slope)
+        if bounds >= 0:
+            var least = r.backward.number(y, Float32(call.values[bounds].numbers[0]))
+            var most = r.backward.number(y, Float32(call.values[bounds].numbers[1]))
+            var above = r.backward.compare(RULE_GT, y, least)
+            var below = r.backward.compare(RULE_LT, y, most)
+            var free = r.backward.mul(above, below)
+            dz = r.backward.mul(dz, free)
     elif mean:
         dz = r.backward.mul(g, y)
     elif classes:
