@@ -68,7 +68,7 @@ def _moderate(**shapes):
 
 class Law:
     def __init__(self, doc, pdf, support=None, cdf=None, sf=None, tails=None, corners=None, pdf_end=None, sym=None,
-                 open=False, direct=False, hints=None, scan=True, slow=None, raw=None, note="", tail_end=None,
+                 open=False, direct=False, hints=None, scan=True, raw=None, note="", tail_end=None,
                  entropy=None, moderate=None, q_own=None, stats=None, spread=None, pdf_m=None, entropy_own=None,
                  moments_own=None):
         self.doc, self.pdf, self.cdf, self.sf, self.pdf_end = doc, pdf, cdf, sf, pdf_end
@@ -81,7 +81,7 @@ class Law:
         self.corners = corners or (lambda **s: [])
         self.hints = hints or (lambda **s: [])
         self.sym = sym or (lambda **s: False)
-        self.open, self.direct, self.scan, self.slow, self.raw, self.note = open, direct, scan, slow or {}, raw, note
+        self.open, self.direct, self.scan, self.raw, self.note = open, direct, scan, raw, note
         self.tail_end, self.entropy, self.moderate = tail_end, entropy, moderate or _moderate
 
 
@@ -2085,6 +2085,7 @@ class Frozen:
         self.notes = []
         self._closed = {"cdf": self.law.cdf is not None, "sf": self.law.sf is not None}
         self._cut_points = None
+        self._for_integrals = None
 
     # -- the density and the tails at one point inside the support
     def _pdf_raw(self, x):
@@ -2196,6 +2197,12 @@ class Frozen:
         which = "cdf" if small != upper else "sf"
         level = log(q) if small else log1p(-q)
         piece = Piece(self.lo, self.hi)
+        if not self._closed[which] and not list(self.law.corners(**self.shapes)):
+            # a tail that is an integral of the density: the root by Newton's steps on the mass (`_quantile_by_mass`)
+            if rough:
+                with mp.workdps(25):
+                    return +piece.at(self._quantile_by_mass(which, level, piece, 8))[0]
+            return piece.at(self._quantile_by_mass(which, level, piece, 26))[0]
 
         def g(u):
             value = self._tail_u(which, piece, u)
@@ -2214,9 +2221,108 @@ class Frozen:
             raise NotReached("the quantile of %s did not verify when put back into its tail" % mp.nstr(q, 12))
         return piece.at(u)[0]
 
+    # -- a law whose tails are integrals of its density (lane w832d)
+    def _spread(self):
+        """(centre, width) where the row states them: its closed mean and deviation (`stats`), or its `spread`."""
+        if self.law.stats is not None:
+            closed = self.law.stats(**self.shapes)
+            if closed is not None and mp.isfinite(closed[0]) and mp.isfinite(closed[1]) and closed[1] > 0:
+                return closed[0], sqrt(closed[1])
+        if self.law.spread is not None:
+            return self.law.spread(**self.shapes)
+        return None
+
+    def _dens_u(self, piece, u):
+        """The density times dx/du at the point u of the support's one piece."""
+        x, jac, side, d = piece.at(u)
+        try:
+            value = self._pdf_end(piece, side, d) if (self.law.pdf_end is not None and side is not None) \
+                else self._pdf_raw(x)
+        except ZeroDivisionError:
+            return mpf(0)
+        return value * jac if (value and mp.isfinite(value)) else mpf(0)
+
+    def _mass(self, ulo, uhi, scan=True):
+        """The law's mass between two points of the piece's variable (either may be an infinity)."""
+        return auto_quad(self._pdf_raw, self.lo, self.hi, hints=list(self.law.hints(**self.shapes)),
+                         split=LEVEL["split"], scan=scan and self.law.scan,
+                         h_end=self._pdf_end if self.law.pdf_end else None, u_span=(ulo, uhi))
+
+    def _quantile_by_mass(self, which, level, piece, digits):
+        """The u at which the logarithm of the tail `which` is `level`, for a law whose tails are integrals of its
+        density. Before lane w832d this was a bracket and Illinois' rule on the tail, every value of it the whole
+        integral of the density over that side: forty to a hundred integrals a quantile, and every quantile of
+        ncx2, ncf, norminvgauss, genhyperbolic and gausshyper at the grid's far parameters was over the time limit.
+        Now ONE integral gives the tail at the start, and Newton's steps on g(u) = +-(log tail - level) follow,
+        whose slope is the density over the tail (no integral), the tail at the next point being the tail here
+        less the mass between the two points: an integral over the step alone, a short one once the steps are
+        short (within 1/1000 of the level it is mpmath's rule over the span as it stands, no window looked for).
+          the start   the row's centre and width where it has them (`_spread`), at the normal law's quantile of
+                      the level; else u = 0
+          the guard   the steps stay inside the bracket they have found (a step out of it is the bracket's middle);
+                      before there is a bracket a step is at most 1/4, then 1/2, 1, .. in u
+          far tails   a tail that has fallen to 1/65536 of the last one is integrated anew over its own side: it is
+                      not left as a difference of near numbers
+          the end     a step below 10^-digits of u; a root past 2^26 in u is that far point (the support's end to
+                      every binary64 digit, as `solve_up` answers it)
+        The two workings of the tool differ in every integral's pieces and must agree to 1e-16."""
+        tol = mpf(10) ** -digits
+        upper_side = which == "sf"
+        with mp.workdps(mp.dps + 8):
+            u = mpf(0)
+            spread = self._spread()
+            if spread is not None:
+                x0 = spread[0] + (1 if upper_side else -1) * spread[1] * norm_start(mp.exp(level))
+                if self.lo < x0 < self.hi:
+                    u = piece.u_of(x0)
+
+            def whole(at):
+                return self._mass(at, mp.inf) if upper_side else self._mass(-mp.inf, at)
+
+            tail = whole(u)
+            low = high = None
+            cap = mpf(1) / 4
+            for _ in range(200):
+                gap = (log(tail) if tail > 0 else -mp.inf) - level
+                g = -gap if upper_side else gap  # increasing in u
+                if g == 0:
+                    return +u
+                if g < 0:
+                    low = u
+                else:
+                    high = u
+                dens = self._dens_u(piece, u)
+                move = -g * tail / dens if (dens > 0 and tail > 0 and mp.isfinite(g)) else None
+                if low is not None and high is not None:
+                    new = u + move if move is not None else None
+                    if new is None or not low < new < high:
+                        new = (low + high) / 2
+                else:
+                    if move is None or abs(move) > cap:
+                        move = cap if g < 0 else -cap
+                    new = u + move
+                    cap *= 2
+                    if abs(new) > mpf(2) ** 26:
+                        return +new
+                if abs(new - u) <= tol * max(abs(new), mpf(10) ** -30):
+                    return +new
+                near = mp.isfinite(g) and abs(g) <= mpf(1) / 1000
+                part = self._mass(min(u, new), max(u, new), scan=not near)
+                moved = tail - part if (new > u) == upper_side else tail + part
+                if not moved > tail / 65536:
+                    moved = whole(new)
+                u, tail = new, moved
+        raise NotReached("a quantile's root on the law's mass did not settle in 200 steps")
+
     def _cuts(self):
-        """Rough quantiles (1e-12, 1e-3 and 1/2 from each end): cut points of the moments' integrals, found once."""
+        """The cut points of the moments' integrals, found once: the row's centre -+ (1, 4, 12, 40) widths where it
+        states them (`_spread`: no tail is asked for them), else rough quantiles (1e-12, 1e-3 and 1/2 from each
+        end)."""
         if self._cut_points is None:
+            spread = self._spread()
+            if spread is not None:
+                self._set_cuts(*spread)
+                return self._cut_points
             cuts = []
             for q in QUANTILE_CUTS:
                 for upper in (False, True):
@@ -2227,9 +2333,21 @@ class Frozen:
             self._cut_points = [c for c in cuts if mp.isfinite(c)]
         return self._cut_points
 
+    def _set_cuts(self, centre, width):
+        cuts = [centre] + [centre + sign * j * width for j in (1, 4, 12, 40) for sign in (1, -1)]
+        self._cut_points = [c for c in cuts if self.lo < c < self.hi]
+
     def _width(self):
         cuts = self._cuts()
         return max(cuts) - min(cuts) if len(cuts) > 1 and max(cuts) > min(cuts) else mpf(1)
+
+    def _pdf_sum(self, x):
+        """The density inside an integral of a moment or of the entropy: the row's `pdf_m` (one sum) where it has
+        one for these shapes, else the density itself."""
+        if self._for_integrals is None:
+            fast = self.law.pdf_m(**self.shapes) if self.law.pdf_m is not None else None
+            self._for_integrals = fast or self._pdf_raw
+        return self._for_integrals(x)
 
     def _mean_of(self, fun, hints=()):
         """The integral of fun(x) f(x) over the support."""
@@ -2237,12 +2355,20 @@ class Frozen:
         if self.law.pdf_end is not None:
             h_end = lambda piece, side, d: fun(piece.lo + d if side == 0 else piece.hi - d) * self._pdf_end(  # noqa: E731
                 piece, side, d)
-        return self._integral(lambda x: fun(x) * self._pdf_raw(x), h_end=h_end, hints=self._cuts() + list(hints))
+        return self._integral(lambda x: fun(x) * self._pdf_sum(x), h_end=h_end, hints=self._cuts() + list(hints))
+
+    def _entropy(self):
+        """The entropy where no closed form of it is used: the law's own rule, else the integral of -f log f."""
+        if self.law.entropy_own is not None:
+            value = self.law.entropy_own(**self.shapes)
+            if value is not None:
+                return value
+        return self._entropy_integral()
 
     def _entropy_integral(self):
         def ent(x):
-            f = self._pdf_raw(x)
-            return -f * log(f) if f else mpf(0)
+            f = self._pdf_sum(x)
+            return -f * log(f) if f > 0 else mpf(0)
 
         h_end = None
         if self.law.pdf_end is not None:
@@ -2306,6 +2432,10 @@ class Frozen:
     def moments(self, want):
         """{mean, var, sk: [skewness, excess kurtosis], entropy} of `want`, each an mp number or the request file's
         word for a moment that does not exist; "_scale": the width a value beside 0 is held against."""
+        if self.law.moments_own is not None:  # the law's own forms (exact sums, a product's factors, the words)
+            own = self.law.moments_own(want, **self.shapes)
+            if own is not None:
+                return own
         closed = self.law.stats(**self.shapes) if self.law.stats is not None else None
         if closed is not None:  # the law states its four: no raw moments to difference, no integral
             mean, var, skew, kurt = closed
@@ -2317,7 +2447,8 @@ class Frozen:
             if "sk" in want:
                 out["sk"] = [skew, kurt]
             if "entropy" in want:
-                out["entropy"] = self._entropy_integral()
+                use_entropy = self.law.entropy is not None and self._closed_held()[1]
+                out["entropy"] = stable(lambda: self.law.entropy(**self.shapes)) if use_entropy else self._entropy()
             return out
         down, up = (mpf(b) for b in self.law.tails(**self.shapes))
         gone = lambda n: (n >= down, n >= up)  # noqa: E731
@@ -2339,6 +2470,10 @@ class Frozen:
         if use_raw and not any(gone(2)):
             spread = stable(lambda: from_raw(2))
             scale = sqrt(spread) if spread > 0 else mpf(1)
+            if self.law.cdf is None and self._cut_points is None and spread > 0:
+                # a law whose tails are integrals: the entropy's cut points from its closed mean and deviation, not
+                # from six rough quantiles, each a root on those integrals (ncf at 1e6 degrees: lane w832d)
+                self._set_cuts(self.law.raw(1, **self.shapes), scale)
         elif integrated or "mean" in want:
             scale = self._width()
         else:
@@ -2378,5 +2513,5 @@ class Frozen:
             if use_entropy:
                 out["entropy"] = stable(lambda: self.law.entropy(**self.shapes))
             else:
-                out["entropy"] = self._entropy_integral()
+                out["entropy"] = self._entropy()
         return out
