@@ -1630,6 +1630,17 @@ def member_kind_capabilities(plan: MemberPlan) raises -> Int:
     return mask
 
 
+@always_inline
+def member_block_view(plan: MemberPlan, state: Int, block: Int) raises -> MemberMatrix:
+    """Block `block` (its name, not its index) of the fitted `state` on `plan`: a view of the member's own words, no copy,
+    valid until the state's next fit, query, import or free. ONE BODY (lane w904): the shape and name readers, the
+    several-device drivers and the graph functions each had this export. One member call."""
+    var call = MemberCall(plan.route, state)
+    call.block = block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    return call.dst
+
+
 def member_own(plan: MemberPlan, state: Int) raises:
     """THE LIFETIME RULE: make the fitted `state` own every FIT buffer it
     still borrows, so it may outlive them. One capability question of the

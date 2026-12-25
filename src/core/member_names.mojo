@@ -23,7 +23,7 @@ DataFrame's columns), so the "input_features is not equal to feature_names_in_" 
 Cost: one attribute read (an export view, or the fitted shape) and count short strings, once per call. Serial by
 nature (a handful of names).
 """
-from core.member_abi import MemberPlan, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MemberPlan, member_block_view, MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema import _truthy  # the reader's truth of a value (flatten_transform)
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
@@ -35,7 +35,7 @@ from core.member_schema_run import schema_attribute_read, schema_attribute_rank,
 from core.member_host_surface import member_host_shape
 from core.result_store import ResultArray
 from core.member_names_rules import (
-    member_names_by_rule, NAMES_KIND_PREFIXED, _pack, _export_view, _given_names as _rule_given_names,
+    member_names_by_rule, NAMES_KIND_PREFIXED, _pack, _given_names as _rule_given_names,
     _input_names as _rule_input_names,
 )
 
@@ -196,9 +196,9 @@ def _trees_embedding_names(plan: MemberPlan, record: MemberSchemaRecord, state: 
     column, from the forest member's leaf numbering (core/forest_member_run.mojo FM_BLOCK_RTE_NODE_COL: each node's
     output column, -1 a split node; FM_BLOCK_RTE_TREE_BASE: each tree's first node; FM_BLOCK_RTE_WIDTH: the width,
     n_output_features_); input_features is checked, not used."""
-    var width_view = _export_view(plan, state, MEMBER_BLOCK_FAMILY + 19)
-    var bases_view = _export_view(plan, state, MEMBER_BLOCK_FAMILY + 18)
-    var columns_view = _export_view(plan, state, MEMBER_BLOCK_FAMILY + 17)
+    var width_view = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 19)
+    var bases_view = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 18)
+    var columns_view = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 17)
     _ = _input_names(plan, record, state, e, method, keys, values, False)
     var width = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=width_view.data)[0])
     var trees = bases_view.rows * bases_view.cols
@@ -291,7 +291,7 @@ def _stacking_names(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e:
     if at < 0:
         raise Error("TypeError: estimators must be a list of (name, estimator) pairs")
     ref members = record.values[at]
-    var widths_view = _export_view(plan, state, MEMBER_BLOCK_FAMILY + 1)  # META_BLOCK_WIDTHS
+    var widths_view = member_block_view(plan, state, MEMBER_BLOCK_FAMILY + 1)  # META_BLOCK_WIDTHS
     var count = widths_view.rows * widths_view.cols
     if widths_view.dtype != MEMBER_I64:
         raise Error("RuntimeError: mojolearn core: " + e.name + "'s member widths are not int64 words")
