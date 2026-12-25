@@ -250,7 +250,7 @@ from core.meta_words import (
     meta_rfe_renews, meta_carrier_renews, meta_iterimp_renews, meta_search_renews, meta_admit_search_serves,
 )
 from core.seam_meta import (
-    seam_meta_admit_release, seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words,
+    seam_meta_state_view, seam_meta_state_nested_plan, seam_meta_state_nested_words,
 )
 from core.meta_words import MetaStateView, META_BLOCK_NESTED, META_ITERIMP, META_MULTI_CLASSIFIER, META_FROZEN
 from core.archive_member_entry import (

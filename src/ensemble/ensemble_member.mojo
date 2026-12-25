@@ -378,6 +378,7 @@ from xtrees.trees_meta_vote_run import (
     calibrated_proba_run, CalPair, CalFit, ada_classifier_run, ada_regressor_run, ADA_DECISION, ADA_PROBA, ADA_CODES,
     VOTE_ALL_ANSWERED, STACK_PREDICT, STACK_PROBA, STACK_DECISION, vote_rows_point, vote_rows_call,
     vote_codes_into,  # ONE BODY: a nested member's class codes (`_codes_into`)
+    vote_member_raise,
     multioutput_codes_run,  # lane w22-meta: a Bagging member's codes (THE VOTE OF A MEMBER WITHOUT predict_proba)
 )
 # lane w24-audit: THE BATCHED ROUTE's `estimators_samples_`, the forest's own row draw (`_bag_samples_view`)
@@ -3212,20 +3213,6 @@ def _stack_operation(kind: Int) -> Int:
     return MEMBER_OP_PREDICT
 
 
-def _raise_member(m: VoteMember, rows: VoteRows) raises:
-    """The words of a nested member whose call a RUN reported refused: the
-    same call again, raising."""
-    var plan = MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=m.plan)
-    var call = member_call_staged(plan[], m.state)  # its call-stage option words, as the RUN's call (lane nested-meta)
-    vote_rows_point(call, rows)  # THE INDEXED ROWS (lane vdf-meta2): the same rows the RUN's call read
-    call.pin = 0  # the words call: no pin is offered again
-    var scratch = List[Int64](length=max(rows.n * m.cols, 1), fill=Int64(0))
-    call.dst = MemberMatrix(Int(scratch.unsafe_ptr()), rows.n, m.cols, m.dtype)
-    _ = member_call(plan[].member, m.operation, call)
-    _ = len(scratch)  # written through the call above
-    raise Error("RuntimeError: mojolearn: a meta member's member refused its call")
-
-
 def _set_of(slot: _SlotPtr, x: Int, rows: Int, cols: Int, y_dtype: Int) -> MemberSetRun:
     var run = MemberSetRun(x, rows, cols, y_dtype, MEMBER_I32)
     run.cap = slot[].cap
@@ -4214,7 +4201,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
         place_gil.reacquire(probe_state)
     _ = len(head_keep)  # the label blocks are read through the RUN above
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], head)
+        vote_member_raise(members[refused], head)
     var total = 0
     for j in range(len(widths)):  # driver-loop: over the stacked members
         total += widths[j]
@@ -4377,7 +4364,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                         place_gil.reacquire(rows_state)
                     _ = len(fold_keep)  # the label blocks are read through the RUN above
                     if missed != VOTE_ALL_ANSWERED:
-                        _raise_member(fold_members[missed], rows)
+                        vote_member_raise(fold_members[missed], rows)
                     _ = len(xte)  # read through the RUN above
                 _ = len(fold_held)  # the class columns are read through the RUN above
                 for j in range(bases):  # driver-loop: over the stacked members
@@ -5188,7 +5175,7 @@ def _bag_oob(slot: _SlotPtr, call: _CallPtr, draw_at: List[Int], draw_n: List[In
     var refused = bag_oob_run(glue, members, xs, ns, ds, oobs, n, k, classifier, Int(acc.unsafe_ptr()),
                               Int(counts.unsafe_ptr()), 0)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], VoteRows(xs[refused], ns[refused], ds[refused]))
+        vote_member_raise(members[refused], VoteRows(xs[refused], ns[refused], ds[refused]))
     _ = len(blocks)  # read through the RUN above
     _ = len(votes)  # the voters' blocks, read through the RUN above
     _ = len(every)
@@ -10996,7 +10983,7 @@ def _predict_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     else:
         member_unsupported(name, operation)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], rows)
+        vote_member_raise(members[refused], rows)
 
 
 def _slots_done(mut slots: List[MemberHandoff], name: String) raises:
@@ -11073,7 +11060,7 @@ def _stack_meta(slot: _SlotPtr, rows: VoteRows, meta: Int, width: Int) raises:
     _ = len(keep)  # the label blocks are read through the RUN above
     _ = len(every)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], rows)
+        vote_member_raise(members[refused], rows)
     if slot[].flag and rows.x >= 0:  # (a slot X is placed on the device: `_predict_stack_rows`)
         _ = xt_scatter(slot[].glue, meta, rows.x, Int(order.unsafe_ptr()), n, width, n, d, slot[].total)
     _ = len(order)
@@ -11142,7 +11129,7 @@ def _transform_meta(slot: _SlotPtr, call: _CallPtr) raises:
         var refused = vote_transform_run(slot[].glue, rows, members, slot[].classes, soft, width, call[].dst.data,
                                          slot[].stacked)
         if refused != VOTE_ALL_ANSWERED:
-            _raise_member(members[refused], rows)
+            vote_member_raise(members[refused], rows)
     call[].out_cols = width
 
 
@@ -11196,7 +11183,7 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             dec_at.append(0)
         var dec_refused = ovr_assemble_run(glue, rows, dec_members, dec_at, k, 0, call[].dst.data)
         if dec_refused != VOTE_ALL_ANSWERED:
-            _raise_member(dec_members[dec_refused], rows)
+            vote_member_raise(dec_members[dec_refused], rows)
         return
     else:
         member_unsupported(name, operation)
@@ -11232,7 +11219,7 @@ def _predict_ovr(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     var refused = ovr_assemble_run(glue, rows, members, at, k, 2 if operation == MEMBER_OP_PREDICT else 1,
                                    call[].dst.data)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], rows)
+        vote_member_raise(members[refused], rows)
 
 
 def _predict_cal(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -11297,7 +11284,7 @@ def _predict_cal(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         _zero_dst(call, n * k)
     var refused = calibrated_proba_run(glue, rows, members, cal_pairs, cals, k, acc)
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], rows)
+        vote_member_raise(members[refused], rows)
     _ = len(placed)  # the placed class codes are read through the RUN above (named past the refusal: lane w693)
     if operation == MEMBER_OP_PREDICT:
         _ = xt_argmax_rows(glue, acc, call[].dst.data, n, k)
@@ -11363,7 +11350,7 @@ def _bag_votes(slot: _SlotPtr, u: Int, rows: VoteRows, k: Int, mut keep: List[Li
     var one: List[VoteMember] = [m]
     var dst: List[Int] = [Int(codes.unsafe_ptr())]
     if multioutput_codes_run(VoteRows(rows.x, n, rows.d), one, dst, 0) != VOTE_ALL_ANSWERED:
-        _raise_member(m, VoteRows(rows.x, n, rows.d))
+        vote_member_raise(m, VoteRows(rows.x, n, rows.d))
     var at = Int(codes.unsafe_ptr())
     var mapped = List[Int32]()
     var held = len(slot[].unit_held[u]) if u < len(slot[].unit_held) else 0
@@ -11511,8 +11498,8 @@ def _predict_bag_rows(slot: _SlotPtr, call: _CallPtr, operation: Int, mut slots:
         if staged:
             xf_unstage_input(entry_ref_gil_free(slot[].base_plans[0].route.entry))
     if refused != VOTE_ALL_ANSWERED:
-        _raise_member(members[refused], VoteRows(xs[refused], n, ds[refused]))
-    # (lane w693) named past the refusal too: `_raise_member` calls the refused unit again over `xs[refused]`, its
+        vote_member_raise(members[refused], VoteRows(xs[refused], n, ds[refused]))
+    # (lane w693) named past the refusal too: `vote_member_raise` calls the refused unit again over `xs[refused]`, its
     # gathered block (blocks were named before it, so the words call read freed rows)
     _ = len(blocks)  # read through the RUN above
     _ = len(votes)  # the voters' blocks, read through the RUN above
