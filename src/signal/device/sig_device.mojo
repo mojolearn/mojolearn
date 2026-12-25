@@ -33,10 +33,11 @@ the arguments they took before.
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 # lane w890: an operand lent on the device, an answer that stays there (signal/sig_plan.mojo ARRAYS ON THE DEVICE)
-from core.device_fields import device_answer_end, device_view
+from core.device_lent import device_answer_end, device_view
 from core.fn_entry_kit import FN_F32, FN_F64
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
+from core.session_queue import SIGNAL_CTX_SLOT
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.memory import bitcast
@@ -77,10 +78,10 @@ from x_fft.device.fft_device import fft_device_pass
 #: Threads per block of every launch.
 comptime SIG_TPB = 256
 
-#: This binding's process DeviceContext slot (one per tier, as every binding names its own).
-comptime _SIG_DEVCTX_SLOT = (
-    "MojolearnXSignalContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSignalContextFastV1"
-)
+#: This binding's process DeviceContext slot (one per tier, as every binding names its own). The session's queue
+#: (core/session_queue.mojo SIGNAL_CTX_SLOT, the same two names as before): the samples a Session lent are read where
+#: they lie by every run, with nothing lent for the call.
+comptime _SIG_DEVCTX_SLOT = SIGNAL_CTX_SLOT
 
 #: The staging pool of the downloads.
 comptime _SIG_POOL = "MojolearnXSignalDownloadV1"

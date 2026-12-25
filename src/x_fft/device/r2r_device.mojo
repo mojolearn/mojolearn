@@ -90,7 +90,7 @@ def _axis_of[SINE: Bool](ctx: DeviceContext, kind: Int, src: FftPtr, dst: FftPtr
 
 
 def r2r_run_device(p: R2rProgram) raises:
-    var ctx = fft_program_ctx(p.resident)
+    var ctx = fft_program_ctx()
     var dims = p.dims.copy()
     var count = 1
     for i in range(len(dims)):  # driver-loop: over the array's axes
@@ -160,7 +160,7 @@ def _weights(ctx: DeviceContext, n: Int, biased: Bool, rate: D64, shift: D64) ra
 
 
 def hankel_run_device(p: HankelProgram) raises:
-    var ctx = fft_program_ctx(p.resident)
+    var ctx = fft_program_ctx()
     var n = p.n
     var half = n // 2 + 1
     var total = p.lines * n

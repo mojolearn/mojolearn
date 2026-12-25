@@ -12,11 +12,13 @@ Imported by that seam's single form and by the two units' roots.
 
 COST (Care): `special_group_run` is entered once per answered call or result array and compares its kernel (a group, on a GPU
 column) before its loop, as the entry did. No state: a second binary compiling this file holds nothing; the device context is
-the process's, or the session's for a call with a lent operand (core/lent_operand.mojo `lent_ctx`; named shared slots)."""
+the core's process context, which is the session's queue (core/session_queue.mojo; named shared slots)."""
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.device_write import land_words
 from core.fn_entry_kit import fn_item_bytes
 from core.host_parallel import host_parallelize
-from core.lent_operand import lent_ctx, operand_up
+from core.lent_operand import operand_up
+from core.neural_context import process_ctx
 from core.special_elem_call import (
     SPECIAL_HOST_CHUNK, SPECIAL_MAX_BLOCKS, SPECIAL_PLACES, SPECIAL_TPB, SPECIAL_WORK_PER_ELEMENT, SpecialCall,
     special_operand_bytes,
@@ -127,7 +129,7 @@ def special_group_run[DEVICE: Bool, FIRST: Int, LAST: Int](call: SpecialCall, ds
         var group = sx_group(call.kernel)
         comptime for g in range(FIRST, LAST + 1):
             if group == g:
-                _device_run_group[g](lent_ctx(call.lent), call, dst0, rest, out_word)
+                _device_run_group[g](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest, out_word)
                 return
     else:
         comptime for k in range(SX_ELLIPK, SX_KERNEL_LIMIT):

@@ -19,7 +19,9 @@ from core.device_write import land_words, on_device
 from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from core.lent_operand import lent_ctx, operand_up
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.lent_operand import operand_up
+from core.neural_context import process_ctx
 from core.member_dtypes import MEMBER_BOOL, MEMBER_F64
 from core.tails_request import _bytes_up
 
@@ -157,7 +159,7 @@ def where_run[DEVICE: Bool](plan_at: Int, src: Int, mask: Int, dst: Int, dst_wor
     var mask_bytes = Int(plan[_W_MASK_COUNT])
     comptime if DEVICE:
         var lent = 1 if src_there else 0
-        var ctx = lent_ctx(lent)
+        var ctx = process_ctx[CORE_DEVCTX_SLOT]()  # (the session's queue: core/session_queue.mojo)
         var plan_up = _bytes_up(ctx, plan_at, WHERE_PLAN_WORDS * 8)
         var src_up = operand_up(ctx, src, src_bytes, lent, 0)
         var mask_up = _bytes_up(ctx, mask, mask_bytes)

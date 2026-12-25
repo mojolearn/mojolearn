@@ -5,13 +5,27 @@ docs/plans/SCIENTIFIC_COMPOSITION.md part (d) T2, the recipe's steps 1, 4 and 5)
 an input its schema marks "device_read" and a caller lent where it lies (core/device_write.mojo `on_device`), and with the
 answer of such a call. The family's context is the session's (core/session_queue.mojo), so nothing here chooses one.
 
-  lent_words     an input on the device: the lent words themselves (a view: no copy), else the one upload.
+THE ONE LENDING MECHANISM (lane w898, 2026-12-25: the integration of lanes w889, w890 and w891, which had each written
+these steps; requirements 1 and 7 of the plan). With core/session_queue.mojo (which queue) this module is all of it:
+every family that reads a lent array takes its view, its answers and its publishing pass from here. Folded in, and their
+own files or bodies deleted: core/device_fields.mojo (lane w890: `on_device_array`, `device_view`, `device_answer_end`,
+`device_words_copy`, `DeviceFields`) and, of core/lent_operand.mojo (lane w889), `_lent_view` and `DeviceAnswers`. What that
+file keeps is the special functions' own reading of an operand in another WIDTH, over this module's view.
+
+  on_device_array  the lent test of an array an entry read from its request: the device bit taken off its dtype.
+  device_view    `count` elements of device memory another owner keeps: the ONE view (nothing copied, nothing owned).
+  lent_words     an input on the device: the lent words themselves (the view), else the one upload.
   answer_words   what the run's last launch writes: the answer's own device words, else a buffer to download.
-  answer_land    the run's end for one answer, enqueued: the publishing pass over a float answer that stays
-                 (core/nan_canon.mojo's one NaN word), else its one download. The caller waits once after it.
-  LentAnswers    the answers of a call over a lent array, in the place of `FnResult.alloc`'s host words: `alloc` makes a
-                 field's device words, `give` hands them to the RESULT once the queue drained. A call that raises before
-                 frees them (core/device_result.mojo `DeviceAnswer`).
+  publish_words  the publishing pass over a float answer that stays (core/nan_canon.mojo's one NaN word), enqueued.
+  answer_land    the run's end for one answer, enqueued: `publish_words`, else its one download. The caller waits once
+                 after it. `device_answer_end` is `publish_words` and that wait, for a run that ends there.
+  LentAnswers    the answers of a call over a lent array, ONE owner of their device words (core/device_result.mojo
+                 `DeviceAnswer`) until the RESULT takes them, in the three forms the entries have:
+                   `alloc(fields, which, shape)` in the place of `FnResult.alloc`, then `give(fields)`;
+                   `make(name, dtype, shape, bytes, before)` for an entry that builds its field list by hand, then
+                   `give_into(list)`;
+                   `alloc(nbytes)` then `field(k, name, dtype, shape)` for an entry that names its fields at the end.
+                 `room` is device words of the run's own. A call that raises before the hand-over frees them.
   LentSlots      lent arrays as slots of the one resident store, for the runs that read an input from a slot (the x_prep
                  and metric programs, and every fit that takes a hand-off X).
   lent_marks     what an admission's pass over a host array finds (a NaN, an infinity, a number below or above zero), of an array
@@ -19,17 +33,20 @@ answer of such a call. The family's context is the session's (core/session_queue
 
 A view never outlives the call: the caller's session, or the caller, owns the lent words until the call returns, and an
 answer's words belong to its owner. CARE: every step once per array of a call; a host array pays one Bool test at its
-upload and one at its answer. A CPU library compiles none of the launches (its entries' `comptime if DEVICE`). No state."""
+upload and one at its answer, and makes no list entry. The session's context is asked once per call that answers on the
+device, at its first answer. A CPU library compiles none of the launches (its entries' `comptime if DEVICE`). No state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_nan_words import device_nan_words
 from core.device_result import DeviceAnswer
-from core.fn_entry_kit import FnResult, fn_item_bytes
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.fn_entry_kit import FN_F32, FnArray, FnResult, fn_item_bytes
 from core.fold_x_device import FOLD_X_STORE
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_F32, MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nan_canon import NAN_CANON_ON
+from core.result_array import ResultArray
 from core.session_context import sequence_ctx
 
 #: what `lent_marks` answers, OR-ed
@@ -44,10 +61,25 @@ comptime _TPB = 256
 comptime _RUN = 64
 
 
+@always_inline
+def on_device_array(mut x: FnArray) -> Bool:
+    """Whether `x` was lent where it lies on the device; its dtype is the plain one from here on."""
+    if not on_device(x.dtype):
+        return False
+    x.dtype = x.dtype & ~DEVICE_ARRAY_BIT
+    return True
+
+
+def device_view[D: DType](ctx: DeviceContext, address: Int, count: Int) -> DeviceBuffer[D]:
+    """`count` elements of device memory at `address`, which another owner keeps past the run: THE view of a lent array
+    and of an answer's own device words (module note)."""
+    return DeviceBuffer[D](ctx, MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=address), count, owning=False)
+
+
 def lent_words[D: DType](ctx: DeviceContext, address: Int, count: Int, lent: Bool) raises -> DeviceBuffer[D]:
     """`count` words of an input on `ctx`'s device (module note); one word, never read, where there are none."""
     if lent and count > 0:
-        return DeviceBuffer[D](ctx, MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=address), count, owning=False)
+        return device_view[D](ctx, address, count)
     var words = ctx.enqueue_create_buffer[D](max(count, 1))
     if count > 0 and address != 0:
         ctx.enqueue_copy(dst_buf=words, src_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=address))
@@ -58,7 +90,7 @@ def answer_words[D: DType](ctx: DeviceContext, address: Int, count: Int, there: 
     """The buffer the last launch of an answer of `count` words writes (`there`: `address` is the answer's device
     memory)."""
     if there and count > 0:
-        return DeviceBuffer[D](ctx, MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=address), count, owning=False)
+        return device_view[D](ctx, address, count)
     return ctx.enqueue_create_buffer[D](max(count, 1))
 
 
@@ -76,6 +108,28 @@ def publish_words(ctx: DeviceContext, address: Int, count: Int, dtype: Int) rais
             device_nan_words[DType.uint64](ctx, address, 2 * count)
 
 
+def device_answer_end(ctx: DeviceContext, address: Int, count: Int, dtype: Int, last: Bool = True) raises:
+    """The end of a run whose answer is `count` elements of member dtype `dtype` at device `address`: the publishing pass
+    (`publish_words`, the one body) and, `last`, the queue's one wait."""
+    publish_words(ctx, address, count, dtype)
+    if last:
+        ctx.synchronize()
+
+
+def device_words_copy(ctx: DeviceContext, dst: Int, src: Int, count: Int, dtype: Int = FN_F32) raises:
+    """`count` elements of member dtype `dtype` (each 4 bytes or more) from device `src` to device `dst`, an answer that
+    is its input (the publishing pass over them); waits."""
+    if count <= 0:
+        return
+    var words = count * fn_item_bytes(dtype) // 4
+    var to = device_view[DType.float32](ctx, dst, words)
+    var source = device_view[DType.float32](ctx, src, words)
+    ctx.enqueue_copy(dst_buf=to, src_buf=source)
+    device_answer_end(ctx, dst, count, dtype)
+    _ = to^  # views, read by the copy above
+    _ = source^
+
+
 def answer_land[D: DType](ctx: DeviceContext, words: DeviceBuffer[D], address: Int, count: Int, there: Bool,
                           dtype: Int) raises:
     """The end of `answer_words`' buffer, `count` words of storage type D holding MEMBER dtype `dtype` one a word, enqueued
@@ -88,21 +142,66 @@ def answer_land[D: DType](ctx: DeviceContext, words: DeviceBuffer[D], address: I
     ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[D], MutAnyOrigin](unsafe_from_address=address), src_buf=words)
 
 
+struct _LentField(Movable):
+    """What `LentAnswers.give_into` hands over with one answer: its place among the RESULT's fields, its dtype, name and
+    shape."""
+    var at: Int
+    var dtype: Int
+    var name: String
+    var shape: List[Int]
+
+    def __init__(out self, at: Int, dtype: Int, var name: String, shape: List[Int]):
+        self.at = at
+        self.dtype = dtype
+        self.name = name^
+        self.shape = shape.copy()
+
+    def named(mut self) -> String:
+        """The name, moved out (AGENTS.md part 6: an owned field is transferred by a swap with an empty value)."""
+        var name = String("")
+        swap(name, self.name)
+        return name^
+
+
 struct LentAnswers(Movable):
-    """The device answers of one entry call (module note). `there` False (no array lent): every method is `FnResult`'s own
-    form and nothing is held."""
+    """The device answers of one entry call (module note): the one owner of their words until the RESULT takes them.
+    `there` False (no array lent): `alloc` of a field is `FnResult.alloc` itself and nothing is held. Made empty: nothing is
+    asked or allocated before the first answer, which the CPU library, lent nothing on a device, never reaches. One value
+    holds answers of ONE form: fields (`alloc(fields, ..)` / `make`, handed over by `give` / `give_into`), or bytes
+    (`alloc(nbytes)`, handed over by `field`)."""
     var there: Bool
     var made: List[DeviceAnswer]
-    var which: List[Int]
-    var at: List[Int]
-    var shapes: List[List[Int]]
+    #: by answer of the fields form: what `give_into` hands over with it
+    var kept: List[_LentField]
+    #: words a run writes and reads again before it ends (`room`)
+    var rooms: List[DeviceBuffer[DType.float32]]
+    #: the session's context, asked at the first answer or room of the call
+    var _ctx: Optional[DeviceContext]
 
     def __init__(out self, there: Bool):
         self.there = there
         self.made = List[DeviceAnswer]()
-        self.which = List[Int]()
-        self.at = List[Int]()
-        self.shapes = List[List[Int]]()
+        self.kept = List[_LentField]()
+        self.rooms = List[DeviceBuffer[DType.float32]]()
+        self._ctx = Optional[DeviceContext]()
+
+    def _queue(mut self) raises -> DeviceContext:
+        """The session's context: once per call that answers on the device."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
+        else:
+            if not self._ctx:
+                self._ctx = sequence_ctx()
+            return self._ctx.value().copy()
+
+    def _own(mut self, var name: String, dtype: Int, shape: List[Int], bytes: Int, place: Int) raises -> Int:
+        """One more answer of `bytes` bytes, in whole 64-bit words (what the publishing pass of a float64 reads, and a
+        multiple of the 32-bit words a session's executor reads): its device address."""
+        var made = DeviceAnswer(self._queue(), (bytes + 7) // 8 * 8)
+        var address = made.address
+        self.kept.append(_LentField(place, dtype, name^, shape))
+        self.made.append(made^)
+        return address
 
     def alloc(mut self, mut fields: FnResult, which: Int, shape: List[Int]) raises -> Int:
         """`fields.alloc(which, shape)`, or the address of the field's device words on the session's queue. An answer of no
@@ -112,26 +211,63 @@ struct LentAnswers(Movable):
             count *= shape[k]
         if not self.there or count == 0:
             return fields.alloc(which, shape)
-        if fields.taken[which]:
-            raise Error("RuntimeError: mojolearn core: a function entry allocates output '" + fields.names[which]
-                        + "' twice")
+        if which < 0 or which >= len(fields.names) or fields.taken[which]:
+            raise Error("RuntimeError: mojolearn core: a function entry allocates output " + String(which)
+                + " of its RESULT twice, or none")
+        var item = fn_item_bytes(fields.dtypes[which])
+        if item == 0:
+            raise Error("RuntimeError: mojolearn core: output '" + fields.names[which] + "' has dtype code "
+                + String(fields.dtypes[which]))
         fields.taken[which] = True
         # the field's place among the RESULT's: where a host field allocated now would stand
-        self.at.append(len(fields.fields) + len(self.made))
-        self.which.append(which)
-        self.shapes.append(shape.copy())
-        self.made.append(DeviceAnswer(sequence_ctx(), (count * fn_item_bytes(fields.dtypes[which]) + 7) // 8 * 8))
-        return self.made[len(self.made) - 1].address
+        return self._own(fields.names[which].copy(), fields.dtypes[which], shape, count * item,
+                         len(fields.fields) + len(self.made))
+
+    def make(mut self, var name: String, dtype: Int, shape: List[Int], bytes: Int, before: Int) raises -> Int:
+        """A field of `bytes` >= 1 bytes of device memory, after the `before` host fields the RESULT has so far, for an
+        entry that builds its field list by hand (`give_into`): its first element's address."""
+        return self._own(name^, dtype, shape, bytes, before + len(self.made))
+
+    def alloc(mut self, nbytes: Int) raises -> Int:
+        """One more answer of `nbytes`, in whole 64-bit words, named when it is handed over (`field`): its device
+        address."""
+        var made = DeviceAnswer(self._queue(), (nbytes + 7) // 8 * 8)
+        var address = made.address
+        self.made.append(made^)
+        return address
+
+    def field(mut self, k: Int, var name: String, dtype: Int, shape: List[Int]) -> ResultArray:
+        """Answer k (in the order of `alloc(nbytes)`) as the RESULT field that owns its words from here on. The queue has
+        drained and the words are published (core/device_write.mojo `land_words`)."""
+        return self.made[k].field(name^, dtype, shape)
+
+    def release(mut self):
+        """The words freed now, for a run that only passed them on: its queue has drained."""
+        for k in range(len(self.made)):  # small-loop(the call's answers)
+            self.made[k].release()
+
+    def room(mut self, words: Int, zeros: Bool = False) raises -> Int:
+        """`words` float32 words on the device for the run's own use, alive as long as this value; `zeros`: cleared."""
+        var made = self._queue().enqueue_create_buffer[DType.float32](max(words, 1))
+        if zeros:
+            made.enqueue_fill(Float32(0))
+        var address = Int(made.unsafe_ptr())
+        self.rooms.append(made^)
+        return address
 
     def give(mut self, mut fields: FnResult):
         """Every answer made here handed to `fields`, which own the words from here on. The run has published the words
-        (`answer_land`) and waited."""
-        for k in range(len(self.made)):  # small-loop(the call's answers: one to three)
-            var which = self.which[k]
-            var field = self.made[k].field(fields.names[which].copy(), fields.dtypes[which], self.shapes[k])
-            var place = min(self.at[k], len(fields.fields))
-            fields.fields.insert(place, field^)
+        (`answer_land`) and waited. Nothing for a call that made none (one length test)."""
+        self.give_into(fields.fields)
+
+    def give_into(mut self, mut fields: List[ResultArray]):
+        """`give` for an entry that appends its host fields to a list of its own. An answer's name is moved, not copied."""
+        for k in range(len(self.kept)):  # small-loop(the call's device answers: a handful)
+            var field = self.made[k].field(self.kept[k].named(), self.kept[k].dtype, self.kept[k].shape)
+            fields.insert(min(self.kept[k].at, len(fields)), field^)
         self.made.clear()
+        self.kept.clear()
+        self.rooms.clear()
 
 
 def lent_home(address: Int, count: Int) raises -> List[Float32]:

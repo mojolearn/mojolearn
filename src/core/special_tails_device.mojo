@@ -19,9 +19,9 @@ formulas by a run-time code); the family's method, one of at most four that shar
 studentized_range has a second one, `k_range_team[FAMILY]` (lane w810): up to _TEAM_ELEMENTS elements, a block's threads form
 one element's integral together.
 
-The core's process device context (core/core_devctx_slot.mojo CORE_DEVCTX_SLOT), or the session's for a call with a lent operand
-(core/lent_operand.mojo `lent_ctx`), under the device-work lock (core/device_work_lock.mojo, re-entrant: the function call
-already holds it). No state: a second binary compiling
+The core's process device context (core/core_devctx_slot.mojo CORE_DEVCTX_SLOT), which is the session's queue
+(core/session_queue.mojo: a lent operand is read where it lies with no choice of a context here), under the device-work lock
+(core/device_work_lock.mojo, re-entrant: the function call already holds it). No state: a second binary compiling
 this file holds nothing.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
@@ -31,7 +31,9 @@ from max.gpu.sync import barrier
 from std.memory import stack_allocation
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.lent_operand import lent_ctx, operand_up
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.lent_operand import operand_up
+from core.neural_context import process_ctx
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.seam_ids_tails import TAILS_METHOD_STRIDE
 from core.dist_method_loop import launch_dist_family
@@ -215,7 +217,7 @@ def _device_method[RANGE: Int](dist: Int, method: Int, aa: Int, out_word: Int, l
         if dist == d:
             comptime for w in range(TF_COUNT):
                 if family == w:
-                    device_dist_family[d, w](lent_ctx(lent), aa, method, out_word, lent)
+                    device_dist_family[d, w](process_ctx[CORE_DEVCTX_SLOT](), aa, method, out_word, lent)
                     return True
     return False
 
@@ -229,7 +231,7 @@ def _device_dispatch[RANGE: Int](operation: Int, aa: Int, out_word: Int, lent: I
             return
         comptime for k in range(ST_SPECIAL_COUNT):
             if operation == k:
-                _device_special[k](lent_ctx(lent), aa, out_word, lent)
+                _device_special[k](process_ctx[CORE_DEVCTX_SLOT](), aa, out_word, lent)
                 return
     if tails_op_known(operation):
         if _device_method[RANGE]((operation - ST_DIST_BASE) // 8, (operation - ST_DIST_BASE) % 8, aa, out_word, lent):

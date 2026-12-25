@@ -78,7 +78,10 @@ from core.result_array import ResultArray
 from core.result_store import result_at, result_mint, result_release
 from core.ufunc_where import where_bits, where_plan, where_run
 from core.host_parallel import host_parallelize
-from core.lent_operand import DeviceAnswers, LENT_RECAST, lent_bit, lent_ctx, operand_up
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
+from core.device_lent import LentAnswers
+from core.lent_operand import LENT_RECAST, lent_bit, operand_up
+from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
@@ -855,7 +858,7 @@ def _run[DEVICE: Bool](call: _Call, dst0: Int, rest: List[Int], out_word: Int) r
         comptime if sx_is_kernel(k) and sx_group(k) == 0:  # the other codes name another kernel (`sx_row`), or are a group's
             if call.kernel == k:
                 comptime if DEVICE:
-                    _device_run[k](lent_ctx(call.lent), call, dst0, rest[0], out_word)
+                    _device_run[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest[0], out_word)
                 else:
                     _host_run[k](call, dst0, rest[0])
                 return
@@ -1073,10 +1076,10 @@ def special_elem_complex_call[DEVICE: Bool](kernel: Int, a: List[Int], q: List[I
 
 
 def _answer_there(call: _Call, names: List[String]) raises -> Int:
-    """The RESULT of a call one of whose operands lies on the device (core/lent_operand.mojo THE ANSWER): each result made
+    """The RESULT of a call one of whose operands lies on the device (core/device_lent.mojo LentAnswers): each result made
     there, in the place the kernel gives it (`SpecialCall.widths`: of the harmonics the gradient (.., 2) and the Hessian
     (.., 2, 2) too), the fields of a host call in their order. A GPU column's code."""
-    var made = DeviceAnswers()
+    var made = LentAnswers(True)
     var places = List[Int](length=SPECIAL_PLACES, fill=0)
     for p in range(SPECIAL_PLACES):  # driver-loop: over the results' places, four
         if call.widths[p] > 0:
@@ -1160,7 +1163,7 @@ def _listed(a: FnIntPtr) raises -> List[FnArray]:
 def _land_there(fields: List[ResultArray], mask: FnArray, bits: Int) raises -> List[ResultArray]:
     """`ufunc_land` of answers that lie on the device into new fields there (a GPU column's code): nothing but the mask
     crosses. The mask's bytes at `bits` are the caller's to hold."""
-    var made = DeviceAnswers()
+    var made = LentAnswers(True)
     var shapes = List[List[Int]]()
     for k in range(len(fields)):  # driver-loop: over the function's results, at most four
         var dims = fn_field_dims(fields[k])

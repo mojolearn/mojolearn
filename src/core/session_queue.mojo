@@ -9,6 +9,15 @@ tensor, and a Metal kernel reads only a buffer of its own context (autograd/func
 slot is listed here meets both for every call, lent or not, with no choice of a context anywhere in its runs: the slot's
 root context is made ONCE per process, and for these names it is made as a copy of the session's.
 
+THE ONE WAY (lane w898, 2026-12-25: the integration of lanes w889, w890 and w891, which had each written one). Every family
+that reads a lent array is listed here. What this replaced, each deleted with its call sites moved:
+  lane w880's and w889's choice at each run   `sequence_ctx() if lent else process_ctx[slot]()` (x_fft `fft_program_ctx`,
+                                              core/lent_operand.mojo `lent_ctx`): one branch a call, lent or not
+  lane w890's lend of a slot for one call     core/neural_context.mojo `ctx_lend` / `ctx_lend_back`: two waits, two
+                                              stores and the x_decomp pool's exchange of its idle buffers, twice a lent call
+With the slot's context the session's from its first creation, a lent call and an ordinary call pay the same published
+read of `process_ctx` they always paid, and nothing else.
+
 WHAT AN ORDINARY CALL PAYS: nothing. The published read of `process_ctx` is unchanged; the choice is a compile-time word of
 the cold first creation. The kernels, their order and the waits are the same, on one queue in place of two: device 0's
 contexts are all held under device 0's one device-work record (core/device_work_lock.mojo), so no two threads ever ran
@@ -16,6 +25,7 @@ on them at once. A context of a device plan's root above 0 stays the slot's own 
 
 TO ADD A FAMILY: its slot's name here, taken from here by the family, and one line of `on_session_queue`. No state."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
 from core.structured_context import STRUCTURED_CTX_SLOT
 
 #: the pairwise distances and the points of scipy.spatial (spatial/)
@@ -30,9 +40,26 @@ comptime ARRAY_CUM_CTX_SLOT: StaticString = ("MojolearnArrayCumContextIdenticalV
 #: the astronomy functions (astro/device.mojo)
 comptime ASTRO_CTX_SLOT: StaticString = ("MojolearnAstroContextIdenticalV1"
     if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnAstroContextFastV1")
+#: the special functions of one array and of two (core/special_fn_entry.mojo); the tail tables, the elementwise groups and
+#: the distributions run on the core's own slot, CORE_DEVCTX_SLOT (core/core_devctx_slot.mojo), listed below
+comptime SPECIAL_FN_CTX_SLOT: StaticString = ("MojolearnSpecialFnContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSpecialFnContextFastV1")
+#: logsumexp, softmax and log_softmax (core/lse_fn_run.mojo)
+comptime SPECIAL_LSE_CTX_SLOT: StaticString = ("MojolearnSpecialLseContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSpecialLseContextFastV1")
+#: scipy.fft (x_fft/device/fft_device.mojo), whose programs signal's runs call too
+comptime FFT_CTX_SLOT: StaticString = ("MojolearnXFftContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXFftContextFastV1")
+#: scipy.signal (signal/device/sig_device.mojo)
+comptime SIGNAL_CTX_SLOT: StaticString = ("MojolearnXSignalContextIdenticalV1"
+    if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXSignalContextFastV1")
+#: the decompositions and the linear algebra's kit (x_decomp/device.mojo `xd_ctx`; one name for both modes, as it was)
+comptime XDECOMP_CTX_SLOT: StaticString = "MojolearnXDecompContextIdenticalV4"
 
 
 def on_session_queue(name: StaticString) -> Bool:
     """Whether the process context `name` is the session's own (module note). Evaluated at compile time."""
     return (name == STRUCTURED_CTX_SLOT or name == DISTANCE_CTX_SLOT or name == IMAGE_CTX_SLOT
-            or name == ARRAY_CUM_CTX_SLOT or name == ASTRO_CTX_SLOT)
+            or name == ARRAY_CUM_CTX_SLOT or name == ASTRO_CTX_SLOT or name == CORE_DEVCTX_SLOT
+            or name == SPECIAL_FN_CTX_SLOT or name == SPECIAL_LSE_CTX_SLOT or name == FFT_CTX_SLOT
+            or name == SIGNAL_CTX_SLOT or name == XDECOMP_CTX_SLOT)

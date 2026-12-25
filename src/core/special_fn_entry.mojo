@@ -53,7 +53,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.device_write import land_words, DEVICE_ARRAY_BIT
 from core.fn_entry_kit import FnArray, fn_array, FnResult, FnIntPtr, FN_C64, FN_C128, FN_F32, FN_F64
-from core.lent_operand import DeviceAnswers, LENT_RECAST, lent_bit, lent_ctx, words_up
+from core.device_lent import LentAnswers
+from core.lent_operand import LENT_RECAST, lent_bit, words_up
+from core.session_queue import SPECIAL_FN_CTX_SLOT
 from core.result_array import ResultArray
 from core.result_store import result_mint
 from core.tensor_view import shape_text
@@ -105,8 +107,10 @@ comptime _TPB = 256
 comptime _MAX_BLOCKS = 65535
 #: one element's scalar operations, roughly (the host grain rule: a call below twice the grain runs on one thread)
 comptime _ELEMENT_WORK = 64
-#: the process-lifetime device context of these functions (one per process, never one per call)
-comptime _CTX_NAME = "MojolearnSpecialFnContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnSpecialFnContextFastV1"
+#: the process-lifetime device context of these functions (one per process, never one per call): the session's queue
+#: (core/session_queue.mojo SPECIAL_FN_CTX_SLOT, the same two names as before), so an argument a Session lent is read
+#: where it lies with no choice of a context at the run
+comptime _CTX_NAME = SPECIAL_FN_CTX_SLOT
 
 comptime _MetaP = MutPointer[Int64, MutAnyOrigin]
 
@@ -360,9 +364,9 @@ def _run_device[OP: Int, D: DType](plan: _Plan, dst: Int, dst_word: Int) raises:
     """The elements on this GPU column: each argument up once, or read where it lies on the device (a one-element buffer
     for an unused slot, never a second view of a used one), the plan words up once, one launch of one thread per element,
     the result once into `dst` (down into host memory, or, when `dst_word` says `dst` is device memory, device to device:
-    core/device_write.mojo `land_words`), one synchronization. A call with a lent argument runs on the session's queue."""
+    core/device_write.mojo `land_words`), one synchronization. Every call runs on the session's queue (`_CTX_NAME`)."""
     comptime arity = sp_arity(OP)
-    var ctx = process_ctx[_CTX_NAME]() if plan.lent == 0 else lent_ctx(plan.lent)
+    var ctx = process_ctx[_CTX_NAME]()
     var b0 = words_up[D](ctx, plan.addresses[0], plan.counts[0], plan.lent, 0)
     var b1: DeviceBuffer[D]
     comptime if arity >= 2:
@@ -443,8 +447,8 @@ def _call[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
             _run[DEVICE](op, plan, dst, word)
         return 0
     comptime if DEVICE:
-        if plan.lent != 0 and plan.count > 0:  # answered where the argument lies (core/lent_operand.mojo)
-            var made = DeviceAnswers()
+        if plan.lent != 0 and plan.count > 0:  # answered where the argument lies (core/device_lent.mojo)
+            var made = LentAnswers(True)
             _run[True](op, plan, made.alloc(plan.count * (8 if plan.f64 else 4)), dtype | DEVICE_ARRAY_BIT)
             var there = List[ResultArray]()
             there.append(made.field(0, String("result"), dtype, plan.shape))

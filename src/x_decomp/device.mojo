@@ -33,6 +33,7 @@ from core.blocked_moments_ops import C23_MCD_LEAF_ROWS
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_mul_add
 from cholesky.trsm_cell import trsm_step  # lane w530-t6: the substitution cell (the LU panel's U rows)
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.session_queue import XDECOMP_CTX_SLOT
 from x_decomp.lu_fast import LU_FAST_STEP1, lfs_blocks, lu_fast_panel
 # TOMBSTONE: MOJOLEARN_IDN_LU_NB128 (DELETE-slower: grid g50ebe26a5 lu-solve synthetic NV L40S 352.1 -> 541.4 ms, AMD MI325X
 # 331.3 -> 697.0 ms, avg 1.80x) deleted 2026-10-11 by lane/grid-act-16; code recoverable at 885c23dc7.
@@ -347,8 +348,9 @@ def xd_first_where(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], count: 
     return -1 if f == XD_NO_FLAG else Int(f)
 
 
-#: the family's context slot (`xd_ctx`; lent for a call by x_decomp/resident_train.mojo `dev_lend_run`)
-comptime XD_CTX_SLOT = "MojolearnXDecompContextIdenticalV4"
+#: the family's context slot (`xd_ctx`): the session's queue (core/session_queue.mojo XDECOMP_CTX_SLOT, the name it had),
+#: so a matrix a Session lent is read where it lies by every operation of the kit, with nothing lent for the call
+comptime XD_CTX_SLOT = XDECOMP_CTX_SLOT
 
 
 def xd_ctx() raises -> DeviceContext:
