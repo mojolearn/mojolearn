@@ -92,7 +92,12 @@ def lsq_host_sum(pp: List[Float32], x_at: Int, m: Int, y_at: Int, w_at: Int, fla
     host_parallelize(task, tasks)
     _ = len(scratch)
     _ = len(pp)
-    if m <= LSQ_SUM_BLOCK:
+    return lsq_host_levels(terms)
+
+
+def lsq_host_levels(terms: List[Float32]) -> List[Float32]:
+    """THE SUM of the terms down to at most LSQ_SUM_BLOCK words."""
+    if len(terms) <= LSQ_SUM_BLOCK:
         return terms.copy()
     var last = _level(terms)
     while len(last) > LSQ_SUM_BLOCK:  # driver-loop: over the sum's levels (log of the count in base LSQ_SUM_BLOCK)

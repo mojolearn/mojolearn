@@ -44,6 +44,7 @@ from optimize.linalg_body import PF
 from optimize.lsq_cells import (
     LSQ_SUM_BLOCK, lsq_point_scratch, lsq_point_term, lsq_point_row, lsq_block_sum,
 )
+from optimize.lsq_whole import whole_device_rows, whole_device_terms, whole_instruction_units  # lane w842
 from optimize.words import opt_range
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_SLOTS
@@ -120,8 +121,10 @@ struct LsqDevice(Movable):
     var held: List[DeviceBuffer[DType.float32]]
     var m: Int
     var n: Int
-    var per: Int    # scratch words a point
-    var span: Int   # points a launch
+    var per: Int    # scratch words a point (a whole problem: the program's values, or one unknown's tangents)
+    var span: Int   # points a launch (a whole problem: unknowns)
+    var whole: Bool       # a whole problem (optimize/lsq_whole.mojo), and the words each of its instructions makes
+    var units: List[Int]
 
     def __init__(out self):
         self.held = List[DeviceBuffer[DType.float32]]()
@@ -129,6 +132,8 @@ struct LsqDevice(Movable):
         self.n = 0
         self.per = 0
         self.span = 0
+        self.whole = False
+        self.units = List[Int]()
 
 
 def _ctx() raises -> DeviceContext:
@@ -144,19 +149,27 @@ def _up(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DTy
 
 
 def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: Int, w_at: Int, w_count: Int, m: Int,
-                    n: Int, tall: Bool) raises:
-    """The solve's words: the point plan `pp`, the data y (y_count words at y_at; 0: none) and the weights (likewise)
-    uploaded once; the workspace, the terms, the sums' two levels, the m x (n + 1) rows and, for a `tall` problem
-    (more points than unknowns: `lsq_device_rows` factors it), the QR's scratch and triangle. One wait."""
+                    n: Int, tall: Bool, whole: Bool) raises:
+    """The solve's words: the point plan `pp` (`whole`: the program's own plan, optimize/lsq_whole.mojo), the data y
+    (y_count words at y_at; 0: none) and the weights (likewise) uploaded once; the workspace, the terms, the sums' two
+    levels, the m x (n + 1) rows and, for a `tall` problem (more points than unknowns: `lsq_device_rows` factors it),
+    the QR's scratch and triangle. One wait."""
     var ctx = _ctx()
     var per = lsq_point_scratch(um_plan_header(pp, UH_SLOTS))
     var span = opt_range(per, m)
+    var room = span * per
+    dev.whole = whole
+    if whole:  # the values, the tangents of `span` unknowns, the losses' three words a row
+        per = um_plan_header(pp, UH_SLOTS)
+        span = opt_range(per, n)
+        room = (1 + span) * per + 3 * m
+        dev.units = whole_instruction_units(pp)
     var wide = n + 1
     var blocks = ceildiv(m, LSQ_SUM_BLOCK)
     dev.held.append(_up(ctx, Int(pp.unsafe_ptr()), len(pp)))
     dev.held.append(_up(ctx, y_at, y_count))
     dev.held.append(_up(ctx, w_at, w_count))
-    dev.held.append(ctx.enqueue_create_buffer[DType.float32](span * per))
+    dev.held.append(ctx.enqueue_create_buffer[DType.float32](room))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](m))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](blocks))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](max(ceildiv(blocks, LSQ_SUM_BLOCK), 1)))
@@ -179,6 +192,7 @@ def lsq_device_close(mut dev: LsqDevice) raises:
         return
     var ctx = _ctx()
     dev.held = List[DeviceBuffer[DType.float32]]()
+    dev.units = List[Int]()
     ctx.synchronize()
 
 
@@ -196,7 +210,10 @@ def lsq_device_sum(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scale
     var dterms = dev.held[_B_TERMS].copy()
     var da = dev.held[_B_SUM_A].copy()
     var db = dev.held[_B_SUM_B].copy()
-    var first = 0
+    if dev.whole:
+        whole_device_terms(ctx, dpp, dx, dy, dw, dws, dterms, dev.units, m, dev.n, (1 + dev.span) * dev.per, flags, loss,
+                           f_scale)
+    var first = m if dev.whole else 0
     while first < m:  # driver-loop: over the launch ranges of the points (one launch unless the workspace is huge)
         var count = min(dev.span, m - first)
         ctx.enqueue_function[lsq_terms_kernel](
@@ -254,7 +271,10 @@ def lsq_device_rows(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scal
     var dw = dev.held[_B_W].copy()
     var dws = dev.held[_B_WS].copy()
     var drows = dev.held[_B_ROWS].copy()
-    var first = 0
+    if dev.whole:
+        whole_device_rows(ctx, dpp, dx, dy, dw, dws, drows, dev.units, m, n, dev.span, (1 + dev.span) * dev.per, flags,
+                          loss, f_scale)
+    var first = m if dev.whole else 0
     while first < m:  # driver-loop: over the launch ranges of the points (one launch unless the workspace is huge)
         var count = min(dev.span, m - first)
         ctx.enqueue_function[lsq_rows_kernel](
