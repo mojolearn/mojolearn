@@ -1279,6 +1279,25 @@ def test_a_call_given_out_answers_no_output_by_name():
     assert expects and "absent" not in expects[0]
 
 
+def test_an_encoder_s_asked_dtype_is_its_transform_s():
+    # lane w876: OrdinalEncoder(dtype='int64') answers int64 words; the planted fault is the declared F32 stated for it
+    transform = {"name": "transform", "op": "TRANSFORM", "inputs": [],
+                 "output": {"form": "rows", "dtype": "F32", "shape": "[n,d]", "role": "values"}}
+    e = {"name": "OrdinalEncoder", "methods": [transform],
+         "params": [{"name": "dtype", "type_as_name": True, "stage": "fit"}]}
+    call = {"values": [], "arrays": []}
+
+    def dtype(construct, m=transform, est=e):
+        return cc.method_call_expects(est, m, call, None, construct)[0][0].get("dtype")
+
+    assert dtype({"dtype": "int64"}) == "I64"
+    assert dtype([{"param": "dtype", "kind": "str", "value": "float64"}]) == "F64"
+    assert dtype({"dtype": "<i4"}) is None  # an alias: left unstated
+    assert dtype({}) == dtype(None) == dtype({"dtype": None}) == "F32"
+    assert dtype({"dtype": "int64"}, dict(transform, name="inverse_transform", op="INVERSE_TRANSFORM")) == "F32"
+    assert dtype({"dtype": "int64"}, est=dict(e, params=[{"name": "dtype"}])) == "F32"
+
+
 def test_a_call_given_out_still_answers_what_the_entry_never_omits():
     # lane w876: ndimage.label(x, output=a) writes the labels and answers num_features, as SciPy's; the planted fault is
     # the rule above applied to it, which stated num_features absent

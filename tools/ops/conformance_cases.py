@@ -2624,7 +2624,28 @@ def function_call_expects(f, presence, arrays):
                             constant_feature(f.get("arrays"), arrays))
 
 
-def method_call_expects(e, m, call, labels=None):
+#: the schema dtype word of a dtype an encoder is asked for by its plain name (its aliases leave the dtype unstated)
+_ASKED_DTYPES = {"float32": "F32", "float64": "F64", "int32": "I32", "int64": "I64"}
+
+
+def asked_dtype(e, m, construct):
+    """Lane w876 (run r44, identity.params.ordinal-encoder-dtype: "has dtype 3, its case states 0"): the dtype the
+    state's construction asks its transform to answer in (scikit-learn's `dtype` of KBinsDiscretizer, OrdinalEncoder and
+    OneHotEncoder: a "type_as_name" param read at the fit; core/member_present.mojo `member_present_asked_dtype`), ""
+    for an alias's, None when none is asked: the method's declared dtype holds. `construct`: {name: value} or the checked
+    list of {"param", "value"}."""
+    if m.get("op") != "TRANSFORM" and m.get("fit_output") != "TRANSFORM":
+        return None
+    if not any(p.get("name") == "dtype" and p.get("type_as_name") and p.get("stage") == "fit"
+               for p in (e or {}).get("params") or [] if isinstance(p, dict)):
+        return None
+    if isinstance(construct, list):
+        construct = {c.get("param"): c.get("value") for c in construct if isinstance(c, dict)}
+    asked = (construct or {}).get("dtype")
+    return None if asked is None else _ASKED_DTYPES.get(asked, "")
+
+
+def method_call_expects(e, m, call, labels=None, construct=None):
     """WHAT THE SCHEMA IMPLIES FOR ONE METHOD CALL (the default-settings cases and every verify test): the
     expectations of manifest method `m` of estimator `e` for case call `call` (its values, its arrays: their extents
     bind the method's shape symbols), `labels` the labels its state was fitted on (class codes are among them):
@@ -2632,6 +2653,16 @@ def method_call_expects(e, m, call, labels=None):
     _params, _required, specs = _method_specs(m)
     dims = _bind(specs, call.get("arrays"))
     expects, undecided, numeric = _method_expects(m, call, dims, labels, estimator_nonfinite(e, m))
+    asked = asked_dtype(e, m, construct)
+    if asked is not None:
+        for x in expects:
+            if x.get("of") == "" and "dtype" in x:
+                if asked:
+                    x["dtype"] = asked
+                else:
+                    del x["dtype"]
+                    if len(x) == 1:
+                        x["answered"] = True
     fit_y = next((i for x in (e or {}).get("methods") or [] if isinstance(x, dict) and x.get("op") == "FIT"
                   for i in x.get("inputs") or [] if isinstance(i, dict) and i.get("name") == "y"), None)
     if m.get("split_by_attribute") and (m.get("output") or {}).get("form") == "rows" and fit_y is not None \

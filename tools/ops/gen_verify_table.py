@@ -1809,7 +1809,8 @@ def _fit_output_expects(lane, src, e):
         v = cc._construct_as_value(c) if not (c.get("ref") or c.get("refs")) else None
         values.append(v if v is not None else {"key": c.get("param"), "ref": True})
     arrays = [a for a in (src["fit_output"].get("arrays") or []) if isinstance(a, dict)]
-    expects, undecided, _numeric = cc.method_call_expects(e, m, {"values": values, "arrays": arrays})
+    expects, undecided, _numeric = cc.method_call_expects(e, m, {"values": values, "arrays": arrays},
+                                                          construct=src.get("construct"))
     if isinstance(src["fit_output"].get("dst"), dict):
         # (lane w484a: a "result" dst is the core's RESULT, judged whole, dtype and shape included)
         # (the call writes the lane's own dst, of the dtype and shape the lane gives it, `_own_fit_digest`: those are
@@ -1864,7 +1865,8 @@ def _calls_expects(lane, src, e, by_class, fixtures):
             else:
                 arrays.append(a)
         labels = _fitted_labels(lane, src, e, fx) if on == -1 else None
-        expects, und, _numeric = cc.method_call_expects(cls, m, {"values": values, "arrays": arrays}, labels)
+        expects, und, _numeric = cc.method_call_expects(cls, m, {"values": values, "arrays": arrays}, labels,
+                                                        (src if on == -1 else makes[on]).get("construct"))
         outputs = _fit_outputs(src.get("calls") or [], k) if on == -1 else 1
         if outputs > 1 and m.get("split_by_attribute") and not m.get("outputs"):
             # (w315: a fit of several outputs answers one field per output, never one field "": 13 trees-multi verify
@@ -2008,7 +2010,7 @@ def _lane_schema_expects(lane, by_path, by_class, schema_fns, fixtures):
     if any(o.get("kind") == "state" for o in m.get("outputs") or []):
         return [], [], "its call answers a state: its digest is that state's"
     case, labels = _estimator_call_case(lane, e, m, fixtures)
-    expects, undecided, _numeric = cc.method_call_expects(e, m, case, labels)
+    expects, undecided, _numeric = cc.method_call_expects(e, m, case, labels, src.get("construct"))
     return expects, undecided, "" if expects else "every output undecided (%s)" % (
         ", ".join(sorted(set(undecided))) or "its answer is the state itself")
 
