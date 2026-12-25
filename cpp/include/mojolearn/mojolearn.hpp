@@ -2378,6 +2378,21 @@ public:
     }
     /// An int of any size, as its decimal text (an optional '-'; Python's str(int)): a MOJOLEARN_TREE_BIGINT node.
     static Value big_integer(std::string digits) { return leaf(MOJOLEARN_TREE_BIGINT, 0, digits); }
+    /// A tensor of a Session (its id) among a function's arguments, told from the number (lane w885):
+    /// `s.function("fft.rfft", {Value::tensor(x)}, {{"n", 8}})`.
+    static Value tensor(std::int64_t id) { return leaf(MOJOLEARN_TREE_TENSOR, id, std::string()); }
+    /// A sparse matrix whose parts are tensors of a Session, by the names of SciPy's parts, for a function's argument;
+    /// `format` "csc" is a CSC matrix; for "coo", `indices` are the columns and `indptr` the rows. `shape` is
+    /// `Value::list({rows, columns})`, or a tensor holding them. Rows and columns count from 0.
+    static Value sparse_tensor(const Value &data, const Value &indices, const Value &indptr, const Value &shape,
+                               const std::string &format = "csr") {
+        const bool coo = format == "coo";
+        return map({{"@sparse", Value(format)},
+                    {"data", data},
+                    {coo ? "col" : "indices", indices},
+                    {coo ? "row" : "indptr", indptr},
+                    {"shape", shape}});
+    }
     /// Any other value, by its type name (the core refuses it in Python's words where it is reached).
     static Value other(std::string type_name) { return leaf(MOJOLEARN_TREE_OTHER, 0, type_name); }
     /// A record (Python's result object, any object): its class name, then EVERY field in order (the core keeps the
@@ -4067,6 +4082,27 @@ struct AdmitResult {
     std::vector<detail::Adopted> states;
     Outputs outputs;
     double value = std::numeric_limits<double>::quiet_NaN();
+};
+
+/// What a function of the library answers in a Session (lane w885): its tensors in the reference's order, and their names
+/// beside them (a part of one output as "name.part": a sparse matrix's "lap.indptr").
+struct SessionAnswer {
+    std::vector<std::int64_t> tensors;
+    std::vector<std::string> names;
+
+    explicit SessionAnswer(const AdmitResult &r) : names(r.outputs.texts("names")) {
+        const AnyArray &ids = r.outputs.array("outputs");
+        if (ids.size() > 0) tensors.assign(ids.data<std::int64_t>(), ids.data<std::int64_t>() + ids.size());
+    }
+    /// Tensor k (`answer[0]`: the one tensor of a function of one output).
+    std::int64_t operator[](std::size_t k) const { return tensors.at(k); }
+    /// The tensor named `name`.
+    std::int64_t at(std::string_view name) const {
+        for (std::size_t k = 0; k < names.size(); ++k) {
+            if (names[k] == name) return tensors.at(k);
+        }
+        throw Error("KeyError: mojolearn: the function answered no '" + std::string(name) + "'");
+    }
 };
 
 // ---- the model: one core state, owned ---------------------------------------------------------------------------------

@@ -70,6 +70,63 @@ type AdmitResult struct {
 // Tensor is output k's tensor id.
 func (r *AdmitResult) Tensor(k int) int64 { return r.Words[k] }
 
+// TensorValue is a tensor of a Session (its id) among a function's arguments, told from the number:
+// s.Function("fft.rfft", nil, TensorValue(x)).
+func TensorValue(id int64) Value { return treeLeaf(C.MOJOLEARN_TREE_TENSOR, "", id) }
+
+// SparseTensor is a sparse matrix whose parts are tensors of a Session, by the names of SciPy's parts, for a function's
+// argument; format is "csr", "csc", or "coo", whose indices are the columns and indptr the rows. shape is
+// ValueList(Int(rows), Int(columns)), or a tensor holding them. Rows and columns count from 0.
+func SparseTensor(data, indices, indptr, shape Value, format string) Value {
+	minor, major := "indices", "indptr"
+	if format == "coo" {
+		minor, major = "col", "row"
+	}
+	return ValueDict([]string{"@sparse", "data", minor, major, "shape"},
+		[]Value{Str(format), data, indices, indptr, shape})
+}
+
+// SessionAnswer is what a function of the library answers in a Session: its tensors in the reference's order, and their
+// names beside them (a part of one output as "name.part": a sparse matrix's "lap.indptr").
+type SessionAnswer struct {
+	Tensors []int64
+	Names   []string
+}
+
+// Tensor is the tensor named name (false: the function answered none).
+func (a *SessionAnswer) Tensor(name string) (int64, bool) {
+	for k, n := range a.Names {
+		if n == name {
+			return a.Tensors[k], true
+		}
+	}
+	return 0, false
+}
+
+// sessionCall is a Session's call of the function at path: args its arguments in the reference's order, named those
+// given by its names. The core binds them.
+func (m *Model) sessionCall(md *methodInfo, outs []admitOut, path string, named map[string]Value, args []Value) (*SessionAnswer, error) {
+	keys, values := make([]string, 0, len(named)), make([]Value, 0, len(named))
+	for k, v := range named {
+		keys, values = append(keys, k), append(values, v)
+	}
+	r, err := m.callAdmit(md, nil, nil, outs, []CallOption{Keyword("function", Str(path)),
+		Keyword("positional", ValueList(args...)), Keyword("arguments", ValueDict(keys, values))})
+	if err != nil {
+		return nil, err
+	}
+	answer := &SessionAnswer{}
+	if ids, ok := r.Outputs.Get("outputs"); ok {
+		answer.Tensors, _ = int64Words(ids.Array)
+	}
+	if names, ok := r.Outputs.Get("names"); ok {
+		if texts, ok := names.Array.(Labels); ok {
+			answer.Names = texts
+		}
+	}
+	return answer, nil
+}
+
 // admitOut is one output of an admit method as the generated file states it: its C55 kind and, for a state, the class
 // the new object is (manifest "kind_name").
 type admitOut struct {

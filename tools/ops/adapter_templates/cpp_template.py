@@ -1052,6 +1052,17 @@ def admit_lines(cls, m, name, shown_name):
     keyword in `keywords` (the core checks them in Python's order and words; a list of tensors is Value::tensors); the
     result typed when the method has one output (a tensor id or int: std::int64_t; a new object: mojolearn::Estimator,
     of the class named; a number: double; RESULT fields: Outputs), else AdmitResult."""
+    if m["calls_functions"]:
+        # lane w885: a function of the library in a session, by its reference's path, its arguments in the reference's
+        # order and by its names (runtime SessionAnswer)
+        kinds = ", ".join(cstr(o.get("kind")) for o in m.get("outputs") or [])
+        return ["    SessionAnswer %s(const std::string &path, const std::vector<Value> &args = {}," % name,
+                "        const std::vector<std::pair<std::string, Value>> &named = {}) {",
+                "        static const detail::Method method_ = detail::method_of(python_class, %s);" % cstr(m["name"]),
+                "        std::vector<Input> arrays_;",
+                "        return SessionAnswer(call_admit(method_, arrays_, std::vector<std::string>(), {%s}," % kinds,
+                "            Keywords{{\"function\", Value(path)}, {\"positional\", Value::list(args)},",
+                "                     {\"arguments\", Value::map(named)}}));", "    }"]
     args, build, keys = [], [], "{}"
     taken = {"keywords", "arrays_", "keys_", "r_", "method_", "item"}
     # lane fix-cpp-args (2026-12-10): the named block's sources in the declared order ((form, argument, core name,

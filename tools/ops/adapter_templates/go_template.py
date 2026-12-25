@@ -120,6 +120,8 @@ RUNTIME_NAMES = {
     "dataSized", "caseFit", "firstLabel", "sameShape",
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
     "TensorIDs", "ByteStrings", "callRagged", "splitPairs", "listConverted", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
+    # lane w885 (runtime_admit.go): a session's tensor and sparse matrix among a function's arguments, and its answer
+    "TensorValue", "SparseTensor", "SessionAnswer", "sessionCall",
     "namedArrays", "errAdmitShape",
     # lane fix-cpp-args (runtime_admit.go: a named block's declared arrays and its maps' entries)
     "appendNamedArray", "appendArrayEntries",
@@ -1520,6 +1522,14 @@ def admit_method_go(names, t, m, var, made, call_options):
     rest as CallOptions (Arg by the table's rows); the result typed
     when the method has one output (ADMIT_SINGLE), else *AdmitResult."""
     go = go_method_name(m)
+    if m["calls_functions"]:
+        # lane w885: a function of the library in a session, by its reference's path (runtime_admit.go sessionCall)
+        doc = "\n".join((method_help_go(go, m) or []) + [
+            "// %s calls the function at path: args are its arguments in the reference's order, named those given by its"
+            % go, "// names (nil: none); a tensor of the session is TensorValue(id)."])
+        return [doc, "func (e *%s) %s(path string, named map[string]Value, args ...Value) (*SessionAnswer, error) {" % (
+                    t, go),
+                "\treturn modelOf(e).sessionCall(%s, %s, path, named, args)" % (var, admit_outs_go(m)), "}", ""]
     formals, arrays, variadic, keys = [], [], None, "nil"
     fixed = {"opts", "e"}
     order = []  # lane adapt2: the array block in the DECLARED order ((form, arg)), several variadic lists included

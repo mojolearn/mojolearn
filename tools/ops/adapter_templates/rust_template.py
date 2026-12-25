@@ -126,7 +126,7 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "ErrorKind", "Estimator", "FunctionOutput", "Labels", "Layout", "Matrix", "MatrixView",
                  "MatrixViewMut", "MethodInfo", "Mode", "NdArray", "Nested", "Options", "Output", "Outputs",
                  "PackedText", "ParamValue", "Params", "Result", "SavedState", "SparseIndex", "SparseMatrix",
-                 "SparseOutput",
+                 "SparseOutput", "SessionAnswer",
                  "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory",
                  # lane forms-a (wave 4): the float32 buffer shared with the core (lane thin6-g1: Item deleted)
                  "SharedF32",
@@ -1430,6 +1430,18 @@ def admit_rs(e, m, cell, names):
             expr = "Some(%s%s)" % (arg, ".array()" if mut else "")
             build.append(expr)
             order.append(("one", expr))
+    if m["calls_functions"]:
+        # lane w885: a function of the library in a session, by its reference's path (runtime.rs SessionAnswer)
+        kinds = ", ".join(rust_str(o.get("kind")) for o in m.get("outputs") or [])
+        return ["    /// Calls the function at `path`: `args` are its arguments in the reference's order, `named` those",
+                "    /// given by its names; a tensor of the session is [`Value::Tensor`].",
+                "    pub fn %s(&self, path: &str, args: &[Value], named: &[(&str, Value)]) -> Result<SessionAnswer> {"
+                % name,
+                "        let arrays_: [Option<ArrayRef<'_>>; 0] = [];",
+                "        let options = SessionAnswer::asked(path, args, named);",
+                "        let result = self.inner.call_admit(%s.get()?, &arrays_, None, &[%s], Some(&options))?;" % (
+                    cell, kinds),
+                "        Ok(SessionAnswer::of(&result))", "    }", ""]
     lines = ["    /// `%s` of the Python class: a typed core admission (its values checked by the core, in Python's" % public,
              "    /// order and words; every keyword through [`Options::keyword`], a list of tensors as",
              "    /// [`Value::Tensors`])."] + fallback_doc(public, wanted, name)
@@ -2460,7 +2472,7 @@ def estimators_text(plans):
             "use crate::runtime::{",
             "    Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,",
             "    NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
-            "    AdmitResult, ArrayMut, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,",
+            "    AdmitResult, ArrayMut, ArrayRef, AttributeResult, SessionAnswer, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "#[allow(unused_imports)]",
             "use crate::runtime::{count_of, split_pairs, Windows};",

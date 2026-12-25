@@ -1998,6 +1998,9 @@ pub enum Value {
     Record(String, Vec<(String, Value)>),
     /// Any other value inside a nested value, by its type name (MOJOLEARN_TREE_OTHER; the core refuses it where reached).
     Other(String),
+    /// A tensor of a `Session` (its id) inside a nested value, told from the number (MOJOLEARN_TREE_TENSOR, lane w885):
+    /// a function's argument, `s.function("fft.rfft", &[Value::Tensor(x)], &[])`.
+    Tensor(i64),
     /// An array inside a nested value (MOJOLEARN_TREE_ARRAY): its index in the array list sent beside the TREE
     /// (digest's `items`: [`TreeArg::tree`]).
     ArrayItem(usize),
@@ -2156,6 +2159,7 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         Value::ByteString(b) => (sys::MOJOLEARN_TREE_BYTES, 0, b.len() as i64 + 1, 0.0, b.as_slice()),
         Value::BigInt(d) => (sys::MOJOLEARN_TREE_BIGINT, 0, 0, 0.0, d.as_bytes()),
         Value::Other(t) => (sys::MOJOLEARN_TREE_OTHER, 0, 0, 0.0, t.as_bytes()),
+        Value::Tensor(id) => (sys::MOJOLEARN_TREE_TENSOR, 0, *id, 0.0, NO_TEXT),
         Value::Record(class, fields) => (sys::MOJOLEARN_TREE_RECORD, fields.len(), 0, 0.0, class.as_bytes()),
         // a slice index is at most isize::MAX: `as i64` is exact
         Value::ArrayItem(k) => (sys::MOJOLEARN_TREE_ARRAY, 0, *k as i64, 0.0, NO_TEXT),
@@ -2229,6 +2233,20 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
 }
 
 impl Value {
+    /// A sparse matrix whose parts are tensors of a `Session` ([`Value::Tensor`]), by the names of SciPy's parts, for a
+    /// function's argument; `format` is "csr", "csc", or "coo", whose `indices` are the columns and `indptr` the rows.
+    /// `shape` is `Value::List(vec![rows, columns])`, or a tensor holding them. Rows and columns count from 0.
+    pub fn sparse_tensor(data: Value, indices: Value, indptr: Value, shape: Value, format: &str) -> Value {
+        let (minor, major) = if format == "coo" { ("col", "row") } else { ("indices", "indptr") };
+        Value::Map(vec![
+            ("@sparse".to_owned(), Value::Text(format.to_owned())),
+            ("data".to_owned(), data),
+            (minor.to_owned(), indices),
+            (major.to_owned(), indptr),
+            ("shape".to_owned(), shape),
+        ])
+    }
+
     /// A datetimes value (ABI 11, MOJOLEARN_VALUE_DATETIMES): the [`DateTimes`]' nanoseconds (copied once into the
     /// value; the conversion from `SystemTime` was made once by [`DateTimes::new`]).
     pub fn datetimes(times: &DateTimes) -> Value {
@@ -3226,7 +3244,7 @@ impl<'v> Packed<'v> {
                 self.row(VALUE_BYTES, 0.0, items.len() as i64, b, ptr::null(), l);
             }
             Value::List(_) | Value::Tuple(_) | Value::Map(_) | Value::ByteString(_) | Value::Record(..)
-            | Value::Other(_) | Value::ArrayItem(_) | Value::Tree(_) => {
+            | Value::Other(_) | Value::Tensor(_) | Value::ArrayItem(_) | Value::Tree(_) => {
                 // ABI 14 (lane adapters2; core-params W9): ONE TREE value: integers[i] the node count, handles[i] the
                 // node words, tuples[i] the node numbers, texts[i] the node texts back to back
                 let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
@@ -9028,6 +9046,42 @@ impl AdmitResult {
             Some(AdmitOutput::State(e)) => Ok(e),
             _ => Err(Error::adapter("RuntimeError", format!("output {k} of the call made no object"))),
         }
+    }
+}
+
+/// What a function of the library answers in a `Session` (lane w885): its tensors in the reference's order, and their
+/// names beside them (a part of one output as "name.part": a sparse matrix's "lap.indptr").
+#[derive(Clone, Debug, PartialEq)]
+pub struct SessionAnswer {
+    /// The tensors' ids.
+    pub tensors: Vec<i64>,
+    /// Their names.
+    pub names: Vec<String>,
+}
+
+impl SessionAnswer {
+    /// The keywords of a session's call of the function at `path`: `args` its arguments in the reference's order, `named`
+    /// those given by its names. The core binds them.
+    pub(crate) fn asked(path: &str, args: &[Value], named: &[(&str, Value)]) -> Options<'static> {
+        let by_name = named.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect();
+        Options::new()
+            .keyword("function", Value::Text(path.to_owned()))
+            .keyword("positional", Value::List(args.to_vec()))
+            .keyword("arguments", Value::Map(by_name))
+    }
+
+    /// The answer of that call.
+    pub(crate) fn of(result: &AdmitResult) -> SessionAnswer {
+        let tensors = match result.outputs.array("outputs").map(NdArray::data) {
+            Some(ArrayData::I64(ids)) => ids.clone(),
+            _ => Vec::new(),
+        };
+        SessionAnswer { tensors, names: result.outputs.texts("names").map(<[String]>::to_vec).unwrap_or_default() }
+    }
+
+    /// The tensor named `name`.
+    pub fn get(&self, name: &str) -> Option<i64> {
+        self.names.iter().position(|n| n == name).and_then(|k| self.tensors.get(k).copied())
     }
 }
 
