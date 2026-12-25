@@ -252,6 +252,14 @@ def _out(mut p: OpsProgram, at: Int, shape: ShapeN):
     p.out_shapes.append(shape)
 
 
+def _out_of_output(mut p: OpsProgram, g: Int, shape: ShapeN):
+    """The last gradient a backward program answers: that of the function's own output, which is the forward
+    program's last input (the custom operation passes it through) and takes none: the incoming gradient `g` times 0,
+    as the rules of autograd/function_rules.mojo answer it."""
+    var none = _times(p, g, Float32(0.0))
+    _out(p, none, shape)
+
+
 def _shape1(n: Int) -> ShapeN:
     var d = Array[Int, RN_MAX_RANK](fill=1)
     d[0] = n
@@ -499,6 +507,7 @@ def _implicit(rule: Int, doc: JsonDoc, root: Int, names: List[String], lent: Lis
         else:
             var zero = _zeros(backward, in_shapes[i])
             _out(backward, zero, in_shapes[i])
+    _out_of_output(backward, g, out_shape)
     return True
 
 
@@ -614,6 +623,7 @@ def _curve_fit(doc: JsonDoc, root: Int, names: List[String], lent: List[Bool], o
         else:
             var zero = _zeros(backward, in_shapes[i])
             _out(backward, zero, in_shapes[i])
+    _out_of_output(backward, g, out_shape)
     return True
 
 
@@ -835,6 +845,7 @@ def _solve_ivp(name: String, doc: JsonDoc, root: Int, names: List[String], lent:
         else:
             var zero = _zeros(backward, in_shapes[i])
             _out(backward, zero, in_shapes[i])
+    _out_of_output(backward, g, out_shape)
     return True
 
 
