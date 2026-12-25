@@ -69,5 +69,10 @@
    "note": "the logarithm of an upper tail next to 1 whose lower tail is 6.9e-310: minus that tail, a denormal",
    "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [1e-205]}, {"key": "df", "dtype": "F64", "rows": 1, "cols": 0, "data": [3.0]}, {"key": "nc", "dtype": "F64", "rows": 1, "cols": 0, "data": [5.0]}],
    "expect": [{"name": "result", "dtype": "F64", "values": [-6.9037109e-310], "tolerance": 1e-316}],
-   "expect_source": "the first term of the mixture, e^(-5 / 2) (x / 2)^(3 / 2) / Gamma(5 / 2) = 0.0820849986 times 11.180339887e-309 / 1.329340388. Fault arm w867-exp-flushed (the shared exp, which rounds into the subnormal numbers): 0: WRONG"}
+   "expect_source": "the first term of the mixture, e^(-5 / 2) (x / 2)^(3 / 2) / Gamma(5 / 2) = 0.0820849986 times 11.180339887e-309 / 1.329340388. Fault arm w867-exp-flushed (the shared exp, which rounds into the subnormal numbers): 0: WRONG"},
+  {"lane": "identity.w866.kstwo-matrix-log", "function": "stats.kstwo.logcdf", "profile": "identity",
+   "note": "a lower tail of e^-1995 just past x = 1 / n, where the matrix serves: its logarithm from 37 products and the largest eigenvalue for the other 1963",
+   "arrays": [{"key": "x", "dtype": "F64", "rows": 1, "cols": 0, "data": [0.0005000000000004547]}, {"key": "n", "dtype": "F64", "rows": 1, "cols": 0, "data": [2000.0]}],
+   "expect": [{"name": "result", "dtype": "F64", "values": [-1995.28056857], "tolerance": 1e-7}],
+   "expect_source": "n x = 1 + 9.1e-13. At n x = 1 the tail is n! / n^n, whose logarithm is log(2 pi n) / 2 + 1 / (12 n) - n = 4.719389762976 + 0.000041666667 - 2000 = -1995.280568570, and the tail is continuous there with a slope of 2 n in n x: 3.6e-9 more. Fault arm w866-kstwo-matrix-rest: the 37 products alone: WRONG"}
  ]}

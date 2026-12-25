@@ -31,8 +31,11 @@ THE PLAN: core/special_tails_eval.mojo's layout (its words and `_operand`) and i
 THE FORMULAS (x = loc + scale z). NaN where loc is NaN, scale is not positive or a shape is outside its domain, as
 SciPy's `badvalue`.
   moments     E z^k by the recurrence of each distribution (`_std_moment_step`), E x^n by Horner in loc; +inf or NaN
-              where SciPy's `_stats` answers them (t: E z is +inf for df <= 1; an even moment is +inf for
-              k / 2 < df <= k and NaN below; F: +inf for k >= dfd / 2)
+              where SciPy's `_stats` answers them (t: an even moment is +inf for k / 2 < df <= k and NaN below;
+              F: +inf for k >= dfd / 2). One answer is not SciPy's: Student's mean at df <= 1 does not exist, both
+              tails' integrals diverge, and is NaN as the Cauchy law's is (SciPy answers +inf there; lane w866). The
+              variance is +inf for 1 < df <= 2 and NaN below, the skewness NaN for df <= 3, the excess kurtosis
+              +inf for 2 < df <= 4 (a fourth moment that diverges over a variance that exists) and NaN below.
   entropy     with g(x) = log Gamma(x) - (x - 1) psi(x) + x, which stays of the size of log x (`d_entropy_g`: its
               Stirling form from 10 up, so no large terms cancel): gamma g(a); chi2 g(df / 2) + log 2;
               beta g(a) + g(b) - g(a + b) - psi(a + b); F g(p) + g(q) - g(p + q) - 2 psi(q) + psi(p + q) +
@@ -139,8 +142,7 @@ def _std_moment_step[DIST: Int](k: Int, m1: D64, m2: D64, s1: D64, s2: D64) -> D
     elif DIST == ST_T:
         var order = dfrom_int(k)
         if not dgt(s1, order):
-            if k == 1:
-                return D64_INF
+            # (the mean at df <= 1 has no value: NaN with the other odd moments, not SciPy's +inf: the module note)
             return D64_INF if k % 2 == 0 and dgt(dadd(s1, s1), order) else D64_NAN
         if k % 2 == 1:
             return D64_ZERO

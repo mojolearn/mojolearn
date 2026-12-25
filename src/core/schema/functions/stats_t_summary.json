@@ -22,7 +22,7 @@
   "functions": [
     {
       "name": "mean",
-      "doc": "Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.",
+      "doc": "Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1 and NaN at and below 1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.",
       "signature": ["df", "loc", "scale", "*", "device"],
       "entry": {"operation": 16}, "arrays": ["df", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The mean, of the broadcast shape (a float for scalar inputs)."}]

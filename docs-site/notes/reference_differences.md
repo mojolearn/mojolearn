@@ -68,6 +68,7 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 |---|---|---|---|
 | `stats.irwinhall.fit` | raises `NotImplementedError` | estimates the parameters by maximum likelihood | an addition |
 | `stats.kstwo` | chooses among several approximations by `n` and `x` | exact up to `n` = 140, and beyond where `n z^(3/2)` is at most 1.4 or in the upper tail; elsewhere an expansion with an error of the order 1 / `n`^2 | one stated rule on every device |
+| `stats.t.mean` and `stats.t.stats` at `df` of 1 or less | the mean is `inf` | the mean is `nan` | the mean does not exist there; `stats.cauchy`, the same law at `df` = 1, answers `nan` in both libraries |
 | `stats.invwishart.entropy` | subtracts one log 2 for every dimension `d` | subtracts `d` of them | the value of the formula |
 | `stats.foldcauchy.entropy` | integrates numerically | the closed form | exact |
 | `stats.multivariate_t`, singular shape matrix | keeps the full dimension in the constant | the density on the subspace the matrix spans, with its rank | a density that integrates to 1 |

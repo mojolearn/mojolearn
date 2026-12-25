@@ -70,8 +70,11 @@ class Law:
     def __init__(self, doc, pdf, support=None, cdf=None, sf=None, tails=None, corners=None, pdf_end=None, sym=None,
                  open=False, direct=False, hints=None, scan=True, raw=None, note="", tail_end=None,
                  entropy=None, moderate=None, q_own=None, stats=None, spread=None, pdf_m=None, entropy_own=None,
-                 moments_own=None):
+                 moments_own=None, fourth_inf=False):
         self.doc, self.pdf, self.cdf, self.sf, self.pdf_end = doc, pdf, cdf, sf, pdf_end
+        #: the excess kurtosis where the fourth moment diverges beside a variance that exists is +inf, its own value, and
+        #: not the rows' word for a moment without one (Student's law: lane w866; the product and SciPy answer inf there)
+        self.fourth_inf = fourth_inf
         self.spread, self.pdf_m, self.entropy_own, self.moments_own = spread, pdf_m, entropy_own, moments_own
         #: q_own(q, upper, **shapes): the law's own quantile where it has one (None: the root of its tail in the
         #: piece's variable); stats(**shapes): its closed (mean, variance, skewness, excess kurtosis)
@@ -496,7 +499,7 @@ _VM = dict(doc="f(x, kappa) = exp(kappa cos(x)) / (2 pi I_0(kappa)), -pi <= x <=
 law("vonmises", **_VM)
 law("vonmises_line", **_VM)
 law("t", doc="f(x, nu) = Gamma((nu+1)/2) / (sqrt(pi nu) Gamma(nu/2)) (1 + x^2/nu)^(-(nu+1)/2)", support=LINE, sym=YES,
-    tails=lambda df: (df, df),
+    tails=lambda df: (df, df), fourth_inf=True,
     pdf=lambda x, df: exp(loggamma((df + 1) / 2) - loggamma(df / 2) - log(mp.pi * df) / 2
                           - (df + 1) / 2 * log1p(x * x / df)),
     cdf=lambda x, df: I(df / 2, mpf(1) / 2, df / (df + x * x)) / 2 if x < 0
@@ -2519,7 +2522,10 @@ class Frozen:
                 skew = mp.nan
             else:
                 skew = mpf(0) if sym else central(3) / var ** (mpf(3) / 2)
-            kurt = mp.nan if (any(gone(4)) or not mp.isfinite(var)) else central(4) / var ** 2 - 3
+            if any(gone(4)) or not mp.isfinite(var):
+                kurt = mp.inf if (self.law.fourth_inf and mp.isfinite(var)) else mp.nan
+            else:
+                kurt = central(4) / var ** 2 - 3
             out["sk"] = [skew, kurt]
         if "entropy" in want:
             if use_entropy:

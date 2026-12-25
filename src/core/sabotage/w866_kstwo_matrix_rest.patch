@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1698,5 +1698,5 @@
+     var count = dfrom_int(n)
+     comptime if LOG:
+-        var rest = dfrom_int(n - products)
++        var rest = D64_ZERO  # SABOTAGE w866-kstwo-matrix-rest: the products past the ones formed are left out of the logarithm, both columns
+         var level = dadd(_ks_head(count), dadd(gathered, dmul(rest, growth)))
+         comptime if SLOPE:

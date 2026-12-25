@@ -1073,6 +1073,19 @@ def _is_levy(alpha: D64, beta: D64) -> Bool:
 
 #: alpha log x from which a stable law's upper tail is its leading power to rounding (the next term is some x^-alpha of it)
 comptime _STABLE_FAR = bitcast[DType.uint64](Float64(45.0))
+#: alpha log x past which Nolan's integral has its cut beyond the float64 range of the distance to an end
+comptime _STABLE_PAST = bitcast[DType.uint64](Float64(690.0))
+
+
+@always_inline
+def _stable_is_far(spread: D64, beta: D64) -> Bool:
+    """The leading power is the upper tail to rounding, `spread` = alpha log x being past `_STABLE_FAR` (so this is asked for a
+    far x only): the series' next term is x^-alpha of the leading one over 1 + beta, for the leading term alone has that
+    factor and is 0 at beta = -1, where the tail is the one-sided law's and no power. So beside beta = -1 the bound moves
+    out by -log(1 + beta), and before it Nolan's integral is taken, which is right at every beta (lane w866: within 1e-6
+    of -1 the power alone was 1e-13 and more off). Past `_STABLE_PAST` the integral's cut has left the float64 range and
+    the power is all that is left of the tail (at beta = -1: 0)."""
+    return dgt(dadd(spread, sd_log1p(beta)), _STABLE_FAR) or dgt(spread, _STABLE_PAST)
 
 
 @always_inline
@@ -1104,7 +1117,8 @@ def stable_far_log_tail(x_in: D64, own: D64, alpha: D64, beta_in: D64, zero_form
         over = not over
     if over and dgt(x, D64_ZERO):
         var lx = dlog(x)
-        if dgt(dmul(alpha, lx), _STABLE_FAR):
+        var spread = dmul(alpha, lx)
+        if dgt(spread, _STABLE_FAR) and _stable_is_far(spread, beta):
             return _stable_far_log(lx, alpha, beta)
     return dlog(own)
 
@@ -1147,9 +1161,11 @@ def stable_tail(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool
     if not dgt(x, D64_ZERO):
         return ddiv(s.length if over else beyond, _PI)
     var lx = dlog(x)
-    if dgt(dmul(alpha, lx), _STABLE_FAR):  # (one compare per value: the far tail is its leading power)
-        var far = dexp(_stable_far_log(lx, alpha, beta))
-        return far if over else dsub(D64_ONE, far)
+    var spread = dmul(alpha, lx)
+    if dgt(spread, _STABLE_FAR):  # (one compare per value: the far tail is its leading power)
+        if _stable_is_far(spread, beta):
+            var far = dexp(_stable_far_log(lx, alpha, beta))
+            return far if over else dsub(D64_ONE, far)
     var level = dmul(s.power, lx)
     if over:
         return dmin(D64_ONE, ddiv(_stable_integral[SI_REST](level, s) if below else _stable_integral[SI_FALL](level, s), _PI))
@@ -1191,8 +1207,10 @@ def stable_logpdf(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
         var angle = dmul(s.head, dmul(dsub(alpha, D64_ONE), back))
         return dsub(dadd(dadd(sd_gammaln(dadd(D64_ONE, back)), dlog(sine)), angle), _LOG_PI)
     var lx = dlog(x)
-    if dgt(dmul(alpha, lx), _STABLE_FAR):  # the far tail's slope: alpha / x of its leading power
-        return dsub(dadd(_stable_far_log(lx, alpha, beta), dlog(alpha)), lx)
+    var spread = dmul(alpha, lx)
+    if dgt(spread, _STABLE_FAR):  # the far tail's slope: alpha / x of its leading power
+        if _stable_is_far(spread, beta):
+            return dsub(dadd(_stable_far_log(lx, alpha, beta), dlog(alpha)), lx)
     var part = _stable_integral[SI_DENSITY](dmul(s.power, lx), s)
     return dsub(dsub(dadd(dlog(part), dlog(dabs(s.power))), lx), _LOG_PI)
 
@@ -1235,18 +1253,21 @@ def _spline(x: D64, order: Int, cell: Int, summed: Bool) -> D64:
 
 
 #: log(sinh w / w) = sum c_k w^(2 k), c_k = 2^(2 k - 1) B_2k / (k (2 k)!) = (-1)^(k + 1) zeta(2 k) / (k pi^(2 k)): its first eleven
-#: coefficients, each one rounded quotient of whole numbers (the twelfth term is below 3e-18 of the first where |w| <= 1/2)
-comptime _SC1 = bitcast[DType.uint64](Float64(1.0) / Float64(6.0))
-comptime _SC2 = bitcast[DType.uint64](Float64(-1.0) / Float64(180.0))
-comptime _SC3 = bitcast[DType.uint64](Float64(1.0) / Float64(2835.0))
-comptime _SC4 = bitcast[DType.uint64](Float64(-1.0) / Float64(37800.0))
-comptime _SC5 = bitcast[DType.uint64](Float64(1.0) / Float64(467775.0))
-comptime _SC6 = bitcast[DType.uint64](Float64(-691.0) / Float64(3831077250.0))
-comptime _SC7 = bitcast[DType.uint64](Float64(2.0) / Float64(127702575.0))
-comptime _SC8 = bitcast[DType.uint64](Float64(-3617.0) / Float64(2605132530000.0))
-comptime _SC9 = bitcast[DType.uint64](Float64(43867.0) / Float64(350813659321125.0))
-comptime _SC10 = bitcast[DType.uint64](Float64(-174611.0) / Float64(15313294652906250.0))
-comptime _SC11 = bitcast[DType.uint64](Float64(1709026.0) / Float64(1627190689817818125.0))
+#: coefficients (the twelfth term is below 3e-18 of the first where |w| <= 1/2), each the decimal of its quotient of whole
+#: numbers to seventeen digits, worked by long division: 1 / 6, -1 / 180, 1 / 2835, -1 / 37800, 1 / 467775,
+#: -691 / 3831077250, 2 / 127702575, -3617 / 2605132530000, 43867 / 350813659321125, -174611 / 15313294652906250,
+#: 1709026 / 1627190689817818125
+comptime _SC1 = bitcast[DType.uint64](Float64(0.16666666666666667))
+comptime _SC2 = bitcast[DType.uint64](Float64(-0.0055555555555555556))
+comptime _SC3 = bitcast[DType.uint64](Float64(3.5273368606701940e-4))
+comptime _SC4 = bitcast[DType.uint64](Float64(-2.6455026455026455e-5))
+comptime _SC5 = bitcast[DType.uint64](Float64(2.1377799155576933e-6))
+comptime _SC6 = bitcast[DType.uint64](Float64(-1.8036702340053310e-7))
+comptime _SC7 = bitcast[DType.uint64](Float64(1.5661391322766984e-8))
+comptime _SC8 = bitcast[DType.uint64](Float64(-1.3884130404937373e-9))
+comptime _SC9 = bitcast[DType.uint64](Float64(1.2504359176004996e-10))
+comptime _SC10 = bitcast[DType.uint64](Float64(-1.1402575602296091e-11))
+comptime _SC11 = bitcast[DType.uint64](Float64(1.0502923908637556e-12))
 
 
 @always_inline
@@ -1589,12 +1610,18 @@ def _ks_modes[SLOPE: Bool, LOG: Bool = False](t: D64, n: D64) -> D64:
         return dmul(total, dexp(dsub(_ks_head(n), first)))
 
 
-def _ks_matrix[SLOPE: Bool](t: D64, n: Int) -> D64:
+def _ks_matrix[SLOPE: Bool, LOG: Bool = False](t: D64, n: Int) -> D64:
     """kstwo's lower tail at x = t / n, 1 / 2 < t <= _KS_NARROW, or its slope in x: n! / n^n (H^n)[k - 1][k - 1], k = ceil(t), H the matrix
     1 / (i - j + 1)! less, with d = k - t, d^(i + 1) / (i + 1)! in its first column and the mirror in its last row. A row of H is taken
     to its 24th term: the rest is lost beside it. Every product is taken with H / e, whose powers fall as the law's lower tail does, and
     n! e^n / n^n at the end (lane w841: with s / n at step s the vector passed through e^(-n / e), below the float64 range from
-    n = 2000 on)."""
+    n = 2000 on).
+    LOG (lane w866): the logarithm, for a tail or a density below the float64 range (from n = 140 (2 t + 1/3)^2 on; -inf was
+    answered). The vector is brought back to 1 at its middle after every product and the logarithms of what it grew by are
+    added. The powers of H / e settle on its largest eigenvalue: the next one is e^(-1.5 b^2) of it a product, b = pi / (2 t + 1/3)
+    (`_ks_modes`' zeros), so after J = 16 + 4 (2 t + 1/3)^2 products, at most 4200, what is left of the others is below e^-59
+    and each further product multiplies by that eigenvalue: the last growth, n - J times over (the slope's ratio moves by its
+    last difference a product). No count of products grows with n."""
     var k = dto_int(dfloor(t))
     if dlt(dfrom_int(k), t):
         k += 1
@@ -1621,7 +1648,15 @@ def _ks_matrix[SLOPE: Bool](t: D64, n: Int) -> D64:
     v[k - 1] = D64_ONE
     var v2 = Array[UInt64, _KS_WIDE](fill=D64_ZERO)
     var g2 = Array[UInt64, _KS_WIDE](fill=D64_ZERO)
-    for _ in range(n):  # small-loop(one product a sample)
+    var products = n
+    var gathered = D64_ZERO  # LOG: the sum of the growths' logarithms
+    var growth = D64_ZERO  # LOG: the last one
+    var lean = D64_ZERO  # LOG and SLOPE: the slope over the value at the middle, and the one before
+    var lean_before = D64_ZERO
+    comptime if LOG:
+        var wide = dadd(dmul(D64_TWO, t), ddiv(D64_ONE, _THREE))
+        products = min(n, 16 + dto_int(dmul(_FOUR, dmul(wide, wide))))
+    for _ in range(products):  # small-loop(one product a sample)
         for i in range(m):  # small-loop(the matrix's rows)
             var total = D64_ZERO
             var rise = D64_ZERO
@@ -1645,16 +1680,36 @@ def _ks_matrix[SLOPE: Bool](t: D64, n: Int) -> D64:
             v2[i] = dmul(_INVERSE_E, total)
             comptime if SLOPE:
                 g2[i] = dmul(_INVERSE_E, rise)
-        for i in range(m):  # small-loop(the vector's words)
-            v[i] = v2[i]
-            comptime if SLOPE:
-                g[i] = g2[i]
+        comptime if LOG:
+            var scale = ddiv(D64_ONE, v2[k - 1])
+            growth = dlog(v2[k - 1])
+            gathered = dadd(gathered, growth)
+            lean_before = lean
+            for i in range(m):  # small-loop(the vector's words, the middle one brought to 1)
+                v[i] = dmul(v2[i], scale)
+                comptime if SLOPE:
+                    g[i] = dmul(g2[i], scale)
+            lean = g[k - 1]
+        else:
+            for i in range(m):  # small-loop(the vector's words)
+                v[i] = v2[i]
+                comptime if SLOPE:
+                    g[i] = g2[i]
     var count = dfrom_int(n)
-    var whole = dexp(_ks_head(count))
-    comptime if SLOPE:
-        return dneg(dmul(whole, dmul(count, g[k - 1])))  # (the slope in d is -n times the one in x)
+    comptime if LOG:
+        var rest = dfrom_int(n - products)
+        var level = dadd(_ks_head(count), dadd(gathered, dmul(rest, growth)))
+        comptime if SLOPE:
+            var ratio = dadd(lean, dmul(rest, dsub(lean, lean_before)))
+            return dadd(level, dlog(dneg(dmul(count, ratio))))  # (the slope in d is -n times the one in x)
+        else:
+            return level
     else:
-        return dmul(whole, v[k - 1])
+        var whole = dexp(_ks_head(count))
+        comptime if SLOPE:
+            return dneg(dmul(whole, dmul(count, g[k - 1])))  # (the slope in d is -n times the one in x)
+        else:
+            return dmul(whole, v[k - 1])
 
 
 @always_inline
@@ -1774,7 +1829,7 @@ def kstwo_far_log(x: D64, n: D64, upper: Bool) -> D64:
     """The logarithm of a tail of kstwo that `kstwo_tail` answers below 1e-300 (lane w866: -inf was answered from 1e-308 on).
     The lower one up to x = 1 / n is n! (2 x - 1 / n)^n, past n x = 16 the zeros' sum (`_ks_modes`); the upper one twice
     Smirnov's sum (the paths that leave both ways are e^(-6 n x^2) of it there). Between n x = 1 and 16 the lower tail is the
-    matrix's, whose products have left the float64 range with it: its logarithm as it is."""
+    matrix's by its logarithm (`_ks_matrix` LOG)."""
     var t = dmul(n, x)
     if upper:
         if _is_long(n):
@@ -1784,13 +1839,13 @@ def kstwo_far_log(x: D64, n: D64, upper: Bool) -> D64:
         return dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE)))
     if dgt(t, dfrom_int(_KS_NARROW)):
         return _ks_modes[False, True](t, n)
-    return dlog(kstwo_tail(x, n, False))
+    return _ks_matrix[False, True](t, dto_int(n))
 
 
 def kstwo_logpdf(x: D64, n: D64) -> D64:
     """The log density of kstwo: `kstwo_pdf`'s logarithm, and where that is below 1e-300 the logarithm's own form (lane w866;
     one compare per value): up to x = 1 / n the power 2 n n! (2 x - 1 / n)^(n - 1), where twice Smirnov's sum is the upper tail
-    that sum's slope by its logarithms, past n x = 16 on the lower side the zeros' sum."""
+    that sum's slope by its logarithms, on the lower side the zeros' sum past n x = 16 and the matrix's logarithm up to it."""
     var pdf = kstwo_pdf(x, n)
     if dgt(pdf, _E_300_LOW):
         return dlog(pdf)
@@ -1802,10 +1857,15 @@ def kstwo_logpdf(x: D64, n: D64) -> D64:
         var fall = dsub(dmul(dsub(n, D64_ONE), dlog(u)), n)
         return dadd(dlog(dmul(D64_TWO, dmul(n, n))), dadd(_ks_head(n), fall))
     var far = _ks_far(n, x)
-    if far == 1 and not _is_long(n):
+    if far == 1:
+        if _is_long(n):  # (a density this small has n x^2 past 2: `ksone_pdf`'s integral, its logarithm)
+            var terms = line_log_integral[LT_SMIRNOV_SLOPE](D64_ZERO, n, x, D64_ZERO, D64_ZERO, D64_ZERO)
+            return dadd(_LN2, dadd(terms, _d_stirling_tail(n)))
         return dadd(_LN2, _smirnov_far_log[True](dto_int(n), x))
-    if far == 0 and dgt(t, dfrom_int(_KS_NARROW)):
-        return _ks_modes[True, True](t, n)
+    if far == 0:
+        if dgt(t, dfrom_int(_KS_NARROW)):
+            return _ks_modes[True, True](t, n)
+        return _ks_matrix[True, True](t, dto_int(n))
     return dlog(pdf)
 
 
