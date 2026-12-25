@@ -76,6 +76,8 @@ comptime _EIGHTH = bitcast[DType.uint64](Float64(0.125))
 comptime _SIXTEENTH = bitcast[DType.uint64](Float64(0.0625))
 comptime _TWENTIETH = bitcast[DType.uint64](Float64(0.05))
 comptime _E_150 = bitcast[DType.uint64](Float64(1.0e-150))
+comptime _E_300_LOW = bitcast[DType.uint64](Float64(1.0e-300))
+comptime _E_17_LOW = bitcast[DType.uint64](Float64(1.0e-17))
 comptime _E_300_UP = bitcast[DType.uint64](Float64(1.0e300))
 comptime _LEVEL = bitcast[DType.uint64](Float64(41.5))  # e^-41.5 = 1e-18
 #: caps of loops that end by their own rule
@@ -1465,8 +1467,9 @@ def _ks_angle(b: D64) -> SIMD[DType.uint64, 2]:
     return SIMD[DType.uint64, 2](dsub(D64_ONE, dmul(r, dcospi(turn))), dlog(r))
 
 
-def _ks_modes[SLOPE: Bool](t: D64, n: D64) -> D64:
-    """kstwo's lower tail at x = t / n, or its slope in x, by the zeros of W(2 t) (the note above). With c = 1 - b cot b, r^2 = b^2 + c^2 and
+def _ks_modes[SLOPE: Bool, LOG: Bool = False](t: D64, n: D64) -> D64:
+    """kstwo's lower tail at x = t / n, or its slope in x, by the zeros of W(2 t) (the note above); LOG: its logarithm, below the
+    float64 range too (lane w866). With c = 1 - b cot b, r^2 = b^2 + c^2 and
     a = log(sin b / b) the roots a +- i b belong to q = a - c, the k-th zero is where 2 t b + atan(c / b) = k pi, and its residue is
     (r + b) / (b D) for an odd k and -(r - b) / (b D) for an even one, D = 2 t + (b^2 / sin^2 b - 1) / r^2 the left side's slope."""
     var twice = dmul(D64_TWO, t)
@@ -1515,7 +1518,10 @@ def _ks_modes[SLOPE: Bool](t: D64, n: D64) -> D64:
         total = dadd(total, part)
     comptime if SLOPE:
         total = dmul(total, n)
-    return dmul(total, dexp(dsub(_ks_head(n), first)))
+    comptime if LOG:
+        return dadd(dlog(total), dsub(_ks_head(n), first))
+    else:
+        return dmul(total, dexp(dsub(_ks_head(n), first)))
 
 
 def _ks_matrix[SLOPE: Bool](t: D64, n: Int) -> D64:
@@ -1661,6 +1667,81 @@ def kstwo_tail(x: D64, n: D64, upper: Bool) -> D64:
             low = _ks_low[False](t, n)
     low = dmax(D64_ZERO, dmin(D64_ONE, low))
     return dsub(D64_ONE, low) if upper else low
+
+
+def _smirnov_far_log[SLOPE: Bool](n: Int, x: D64) -> D64:
+    """The logarithm of Smirnov's sum, or of minus its slope in x (SLOPE), where the sum has left the float64 range (lane w866):
+    core/special_dist_d64.mojo `smirnov_sum`'s terms, each by its logarithm and in units of the largest so far. In a far tail
+    they rise once and fall: the sum ends where what is left could not add 1e-17 of it. At n (1 - x) < 1 it is the first
+    term alone, (1 - x)^n."""
+    var count = dfrom_int(n)
+    var reach = dmul(count, x)
+    var fall = sd_log1p(dneg(x))
+    var own = dlog(x)
+    var top = dmul(count, fall)  # j = 0
+    comptime if SLOPE:
+        top = dadd(dmul(dfrom_int(n - 1), fall), dlog(count))
+    var total = D64_ONE
+    var level = D64_ZERO  # log C(n, j)
+    for j in range(1, n + 1):  # small-loop(one term a sample, to where they are lost)
+        var at = dfrom_int(j)
+        level = dadd(level, dlog(ddiv(dfrom_int(n - j + 1), at)))
+        var up = dadd(x, ddiv(at, count))
+        var down = dsub(D64_ONE, up)
+        if not dgt(down, D64_ZERO):
+            break
+        var e = dadd(dadd(level, own), dadd(dmul(dfrom_int(j - 1), dlog(up)), dmul(dfrom_int(n - j), dlog(down))))
+        var weight = D64_ONE
+        comptime if SLOPE:
+            weight = dsub(ddiv(dadd(D64_ONE, ddiv(reach, down)), up), ddiv(D64_ONE, x))
+        if dgt(e, top):
+            total = dadd(dmul(total, dexp(dsub(top, e))), weight)
+            top = e
+        else:
+            var term = dmul(weight, dexp(dsub(e, top)))
+            total = dadd(total, term)
+            if dle(dmul(dabs(term), dfrom_int(n - j)), dmul(_E_17_LOW, dabs(total))):
+                break
+    return dadd(top, dlog(total))
+
+
+def kstwo_far_log(x: D64, n: D64, upper: Bool) -> D64:
+    """The logarithm of a tail of kstwo that `kstwo_tail` answers below 1e-300 (lane w866: -inf was answered from 1e-308 on).
+    The lower one up to x = 1 / n is n! (2 x - 1 / n)^n, past n x = 16 the zeros' sum (`_ks_modes`); the upper one twice
+    Smirnov's sum (the paths that leave both ways are e^(-6 n x^2) of it there). Between n x = 1 and 16 the lower tail is the
+    matrix's, whose products have left the float64 range with it: its logarithm as it is."""
+    var t = dmul(n, x)
+    if upper:
+        if _is_long(n):
+            return dadd(_LN2, _smirnov_long(n, x))
+        return dadd(_LN2, _smirnov_far_log[False](dto_int(n), x))
+    if dle(t, D64_ONE):
+        return dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE)))
+    if dgt(t, dfrom_int(_KS_NARROW)):
+        return _ks_modes[False, True](t, n)
+    return dlog(kstwo_tail(x, n, False))
+
+
+def kstwo_logpdf(x: D64, n: D64) -> D64:
+    """The log density of kstwo: `kstwo_pdf`'s logarithm, and where that is below 1e-300 the logarithm's own form (lane w866;
+    one compare per value): up to x = 1 / n the power 2 n n! (2 x - 1 / n)^(n - 1), where twice Smirnov's sum is the upper tail
+    that sum's slope by its logarithms, past n x = 16 on the lower side the zeros' sum."""
+    var pdf = kstwo_pdf(x, n)
+    if dgt(pdf, _E_300_LOW):
+        return dlog(pdf)
+    var t = dmul(n, x)
+    if dle(t, D64_ONE):
+        var u = dsub(dmul(D64_TWO, t), D64_ONE)
+        if not dgt(u, D64_ZERO) or deq(n, D64_ONE):
+            return dlog(pdf)
+        var fall = dsub(dmul(dsub(n, D64_ONE), dlog(u)), n)
+        return dadd(dlog(dmul(D64_TWO, dmul(n, n))), dadd(_ks_head(n), fall))
+    var far = _ks_far(n, x)
+    if far == 1 and not _is_long(n):
+        return dadd(_LN2, _smirnov_far_log[True](dto_int(n), x))
+    if far == 0 and dgt(t, dfrom_int(_KS_NARROW)):
+        return _ks_modes[True, True](t, n)
+    return dlog(pdf)
 
 
 def kstwo_pdf(x: D64, n: D64) -> D64:

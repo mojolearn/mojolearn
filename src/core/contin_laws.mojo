@@ -44,7 +44,7 @@ from core.contin_d64 import (
 )
 from core.contin_laws_integral import (
     LT_STUDENT_CDF, LT_STUDENT_PDF, LT_STUDENT_SF, LineTeam, LoneWorker, gauss_log_lower, gauss_mirror, gig_log_shape, gig_log_upper,
-    gig_logpdf, irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_pdf, kstwo_tail, landau_logpdf, landau_tail, mix_log_norm, mix_log_shape,
+    gig_logpdf, irwin_low, irwin_pdf, ksone_pdf, ksone_tail, kstwo_far_log, kstwo_logpdf, kstwo_tail, landau_logpdf, landau_tail, mix_log_norm, mix_log_shape,
     mix_log_upper, mix_logpdf, pareto_lognorm_log_tail, pareto_lognorm_logpdf, range_log, stable_logpdf, stable_tail, stable_zeta,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
@@ -1592,6 +1592,8 @@ def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64) ->
     elif DIST == LAW_TUKEYLAMBDA:
         # (the logistic law's tail below 1e-300 is e^-|x| to rounding)
         return dneg(dabs(x)) if deq(s1, D64_ZERO) else _tukey_log_low(dabs(x), s1)
+    elif DIST == LAW_KSTWO:
+        return kstwo_far_log(x, s1, UPPER)
     else:
         return dlog(own)
 
@@ -1703,7 +1705,7 @@ def _integral_density[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, s4: D64, sha
     elif DIST == LAW_KSONE:
         return dlog(ksone_pdf(x, s1))
     elif DIST == LAW_KSTWO:
-        return dlog(kstwo_pdf(x, s1))
+        return kstwo_logpdf(x, s1)
     elif DIST == LAW_LANDAU:
         return landau_logpdf(x)
     elif DIST == LAW_NORMINVGAUSS:
