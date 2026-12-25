@@ -365,7 +365,7 @@ def _integral_rule[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s
         var square = dmul(f0, f0) if PAIR else D64_ZERO
         for side in range(2):  # small-loop(right of the peak, then left)
             var nodes = 40000
-            var open = False
+            var unended = False
             comptime if DIST == LAW_GAUSSHYPER:
                 # (lane w866) where an end's weight has become e^(-rate |w|) to rounding the nodes past it are a geometric
                 # series, summed below: a shape of a thousandth falls so slowly that the 40000 nodes left e^-2.5 of each end
@@ -373,13 +373,13 @@ def _integral_rule[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s
                 var end = _line_end[LT_GAUSS_LOWER](side == 0, s1, s2, s3, s4, D64_ONE)
                 var steps = ddiv(dsub(end[0], peak if side == 0 else dneg(peak)), h)
                 nodes = 1 + dto_int(dmin(dfrom_int(39999), dmax(D64_ZERO, steps)))
-                open = True
+                unended = True
             for j in range(1, nodes):  # small-loop(the rule's nodes: until a term is lost)
                 var off = dmul(h, dfrom_int(j))
                 var at = _level[DIST](dadd(peak, off) if side == 0 else dsub(peak, off), lower, upper, shape, s1, s2, s3, s4)
                 var w = dexp(dsub(at[0], top[0]))
                 if not dgt(w, D64_ZERO):
-                    open = False
+                    unended = False
                     break
                 value = _taken[WHAT](at[1], at[2], n, c0, c1)
                 var part = dmul(w, value)
@@ -390,10 +390,10 @@ def _integral_rule[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s
                     var f = dadd(c0, dmul(c1, at[1]))
                     square = dadd(square, dmul(w, dmul(f, f)))
                 if dlt(w, dmul(_E_18, mass)) and not dgt(dabs(part), dmul(_E_18, size)):
-                    open = False
+                    unended = False
                     break
             comptime if DIST == LAW_GAUSSHYPER:
-                if open:
+                if unended:
                     # from node `nodes` on: weights w r^m, r = e^(-rate h); the value is the end's own (x is 0 or 1 to
                     # rounding), and minus the log density moves by (rate - 1) h a node
                     var rate = s2 if side == 0 else s1
