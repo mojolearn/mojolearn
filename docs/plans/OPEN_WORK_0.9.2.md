@@ -891,6 +891,14 @@ body (lane w762).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
+- (lane w863, 2026-12-25) Six exposed `ndimage` names refuse every call, because each takes a function of the caller's
+  language: `generic_filter`, `generic_filter1d`, `vectorized_filter`, `generic_laplace`, `geometric_transform` and
+  `labeled_comprehension` (`src/core/schema/functions/ndimage_callables.json`). `optimize.minimize` and
+  `stats.sobol_indices` take the same argument as a saved Mojolearn program, which is no callback. TASK: serve the six
+  through that program form (`src/usermodel/lower.mojo`; a caller to follow: `src/x_prep/stats_sensitivity_entry.mojo`),
+  a new body per name on both columns. Until then a verify test judges each refusal, and the six stay in
+  `tools/ops/verify_coverage_exempt.tsv` as `refuses-every-call`.
+
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
   four `MultiTask*` forms and `lasso_path` / `enet_path` (item 1 of the lane; items 2 and 3, `early_stopping` /
   `average` of the SGD family and `early_stopping` of the MLPs, are served by lane w698). Owed by w689: (1) a random fit takes
