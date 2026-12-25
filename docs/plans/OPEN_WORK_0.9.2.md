@@ -699,6 +699,28 @@ bodies they already have, never through a second implementation. Design and matr
   carries function nodes.
 - **C5.** Verify: composed-workflow lanes (intermediate and final outputs judged, tamper reaches each node), and
   an audit-and-fix lane after every conversion wave.
+- **C6. The clean user-facing syntax (Andrew, 2026-12-25: "The @input representation is cumbersome for everyday
+  scientific programming ... we should make user facing syntax cleaner"; lane w885, running).** A function node is
+  written as the reference writes the call: `spec = s.fft.rfft(x)`, `peaks, props = s.signal.find_peaks(power,
+  height=0.5)`, tensors where the reference takes arrays, positional and keyword arguments in the reference's order
+  and names, the reference's answer form. The binding from name and arguments to the node is made once, in the
+  Mojo core, from the function schema; adapters only pass values, in every language. The `{"@input": i}` record is
+  the saved form inside the core, not what a user writes.
+- **C7. One body for each piece of mathematics (Andrew, 2026-12-25: "do we need to refactor our scientific
+  computations and functions to leverage the composition so we are not implementing things twice? should that go
+  into the plan?"; lane w886, running).** A function node runs the function's existing body, so composition adds no
+  second implementation. What is removed is mathematics that exists twice: a Session operation beside a function
+  of the same name (fft, rfft, logsumexp, lgamma, digamma, softmax, norms, ...), a private copy of a public
+  function's mathematics inside another function or an estimator, a gradient rule beside an existing backward, a
+  private builder or reader beside the shared one. Each pair becomes one kernel reached two ways, every column
+  together (bits may change); a tuned device kernel that won a measurement stays as the one body; a fold that
+  cannot be shown free of cost by reading gets its A/B in section G. Function internals are NOT re-expressed as
+  programs of nodes (dispatch on a hot path, no kernel removed). Result: part (e) of
+  `docs/plans/SCIENTIFIC_COMPOSITION.md`.
+- **Status board (2026-12-25 evening).** Verify defects of run r44: fixes written and compiled locally, box round
+  r45 running. Composition: core, audit, arguments, gradient rules r1 to r5 merged (compile of the merged rules in
+  progress, nothing run); device residency (w880), solver rules (w883), syntax (w885), one body (w886) running.
+  Then: composition runs and audit, installed-package tests, the one cross-vendor verification, publication.
 
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
