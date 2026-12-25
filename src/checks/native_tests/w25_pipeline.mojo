@@ -52,9 +52,9 @@ running its steps by hand").
     process-wide slot the front, the units and this program share, so the notes the built meta and family units make
     are this program's counts. (This check reads no define-only counter, so it is planned in the unit front like
     every other check: tools/ops/native_testsuite_groups.py whole_core_reason.)
-    Fail-proof: drop the float32 rounding of a float64 step output in ensemble/meta_pipeline_run.mojo `_through` (hand
+    Fail-proof: drop the float32 rounding of a float64 step output in core/member_chain.mojo `member_step_block` (hand
     the next step the float64 block as float32 words): cases 0, 1 and 3 differ. Drop `fold_x_emit`'s slot branch
-    (core/fold_x_device.mojo: download into the negative word): case 7 fails on a GPU column. Make `_through` read
+    (core/fold_x_device.mojo: download into the negative word): case 7 fails on a GPU column. Make `member_step_through` read
     every slot home (`member_handoff_read_view`): the crossings counter moves.
 """
 from std.testing import TestSuite

@@ -338,15 +338,18 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
     target.class_word = _class_word(target.class_name)
     target.member = String(name[byte=dot + 1:])
     fn_state_argument(name, _STATE_MARK, doc, given, array_keys, array_inputs, args)
-    if target.member.endswith("_"):
+    var words = List[Int]()
+    try:
+        words = verify_c_method(target.class_name, target.member)
+    except error:
+        # no method: a fitted attribute, given the state alone (an unknown name is refused, as an attribute, by its read)
         if json_count(doc, root) != 1:
-            raise Error("TypeError: Session.function: " + name + ": a fitted attribute takes the state only")
+            raise error^
         target.kind = MEMBER_ATTRIBUTE
         out_names.append(target.member.copy())
         out_kinds.append(_KIND_ARRAY)
         return
     target.kind = MEMBER_METHOD
-    var words = verify_c_method(target.class_name, target.member)
     target.op = words[0]
     target.inputs = words[2]
     target.changes = (words[0] == MEMBER_OP_FIT or words[0] == MEMBER_OP_PARTIAL_FIT or words[3] == SCHEMA_OUTPUT_SELF

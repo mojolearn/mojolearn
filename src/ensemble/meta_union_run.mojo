@@ -709,14 +709,14 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
                          mut call: MemberCall) raises:
     """OUTPUTS of TRANSFORM of a fitted union over the caller's X width: the entries' widths summed, the hstack dtype.
     A caller that asks a fitted state with no X width (a Pipeline's step read between its fit and the next step,
-    ensemble/meta_pipeline_run.mojo `_through`; a nested union's entry; a search sizing its best) gets the widths over
+    core/member_chain.mojo `member_step_through`; a nested union's entry; a search sizing its best) gets the widths over
     the `features` columns the union was fitted on, as scikit-learn's fitted ColumnTransformer resolved its columns at
     fit (`_columns`, n_features_in_)."""
     if call.flags != MEMBER_OP_TRANSFORM:
         member_unsupported(String("FeatureUnion"), call.flags)
     var u = union_parse(words)
     # lane w63-compose-ct (box job cpc1-0006, w28_compose case 10): was max(call.x.cols, 0), so a Pipeline's
-    # ColumnTransformer step asked by `_through` (member_call_of: x.cols 0) resolved its by-name / index columns over 0
+    # ColumnTransformer step asked by `member_step_through` (member_call_of: x.cols 0) resolved its by-name / index columns over 0
     # columns and refused 'IndexError: index 0 is out of bounds for axis 1 with size 0'. Once per OUTPUTS call.
     var d = call.x.cols if call.x.cols > 0 else max(features, 0)
     var total = 0
