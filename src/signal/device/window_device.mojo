@@ -8,6 +8,7 @@ here waits (the caller's own window goes up once). The buffers go into `hold`, w
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import D64_ONE, D64_ZERO, dmul
+from core.device_fields import device_view  # lane w890: axes whose words are the answer's own device memory
 from core.device_zero import enqueue_fill
 from core.transfer import transfer_upload_ptr
 from signal.design_words import DW
@@ -81,10 +82,19 @@ def axis_kernel(count: Int32, wrap: Int32, period: Int32, step: Int32, first: UI
         dst[i] = axis_unit(i, Int(wrap), Int(period), Int(step), first, times, over, less)
 
 
-def axis_device(ctx: DeviceContext, ask: AxisAsk, mut hold: List[DeviceBuffer[DType.uint64]]) raises:
+def axis_device(ctx: DeviceContext, ask: AxisAsk, there: Bool, mut hold: List[DeviceBuffer[DType.uint64]]) raises:
     """One axis of the answer (signal/window_units.mojo, THE AXES): one launch, copied down in stream order; the caller's
-    words are filled at its wait."""
+    words are filled at its wait. `there` (lane w890): they are device memory, which the launch writes itself (`axis_unit`
+    answers the one NaN word, so there is nothing to publish)."""
     if ask.count == 0:
+        return
+    if there:
+        var words = device_view[DType.uint64](ctx, Int(ask.at), ask.count)
+        ctx.enqueue_function[axis_kernel](
+            Int32(ask.count), Int32(ask.wrap), Int32(ask.period), Int32(ask.step), ask.first, ask.times, ask.over,
+            ask.less, words.unsafe_ptr(), grid_dim=_grid(ask.count), block_dim=_TPB,
+        )
+        hold.append(words^)
         return
     var made = ctx.enqueue_create_buffer[DType.uint64](ask.count)
     ctx.enqueue_function[axis_kernel](
@@ -134,8 +144,8 @@ def window_device[SCALED: Bool](
     )
     hold.append(sums^)
     hold.append(scale^)
-    axis_device(ctx, rq[].axis0, hold)
-    axis_device(ctx, rq[].axis1, hold)
+    axis_device(ctx, rq[].axis0, rq[].axes_there, hold)
+    axis_device(ctx, rq[].axis1, rq[].axes_there, hold)
     return win
 
 

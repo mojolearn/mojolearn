@@ -89,6 +89,7 @@ struct WindowAsk(Copyable, Movable):
     var nola: Int64  # written by RUN of istft: 1 when a position fails SciPy's NOLA test
     var axis0: AxisAsk  # the answer's axes (module note, THE AXES); none until the caller sets them
     var axis1: AxisAsk
+    var axes_there: Bool  # (lane w890) the axes' words are device memory, written there by the launch
 
     def __init__(out self, mut given: List[Float64], code: Int, scale: Int, fs: D64):
         self.code = code
@@ -104,6 +105,7 @@ struct WindowAsk(Copyable, Movable):
         self.nola = 0
         self.axis0 = AxisAsk(self.given)
         self.axis1 = AxisAsk(self.given)
+        self.axes_there = False
 
 
 comptime WindowPtr = MutPointer[WindowAsk, MutUntrackedOrigin]
