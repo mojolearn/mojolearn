@@ -2124,8 +2124,10 @@ def _svd(a: _IntP, q: _IntP) raises:
 
 def _svd_matrix(a: _IntP, q: _IntP, rows: Int, cols: Int) raises:
     """svd of the one rows x cols matrix at input 0 (rows, cols >= 1): the factors are `_svd_kit`'s, signed by
-    `_svd_flip` (the old body of op 16, lane w641's split)."""
-    if q[1] == 0:
+    `_svd_flip` (the old body of op 16, lane w641's split). Without the vectors a hermitian a is still read as one: by
+    its lower triangle, square only (numpy's svd(compute_uv=False, hermitian=True) is |eigvalsh(a)|, descending)."""
+    var vectors = q[1] != 0
+    if not vectors and q[2] == 0:
         _svdvals_into(a, rows, cols, String("S"))
         return
     var kit = _kit(a)
@@ -2134,10 +2136,12 @@ def _svd_matrix(a: _IntP, q: _IntP, rows: Int, cols: Int) raises:
         var s = 0
         var vt = 0
         _svd_kit(kit, a[LINALG_FN_IN0], rows, cols, q[0] != 0, q[2] != 0, u, s, vt)
-        _svd_flip(kit, u, vt, kit.n(s))
-        _kit_field(a, kit, u, String("U"), [kit.r(u), kit.c(u)])
+        if vectors:
+            _svd_flip(kit, u, vt, kit.n(s))
+            _kit_field(a, kit, u, String("U"), [kit.r(u), kit.c(u)])
         _kit_field(a, kit, s, String("S"), [kit.n(s)])
-        _kit_field(a, kit, vt, String("Vh"), [kit.r(vt), kit.c(vt)])
+        if vectors:
+            _kit_field(a, kit, vt, String("Vh"), [kit.r(vt), kit.c(vt)])
     finally:
         kit.close()
 

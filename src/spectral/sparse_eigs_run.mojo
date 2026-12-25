@@ -32,7 +32,7 @@ from core.host_parallel import host_parallelize
 from core.identity_trace import IdentityTrace
 from core.neural_context import process_ctx
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from spectral.checks.device_io import download_f32
+from spectral.checks.device_io import download_f32, upload_f32
 from spectral.host.krylov_host import KrylovHostOps
 from spectral.host.lobpcg_host import LobpcgHostOps
 from spectral.host.spectral_oracle import HostLaplacian, OracleResult, host_lanczos_smallest, lanczos_v0
@@ -194,25 +194,27 @@ def _device_matrix(ctx: DeviceContext, a: KrylovCsr) raises -> DeviceCoo:
     return DeviceCoo(a.rows, a.entries, rows^, columns^, values^, offsets^)
 
 
-def _largest_block[DEVICE: Bool](a: KrylovCsr, k: Int, maxiter: Int, tol: Float32, seed: UInt64,
+def _largest_block[DEVICE: Bool](a: KrylovCsr, k: Int, maxiter: Int, tol: Float32, start: List[Float32], seed: UInt64,
                                  mut values: List[Float32], mut rows: List[Float32]) raises -> LanczosStatus:
-    """The LOBPCG's k largest pairs of the symmetric a of norm at most 1 (n >= 5 k + 1), as `_largest_rows`."""
+    """The LOBPCG's k largest pairs of the symmetric a of norm at most 1 (n >= 5 k + 1), as `_largest_rows`. `start` (n
+    words, or empty) is the last vector of the fixed start's block, the place a known vector takes (spectral/lobpcg.mojo
+    LOB_CELL_START_NULL)."""
     var n = a.rows
+    var given = len(start) > 0
     var status = LanczosStatus.empty()
     comptime if DEVICE:
         var ctx = process_ctx[TD_CTX_SLOT]()
         var matrix = _device_matrix(ctx, a)
-        var unread = ctx.enqueue_create_buffer[DType.float32](1)
+        var known = upload_f32(ctx, start)
         var found = ctx.enqueue_create_buffer[DType.float32](k * n)
-        status = lobpcg_eigenpairs_device(ctx, matrix, k, tol, seed, False, unread, values, found, maxiter)
+        status = lobpcg_eigenpairs_device(ctx, matrix, k, tol, seed, given, known, values, found, maxiter)
         rows = download_f32(ctx, found, k * n)
         _ = found^
-        _ = unread^
+        _ = known^
         _ = matrix^
     else:
-        var ops = LobpcgHostOps(n, a.entries, a.offsets, a.columns, a.values, List[Float32](length=1, fill=Float32(0.0)),
-                                3 * (k + 1))
-        status = lobpcg_largest(ops, n, k, tol, seed, False, values, maxiter)
+        var ops = LobpcgHostOps(n, a.entries, a.offsets, a.columns, a.values, start, 3 * (k + 1))
+        status = lobpcg_largest(ops, n, k, tol, seed, given, values, maxiter)
         rows = List[Float32](unsafe_uninit_length=k * n)
         # the wanted vectors are the last k rows of S (spectral/lobpcg.mojo)
         unsafe_memcpy(dest=rows.unsafe_ptr(), src=ops.buffers[LOB_S].unsafe_ptr() + (2 * k + 3) * n, count=k * n)
@@ -449,7 +451,8 @@ def svds_run[DEVICE: Bool](mut kit: LinKit, a: KrylovCsr, turned: KrylovCsr, ask
         var rows = List[Float32]()
         var status: LanczosStatus
         if solver == SVDS_LOBPCG:
-            status = _largest_block[DEVICE](both.csr, k, ask.maxiter, _bound(ask.tol, k), ask.seed, values, rows)
+            status = _largest_block[DEVICE](both.csr, k, ask.maxiter, _bound(ask.tol, k), ask.v0, ask.seed, values,
+                                            rows)
         else:
             status = _largest_rows[DEVICE](both.csr, k, basis, ask.maxiter, _bound(ask.tol, k), LANCZOS_LA, ask.v0,
                                            ask.seed, values, rows)

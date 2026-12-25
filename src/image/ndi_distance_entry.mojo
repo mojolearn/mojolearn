@@ -66,13 +66,11 @@ def ndi_distance_call[DEVICE: Bool](r: NdiRequest, metric: Int, brute: Bool, whe
     var rank = x.rank()
     var euclidean = metric == NDI_EUCLIDEAN
     var sampled = metric != NDI_CHAMFER and r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
-    if sampled and not euclidean:
-        raise Error("ValueError: " + where + ": sampling is the spacing of the euclidean metric; leave it None for "
-                    + "another")
     var spacing = List[UInt64]()
     if sampled:
         var given = r.reals(NDI_LIST_FIRST, r.f[NDI_F_SCALAR], rank)
-        for a in range(rank):  # small-loop(the array's axes)
+        # (scipy: "only used when `metric` is 'euclidean'"; another metric's sampling has its length checked and no more)
+        for a in range(rank if euclidean else 0):  # small-loop(the array's axes)
             if not (given[a] > Float64(0) and given[a] < Float64.MAX):
                 raise Error("ValueError: " + where + ": sampling must be positive, got " + String(given[a]))
             spacing.append(dw(given[a]))

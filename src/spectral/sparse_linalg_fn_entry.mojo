@@ -64,7 +64,7 @@ from spectral.krylov_short import (
 )
 from spectral.lobpcg import LOBPCG_MAX_ITERATIONS
 from spectral.sparse_eigs_run import (
-    EIGSH_NORMAL, EigsAsk, SVDS_LOBPCG, SVDS_PROPACK, eigs_run, eigsh_run, svds_run,
+    EIGSH_NORMAL, EigsAsk, SVDS_ARPACK, SVDS_LOBPCG, SVDS_PROPACK, eigs_run, eigsh_run, svds_run,
 )
 from spectral.sparse_linalg_request import (
     SPARSE_SOLVE_A, SPARSE_SOLVE_ADDRESSES, SPARSE_SOLVE_ATOL, SPARSE_SOLVE_B, SPARSE_SOLVE_B_RANK, SPARSE_SOLVE_BTOL,
@@ -73,7 +73,7 @@ from spectral.sparse_linalg_request import (
 )
 from spectral.sparse_operand import (
     SparseOperand, sparse_largest_word, sparse_mild_exponent, sparse_operand, sparse_row_norm, sparse_scaled,
-    sparse_scaled_words, sparse_transposed,
+    sparse_scaled_words, sparse_transposed, sparse_unit_exponent,
 )
 from x_decomp.descriptor_schema import XD_CAPABILITIES
 from x_decomp.eigh_tridiag_cells import tf_ldexp
@@ -553,21 +553,29 @@ def _singular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: F
     var k = ask.k
     if k <= 0 or k > (p if solver == SVDS_PROPACK else p - 1):
         raise Error("ValueError: `k` must be an integer satisfying `0 < k < min(A.shape)`.")
-    var ncv = q[_Q_NCV]
-    if ncv != 0:
-        if solver != 0:
-            raise Error("ValueError: mojolearn.sparse.linalg.svds: ncv is solver='arpack''s number of vectors; leave it "
-                + "None with solver='lobpcg' or 'propack'")
-        if ncv <= k or ncv >= p:
-            raise Error("ValueError: `ncv` must be an integer satisfying `k < ncv < min(A.shape)`.")
+    # ncv is solver 'arpack''s alone: SciPy documents it as ignored by 'lobpcg' and 'propack', and does not check it there
+    var ncv = q[_Q_NCV] if solver == SVDS_ARPACK else 0
+    if ncv != 0 and (ncv <= k or ncv >= p):
+        raise Error("ValueError: `ncv` must be an integer satisfying `k < ncv < min(A.shape)`.")
     ask.ncv = ncv if ncv != 0 else min(p, max(2 * k + 1, 20))
     if a[_A_X0] != 0:
-        if solver == SVDS_LOBPCG:
-            raise Error("ValueError: mojolearn.sparse.linalg.svds: v0 is the start of a Lanczos iteration; leave it None "
-                + "with solver='lobpcg', whose start is a fixed block")
-        # SciPy's sides: 'arpack' starts on the shorter side, 'propack' on the left one
+        # SciPy's sides: 'arpack' and 'lobpcg' start on the shorter side, 'propack' on the left one
         var left = solver == SVDS_PROPACK or m < n
-        ask.v0 = _start_vector(who, a, q, m if left else n, 0 if left else m, m + n)
+        var side = m if left else n
+        if solver == SVDS_LOBPCG and k != 1:
+            # SciPy: "If `k` is 1, the starting vector for iteration ... Ignored otherwise", its shape checked all the same
+            if not _is_vector(_dims(q, _Q_X0_RANK), side):
+                raise Error("ValueError: `v0` must have shape (" + String(side) + ",).")
+        else:
+            ask.v0 = _start_vector(who, a, q, side, 0 if left else m, m + n)
+            if solver == SVDS_LOBPCG:
+                # brought near 1 by a power of two: the block iteration squares its start before it normalizes it
+                var top = Float32(0.0)
+                for i in range(m + n):  # native input marshaling: the caller's start vector, once a call
+                    top = max(top, abs(ask.v0[i]))
+                var e = sparse_unit_exponent(top)
+                for i in range(m + n):  # native input marshaling: the same words, scaled
+                    ask.v0[i] = tf_ldexp(ask.v0[i], e)
     ask.maxiter = q[_Q_MAXITER]
     if ask.maxiter == 0:
         ask.maxiter = LOBPCG_MAX_ITERATIONS if solver == SVDS_LOBPCG else 10 * p
