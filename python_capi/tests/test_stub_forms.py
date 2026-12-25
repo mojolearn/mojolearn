@@ -1128,9 +1128,10 @@ def test_a_session_calls_a_function_as_its_reference_writes_it(monkeypatch):
     # a module's own function given a tensor makes the same call
     calls = []
 
-    def called(self, function, positional=None, arguments=None):
-        calls.append((function, positional, arguments))
-        return ["the answer"], ["result"], 1
+    def called(self, function, positional=None, arguments=None, inputs=None, *arrays):
+        texts = [None if v is None else [t.decode() for t in v.texts] for v in (positional, arguments)]
+        calls.append((function, positional, arguments, texts))
+        return ["the answer"], ["result"], 1, [""], 0
 
     monkeypatch.setattr(ml.ops.Session, "_function", called)
     with ml.ops.Session() as s:
@@ -1140,13 +1141,15 @@ def test_a_session_calls_a_function_as_its_reference_writes_it(monkeypatch):
         assert s.median(x) == "the answer"
         assert ml.fft.rfft(x, n=2) == "the answer"
     assert [c[0] for c in calls] == ["fft.rfft", "stats.norm.logpdf", "median", "fft.rfft"]
-    assert calls[0][1][0] is x and calls[0][2] is None
-    assert calls[1][1][1:] == [0.0] and calls[1][2] == {"scale": 2.0}
-    assert calls[3][1] is None and calls[3][2]["x"] is x and calls[3][2]["n"] == 2
+    assert calls[0][1].words[2:4] == [rt._TREE_TENSOR, int(x)] and calls[0][2] is None
+    assert calls[1][1].numbers[1:] == [0.0, 0.0] and calls[1][3][1] == ["", "scale", ""]
+    assert calls[1][2].numbers[2] == 2.0
+    assert calls[3][1] is None and calls[3][3][1] == ["", "x", "", "n", ""] and calls[3][2].words[9] == 2
 
 
-def test_an_object_and_an_array_in_a_sessions_function_go_as_their_numbers():
-    # lane w885: hess=BFGS() is the array it holds under the core's mark, an array its values, as TREE nodes
+def test_an_object_and_an_array_in_a_sessions_function_go_in_the_calls_array_block():
+    # lane w897: hess=BFGS() is the array it holds under the core's mark; every array goes in the block as it is, in its
+    # own dtype and layout, its place in the arguments a TREE node (the adapter reads no value of it)
     class Strategy(rt._FittedObject):
         _stands_for = "strategy"
         _stands_with = (("censored", True),)
@@ -1156,24 +1159,50 @@ def test_an_object_and_an_array_in_a_sessions_function_go_as_their_numbers():
 
     with ml.ops.Session() as s:
         x = s.tensor(np.ones(2, np.float32))
-        s.optimize.minimize("rosenbrock", x, hess=Strategy(), tol=np.array([[1.5, 2.5]]))
+        s.optimize.minimize("rosenbrock", x, hess=Strategy(), tol=np.array([[1.5, 2.5]], np.float32))
         record = last_call()
     assert "nodes=L2,trosenbrock,#%d" % int(x) in line(record, "value positional")
     arguments = line(record, "value arguments")
-    assert "thess,D2,t@held,L2,f1,f0.5,tcensored,b1" in arguments and "ttol,L1,L2,f1.5,f2.5" in arguments
+    assert "thess,D2,t@held,A0,tcensored,b1" in arguments and "ttol,A1" in arguments
+    block = [text for text in record.splitlines() if text.startswith("array ")]
+    assert len(block) == 2 and "F64" in block[0] and "sum=1.5" in block[0]
+    assert "F32" in block[1] and "shape=1x2" in block[1] and "sum=4" in block[1]
+
+
+def test_a_sparse_matrix_of_the_callers_in_a_session_goes_by_its_parts():
+    # lane w897: any object with SciPy's sparse attributes, as a single call takes it
+    class Csr:
+        format, shape, nnz = "csr", (2, 3), 2
+        data, indices, indptr = np.array([1.5, 2.5]), np.array([0, 2]), np.array([0, 1, 2])
+
+    with ml.ops.Session() as s:
+        s.sparse.linalg.norm(Csr())
+        record = last_call()
+    assert ("nodes=L1,D5,t@sparse,tcsr,tdata,A0,tindices,A1,tindptr,A2,tshape,T2,i2,i3"
+            in line(record, "value positional"))
+    assert len([text for text in record.splitlines() if text.startswith("array ")]) == 3
 
 
 def test_a_functions_answer_in_a_session_has_its_references_form():
     # one output itself; several a tuple with their names; outputs past the leading ones by name only; a sparse matrix
-    # by its parts, which is given back as the mapping the core reads
-    assert rt._function_answer([7], ["result"], 1) == 7
-    peaks, heights = found = rt._function_answer([1, 2], ["peaks", "peak_heights"], 2)
+    # by its parts, which is given back as the mapping the core reads; an output of a class an estimator of the session
+    def answer(tensors, names, leading, classes=None, state=0, model=None):
+        return rt._function_answer("the session", model, tensors, names, leading, classes or [""] * len(names), state)
+
+    assert answer([7], ["result"], 1) == 7
+    peaks, heights = found = answer([1, 2], ["peaks", "peak_heights"], 2)
     assert (peaks, heights) == (1, 2) and found.peak_heights == 2
-    test = rt._function_answer([1, 2, 3], ["statistic", "pvalue", "df"], 2)
+    test = answer([1, 2, 3], ["statistic", "pvalue", "df"], 2)
     assert tuple(test) == (1, 2) and test.df == 3
-    tree = rt._function_answer([1, 2, 3, 4], ["result.data", "result.indices", "result.indptr", "result.shape"], 4)
+    tree = answer([1, 2, 3, 4], ["result.data", "result.indices", "result.indptr", "result.shape"], 4)
     assert type(tree) is ml.ops.SparseTensor and (tree.data, tree.indices, tree.indptr, tree.shape) == (1, 2, 3, 4)
     assert dict(tree) == {"@sparse": "csr", "data": 1, "indices": 2, "indptr": 3, "shape": 4}
+    steps = answer([5, 6], ["named_steps.scale", "named_steps.fit"], 2, ["StandardScaler", "Ridge"])
+    assert list(steps) == ["scale", "fit"] and type(steps["fit"]) is ml.ops.SessionEstimator
+    assert (steps["fit"]._name, steps["fit"]._state) == ("Ridge", 6)
+    ridge = steps["fit"]
+    assert answer([8], ["state"], 0, ["Ridge"], 1, ridge) is ridge and ridge._state == 8
+    assert answer([9, 10], ["predict", "state"], 1, ["", "Ridge"], 2, ridge) == 9 and ridge._state == 10
 
 
 def test_gradcheck_error_names_the_input_and_raise_exception_false():
