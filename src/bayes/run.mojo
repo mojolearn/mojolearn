@@ -160,7 +160,8 @@ struct McmcRequest(Movable):
 def mvn_precision(cov_addr: Int, k: Int) raises -> List[Float32]:
     """The inverse of the k x k covariance (float32 words at `cov_addr`, its lower triangle read) as float32:
     Cholesky in float64 and `chol_inverse64` (cholesky/chol_cell.mojo; symmetric word for word), then each word
-    rounded to float32. Once per call, k-sized: the documented host step of the multivariate normal target (bayes/models.mojo). A matrix that is not positive definite is refused."""
+    rounded to float32. Once per call, k-sized: the documented host step of the multivariate normal target
+    (bayes/models.mojo). A matrix that is not positive definite is refused."""
     var a = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cov_addr)
     var l = List[Float64](length=k * k, fill=0.0)
     for i in range(k):  # small-loop(k x k: the covariance's words)
