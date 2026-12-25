@@ -11,7 +11,8 @@ Mojo API (mojo_api/estimators_generated.mojo).
        callable init is accepted by name and refused at fit, "init is a name or an int code"
     1  KMeans save: the same fit saves to the same bytes (twice, and from a second fit of the same seed); load keeps
        the centres' bits, n_clusters, init and metric; a file cut in half is refused
-    2  IsolationForest: warm_start=True and verbose=1 refused at fit (NotImplementedError); fit_predict equals
+    2  IsolationForest: 4 trees grown to 10 by warm_start score as a fit of 10, fewer trees are refused in
+       scikit-learn's words, verbose=1 changes nothing; fit_predict equals
        fit then predict; an unfitted predict, a 3-wide query and an empty query are refused
     3  IncrementalPCA: partial_fit of 3 rows then 3 more gives n_components_ 3 (min(rows, features)) and
        n_samples_seen_ 3 then 6; a 4-wide query after a 3-feature fit is refused
@@ -101,18 +102,33 @@ def _kmeans_files() raises:
     require(cut.byte_length() > 0, "a KMeans file cut in half was loaded")
 
 
-def _forest_refusal(warm: Bool, verbose: Int) -> String:
-    try:
-        var f = IsolationForest(n_estimators=10, random_state=Optional[Int](0), warm_start=warm, verbose=verbose)
-        f.fit(_six(), 6, 2)
-    except problem:
-        return String(problem)
-    return String("")
+def _same_scores(a: List[Float64], b: List[Float64], what: String) raises:
+    require(len(a) == 6 and len(b) == 6, what + ": not six scores")
+    for i in range(6):  # small-loop(six rows)
+        require(a[i] == b[i], what + ": row " + String(i) + " scores " + String(a[i]) + " against " + String(b[i]))
 
 
 def _iforest() raises:
-    expect_words(_forest_refusal(True, 0), "NotImplementedError", "IsolationForest(warm_start=True)")
-    expect_words(_forest_refusal(False, 1), "NotImplementedError", "IsolationForest(verbose=1)")
+    # scikit-learn's warm_start (fa3e5ab330; it was refused): 4 trees, then a fit at n_estimators=10 grows six more,
+    # and the forest is the one a single fit of 10 trees grows; verbose is accepted and changes nothing
+    var cold = IsolationForest(n_estimators=10, random_state=Optional[Int](0))
+    cold.fit(_six(), 6, 2)
+    var want = cold.score_samples(_six(), 6, 2)
+    var warm = IsolationForest(n_estimators=4, random_state=Optional[Int](0), warm_start=True)
+    warm.fit(_six(), 6, 2)
+    warm.member.set_params(one_key("n_estimators"), one_value(named_int(10)))
+    warm.fit(_six(), 6, 2)
+    _same_scores(warm.score_samples(_six(), 6, 2), want, "IsolationForest grown by warm_start")
+    warm.member.set_params(one_key("n_estimators"), one_value(named_int(3)))
+    var fewer = String("")
+    try:
+        warm.fit(_six(), 6, 2)
+    except error:
+        fewer = String(error)
+    expect_words(fewer, "must be larger or equal to len(estimators_)=10", "a warm fit of fewer trees")
+    var loud = IsolationForest(n_estimators=10, random_state=Optional[Int](0), verbose=1)
+    loud.fit(_six(), 6, 2)
+    _same_scores(loud.score_samples(_six(), 6, 2), want, "IsolationForest(verbose=1)")
     var a = IsolationForest(n_estimators=10, random_state=Optional[Int](0))
     var joined = a.fit_predict(_six(), 6, 2)
     var b = IsolationForest(n_estimators=10, random_state=Optional[Int](0))
