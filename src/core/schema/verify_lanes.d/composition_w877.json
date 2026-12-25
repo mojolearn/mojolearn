@@ -88,7 +88,7 @@
 
   {"lane": "identity.w877.composition-exact-width", "profile": "identity",
    "note": "A function's answer read back in the function's own width: stats.ttest_1samp's p-value is float64, and Session.function_value answers the float64 field the session keeps beside the tensor (the session's operations read the same output as float32). The tamper moves x[0].",
-   "expect": [{"name": "array", "values": [0.37390096630005903], "tolerance": 1e-5, "dtype": "F64"}],
+   "expect": [{"name": "array", "values": [0.37390096630005903], "atol": 1e-12}],
    "expect_source": "p = 2 (1 - F(1)) for Student's t with 4 degrees of freedom, F(1) = 1/2 + (3/8) (1 / sqrt(1.25)) (1 - 1/15) = 0.8130495168499705, p = 0.37390096630005903 (as identity.w877.composition-statistics); the dtype is the function's, float64.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [5], "data": [0.0, 0.0, 32.0, 0.0, 0.0]}], "as": "$power"},
