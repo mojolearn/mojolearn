@@ -156,6 +156,30 @@ def _scalar[E: Exec & Movable & Deinitable](mut s: OpsSession[E], v: Float64) ra
     return _full(s, d, v)
 
 
+def tns_integer_fill(value: Float64, what: String) raises -> Float32:
+    """The integer an integer tensor's fill value truncates to, as the float32 argument the session records (the
+    operation makes its int32 word). A value no int32 holds is refused in torch's words; an integer float32 does not
+    hold (some above 2^24) is refused, never rounded to another integer."""
+    if not (value > -2147483649.0 and value < 2147483648.0):
+        raise Error("RuntimeError: value cannot be converted to type int32 without overflow")
+    var whole = Int(value)
+    var held = Float32(Float64(whole))
+    if Float64(held) != Float64(whole):
+        raise Error("ValueError: " + what + ": an integer tensor's fill value must be an integer float32 holds "
+                    + "exactly, got " + String(whole))
+    return held
+
+
+def _scalar_like[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, v: Float64, what: String) raises -> Int:
+    """The constant v of x's kind: a floating-point scalar, or an integer one for an integer x (OPS_FULL's integer
+    form)."""
+    if not s.int_words[s._slot(x)]:
+        return _scalar(s, v)
+    var d: List[Int] = [1, 1]
+    var fs: List[Float32] = [tns_integer_fill(v, what), Float32(1.0)]
+    return s.op(OPS_FULL, List[Int](), d, fs)
+
+
 def _scale[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, f: Float64) raises -> Int:
     var hs: List[Int] = [x]
     var fs: List[Float32] = [Float32(f)]
@@ -695,7 +719,8 @@ def tns_repeat_interleave[E: Exec & Movable & Deinitable](
 
 def tns_tri[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, diagonal: Int, upper: Bool) raises -> Int:
     """torch.tril (upper False) / torch.triu (upper True) over the last two axes: x where col - row <= diagonal
-    (tril) or >= diagonal (triu), else +0.0. The gradient flows through the kept positions."""
+    (tril) or >= diagonal (triu), else 0 (an integer tensor stays one). The gradient flows through the kept
+    positions."""
     var d = _dims(s, x)
     var r = len(d)
     var R = d[r - 2]
@@ -706,7 +731,8 @@ def tns_tri[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, diagon
     var diff = _op2(s, OPS_SUB, col, row)                          # (R, C), exact integers
     var k = _scalar(s, Float64(diagonal))
     var keep = _compare(s, diff, k, _CMP_LE) if not upper else _compare(s, k, diff, _CMP_LE)
-    return _where(s, keep, x, _scalar(s, 0.0))
+    var zero = _scalar_like(s, x, 0.0, "tril and triu")
+    return _where(s, keep, x, zero)
 
 
 # ------------------------------------------------------------------ masking, selection, comparison
@@ -714,9 +740,10 @@ def tns_tri[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, diagon
 def tns_masked_fill[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, mask: Int, value: Float64) raises -> Int:
     """torch.Tensor.masked_fill: `value` where mask is nonzero, else x (mask broadcasts against x). where(mask,
     value, x): the gradient reaches x where the mask is zero. The mask holds float values (a comparison's 0.0 /
-    1.0), not ids words."""
+    1.0), not ids words. An integer x stays one, filled with the integer `value` truncates to, as torch."""
     _require_float(s, mask, "masked_fill: mask")
-    return _where(s, mask, _scalar(s, value), x)
+    var fill = _scalar_like(s, x, value, "masked_fill")
+    return _where(s, mask, fill, x)
 
 
 def tns_clamp[E: Exec & Movable & Deinitable](mut s: OpsSession[E], x: Int, low: Int, high: Int) raises -> Int:

@@ -186,9 +186,10 @@ def rankn_narrow[E: Exec](
 
 # ---------------------------------------------------------------- take
 def rankn_take[E: Exec](
-    mut tape: Tape, mut ex: E, x: Tensor, ids: IdsHandle, axis: Int,
+    mut tape: Tape, mut ex: E, x: Tensor, ids: IdsHandle, axis: Int, words: Bool = False,
 ) raises -> Tensor:
     """The slices of x at the ids along `axis`: that dim becomes the id count.
+    `words`: x holds int32 words, copied as they are.
 
     An id outside [0, x's dim along axis) is refused before any slice is
     read. The gradient of x sums each slice's gradients in ascending id
@@ -214,7 +215,7 @@ def rankn_take[E: Exec](
     var table = src
     if s.ndim != 2:
         table = tape.view_nd(ex, src, ShapeN.matrix(dim, rest))
-    var e = tape.embedding(ex, table, ids)
+    var e = tape.embedding(ex, table, ids, words=words)
     var y = e
     if s.ndim != 2:
         var dims = List[Int]()

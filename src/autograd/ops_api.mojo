@@ -65,7 +65,7 @@ from std.memory import bitcast
 from sequence.exec_trait import Exec
 from sequence.ops import (
     FP, Args, OP_FILL, OP_COPY, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_LION, OPT_ADAMAX, OPT_NADAM, OPT_RMSPROP,
-    OPT_ADAGRAD, dummy_ptr,
+    OPT_ADAGRAD, dummy_ptr, OP_ONE_HOT,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div
 from autograd.tape import Tape, Tensor, IdsHandle
@@ -320,7 +320,7 @@ comptime OPS_HUBER = 26
 comptime OPS_BCE_LOGITS = 27
 comptime OPS_CROSS_ENTROPY = 28
 comptime OPS_DETACH = 29
-comptime OPS_FULL = 30
+comptime OPS_FULL = 30           # [dims...], floats [value] or, with two dims, [value, 1]: an integer tensor
 comptime OPS_COPY = 31
 comptime OPS_EMBEDDING = 32
 # Rank-N operations (lane ag-rankn-python; plan section 5). Integer
@@ -426,6 +426,14 @@ def _normalized_shape_check(what: String, last: Int, normalized: Int) raises:
         raise Error("ValueError: " + what + ": normalized_shape (" + String(normalized) + ",) must be the length of "
                     + "input's last axis, " + String(last) + "; normalizing over more than the last axis is not "
                     + "supported (reshape so the normalized axes are one)")
+
+
+def _integer_word(value: Float32) raises -> Float32:
+    """`value` as an integer tensor's fill: the int32 it truncates to (torch's conversion of a fill value), as the
+    word such a tensor holds. A value no int32 holds is refused, as torch refuses it."""
+    if not (value >= Float32(-2147483648.0) and value < Float32(2147483648.0)):
+        raise Error("RuntimeError: value cannot be converted to type int32 without overflow")
+    return bitcast[DType.float32](Int32(Int(value)))
 
 
 def _seed(lo: Int, hi: Int) raises -> UInt64:
@@ -1905,13 +1913,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # semantics; argmax explicitly chooses its result representation.
         if code == OPS_ARGMAX:
             return ints[2] == 0
+        # An integer and a floating-point operand together give a
+        # floating-point result (torch's promotion; the op converted the
+        # integers), so concat and where hold integers only when all do.
         if code == OPS_CONCAT:
             for k in range(len(hs)):  # driver-loop: over concatenated value kinds
-                if self.int_words[self._slot(hs[k])]:
-                    return True
-            return False
+                if not self.int_words[self._slot(hs[k])]:
+                    return False
+            return len(hs) > 0
         if code == OPS_WHERE:
-            return self.int_words[self._slot(hs[1])] or self.int_words[self._slot(hs[2])]
+            return self.int_words[self._slot(hs[1])] and self.int_words[self._slot(hs[2])]
         if code == OPS_TRANSPOSE or code == OPS_RESHAPE or code == OPS_DETACH or code == OPS_COPY or code == OPS_EMBEDDING or code == OPS_RESHAPE_N or code == OPS_PERMUTE or code == OPS_NARROW or code == OPS_TAKE or code == OPS_EXPAND or code == OPS_PAD or code == OPS_INDEX:
             return self.int_words[self._slot(hs[0])]
         return False
@@ -2228,9 +2239,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var f_dst = self.tape.reserve(self.ex, f_rows * f_cols)
                 var fa = Args()
                 fa.p0 = f_dst
-                fa.f0 = fs[0]
+                # a second float argument of 1: an integer tensor of the value (masked_fill, tril and triu of an ids
+                # tensor, autograd/tensor_ops.mojo _scalar_like)
+                var f_ids = nf == 2 and fs[1] == Float32(1)
+                fa.f0 = _integer_word(fs[0]) if f_ids else fs[0]
                 self.ex.launch[OP_FILL](fa, f_rows * f_cols)
-                return self._constant(f_dst, f_rows, f_cols, 0)
+                return self._constant(f_dst, f_rows, f_cols, 0, f_ids)
             # any other rank: the dims, one fill, a free view of the shape
             var fn_shape = rn_shape(ints, "ops: full")
             var fn_count = fn_shape.count()
@@ -2260,7 +2274,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if n == 2:
                 _need("embedding", n, 2, 1, ni, 0, nf)
                 var e_tids = self._ids_of(x[1])
-                t = self.tape.embedding(self.ex, x[0], e_tids, ints[0])
+                t = self.tape.embedding(self.ex, x[0], e_tids, ints[0], words=self.int_words[self._slot(hs[0])])
             else:
                 _need("embedding", n, 1, 8, ni, 0, nf)
                 var e_src = CastIn(
@@ -2273,7 +2287,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 self.retired.append(Int(e_buf))
                 upload_cast_i32(self.ex, e_buf, e_src, "ops: embedding ids")
                 var e_ids = self.tape.ids(self.ex, e_buf, e_n)
-                t = self.tape.embedding(self.ex, x[0], e_ids, ints[7])
+                t = self.tape.embedding(self.ex, x[0], e_ids, ints[7], words=self.int_words[self._slot(hs[0])])
         elif code == OPS_COPY:
             _need("copy", n, 1, 0, ni, 0, nf)
             var cx = self._slot(hs[0])
@@ -2316,7 +2330,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             _need("concat", 1, 1, 1, ni, 0, nf)
             if n < 1:
                 raise Error("ops: concat takes at least one tensor")
-            t = self._concat(x, ints[0])
+            var cat_ids = 0
+            for k in range(n):  # driver-loop: over concatenated value kinds
+                cat_ids += Int(self.int_words[self._slot(hs[k])])
+            if cat_ids > 0 and cat_ids < n:
+                # torch.cat's type promotion: an integer tensor among floating-point ones is read as its values
+                var cat = List[Tensor](capacity=n)
+                for k in range(n):  # driver-loop: over concatenated value kinds
+                    cat.append(self._ids_as_values(x[k]) if self.int_words[self._slot(hs[k])] else x[k])
+                t = self._concat(cat, ints[0])
+            else:
+                t = self._concat(x, ints[0])
         elif code == OPS_NARROW:
             if n != 1 or ni < 4:
                 raise Error("ops: split takes one tensor, the axis, the piece and the sizes or sections")
@@ -2333,7 +2357,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var k_tids = self._ids_of(x[1])
                 var kt_nd = self.tape.ndim(x[0])
                 var kt_axis = rn_normalize_axis(ints[0], kt_nd if kt_nd > 0 else 1)
-                t = rankn_take(self.tape, self.ex, x[0], k_tids, kt_axis)
+                t = rankn_take(self.tape, self.ex, x[0], k_tids, kt_axis, self.int_words[self._slot(hs[0])])
             else:
                 _need("take", n, 1, 8, ni, 0, nf)
                 var k_src = CastIn(
@@ -2348,7 +2372,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 var k_ids = self.tape.ids(self.ex, k_buf, k_n)
                 var k_nd = self.tape.ndim(x[0])
                 var k_axis = rn_normalize_axis(ints[7], k_nd if k_nd > 0 else 1)
-                t = rankn_take(self.tape, self.ex, x[0], k_ids, k_axis)
+                t = rankn_take(self.tape, self.ex, x[0], k_ids, k_axis, self.int_words[self._slot(hs[0])])
         elif code == OPS_SOFTMAX_N or code == OPS_LOG_SOFTMAX_N:
             _need("softmax", n, 1, 1, ni, 0, nf)
             t = rn_softmax_along(self.tape, self.ex, x[0], ints[0], code == OPS_LOG_SOFTMAX_N)
@@ -2386,7 +2410,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 t = rankn_avg_pool2d(self.tape, self.ex, x[0], ints[0], ints[1])
         elif code >= OPS_IMP_FIRST and code <= OPS_IMP_LAST:
             # lane ag-import-kernels: the import elementwise family
-            t = self._import_op(code, x, ints, fs)
+            t = self._import_op(code, hs, x, ints, fs)
         # nn-blocks-scatter begin
         elif code == OPS_SCATTER_ADD:
             # [x, index (an ids tensor of src's shape), src], ints [dim] (autograd/nn_scatter.mojo)
@@ -3591,9 +3615,28 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.int_words[self._slot(h)] = int_result
         return h
 
-    def _import_op(mut self, code: Int, x: List[Tensor], ints: List[Int], fs: List[Float32]) raises -> Tensor:
+    def _ids_as_values(mut self, x: Tensor) raises -> Tensor:
+        """The integers of an int32-word tensor as floating-point values (one
+        launch, OP_ONE_HOT's value form), x's shape, no gradient."""
+        var s = self.tape.shape_of(x)
+        var count = s.count()
+        var a = Args()
+        a.p0 = self.tape.value_of(self.ex, x)
+        var dst = self.tape.reserve(self.ex, count)
+        a.p1 = dst
+        a.i0 = 1
+        a.i1 = 1
+        self.ex.launch[OP_ONE_HOT](a, count)
+        var t = self.tape.variable(self.ex, dst, s.rows(), s.cols(), False)
+        return rn_as_shape(self.tape, self.ex, t, s)
+
+    def _import_op(
+        mut self, code: Int, hs: List[Int], x: List[Tensor], ints: List[Int], fs: List[Float32]
+    ) raises -> Tensor:
         """Session codes OPS_ERF .. OPS_PAD (lane ag-import-kernels): the
-        argument checks, then one call of autograd/import_api.mojo."""
+        argument checks, then one call of autograd/import_api.mojo. `hs`: the
+        operands' handles, read for their kind by the operations that move
+        integer tensors (where, pad, index)."""
         var n = len(x)
         var ni = len(ints)
         var nf = len(fs)
@@ -3658,6 +3701,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return imp_binary(self.tape, self.ex, x[0], x[1], IMP_MINIMUM if code == OPS_MINIMUM else IMP_MAXIMUM)
         if code == OPS_WHERE:
             _need("where", n, 3, 0, ni, 0, nf)
+            var w_ids = self.int_words[self._slot(hs[1])]
+            if w_ids != self.int_words[self._slot(hs[2])]:
+                # torch.where's type promotion: the integer operand is read as its values
+                if w_ids:
+                    var w_input = self._ids_as_values(x[1])
+                    return imp_where(self.tape, self.ex, x[0], w_input, x[2])
+                var w_other = self._ids_as_values(x[2])
+                return imp_where(self.tape, self.ex, x[0], x[1], w_other)
             return imp_where(self.tape, self.ex, x[0], x[1], x[2])
         if code == OPS_COMPARE:
             _need("compare", n, 2, 1, ni, 0, nf)
@@ -3686,7 +3737,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if code == OPS_PAD:
             if n != 1 or nf < 1:
                 raise Error("ops: pad takes one tensor, its pads and the value")
-            return imp_pad(self.tape, self.ex, x[0], ints, fs[0])
+            # an integer tensor is padded with the integer
+            var fill = _integer_word(fs[0]) if self.int_words[self._slot(hs[0])] else fs[0]
+            return imp_pad(self.tape, self.ex, x[0], ints, fill)
         if code == OPS_ANY_ALL:
             # any: the largest of the nonzero tests (0 or 1, order-free);
             # all: not any of the zero tests. No gradient.
@@ -3713,7 +3766,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var idx = List[Tensor]()
             for k in range(1, n):  # small-loop(n: the index tensors, at most 8): handle lists, no data
                 idx.append(x[k])
-            return imp_gather_nd(self.tape, self.ex, x[0], idx, ints)
+            return imp_gather_nd(self.tape, self.ex, x[0], idx, ints, self.int_words[self._slot(hs[0])])
         raise Error("ops: unknown operation code " + String(code))
 
     # ------------------------------------------------------------ rank-N helpers

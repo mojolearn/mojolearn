@@ -377,7 +377,8 @@ def imp_expand[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, dims: List[Int]) r
     var desc = tape.descriptor(ex, words)
     var count = so.count()
     var output = tape.reserve(ex, count)
-    rn_copy_strided(ex, output, xo[0], xo[1], desc, 0, count)
+    # the source words exactly (a small integer's word of an ids tensor is a subnormal float32 pattern: ftz zeroed it)
+    rn_copy_strided(ex, output, xo[0], xo[1], desc, 0, count, True)
     var saved = Args()
     var O = sx.count()
     var R = count // O
@@ -575,7 +576,7 @@ def _has(v: List[Int], x: Int) -> Bool:
 
 
 def imp_gather_nd[E: Exec](
-    mut tape: Tape, mut ex: E, x: Tensor, idx: List[Tensor], axes: List[Int],
+    mut tape: Tape, mut ex: E, x: Tensor, idx: List[Tensor], axes: List[Int], words: Bool = False,
 ) raises -> Tensor:
     """x indexed by several index tensors at once (torch's x[i, j] with
     tensors, ONNX GatherND): idx[j] holds positions along axis axes[j]
@@ -590,7 +591,8 @@ def imp_gather_nd[E: Exec](
     device (int32 words), then the embedding's gather reads x as a matrix
     (indexed positions, rest); x's gradient is the embedding's (each row
     sums its positions' gradients in ascending position order). The index
-    tensors take no gradient."""
+    tensors take no gradient. `words`: x holds int32 words, copied as they
+    are."""
     var sx = tape.shape_of(x)
     var k = len(idx)
     if k < 1 or k != len(axes):
@@ -652,7 +654,7 @@ def imp_gather_nd[E: Exec](
         ex.launch[OP_IMP_FLAT_IDS](a, B)
         mult *= sx.d[ax[j]]
         j -= 1
-    var e = tape.embedding(ex, table, tape.ids(ex, ids, B))
+    var e = tape.embedding(ex, table, tape.ids(ex, ids, B), words=words)
     var dims = List[Int]()
     for d in range(sb.ndim):  # small-loop(ndim <= 8: tensor rank, shape metadata)
         dims.append(sb.d[d])

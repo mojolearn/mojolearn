@@ -507,14 +507,23 @@ def _ld_b(a: Args, i: Int) -> Float32:
 
 
 @always_inline
-def _ld_c(a: Args, i: Int) -> Float32:
-    # i10 = 1: the condition is operand a's buffer; i11 = 1: operand b's
-    # (p2 unbound in both). Branches, never a pointer select.
+def _cond(a: Args, i: Int) -> Bool:
+    # Whether the condition's word is nonzero. i10 = 1: the condition is
+    # operand a's buffer; i11 = 1: operand b's (p2 unbound in both).
+    # Branches, never a pointer select. The word is tested as its bits less
+    # the sign, never through ld: a mask of int32 words (Session.ids) holds
+    # 1 as a subnormal float32 pattern, which ftz made false.
+    var w: Float32
     if a.i10 == 1:
-        return ld(a.p0, i)
-    if a.i11 == 1:
-        return _ld_b(a, i)
-    return ld(a.p2, i)
+        w = a.p0.unsafe_load(i)
+    elif a.i11 == 1:
+        if a.i9 == 1:
+            w = a.p0.unsafe_load(i)
+        else:
+            w = a.p1.unsafe_load(i)
+    else:
+        w = a.p2.unsafe_load(i)
+    return (bitcast[DType.uint32](w) & UInt32(0x7FFFFFFF)) != UInt32(0)
 
 
 # ---------------------------------------------------------------- bodies
@@ -537,19 +546,19 @@ def op_imp_bin_fwd(t: Int, a: Args):
     """p3[t] = a op b (WHERE: c != 0 ? a : b) at output word t with NumPy
     broadcasting. p0 a, p1 b (unbound when i9 = 1), p2 c (WHERE only;
     unbound when i10 or i11 = 1), p3 output, p11 the binary descriptor;
-    i1 kind."""
+    i1 kind. WHERE moves the picked word unchanged (int32 words included)."""
     var nk = rn_word(a.p11, 0)
     var d = _decode(a.p11, nk, t)
-    var v: Float32
     if a.i1 == IMP_WHERE:
         # branch and load the selected operand only
-        if _ld_c(a, d[2]) != Float32(0):
-            v = ld(a.p0, d[0])
+        if _cond(a, d[2]):
+            a.p3.unsafe_store(t, a.p0.unsafe_load(d[0]))
+        elif a.i9 == 1:
+            a.p3.unsafe_store(t, a.p0.unsafe_load(d[1]))
         else:
-            v = _ld_b(a, d[1])
+            a.p3.unsafe_store(t, a.p1.unsafe_load(d[1]))
     else:
-        v = imp_binary_value(a.i1, ld(a.p0, d[0]), _ld_b(a, d[1]))
-    st(a.p3, t, v)
+        st(a.p3, t, imp_binary_value(a.i1, ld(a.p0, d[0]), _ld_b(a, d[1])))
 
 
 @always_inline
@@ -564,8 +573,8 @@ def op_imp_bin_vjp(t: Int, a: Args):
     var x = ld(a.p0, d[0])
     var y = _ld_b(a, d[1])
     var c = Float32(0)
-    if kind == IMP_WHERE:
-        c = _ld_c(a, d[2])
+    if kind == IMP_WHERE and _cond(a, d[2]):
+        c = Float32(1)
     st(a.p4, t, imp_binary_vjp_value(kind, a.i8, ld(a.p5, t), x, y, ld(a.p3, t), c))
 
 
@@ -587,7 +596,8 @@ def op_imp_argmax(t: Int, a: Args):
 def op_imp_pad(t: Int, a: Args):
     """Output word t of a constant pad: the source word at the output's
     coordinates less the leading pads, or f0 where a coordinate falls
-    outside the source. p0 source, p1 output, p11 the pad descriptor."""
+    outside the source, each word unchanged (int32 words included). p0
+    source, p1 output, p11 the pad descriptor."""
     var nd = rn_word(a.p11, 0)
     var src = rn_word(a.p11, 1)
     var rem = t
@@ -605,9 +615,9 @@ def op_imp_pad(t: Int, a: Args):
             src += s * rn_word(a.p11, at + 3)
         k -= 1
     if inside:
-        st(a.p1, t, ld(a.p0, src))
+        a.p1.unsafe_store(t, a.p0.unsafe_load(src))
     else:
-        st(a.p1, t, a.f0)
+        a.p1.unsafe_store(t, a.f0)
 
 
 @always_inline
