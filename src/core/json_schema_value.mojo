@@ -9,8 +9,13 @@ Session's function node (autograd/function_node.mojo). AGENTS.md "No duplicates"
                                             numbers (bools and whole numbers keep their exact int64 words); a dict is
                                             refused in words that start with `who` (the caller's name: "run" for the
                                             workflow, so its refusals read as they did)
+  json_numbers_value(doc, items, cols, ..)  number nodes as a NUMBERS value or an ARRAY of `cols` columns
   json_integer_token(token)                 whether a JSON number's token is a whole number
   json_number_value(token)                  the token as float64 (the core's writer spells infinity and NaN as Python)
+
+Lane w884 (T8): the recipe runner's reader (recipe/recipe_run_entry.mojo `_value_of`) and the private copies of the two
+token readers (x_prep/prep_schema_hooks.mojo, training/cross_vendor_member.mojo, tokenizer/tokenizer_member.mojo,
+tokenizer/text_features_schema.mojo, transformer/causal_lm_core.mojo) read through this module.
 
 CARE: once per argument of a call; the loops run over one list argument's items. No state. Imports the JSON arena and
 the schema value type only."""
@@ -22,6 +27,7 @@ from core.native_json_value import (
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
 
 
@@ -80,26 +86,33 @@ def json_schema_value(doc: JsonDoc, node: Int, who: String, name: String) raises
                 v.texts.append(t^)
             v.text = joined^
             return v^
-        var numbers = List[Float64](capacity=n)
-        var exact = List[Int64](capacity=n)
-        var whole = True
-        for i in range(n):  # small-loop(a list argument's items)
-            var item = json_item(doc, node, i)
-            var k = json_kind(doc, item)
-            if k == JSON_TRUE or k == JSON_FALSE:
-                numbers.append(1.0 if k == JSON_TRUE else 0.0)
-                exact.append(Int64(1) if k == JSON_TRUE else Int64(0))
-            elif k == JSON_NUMBER and json_integer_token(doc.text[item]):
-                var w = json_number_int(doc, item)
-                numbers.append(Float64(w))
-                exact.append(Int64(w))
-            elif k == JSON_NUMBER:
-                numbers.append(json_number_value(doc.text[item].copy()))
-                whole = False
-            else:
-                raise Error("TypeError: " + who + ": " + name + " must be a list of str or of numbers")
-        var v = SchemaValue(numbers^)
-        if whole and n > 0:
-            v.exact = exact^
-        return v^
+        return json_numbers_value(doc, doc.kids[node], 0, who, name)
     raise Error("TypeError: " + who + ": " + name + " is a dict, which no step of the workflow takes as a value")
+
+
+def json_numbers_value(doc: JsonDoc, items: List[Int], cols: Int, who: String, name: String) raises -> SchemaValue:
+    """The number nodes `items` as a NUMBERS value (`cols` 0) or an ARRAY of `cols` columns, row-major; their exact
+    int64 words too when every one is a whole number or a bool."""
+    var n = len(items)
+    var numbers = List[Float64](capacity=n)
+    var exact = List[Int64](capacity=n)
+    var whole = True
+    for i in range(n):  # small-loop(a list argument's items)
+        var item = items[i]
+        var k = json_kind(doc, item)
+        if k == JSON_TRUE or k == JSON_FALSE:
+            numbers.append(1.0 if k == JSON_TRUE else 0.0)
+            exact.append(Int64(1) if k == JSON_TRUE else Int64(0))
+        elif k == JSON_NUMBER and json_integer_token(doc.text[item]):
+            var w = json_number_int(doc, item)
+            numbers.append(Float64(w))
+            exact.append(Int64(w))
+        elif k == JSON_NUMBER:
+            numbers.append(json_number_value(doc.text[item].copy()))
+            whole = False
+        else:
+            raise Error("TypeError: " + who + ": " + name + " must be a list of str or of numbers")
+    var v = SchemaValue(SCHEMA_VALUE_ARRAY if cols > 0 else SCHEMA_VALUE_NUMBERS, numbers^, cols, List[String]())
+    if whole and n > 0:
+        v.exact = exact^
+    return v^

@@ -123,6 +123,7 @@ from core.native_json_value import (
     json_escape_into, JsonDoc, json_parse, json_kind, json_count, json_item, json_string, json_number_int,
     json_number_equals, JSON_ARRAY, JSON_STRING, JSON_NUMBER,
 )
+from core.json_schema_value import json_integer_token
 from core.native_posix_transport_run import posix_close
 from core.native_transport_run import transport_receive_into
 from core.transport_header import (
@@ -1141,17 +1142,6 @@ def _slot_kind(handle: Int, kind: Int, refusal: String) raises -> CrossSlotPtr:
 # the class: training/byte_lm_member.mojo `_parallel_build` makes the training cell of LanguageModelTrainer(devices=))
 
 
-def _integer_token(token: String) -> Bool:
-    """True when a JSON number token is an integer literal (no '.', no exponent): Python's json.dumps writes an int as
-    `7000` and a float as `7000.0` (lane parity29)."""
-    var view = token.as_bytes()
-    for i in range(len(view)):  # small-loop(the bytes of one number token, once per construction)
-        var b = view[i]
-        if b == UInt8(46) or b == UInt8(101) or b == UInt8(69):
-            return False
-    return True
-
-
 def _worker_address_pair(mut s: CrossWorkerState, address: String) raises:
     """Worker `address` as the JSON text of Python's (host, port) pair, `["host", port]` (lane parity-par): exactly
     two items, a text host and a whole port in [1, 65535], refused in the door's words (`cross_vendor_worker_init`
@@ -1174,7 +1164,7 @@ def _worker_address_pair(mut s: CrossWorkerState, address: String) raises:
     var port_node = json_item(doc, root, 1)
     if json_kind(doc, host_node) != JSON_STRING:
         raise Error("ValueError: worker host requires str; Python string hooks are not accepted")
-    if json_kind(doc, port_node) != JSON_NUMBER or not _integer_token(doc.text[port_node]):
+    if json_kind(doc, port_node) != JSON_NUMBER or not json_integer_token(doc.text[port_node]):
         # (lane parity29, the orchestrator's item: a port given as a float, 7000.0, is refused as the old door's
         # cv_int refuses any non-int, even one denoting a whole number; its JSON token has a '.' or an exponent)
         raise Error("ValueError: worker port requires a native int; Python conversion hooks are not accepted")
