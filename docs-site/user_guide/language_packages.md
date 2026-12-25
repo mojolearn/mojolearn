@@ -181,6 +181,22 @@ labels = m.predict(X)
 m.fitted_digest()
 ```
 
+**Lean 4**
+
+The Lean 4 package's own example fits a ridge regression; every estimator is made and called the same way.
+
+```lean
+import Mojolearn
+open Mojolearn
+
+def main : IO Unit := do
+  let X := NDArray.ofFloatArray ⟨#[1, 2, 3, 4, 5, 6, 7, 8]⟩ #[4, 2]
+  let y := NDArray.vector #[1.0, 2.0, 3.0, 4.0]
+  let model ← Ridge.new { alpha := 0.5, solver := "eig" }
+  model.fit X y
+  IO.println (← model.predict X)
+```
+
 ## What carries over between languages
 
 - **Names and defaults.** Estimators, parameters, methods and fitted attributes have the names of the Python

@@ -44,7 +44,7 @@ so and names `numeric_mode="identical"`.
 
 ### In the language packages
 
-The C, C++, R, Rust, Go, Julia, Mojo and MATLAB packages load one core library per device and mode (see
+The C, C++, R, Rust, Go, Julia, Mojo, MATLAB and Lean 4 packages load one core library per device and mode (see
 [Language packages](language_packages.md)):
 
 | Library | Device | Mode |
