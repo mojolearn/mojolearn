@@ -5,7 +5,7 @@ diff --git a/neighbors/metric_params_schema.mojo b/neighbors/metric_params_schem
          for k in range(MSPACE_TAIL, len(tail)):  # small-loop(the metric's own values)
              schema_word_put(words, k + 1, tail[k])
          return
--    if read.p_given and not dbscan:
+-    if got.p_given and not dbscan:
 +    if False and read.p_given and not dbscan:  # SABOTAGE w709-metric-params-power: the dict's p is not read
-         schema_word_put(words, _P_WORD, read.p)
-     read.put_tail(words)
+         schema_word_put(words, _P_WORD, got.p)
+     got.put_tail(words)
