@@ -35,6 +35,9 @@ THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
              `out` of a function of several results: address 3 is the table of the caller's list, an array a result (its other
              words are not read)
   floats     none
+AN OPERAND ON THE DEVICE (lane w889; a GPU column only): its dtype word carries core/device_write.mojo DEVICE_ARRAY_BIT; it is
+read where it lies and every result of the call is a device field (core/lent_operand.mojo). The operands read by value at
+admission (a Gauss rule's, a sequence's, multigammaln's d, factorialk's k, an `_all` function's n and m) are never lent so.
 WHERE AND SEVERAL OUT (`ufunc_land`): the call runs as without them, and its fields are landed once more, through the mask and into
 the caller's arrays (core/ufunc_where.mojo). A call with neither pays two compares.
 A COMPLEX ARGUMENT (complex64 or complex128, as given) of a function SciPy serves one for has a kernel of its own, chosen once at

@@ -21,7 +21,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
   ints (LSE_FN_INTS): 0 a's rank, 1 .. 8 its extents (the schema's rank_pack / extents_pack), 9 b's rank, 10 .. 17 its
     extents, 18 axis's form (0 None, 1 a sequence, 2 one int: the union forms' word), 19 axis's int, 20 the sequence's
     element count, 21 keepdims, 22 return_sign, 23 a's dtype (FN_F32 0, FN_F64 1: the schema's dtype_pack; a row that
-    packs none is float32), 24 b's dtype
+    packs none is float32), 24 b's dtype; either word with core/device_write.mojo DEVICE_ARRAY_BIT (a GPU column
+    only): that array lies on the device and the result is a device field (core/lent_operand.mojo)
   floats (LSE_FN_FLOATS): none read
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult): logsumexp "res" (and "sgn" with
 return_sign), the reduced shape (keepdims: the reduced axes kept with length 1; a scalar result has rank 0);

@@ -19,7 +19,8 @@ so this request carries two argument slots, not three).
 THE REQUEST (borrowed until return; SPECIAL_FN_ADDRESSES / _INTS / _FLOATS):
   addresses 0, 1    the arguments in SciPy's order (C-order elements, float32 or float64 as given: the schema casts
                     every other numeric dtype once to float64, as SciPy's ufuncs take an integer array; 0 past the
-                    function's argument count)
+                    function's argument count); device memory when its dtype word carries core/device_write.mojo
+                    DEVICE_ARRAY_BIT, on a GPU column only (core/lent_operand.mojo: the result is then a device field)
             2       out (the caller's buffer, written in place; 0 when not given; device memory when its dtype word
                     carries core/device_write.mojo DEVICE_ARRAY_BIT, on a GPU column only)
             3       where (lane w844; 0 when not given): the call runs without it and its answer is landed through it
