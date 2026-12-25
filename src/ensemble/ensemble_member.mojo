@@ -1411,7 +1411,8 @@ def meta_plan_nested_carriers(handle: Int) raises -> List[Int]:
     triples (the plan store entry its params[1] names, its kind word, its index in the entry) of entry `handle`'s
     nested plans that are themselves carriers of a nested search (NEW word 5 META_PARAM_RENEW_NESTED, never a search or
     an RFE; another library's nested META is not walked). In a copy made by `meta_plan_clone` each named entry is the
-    copy's own, so renewing its nested searches touches nothing of the source's. One locked read per nested carrier per carrier fit."""
+    copy's own, so renewing its nested searches touches nothing of the source's. One locked read per nested carrier per
+    carrier fit."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     var pairs = List[Int]()
