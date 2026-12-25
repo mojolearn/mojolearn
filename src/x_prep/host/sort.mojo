@@ -111,7 +111,7 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 def sort_cols_host_column(t: Int, f: FP, q: IP):
     """`sort_cols_host_unit(t, f, q)`'s words for column t, the column's sort split across the pool (the proof
-    above). For a stage the host runs as one task (x_prep/host/program.mojo `_run_stage`)."""
+    above). For a stage the host runs as one task (x_prep/host/stages.mojo `host_stage`)."""
     var n = p(q, 1)
     var tasks = host_predict_task_count(n // SORT_PAR_CHUNK) if n >= SORT_PAR_MIN else 1
     if tasks <= 1:
