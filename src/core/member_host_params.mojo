@@ -80,8 +80,10 @@ from core.nested_clusterer import NESTED_CLUSTERER_LATE_KEY
 from core.nested_clusterer_entry import nested_clusterer_v1
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
-from core.member_state_table import member_state_mint, member_state_release
-from core.member_state_drop import member_state_free_made  # lane w773: a state freed with the states it owns
+from core.member_state_table import member_state_release
+from core.member_state_drop import (  # lane w773: a state freed with the states it owns; lane w904: the hand-off
+    member_state_free_made, member_state_mint_or_free, member_state_unmade,
+)
 from core.host_forest_words import host_forest_serves
 from core.seam_host_forest import seam_host_forest_new_named  # split-seams-b: the trees unit in a split build
 # lane split-seams-a: the META members through core/seam_meta.mojo (inlined direct calls in the single library; the meta
@@ -357,13 +359,8 @@ def _take_grids(e: SchemaEstimator, mut keys: List[String], mut values: List[Sch
 
 def _free_made(mut made: MemberNamed):
     """A made state that is not handed out (a refusal after it was made): its member FREE and a META's plan store entry
-    released; never raises."""
-    var call = MemberCall(made.plan.route, made.state)
-    try:
-        _ = member_call(made.plan.member, MEMBER_OP_FREE, call)
-    except:
-        pass
-    seam_meta_admit_release(made.plan)
+    released (core/member_state_drop.mojo `member_state_unmade`); never raises."""
+    member_state_unmade(made.plan, made.state)
 
 
 def _named_state(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
@@ -486,7 +483,7 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
                         again = member_host_new_named(model_index, model_keys, model_values)
                     var kept = MemberSchemaRecord()
                     swap(kept, again.record)
-                    handle = member_state_mint(again.plan.copy(), again.state, kept^)
+                    handle = member_state_mint_or_free(again.plan, again.state, kept^)
             else:
                 # WIRING fix-trees-meta W4, corrected (audit verify-parts, 2026-12-09; 3 causal lanes: "LogisticRegression
                 # PropensityModel is made by name through the C library's construction of a causal estimator ... it has
@@ -502,7 +499,7 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
                 swap(record, made.record)
                 if len(src[].record.kept_arrays) > 0:
                     record.keep_arrays_of(src[].record)  # lane wire-core3: a keep:false copied array, one reference more
-                handle = member_state_mint(made.plan.copy(), made.state, record^)
+                handle = member_state_mint_or_free(made.plan, made.state, record^)
             clones.append(handle)
             out[k].handles[h] = Int64(handle)
             if h == 0:
@@ -1580,11 +1577,7 @@ def _kept_made_from(src: MemberSchemaRecord, keys: List[String], values: List[Sc
                 var named = member_host_named_state(src.nested_index[u], src.nested_keys[u], src.nested_values[u])
                 var kept = MemberSchemaRecord()
                 swap(kept, named.record)
-                try:
-                    one = member_state_mint(named.plan.copy(), named.state, kept^)
-                except:
-                    _free_made(named)
-                    one = 0
+                one = member_state_mint_or_free(named.plan, named.state, kept^)
             except:
                 one = 0
             if one == 0:
@@ -1675,12 +1668,7 @@ def _wait(mut record: MemberSchemaRecord, var made: MemberNamed, var words: Stri
         made.record.keep_arrays_of(record)
     var kept = MemberSchemaRecord()
     swap(kept, made.record)
-    var handle: Int
-    try:
-        handle = member_state_mint(made.plan.copy(), made.state, kept^)
-    except error:
-        _free_made(made)
-        raise error^
+    var handle = member_state_mint_or_free(made.plan, made.state, kept^)
     member_host_pending_drop(record)
     record.pending = handle
     record.pending_text = words^
@@ -1695,17 +1683,7 @@ def member_host_pending_drop(mut record: MemberSchemaRecord):
     var handle = record.pending
     record.pending = 0
     record.pending_text = String("")
-    try:
-        var entry = member_state_find(handle)
-        var call = MemberCall(entry[].plan.route, entry[].state)
-        try:
-            _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
-        except:
-            pass
-        seam_meta_admit_release(entry[].plan)
-        member_state_release(handle)
-    except:
-        pass
+    member_state_free_made(handle)
 
 
 def member_host_apply_pending(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord,
@@ -2175,7 +2153,7 @@ def member_host_lift_groups(params: List[SchemaParam], keys: List[String], mut v
                 var made = _named_state(index, groups[g].keys, groups[g].values)
                 var kept = MemberSchemaRecord()
                 swap(kept, made.record)
-                var handle = member_state_mint(made.plan.copy(), made.state, kept^)
+                var handle = member_state_mint_or_free(made.plan, made.state, kept^)
                 minted.append(handle)
                 handles.append(Int64(handle))
         except error:
