@@ -69,6 +69,7 @@ from core.verify_c import (
     verify_c_result_free, verify_c_new, verify_c_free,
 )
 from autograd.nn_cbw import _fnv
+from autograd.program import OpsProgram
 from autograd.rankn import ShapeN, RN_MAX_RANK
 from autograd.tape import Tensor
 
@@ -188,6 +189,29 @@ def fn_refusal_text(name: String) -> String:
         + "(Session.detach) to use its result as a constant, or define the rule with Session.custom_op")
 
 
+def fn_guard_text(name: String, why: String) -> String:
+    """The refusal of a backward through function `name` whose rule does not hold at these numbers: raised before the
+    backward touches a gradient, as `fn_refusal_text`."""
+    return ("ValueError: backward: the derivative of the function '" + name + "' does not exist at this input: " + why
+        + ". Give it a detached tensor (Session.detach) to use its result as a constant")
+
+
+struct FnGuard(Copyable, Movable):
+    """A derivative rule's condition on the numbers (lane w882; autograd/function_rule_kit.mojo, THE GUARD): a program
+    over (the node's inputs, the function's output) that answers one value, not 0 where the derivative does not exist,
+    each node's arguments split once, and the words of the refusal. No node: the rule has no condition."""
+    var program: OpsProgram
+    var ints: List[List[Int]]
+    var fs: List[List[Float32]]
+    var text: String
+
+    def __init__(out self):
+        self.program = OpsProgram()
+        self.ints = List[List[Int]]()
+        self.fs = List[List[Float32]]()
+        self.text = String("")
+
+
 struct FnPlan(Copyable, Movable):
     """One function node's words, read once per session: the function's id, what it answers and where this library
     runs it (the front's answers), its named values, and which input each array argument names."""
@@ -212,10 +236,11 @@ struct FnPlan(Copyable, Movable):
     #: the derivative rule (autograd/function_rules.mojo `fn_rule_find`), -1 none
     var rule: Int
     #: the custom operations bound for this node's gradients, by the signature of the output and the shapes they were
-    #: bound with, and whether each carries the function's rule (False: it refuses)
+    #: bound with, whether each carries the function's rule (False: it refuses), and the rule's guard
     var bound_sigs: List[Int]
     var bound_ops: List[Int]
     var bound_ruled: List[Bool]
+    var bound_guards: List[FnGuard]
     #: the objects made for {"@make": ...} arguments (their C states and families), freed with the session
     var made_states: List[Int]
     var made_families: List[Int]
@@ -241,6 +266,7 @@ struct FnPlan(Copyable, Movable):
         self.bound_sigs = List[Int]()
         self.bound_ops = List[Int]()
         self.bound_ruled = List[Bool]()
+        self.bound_guards = List[FnGuard]()
 
 
 def fn_plan_build(ints: List[Int]) raises -> FnPlan:
@@ -419,8 +445,10 @@ struct FnRecord(Copyable, Movable):
     #: the outputs held as lazy leaves no read of the record has found made yet: the tensor and its output
     var lazy: List[Tensor]
     var lazy_out: List[Int]
-    #: the first input that requires a gradient (none, or one): what a backward through a further output would need
-    var grad_input: List[Tensor]
+    #: the node's inputs when one of them requires a gradient (else none), and whether each holds integers: what the
+    #: derivative of a further output is taken in
+    var grad_inputs: List[Tensor]
+    var grad_ids: List[Bool]
     var name: String
     var ran_gpu: Bool
     var why: String
@@ -449,7 +477,8 @@ struct FnRecord(Copyable, Movable):
         self.made = Tensor(0, 0, 0)
         self.lazy = List[Tensor]()
         self.lazy_out = List[Int]()
-        self.grad_input = List[Tensor]()
+        self.grad_inputs = List[Tensor]()
+        self.grad_ids = List[Bool]()
         self.name = String("")
         self.ran_gpu = False
         self.why = String("")
@@ -484,13 +513,18 @@ struct FnAttach(ImplicitlyCopyable, Movable):
 
 struct FnRefusal(Copyable, Movable):
     """A tensor of a recording graph whose backward would need a derivative the function that made it has none of: the
-    node of the graph, and the function's path."""
+    node of the graph, and the function's path. With a `flag` (lane w882) the function has a rule whose guard answered
+    that one value: the backward is refused when it is not 0, with the words `text`."""
     var tensor: Tensor
     var name: String
+    var flag: List[Tensor]
+    var text: String
 
     def __init__(out self, tensor: Tensor, name: String):
         self.tensor = tensor
         self.name = name.copy()
+        self.flag = List[Tensor]()
+        self.text = String("")
 
 
 struct FnNodes(Movable):
@@ -584,7 +618,8 @@ struct FnNodes(Movable):
         self.records[k].outs.clear()
         self.records[k].lazy.clear()
         self.records[k].lazy_out.clear()
-        self.records[k].grad_input.clear()
+        self.records[k].grad_inputs.clear()
+        self.records[k].grad_ids.clear()
         self.records[k].dead = True
         self.free.append(k)
 
