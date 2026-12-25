@@ -46,7 +46,14 @@ THE RULES (`verdict`), every finding named:
      DLPack tensors): every agreed digest of its parts equals the target's agreed digest of the same part;
   6. the record names the commit, the date, the case list's sha256, and per language and column its toolchain, what
      ran it (`ran_as`: the MATLAB row under GNU Octave is recorded as Octave, never as MATLAB), the library version,
-     the machine and every digest.
+     the machine and every digest;
+  7. (lane w843) THE COMPARISON ROWS (`comparison`): one row per language x column x case group (the case list's kinds)
+     with the answers compared with the C program's on the CPU column, equal, different, refused, not applicable and
+     unmatched; a language that did not run has its rows too, "not exercised" with why, so none is ever silently
+     absent. An exercised row that compared nothing, or holds a different or unmatched answer, FAILS. A case list with
+     no case, an answer of no elements and a case whose named answer nobody printed FAIL (rules 4 and 5b): a run that
+     compared nothing never passes.
+`record` judges the verdict's own columns again and writes nothing unless they give the PASS it states.
 --tamper moves the last hex digit of the first digest of the first column before rule 5: the verdict must then FAIL
 (the rehearsal proves it can). A rehearsal (--form rehearsal) is one machine's columns; `record` refuses it, and it
 refuses a verdict without a date or without the CPU, NVIDIA and AMD columns (the paper's "CPU and GPU vendors").
@@ -81,6 +88,10 @@ HEX64 = re.compile(r"[0-9a-f]{64}")
 DTYPES = ("F32", "F64", "I32", "I64", "TEXT")
 SHAPE = re.compile(r"[0-9]+x[0-9]+")
 PASS, FAIL, INCOMPLETE = "PASS", "FAIL", "INCOMPLETE"
+#: (lane w843) the case groups: the kinds of the case list
+GROUPS = ("estimator", "function", "attribute", "state", "dlpack")
+#: (lane w843) THE REFERENCE of the comparison rows: the C program's answers on this column (else the first column's)
+REFERENCE_LANGUAGE, REFERENCE_COLUMN = "c", "cpu"
 
 
 def case_names(path=CASES):
@@ -98,6 +109,25 @@ def case_names(path=CASES):
         if len(parts) == 5 and parts[1] in ("estimator", "function", "attribute", "state", "dlpack"):
             names.append(parts[0])
     return names
+
+
+def _case_lines(path):
+    """The five-field lines of the case list that are a case (not a comment, a family or an omission)."""
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        parts = line.split("\t")
+        if not line.startswith("#") and len(parts) == 5 and parts[1] in GROUPS:
+            yield parts
+
+
+def case_groups(path=CASES):
+    """(lane w843) {case: its kind}: the case groups of the record's comparison rows."""
+    return {p[0]: p[1] for p in _case_lines(path)}
+
+
+def required_answers(path=CASES):
+    """(lane w843) {case: the method or attribute the case list says it answers}: a run in which every language left the
+    answer out would agree on `state` alone (rule 4)."""
+    return {p[0]: p[3] for p in _case_lines(path) if p[1] in ("estimator", "attribute") and p[3] != "-"}
 
 
 def declared_omissions(path=CASES):
@@ -212,6 +242,9 @@ def collect(run, column):
     status ("ran" or "missing" with why), its exit word, its lines, its library report and its toolchain."""
     run = Path(run)
     tool = read_pairs(run / "toolchains.txt", "\t")
+    summary = run / "SUMMARY.md"
+    red = dict(re.findall(r"^- (\S+): red: (.*)$", summary.read_text(encoding="utf-8", errors="replace"), re.M)) \
+        if summary.is_file() else {}
     langs = {}
     for lang in LANGUAGES:
         row = lang + ROW_SUFFIX[column]
@@ -237,7 +270,10 @@ def collect(run, column):
             entry["status"], entry["why"] = "missing", "not run (no %s)" % log.name
         elif rc != "0" or parsed["end"] is None:
             entry["status"] = "missing"
-            entry["why"] = parsed["error"] or ("rc %s, no XLANG_END line" % rc)
+            # (lane w843: install_checks.sh's own words: rc 3 is a program that exited 0 and, say, took another library)
+            entry["why"] = parsed["error"] or red.get(row) or ("rc %s%s" % (rc, {"124": " (stopped at its deadline)", "137": " (killed)",
+                                                                 "142": " (stopped at its deadline)"}.get(rc, ""))
+                                               + (", no XLANG_END line" if parsed["end"] is None else ""))
         else:
             entry["status"], entry["why"] = "ran", ""
         langs[lang] = entry
@@ -289,10 +325,11 @@ def rule_library(columns):
     return out
 
 
-def rule_cases(columns, cases):
+def rule_cases(columns, cases, required=None):
     """Rule 4: every case there in every ran language and column, with one set of parts, none REFUSED, none invalid or
-    printed twice."""
-    out, parts_of = [], {}
+    printed twice, and among the parts the answer the case list names (`required`: {case: method or attribute}). A list
+    of no case is a finding: nothing would have been compared."""
+    out, parts_of = [] if cases else ["the case list holds no case: nothing was compared"], {}
     for col in columns:
         for lang, e in sorted(col["languages"].items()):
             if e["status"] != "ran":
@@ -318,6 +355,9 @@ def rule_cases(columns, cases):
                     out.append("%s: case %s has parts %s, %s has %s" % (
                         where, case, sorted(got[case]), parts_of[case][1], sorted(parts_of[case][0])))
                 parts_of.setdefault(case, (got[case], where))
+                want = (required or {}).get(case)
+                if want and not any(p == want or p.startswith(want + ".") for p in got[case]):
+                    out.append("%s: case %s printed no answer of %s (parts %s)" % (where, case, want, sorted(got[case])))
             for case in sorted(set(got) - set(cases)):
                 out.append("%s: case %s is not in the case list" % (where, case))
     return out
@@ -360,6 +400,9 @@ def rule_forms(columns):
                 if not f or f.get("dtype") not in DTYPES or not SHAPE.fullmatch(str(f.get("shape", ""))):
                     out.append("%s on %s: %s names no dtype word and rows x cols (%r)" % (lang, col["column"], key, f))
                     continue
+                if 0 in [int(n) for n in f["shape"].split("x")]:
+                    out.append("%s on %s: %s is empty (%s): its digest compares nothing" % (
+                        lang, col["column"], key, f["shape"]))
                 seen.setdefault(key, {}).setdefault((f["dtype"], f["shape"]), []).append(where)
     agreed = {}
     for key in sorted(seen):
@@ -410,6 +453,75 @@ def rule_same_as(agreed, restates):
     return out
 
 
+def comparison(columns, cases, groups=None):
+    """(lane w843) THE COMPARISON ROWS, one per language x column x case group, every language of every column there: what
+    of the group's answers was compared with the C interface's (the C program's answers on the CPU column, else on the
+    first column) and how it came out. An answer is equal when its digest, dtype word and rows x cols are the C
+    program's; `unmatched` counts an answer only one of the two printed. `status`: "reference" (the C program on the
+    reference column, never compared with itself), "exercised", or "not exercised" with why."""
+    groups = groups or {}
+    by_name = {c["column"]: c for c in columns}
+    ref_col = REFERENCE_COLUMN if REFERENCE_COLUMN in by_name else (columns[0]["column"] if columns else "")
+    ref = by_name[ref_col]["languages"].get(REFERENCE_LANGUAGE) if ref_col else None
+    ref = ref if ref and ref["status"] == "ran" else None
+
+    def answer(entry, key):
+        f = (entry.get("forms") or {}).get(key) or {}
+        return entry["digests"][key], f.get("dtype"), f.get("shape")
+
+    rows = []
+    for col in columns:
+        for lang in LANGUAGES:
+            e = col["languages"].get(lang)
+            for group in [g for g in GROUPS + ("case",) if any(groups.get(c, "case") == g for c in cases)]:
+                mine = [c for c in cases if groups.get(c, "case") == group]
+                row = {"language": lang, "column": col["column"], "group": group, "cases": len(mine), "compared": 0,
+                       "equal": 0, "different": 0, "refused": 0, "not_applicable": 0, "unmatched": 0, "why": "",
+                       "ran_as": (e or {}).get("ran_as") or lang}
+                rows.append(row)
+                if e is None or e["status"] != "ran":
+                    row["status"] = "not exercised"
+                    row["why"] = (e or {}).get("why") or "not in the column"
+                    continue
+                if lang == REFERENCE_LANGUAGE and col["column"] == ref_col:
+                    row["status"], row["why"] = "reference", "the answers every other row is compared with"
+                    continue
+                row["status"] = "exercised"
+                if ref is None:
+                    row["why"] = "the C program did not run on the %s column: no reference" % ref_col
+                    continue
+                omitted = e.get("not_applicable") or {}
+                keys = set(ref["digests"]) | set(e["digests"]) | set(e["refused"]) | set(omitted)
+                for key in (k for k in keys if k.split("/", 1)[0] in mine):
+                    if key in e["refused"]:
+                        row["refused"] += 1
+                    elif key in omitted:
+                        row["not_applicable"] += 1
+                    elif key in e["digests"] and key in ref["digests"]:
+                        row["compared"] += 1
+                        row["equal" if answer(e, key) == answer(ref, key) else "different"] += 1
+                    else:
+                        row["unmatched"] += 1
+    return rows
+
+
+def rule_compared(rows):
+    """Rule 7 (lane w843): every exercised language compared something of every case group with the C interface's answers
+    (a group it declares it omits is counted as not applicable), nothing different and nothing left unmatched. Judged
+    only where the reference ran: without it the verdict is INCOMPLETE, never a pass."""
+    out = []
+    for r in rows:
+        if r["status"] != "exercised" or r["why"]:
+            continue
+        where = "%s on %s, %s cases" % (r["language"], r["column"], r["group"])
+        if not r["compared"] and not r["not_applicable"]:
+            out.append("%s: nothing was compared with the C program's answers" % where)
+        if r["different"] or r["unmatched"]:
+            out.append("%s: %d answers differ from the C program's and %d have no counterpart" % (
+                where, r["different"], r["unmatched"]))
+    return out
+
+
 def tamper(columns):
     """--tamper: the last hex digit of the first digest of the first column's first ran language moved by one."""
     for col in columns:
@@ -424,13 +536,16 @@ def tamper(columns):
 
 
 def verdict(columns, claimed, cases, commit, cases_sha256, form="cross-language", tampered=None, date="",
-            declared=None, restates=None):
+            declared=None, restates=None, groups=None, required=None):
     """THE VERDICT (module note): the record as a dict, its "status" PASS, FAIL or INCOMPLETE. `declared` and
-    `restates` (lane w691: the case list's not_applicable and dlpack lines, rules 5c and 5d; None: none)."""
+    `restates` (lane w691: the case list's not_applicable and dlpack lines, rules 5c and 5d; None: none); `groups` and
+    `required` (lane w843: each case's kind and the answer it names, rules 7 and 4)."""
     findings = rule_columns(columns, claimed)
+    if not claimed:
+        findings.append("no column is claimed: nothing was compared")
     missing = rule_languages(columns, cases)
     findings += rule_library(columns)
-    findings += rule_cases(columns, cases)
+    findings += rule_cases(columns, cases, required)
     agreed, differs = rule_digests(columns)
     findings += differs
     answers, other_forms = rule_forms(columns)
@@ -438,6 +553,8 @@ def verdict(columns, claimed, cases, commit, cases_sha256, form="cross-language"
     not_applicable, undeclared = rule_not_applicable(columns, declared or {})
     findings += undeclared
     findings += rule_same_as(agreed, restates or {})
+    rows = comparison(columns, cases, groups)
+    findings += rule_compared(rows)
     if findings:
         status = FAIL
     elif missing:
@@ -452,7 +569,8 @@ def verdict(columns, claimed, cases, commit, cases_sha256, form="cross-language"
                 ran.setdefault(lang, set()).add(e.get("ran_as") or lang)
     return {"format": FORMAT, "form": form, "status": status, "commit": commit, "date": date,
             "cases_sha256": cases_sha256, "cases": list(cases), "columns_claimed": list(claimed),
-            "tampered": tampered, "findings": findings,
+            "columns_not_claimed": [c for c in COLUMNS if c not in claimed],
+            "tampered": tampered, "findings": findings, "comparison": rows,
             "missing": [{"language": l, "column": c, "why": w} for l, c, w in missing],
             "ran_as": {lang: sorted(v) for lang, v in sorted(ran.items())},
             "digests": agreed, "answers": answers, "not_applicable": not_applicable, "columns": columns}
@@ -463,9 +581,31 @@ def write_json(path, data):
     Path(path).write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def record(verdict_path, commit, target=RECORD):
+def judge(columns, claimed, commit, form="cross-language", tampered=None, date="", cases_path=CASES):
+    """(lane w843) `verdict` with everything the case list at `cases_path` says."""
+    return verdict(columns, claimed, case_names(cases_path), commit, sha256_file(cases_path), form, tampered, date,
+                   declared_omissions(cases_path), same_as(cases_path), case_groups(cases_path),
+                   required_answers(cases_path))
+
+
+def totals(rows):
+    """(lane w843) [one line per language x column] of the comparison rows, its case groups added up."""
+    seen = {}
+    for r in rows:
+        seen.setdefault((r["column"], r["language"]), []).append(r)
+    out = []
+    for (column, lang), rs in seen.items():
+        n = {k: sum(r[k] for r in rs) for k in ("compared", "equal", "different", "refused", "not_applicable", "unmatched")}
+        out.append("%s on %s (%s): %s: compared %d equal %d different %d refused %d not applicable %d unmatched %d%s" % (
+            lang, column, rs[0]["ran_as"], rs[0]["status"], n["compared"], n["equal"], n["different"], n["refused"],
+            n["not_applicable"], n["unmatched"], (": " + rs[0]["why"]) if rs[0]["status"] == "not exercised" else ""))
+    return out
+
+
+def record(verdict_path, commit, target=RECORD, cases_path=CASES):
     """`record`: the verdict copied to the repository's record when it PASSES, is of the cross-language form and of
-    `commit`; '' when written, else why not."""
+    `commit`, and its own columns, judged again here, give exactly what it states (a partial or edited document is
+    refused); '' when written, else why not."""
     try:
         data = json.loads(Path(verdict_path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -481,7 +621,7 @@ def record(verdict_path, commit, target=RECORD):
     if data.get("status") != PASS:
         return "%s says %s: its findings name why; the repository holds passing evidence only" % (
             verdict_path, data.get("status"))
-    if data.get("cases_sha256") != sha256_file(CASES):
+    if data.get("cases_sha256") != sha256_file(cases_path):
         return "%s is of another case list than this checkout's tools/ops/cross_language_cases.txt" % verdict_path
     # (audit w620a) the record states the run whole: its date, and the CPU, NVIDIA and AMD columns at least
     if not str(data.get("date") or "").strip():
@@ -490,6 +630,17 @@ def record(verdict_path, commit, target=RECORD):
     if lacking:
         return "%s claims no %s column: the record holds the CPU and GPU vendors' columns" % (
             verdict_path, ", ".join(lacking))
+    # (lane w843) a partial run is never recorded, whatever its status word says: the columns are judged again
+    try:
+        again = judge(data["columns"], data["columns_claimed"], commit, date=data["date"], cases_path=cases_path)
+    except (KeyError, TypeError, AttributeError, ValueError) as e:
+        return "%s holds no whole columns to judge again (%s: %s)" % (verdict_path, type(e).__name__, e)
+    if again["status"] != PASS:
+        return "%s says PASS, but its own columns say %s: %s" % (verdict_path, again["status"], "; ".join(
+            again["findings"][:3] + ["%(language)s on %(column)s: %(why)s" % m for m in again["missing"][:3]]))
+    moved = sorted(k for k in again if json.loads(json.dumps(again[k])) != data.get(k))
+    if moved:
+        return "%s does not state what its own columns say (%s)" % (verdict_path, ", ".join(moved))
     write_json(target, data)
     return ""
 
@@ -519,8 +670,7 @@ def main(argv=None):
     if args.cmd == "verdict":
         columns = [json.loads(Path(f).read_text(encoding="utf-8")) for f in args.column_files]
         tampered = tamper(columns) if args.tamper else None
-        data = verdict(columns, [c for c in args.columns.split(",") if c], case_names(), args.commit,
-                       sha256_file(CASES), args.form, tampered, args.date, declared_omissions(), same_as())
+        data = judge(columns, [c for c in args.columns.split(",") if c], args.commit, args.form, tampered, args.date)
         write_json(args.out, data)
         print("cross-language verdict: %s (%d findings, %d missing)%s" % (
             data["status"], len(data["findings"]), len(data["missing"]), " [tampered %s]" % tampered if tampered else ""))
@@ -528,6 +678,8 @@ def main(argv=None):
             print("  " + f)
         for m in data["missing"][:20]:
             print("  missing %(language)s on %(column)s: %(why)s" % m)
+        for line in totals(data["comparison"]):
+            print("  row " + line)
         return {PASS: 0, FAIL: 1, INCOMPLETE: 3}[data["status"]]
     why = record(args.verdict, args.commit)
     if why:
