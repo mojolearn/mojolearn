@@ -1,0 +1,22 @@
+--- a/x_linear/cd_member.mojo
++++ b/x_linear/cd_member.mojo
+@@ -258,7 +258,7 @@
+                 + String(d) + "), got (" + String(call[].eval_x.rows) + ", " + String(call[].eval_x.cols) + ")")
+         gram = call[].eval_x.data
+     var request = XlCdFitRequest(call[].route.entry.call, call[].x.data, call[].y.data, Int(coef.unsafe_ptr()),
+-        Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0, row_major, p[3], p[4], p[5],
++        Int(info.unsafe_ptr()), sw, n, d, p[1] != 0.0, Int(p[2]), p[6] != 0.0 and estimator != "ElasticNet", row_major, p[3], p[4], p[5],  # SABOTAGE w876-twin-cyclic
+         p[7] != 0.0, precompute, warm, Int(p[9]), gram)  # lane w689: word 9, the seed of selection='random'
+     var n_iter = xl_cd_fit_run(request)
+     slot[].scalars = [Float64(info[0]), Float64(n_iter)]
+--- a/x_linear/linext_member.mojo
++++ b/x_linear/linext_member.mojo
+@@ -496,7 +496,7 @@
+                     + String(tn) + ", " + String(d) + "); fit with warm_start=False to start from zero")
+             start = slot[].coef.copy()
+         # lane w689: words 6 / 7, selection='random' and its seed, read once per fit
+-        return mt_fit_on(col, n, d, tn, w[3] != 0.0, w[1], w[2], Int(w[4]), w[5], start, w[6] != 0.0, Int(w[7]))
++        return mt_fit_on(col, n, d, tn, w[3] != 0.0, w[1], w[2], Int(w[4]), w[5], start, w[6] != 0.0 and kind != LX_KIND_MTLASSO, Int(w[7]))  # SABOTAGE w876-twin-cyclic
+     if kind == LX_KIND_MTEN_CV or kind == LX_KIND_MTLASSO_CV:
+         var folds = 0
+         var roles = _folds_of(call, w[5], n, estimator, folds)

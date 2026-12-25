@@ -3932,6 +3932,41 @@ def expectations_tsv_text(lanes):
                    + "".join(rows))
 
 
+def _digest_name(lane, by_class):
+    """Lane w876: "<class>.<method>", the name core/verify_run.mojo `_call_part` hashes the lane's digest under, when the
+    lane digests exactly one method call on its own state and that call makes no state; None for every other form (a
+    fitted state, a function's RESULT, a call on another state, a chain of digests: not decided here)."""
+    src = lane.get("src") or {}
+    digested = [c for c in src.get("calls") or [] if c.get("digest")]
+    if lane.get("kind") != 0 or src.get("calls_first") or len(digested) != 1:
+        return None
+    c, e = digested[0], by_class.get(src.get("estimator") or "") or {}
+    if not c.get("method") or c["method"] == "fit" or c.get("on", -1) != -1 or e.get("constructs"):
+        return None
+    m = _method_of(e, c["method"])
+    if m is None or any(o.get("kind") == "state" for o in m.get("outputs") or []):
+        return None
+    return "%s.%s" % (e["name"], c["method"])
+
+
+def check_same_as(lanes, by_class):
+    """Every "same_as" names another lane of the table (genfix3 W-VC2; doors-device-audit: function lanes too), and one
+    whose digest can be equal: a call's digest names its class and method, so two lanes that digest a method call of two
+    classes differ on every run whatever their answers (lane w876: run r44's three twins of cd_selection_random.json,
+    DIFFERS with no reference recorded). Such a pair is one lane that makes both and states that their answers agree."""
+    by_name = {l["name"]: l for l in lanes}
+    for lane in lanes:
+        other = lane.get("same_as")
+        if not other:
+            continue
+        if other not in by_name or other == lane["name"]:
+            raise TableError("lane %s: same_as %r names no other lane of the table" % (lane["name"], other))
+        mine, theirs = _digest_name(lane, by_class), _digest_name(by_name[other], by_class)
+        if mine and theirs and mine != theirs:
+            raise TableError("lane %s: same_as %r can never hold: its digest is a RESULT of %s and the other's of %s, and "
+                             "a digest names its call" % (lane["name"], other, mine, theirs))
+
+
 def table_text(conformance, function_conformance, manifest, references, internal=()):
     """The verify table's files, lanes, coverage rows and units. `internal`: the manifest entries of the estimators the
     schema marks internal (capi/tests/internal_estimators.json, audit w513a): the LANE side (an estimator lane's member
@@ -3959,10 +3994,7 @@ def table_text(conformance, function_conformance, manifest, references, internal
         raise TableError("two lanes share a name: %s" % sorted({n for n in names if names.count(n) > 1}))
     if any("\n" in n for n in names):
         raise TableError("a lane name holds a newline")
-    for lane in lanes:
-        # genfix3 (W-VC2): a same_as names another lane of this table (doors-device-audit: function lanes too)
-        if lane.get("same_as") and (lane["same_as"] not in names or lane["same_as"] == lane["name"]):
-            raise TableError("lane %s: same_as %r names no other lane of the table" % (lane["name"], lane["same_as"]))
+    check_same_as(lanes, {e["name"]: e for e in lane_manifest["estimators"]})
     check_riders(lanes)  # lane w520-v1 (B3): every rider's owner, and one fit for both
     rows = coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance)
     # lane verify-cover2: the lanes that execute each row (the same rows, the same order)
