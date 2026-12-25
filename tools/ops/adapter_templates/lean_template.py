@@ -1053,6 +1053,12 @@ def rich_method_text(e, m, slot):
     (the model's kept arrays where an array is declared "held") and the outputs' kind words."""
     if m["label_sets"]:
         return label_sets_text(e, m, slot)
+    if m["calls_functions"]:
+        # lane w885: a function of the library runs in a session when it is given one of its tensors (Runtime.function,
+        # which makes the call by this method's name); a call with no tensor is told the session by this keyword
+        return ["/-- This session as a keyword of a function that is given no tensor of it: `Signal.butter 4 0.6 (kwargs := "
+                "s.here)`. A function given one of its tensors, `Fft.rfft x`, runs here with nothing said. -/",
+                "def here (m : %s) : Kwargs := #[(\"@session\", .tensor m.model 0)]" % e["name"]]
     names = {i["name"]: i for i in m["inputs"]}
     args = ["(m : %s)" % e["name"]]
     # (lane thin4-g3: a ragged X is form 3 whatever its items' dtype; the core checks each item's in its words)
@@ -2464,6 +2470,18 @@ def forms_typed_lean(plans, estimators, functions):
         out += ["  case %s do" % lean_string(c["path"]),
                 "    let _ ← %s %s" % (where, " ".join(args)),
                 "    return checkRecord (← lastRecord) %s" % expect_lean(c["expect"])]
+        if not c["session"] or "Session" not in plain:
+            continue
+        # lane w885: the same function called in a session, a tensor for each array
+        args = ["(%s := %s)" % (ident(camel(n)), "(Option.some x.asArray)" if kinds.get(n) == "optional" else "x.asArray")
+                for n, _form, _rank in c["arrays"]]
+        args += ["(%s := #[])" % ident(camel(pname)) for what, pname, kind, _s in f["lean_signature"]
+                 if what == "array" and kind == "list" and pname not in given]
+        args += ["(%s := %s)" % (ident(camel(n)), _lean_value(kind, v)) for n, kind, v, _req in c["values"]]
+        out += ["  case %s do" % lean_string(c["path"] + " in a session"),
+                "    let s ← Session.new {}", "    let x ← s.tensor (typedArray 1 0)", "    let _ := x",
+                "    let _ ← %s %s (kwargs := s.here)" % (where, " ".join(args)),
+                "    return checkRecord (← lastRecord) %s" % expect_lean(c["session"])]
     for c in cases["estimators"]:
         fields = ", ".join("%s := %s" % (ident(camel(n)), _lean_value(kind, v)) for n, kind, v, _req in c["values"])
         out += ["  case %s do" % lean_string(c["name"]),

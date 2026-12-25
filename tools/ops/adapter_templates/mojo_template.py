@@ -3435,7 +3435,7 @@ def forms_typed_mojo(plans):
     if structs:
         out.append("from mojo_api.estimators_generated import %s" % ", ".join(sorted(set(structs))))
     # (lane w664: the varargs check's imports go here, after the cases' own, once its classes are known)
-    imports_at, varargs_structs = len(out), set()
+    imports_at, varargs_structs, imports = len(out), set(), set()  # (imports: lane w885, the session's cases')
     out += ["", "",
             "def last_record() raises -> String:",
             # (audit w682d: function_call borrows its arrays read-only again, so the empty list is a temporary)
@@ -3488,6 +3488,28 @@ def forms_typed_mojo(plans):
                 "            print(\"FAIL\", %s)" % json.dumps(c["path"]),
                 "    except e:", "        failures += 1",
                 "        print(\"FAIL\", %s, String(e))" % json.dumps(c["path"])]
+    in_session = [c for c in cases["functions"] if c["session"]]
+    if in_session:
+        # lane w885: the same functions called in a session, by their path constants, a tensor (id 1) for each array
+        out += ["    var session_ = Session()"]
+        imports.update({"Session"} - set(structs))
+    leaf = {"int": "integer", "float": "real", "bool": "boolean", "str": "text_value"}
+    for k, c in enumerate(in_session):
+        heads, parts = expect_mojo(c["session"])
+        name = json.dumps(c["path"] + " in a session")
+        out += ["    # %s in a session" % c["path"], "    var sargs%d = TreeValue()" % k,
+                "    sargs%d.dict(%d)" % (k, len(c["arrays"]) + len(c["values"]))]
+        for n, _f, _r in c["arrays"]:
+            out += ["    sargs%d.text_value(%s)" % (k, json.dumps(n)), "    sargs%d.tensor(1)" % k]
+        for n, kind, v, _r in c["values"]:
+            out += ["    sargs%d.text_value(%s)" % (k, json.dumps(n)),
+                    "    sargs%d.%s(%s)" % (k, leaf[kind], _mojo_literal(kind, v))]
+        out += ["    var sheads%d: List[String] = %s" % (k, heads), "    var sparts%d: List[String] = %s" % (k, parts),
+                "    try:", "        _ = session_.function(function=String(%s), arguments=Value(sargs%d.value()))" % (
+                    fn_constant(c["path"]), k),
+                "        if check(last_record(), sheads%d, sparts%d):" % (k, k), "            print(\"PASS\", %s)" % name,
+                "        else:", "            failures += 1", "            print(\"FAIL\", %s)" % name,
+                "    except e:", "        failures += 1", "        print(\"FAIL\", %s, String(e))" % name]
     for k, c in enumerate(cases["estimators"]):
         heads, parts = expect_mojo(c["expect"])
         args = ", ".join("%s=%s" % (n, ctor_arg(c["name"], n, kind, v)) for n, kind, v, _r in c["values"])
@@ -3528,6 +3550,10 @@ def forms_typed_mojo(plans):
                                       "from mojo_api.estimators_generated import %s" % ", ".join(
                                           sorted(varargs_structs - set(structs)))] if varargs_structs - set(structs) \
             else ["from mojo_api.member import EstimatorList"]
+    if in_session:  # (lane w885: the session's cases' imports, a struct no line above names)
+        named = sorted(imports - varargs_structs)
+        out[imports_at:imports_at] = ["from mojo_api.member import TreeValue"] + (
+            ["from mojo_api.estimators_generated import %s" % ", ".join(named)] if named else [])
     out += ["    print(\"mojo stub forms (typed entries):\", failures, \"failure(s)\")", "    if failures > 0:",
             "        exit(1)", ""]
     return "\n".join(out)
@@ -4447,6 +4473,7 @@ EXTERN_WORDS = (
     ("TREE_LIST", "MOJOLEARN_TREE_LIST"), ("TREE_TUPLE", "MOJOLEARN_TREE_TUPLE"), ("TREE_DICT", "MOJOLEARN_TREE_DICT"),
     ("TREE_ARRAY", "MOJOLEARN_TREE_ARRAY"), ("TREE_BYTES", "MOJOLEARN_TREE_BYTES"), ("TREE_BIGINT", "MOJOLEARN_TREE_BIGINT"),
     ("TREE_RECORD", "MOJOLEARN_TREE_RECORD"), ("TREE_OTHER", "MOJOLEARN_TREE_OTHER"),
+    ("TREE_TENSOR", "MOJOLEARN_TREE_TENSOR"),  # lane w885: a session's tensor inside a nested value
     ("TABLE_X", "MOJOLEARN_X_TABLE"), ("TABLE_WORDS", "MOJOLEARN_TABLE_WORDS"),
     ("TABLE_COLUMN_WORDS", "MOJOLEARN_COLUMN_WORDS"), ("TABLE_COLUMN_NUMBERS", "MOJOLEARN_COLUMN_NUMBERS"),
     ("TABLE_COLUMN_CELLS", "MOJOLEARN_COLUMN_CELLS"), ("TABLE_COLUMN_CODES", "MOJOLEARN_COLUMN_CODES"),

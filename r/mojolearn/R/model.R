@@ -289,6 +289,10 @@ centers <- function(.model, ...) UseMethod("centers")
       tuples[[i]] <- if (length(v$raws) > 0L) list(v$words, v$numbers, v$texts, v$raws) else
         list(v$words, v$numbers, v$texts)
       integers[i] <- length(v$numbers)
+      if (length(v$states) > 0L) {  # (lane w885: a session function's arguments may hold a model)
+        handles[[i]] <- v$states
+        keep(v$states, v$models)
+      }
       next
     }
     if (identical(reading, "param_grid")) {
@@ -536,6 +540,10 @@ centers <- function(.model, ...) UseMethod("centers")
       }
     } else if (is.null(x)) {
       kind <- vk[["None"]]
+    } else if (inherits(x, "mojolearn_tensor")) {
+      # (lane w885) a session's tensor, told from a number: a function's argument, load_weights' pairs
+      kind <- 28  # MOJOLEARN_TREE_TENSOR
+      exact <- x$id
     } else if (.ml_is_model(x)) {
       states[[length(states) + 1L]] <<- .ml_nested_state(x)
       models[[length(models) + 1L]] <<- x  # (lane adopt-r-matlab: the given model beside its state, `.ml_given`)
@@ -722,6 +730,7 @@ centers <- function(.model, ...) UseMethod("centers")
     # no fit made from a saved model's fields: the manifest's admit / predict_only / named-constructor families):
     # the state made now is kept for the object's life (freed by its finalizer), never remade per call
     model$state <- .ml_state_new(model)
+    if (identical(estimator, "Session")) return(.ml_session_modules(model))
     return(model)
   }
   .Call(C_ml_free, .ml_state_new(model))
@@ -743,6 +752,87 @@ centers <- function(.model, ...) UseMethod("centers")
 print.mojolearn_tensor <- function(x, ...) {
   cat(sprintf("<mojolearn tensor %s of a %s>\n", format(x$id), x$session$estimator))
   invisible(x)
+}
+
+# ---- lane w885: the library's functions in an ops Session, as their references write them: s$fft$rfft(x, n = 8),
+# s$signal$find_peaks(x, height = 0.5). A session holds one entry a module (made once, with the session), each entry and
+# each name read from one a function of the path so far; the core reads the path and binds the arguments.
+.ml_session_names <- new.env(parent = emptyenv())
+
+.ml_session_modules <- function(model) {
+  if (is.null(.ml_session_names$modules)) {
+    .ml_session_names$modules <- unique(sub("[.].*", "", names(.ml_functions)))
+  }
+  whole <- model
+  for (name in setdiff(.ml_session_names$modules, names(model))) model[[name]] <- .ml_session_function(whole, name)
+  model
+}
+
+.ml_session_function <- function(session, path) {
+  structure(function(...) .ml_session_call(session, path, list(...)), session = session, path = path,
+            class = "mojolearn_session_function")
+}
+
+`$.mojolearn_session_function` <- function(x, name) {
+  .ml_session_function(attr(x, "session", exact = TRUE), paste(attr(x, "path", exact = TRUE), name, sep = "."))
+}
+
+print.mojolearn_session_function <- function(x, ...) {
+  cat(sprintf("<mojolearn %s of a Session>\n", attr(x, "path", exact = TRUE)))
+  invisible(x)
+}
+
+.ml_session_call <- function(session, path, args) {
+  as_tree <- function(name, v) structure(.ml_tree(name, v), class = "mojolearn_tree")
+  nm <- names(args)
+  if (is.null(nm)) nm <- rep("", length(args))
+  given <- list(path)
+  names(given) <- "function"
+  args[] <- lapply(args, .ml_session_given)
+  if (any(nm == "")) given$positional <- as_tree("positional", unname(args[nm == ""]))
+  if (any(nm != "")) given$arguments <- as_tree("arguments", args[nm != ""])
+  got <- .ml_call_rich(session, "function", given)
+  .ml_session_answer(got$outputs, got$names)
+}
+
+# An argument of a session's function: an object that stands for the array it holds (BFGS()) under the core's mark
+# (autograd/function_bind.mojo "@held"), any other value as it is.
+.ml_session_given <- function(a) {
+  if (inherits(a, "mojolearn_object")) {
+    given <- .ml_object_given[[attr(a, "kind", exact = TRUE)]]
+    if (is.null(given)) stop(sprintf("a %s is not an array", attr(a, "kind", exact = TRUE)), call. = FALSE)
+    return(list("@held" = attr(a, "held", exact = TRUE)[[given]]))
+  }
+  if (is.list(a) && !is.object(a) && !.ml_is_model(a)) a[] <- lapply(a, .ml_session_given)
+  a
+}
+
+# A function's answer as R holds it: one output itself, several a named list; the parts of one output ("lap.indptr",
+# "coeffs.0") put together. Layout only.
+.ml_session_answer <- function(tensors, names) {
+  whole <- sub("[.].*", "", names)
+  answer <- lapply(unique(whole), function(name) {
+    at <- which(whole == name)
+    if (length(at) == 1L && identical(names[[at]], name)) return(tensors[[at]])
+    part <- substring(names[at], nchar(name) + 2L)
+    fields <- tensors[at]
+    if (setequal(part, c("data", "indices", "indptr", "shape"))) {
+      names(fields) <- part
+      return(sparse_tensor(fields$data, fields$indices, fields$indptr, fields$shape))
+    }
+    if (!all(grepl("^[0-9]+$", part))) names(fields) <- part
+    fields
+  })
+  names(answer) <- unique(whole)
+  if (length(answer) == 1L) answer[[1L]] else answer
+}
+
+# A sparse matrix whose parts are a session's tensors, by the names of SciPy's parts (man/sparse_tensor.Rd).
+sparse_tensor <- function(data, indices, indptr, shape, format = "csr") {
+  parts <- list(format, data, indices, indptr, shape)
+  names(parts) <- if (identical(format, "coo")) c("@sparse", "data", "col", "row", "shape") else
+    c("@sparse", "data", "indices", "indptr", "shape")
+  parts
 }
 
 # A session tensor's id (or ids) as the core answered it (the glue's exact carrier, or a list of them), as the plain

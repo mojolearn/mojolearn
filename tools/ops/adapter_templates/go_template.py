@@ -120,6 +120,9 @@ RUNTIME_NAMES = {
     "dataSized", "caseFit", "firstLabel", "sameShape",
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
     "TensorIDs", "ByteStrings", "callRagged", "splitPairs", "listConverted", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
+    # lane w885 (runtime_session.go): a session's tensor and sparse matrix in an array's place, the call made there
+    "tensorValue", "SparseTensor", "SessionTensor", "sessionOf", "tensorGiven", "sessionSparse", "sessionValue",
+    "numbersValue", "InSession",
     "namedArrays", "errAdmitShape",
     # lane fix-cpp-args (runtime_admit.go: a named block's declared arrays and its maps' entries)
     "appendNamedArray", "appendArrayEntries",
@@ -1520,6 +1523,18 @@ def admit_method_go(names, t, m, var, made, call_options):
     rest as CallOptions (Arg by the table's rows); the result typed
     when the method has one output (ADMIT_SINGLE), else *AdmitResult."""
     go = go_method_name(m)
+    if m["calls_functions"]:
+        # lane w885: the library's functions run in a session when they are given its tensors (runtime_session.go): what
+        # makes one of a tensor's id, and the option that says it for a call with no tensor
+        return ["// functionsOf is the session as the package's functions call it (runtime_session.go).",
+                "func functionsOf(e *%s) *sessionOf { return &sessionOf{modelOf(e), %s, %s} }" % (t, var, admit_outs_go(m)),
+                "", "// TensorOf is the tensor id of this session where a function of the package takes an Array: the function",
+                "// runs in the session, and answers its tensors.",
+                "func (e *%s) TensorOf(id int64) SessionTensor { return SessionTensor{functionsOf(e), id} }" % t, "",
+                "// InSession makes a call of any function one of session e, for a call that is given no tensor of it",
+                "// (SignalButter, whose answer the next function takes).",
+                "func InSession(e *%s) Option { return Option{dstOf: \"session\", dst: SessionTensor{functionsOf(e), 0}} }" % t,
+                ""]
     formals, arrays, variadic, keys = [], [], None, "nil"
     fixed = {"opts", "e"}
     order = []  # lane adapt2: the array block in the DECLARED order ((form, arg)), several variadic lists included
@@ -2950,7 +2965,9 @@ def object_given_go(o, typ):
     return ["// DType makes the object an Array: where a function takes one, it is its %s." % stands,
             "func (o %s) DType() DType { return %s.DType() }" % (typ, held), "",
             "// Shape is that array's.", "func (o %s) Shape() []int { return %s.Shape() }" % (typ, held), "",
-            "func (o %s) view() (arrayView, error) { return %s.view() }" % (typ, held), ""]
+            "func (o %s) view() (arrayView, error) { return %s.view() }" % (typ, held), "",
+            # (lane w885: the array itself, whose numbers a function in a session takes: runtime_session.go)
+            "func (o %s) heldArray() Array { return %s }" % (typ, held), ""]
 
 
 def objects_go(names, functions):
@@ -3388,6 +3405,7 @@ def forms_typed_go(plans):
     cases = plan.forms_cases(plans, lambda c: c["path"] in FORMS["functions"],
                              lambda c: c["name"] in FORMS["estimators"], language=LANG)
     state = FORMS["estimators"].get(plan.FORMS_STATE_CLASS)
+    session = FORMS["estimators"].get("Session")
     out = ["//go:build mojolearn_stub_forms", "",
            "// SPDX-License-Identifier: Apache-2.0", "//",
            # Go's own mark of a generated file (https://go.dev/s/generatedcode): gofmt, go vet and pkg.go.dev read it
@@ -3441,6 +3459,18 @@ def forms_typed_go(plans):
         body += ["\t\t\t_, err := %s(%s)" % (r["go"], ", ".join(args)) if not body else
                  "\t\t\t_, err = %s(%s)" % (r["go"], ", ".join(args)), "\t\t\treturn err"]
         out += ["\t\t{%s, func() error {" % go_str(c["path"])] + body + ["\t\t}, %s}," % expect_go(c["expect"])]
+        if c["session"] and session is not None and session["struct"] is not None and not session["required"]:
+            # lane w885: the same function called in a session, a tensor for each array
+            args = ["x_" if n in sent else "nil" for n in r["arrays"]]
+            args += ["%s(%s)" % (r["options"][n], _go_value(_go_option_type(r["params"][n]), kind, v, ""))
+                     for n, kind, v, _req in c["values"]] + ["InSession(s_)"]
+            out += ["\t\t{%s, func() error {" % go_str(c["path"] + " in a session"),
+                    "\t\t\ts_, err := %s(%s{})" % (session["new"], session["struct"]), "\t\t\tif err != nil {",
+                    "\t\t\t\treturn err", "\t\t\t}", "\t\t\tdefer s_.Release()",
+                    "\t\t\tid_, err := s_.Tensor(Vector([]float64{1, 2}))", "\t\t\tif err != nil {", "\t\t\t\treturn err",
+                    "\t\t\t}", "\t\t\tx_ := s_.TensorOf(id_)", "\t\t\t_ = x_",
+                    "\t\t\t_, err = %s(%s)" % (r["go"], ", ".join(args)), "\t\t\treturn err",
+                    "\t\t}, %s}," % expect_go(c["session"])]
     for c in cases["estimators"]:
         r = FORMS["estimators"][c["name"]]
         given = {n: (k, v) for n, k, v, _req in c["values"]}

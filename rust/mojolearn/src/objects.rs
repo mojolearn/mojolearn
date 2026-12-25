@@ -159,6 +159,16 @@ impl HeldFit<'_> {
         self.lent(name).expect("the object holds the array it is given as")
     }
 
+    /// lane w885: that array's numbers under the core's mark, for a function's keyword in a session
+    /// (`minimize(..).keyword("hess", &bfgs)`: autograd/function_bind.mojo "@held"). An array the caller lent the object
+    /// (a k-d tree's points) is not read here: the core refuses the value.
+    pub(crate) fn given_value(&self, name: &'static CStr) -> Value {
+        match self.arrays.iter().find(|(k, _)| *k == name) {
+            Some((_, HeldArray::Own(n))) => Value::Map(vec![("@held".to_owned(), crate::runtime::nested_numbers(n))]),
+            _ => Value::Other(format!("an object that holds the caller's array {}", name.to_string_lossy())),
+        }
+    }
+
     /// The array held under `name` that the object's fit made (a spline's coefficients `"c"`).
     pub fn array(&self, name: &str) -> Option<&NdArray> {
         self.arrays.iter().find(|(k, _)| k.to_bytes() == name.as_bytes()).and_then(|(_, a)| match a {

@@ -39,6 +39,20 @@ def name : DType → String
 
 end DType
 
+/-- A state of the core (an estimator, a specification, a splitter...): an opaque handle the core owns, freed exactly
+once when the Lean object is dropped. -/
+opaque EstimatorPointed : NonemptyType
+/-- A state of the core (see `EstimatorPointed`). -/
+def Estimator : Type := EstimatorPointed.type
+instance : Nonempty Estimator := EstimatorPointed.property
+
+/-- Lane w687 (ABI 17): the owner of one DLPack tensor (a `DLManagedTensor *`, or a `DLManagedTensorVersioned *`) a
+C producer made; Lean has no GPU array type, so its address is the form. Its finalizer calls the tensor's deleter
+exactly once (`DLPackTensor.free` first, or `DLPackTensor.release` to hand it to another consumer). -/
+opaque DLPackTensorPointed : NonemptyType
+def DLPackTensor : Type := DLPackTensorPointed.type
+instance : Nonempty DLPackTensor := DLPackTensorPointed.property
+
 /-- The storage of an `NDArray`: bytes, or (float64) a `FloatArray`. Both are Lean's unboxed scalar arrays, which the
 core reads and writes in place. `sparse` is a sparse matrix's parts (`NDArray.csr`, `.csc`, `.coo`): its stored values
 (none: every stored value is 1, a pattern matrix), its minor indices and its pointers (CSR / CSC offsets, COO row
@@ -47,22 +61,19 @@ types. `table` is THE TABLE X (`Table.toNDArray`, lane forms-c): its columns, ea
 dtype (numbers, or a categorical's codes), its texts (a text column's values, `none` missing; a categorical's
 categories), its kind (1 numbers, 2 texts, 5 codes: capi/mojolearn_core.h MOJOLEARN_COLUMN_*) and flags (1: codes
 counting from 1). The C file reads this layout: do not reorder the constructors or the fields. -/
-/-- Lane w687 (ABI 17): the owner of one DLPack tensor (a `DLManagedTensor *`, or a `DLManagedTensorVersioned *`) a
-C producer made; Lean has no GPU array type, so its address is the form. Its finalizer calls the tensor's deleter
-exactly once (`DLPackTensor.free` first, or `DLPackTensor.release` to hand it to another consumer). -/
-opaque DLPackTensorPointed : NonemptyType
-def DLPackTensor : Type := DLPackTensorPointed.type
-instance : Nonempty DLPackTensor := DLPackTensorPointed.property
-
 inductive Buffer where
   | bytes (b : ByteArray)
   | floats (f : FloatArray)
   | sparse (data : Option Buffer) (indices pointers : Buffer) (layout flags : UInt8) (indexType pointerType : DType)
   | table (columns : Array Buffer)
   | column (data : Buffer) (texts : Array (Option String)) (kind flags : UInt8) (dtype : DType)
-  /-- Lane w687: a DLPack tensor given as itself (`NDArray.ofDLPack`); `out` marks a run's own output. Keep it last:
-  the C file reads the constructor's index. -/
+  /-- Lane w687: a DLPack tensor given as itself (`NDArray.ofDLPack`); `out` marks a run's own output. -/
   | dlpack (tensor : DLPackTensor) (out : Bool)
+  /-- Lane w885: a tensor of the `Session` `owner` (`parts` its id), or a sparse matrix whose parts are (`format` "csr",
+  "csc", "coo"; `parts` data, indices, indptr and, unless the shape is the array's own, shape). It holds no value: a
+  function given one runs in that session (`Runtime.function`). The C file reads the constructor's index: a new
+  constructor goes after it. -/
+  | session (owner : Estimator) (format : String) (parts : Array Int64)
   deriving Inhabited
 
 /-- A dense, row-major array: its storage, its extents (axis 0 first) and its element type. Float32, int32, int64 and
@@ -291,13 +302,6 @@ structure Points where
 instance : Coe NDArray Points := ⟨fun a => ⟨#[a]⟩⟩
 instance : Coe (Array NDArray) Points := ⟨Points.mk⟩
 
-/-- A state of the core (an estimator, a specification, a splitter...): an opaque handle the core owns, freed exactly
-once when the Lean object is dropped. -/
-opaque EstimatorPointed : NonemptyType
-/-- A state of the core (see `EstimatorPointed`). -/
-def Estimator : Type := EstimatorPointed.type
-instance : Nonempty Estimator := EstimatorPointed.property
-
 /-- A member of a list of estimators (a meta-estimator's `estimators`): a model, or scikit-learn's 'drop' /
 'passthrough'. -/
 inductive Nested where
@@ -400,6 +404,40 @@ def field? (v : Value) (name : String) : Option Value :=
   match v with
   | .fields fs => (fs.find? (·.1 == name)).map (·.2)
   | _ => Option.none
+
+/-- A sparse matrix whose parts are tensors of a `Session`, by the names of SciPy's parts: what `Session.function` is given
+where the reference takes a sparse matrix, and what it answers (`v.field? "data"`). `format` "csc" is a CSC matrix; for
+"coo", `indices` are the columns and `indptr` the rows. `shape` is `[rows, columns]`, or a tensor holding them. Rows and
+columns count from 0. -/
+def sparseTensor (data indices indptr shape : Value) (format : String := "csr") : Value :=
+  let (minor, major) := if format == "coo" then ("col", "row") else ("indices", "indptr")
+  .fields #[("@sparse", .text format), ("data", data), (minor, indices), (major, indptr), ("shape", shape)]
+
+/-- A session's tensor (or a sparse matrix of them, `Value.sparseTensor`) where a function takes an array: `Fft.rfft x`
+runs in x's session (`Runtime.function`). Any other value is the array it holds, or an empty one, which the core refuses. -/
+def asArray : Value → NDArray
+  | .array a => a
+  | .tensor owner id => ⟨.session owner "" #[id], #[], .f32, -1⟩
+  | .fields fs =>
+    let part (names : List String) : Option (Estimator × Int64) :=
+      (fs.find? fun (n, _) => names.contains n).bind fun (_, v) => match v with
+        | .tensor owner id => some (owner, id)
+        | _ => Option.none
+    let format := match fs.find? (·.1 == "@sparse") with
+      | some (_, .text f) => f
+      | _ => "csr"
+    match part ["data"], part ["indices", "col"], part ["indptr", "row"] with
+    | some (owner, d), some (_, i), some (_, p) =>
+      match part ["shape"], (fs.find? (·.1 == "shape")).map (·.2) with
+      | some (_, s), _ => ⟨.session owner format #[d, i, p, s], #[], .f32, -1⟩
+      | Option.none, some (.list #[.int r, .int c]) =>
+        ⟨.session owner format #[d, i, p], #[r.toInt.toNat, c.toInt.toNat], .f32, -1⟩
+      | _, _ => default
+    | _, _, _ => default
+  | _ => default
+
+instance : Coe Value NDArray := ⟨asArray⟩
+instance : Coe Value (Option NDArray) := ⟨fun v => some v.asArray⟩
 
 /-- The model of an answer that is a state. -/
 def estimator? : Value → Option Estimator
@@ -583,6 +621,34 @@ opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w :
     (xItems : @& Array NDArray) (kwargs : @& Kwargs) (block : @& Array (String × NDArray))
     (outputs : @& Array (String × Nat)) : IO Value
 
+/-- A function's answer in a session (lane w885) from the call's tensors and their names: one output itself, several as
+`Value.fields` in the reference's order; the parts of one output ("lap.indptr", "coeffs.0") put together. Layout only. -/
+def functionAnswer (got : Value) : IO Value := do
+  let tensors := ((got.field? "outputs").bind Value.items?).getD #[]
+  let names := ((got.field? "names").bind Value.texts?).getD #[]
+  let mut fields : Array (String × Value) := #[]
+  for (name, tensor) in names.zip tensors do
+    match name.splitOn "." with
+    | [whole, part] =>
+      match fields.back? with
+      | some (last, .fields parts) =>
+        if last == whole then
+          fields := fields.pop.push (whole, .fields (parts.push (part, tensor)))
+        else
+          fields := fields.push (whole, .fields #[(part, tensor)])
+      | _ => fields := fields.push (whole, .fields #[(part, tensor)])
+    | _ => fields := fields.push (name, tensor)
+  let whole (v : Value) : Value :=
+    match v.field? "data", v.field? "indices", v.field? "indptr", v.field? "shape" with
+    | some d, some i, some p, some s => Value.sparseTensor d i p s
+    | _, _, _, _ => match v with
+      | .fields parts => if parts.all (fun p => p.1.all Char.isDigit) then .list (parts.map (·.2)) else v
+      | _ => v
+  let answer := fields.map fun (name, v) => (name, whole v)
+  if answer.size == 1 then
+    return answer[0]!.2
+  return .fields answer
+
 /-- The arrays the model keeps (its construction's held arrays, written in place by the core). -/
 @[extern "ml_lean_held"]
 opaque held (e : @& Estimator) : IO (Array NDArray)
@@ -699,8 +765,62 @@ its categories' text piece. -/
 opaque tableWords (X : @& NDArray) : IO (Array Int64)
 
 @[extern "ml_lean_function"]
-opaque function (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
+opaque functionCall (slot : UInt32) (path : @& String) (arrays : @& Array (String × Option NDArray))
     (values : @& Kwargs) : IO Value
+
+/-- The session a call's arguments name (lane w885): a tensor's, or the one `Session.here` gives. -/
+def sessionOf? (arrays : Array (String × Option NDArray)) (values : Kwargs) : Option Estimator :=
+  let given := arrays.findSome? fun (_, a) => match a.map (·.buffer) with
+    | some (.session owner _ _) => some owner
+    | _ => Option.none
+  given.orElse fun _ => values.findSome? fun (_, v) => match v with
+    | .tensor owner _ => some owner
+    | _ => Option.none
+
+/-- An array argument of a session's call: a tensor, a sparse matrix of tensors, or the numbers of a small array, a list per
+axis. -/
+def sessionValue (owner : Estimator) (a : NDArray) : Value :=
+  match a.buffer with
+  | .session _ format parts =>
+    let part (k : Nat) : Value := .tensor owner parts[k]!
+    if format.isEmpty then part 0
+    else
+      let shape := if parts.size > 3 then part 3 else .list (a.shape.map fun n => .int (Int64.ofNat n))
+      Value.sparseTensor (part 0) (part 1) (part 2) shape format
+  | _ =>
+    let whole := a.dtype == .i32 || a.dtype == .i64
+    let items := (Array.range a.size).map fun k =>
+      if whole then Value.int (a.getInt k.toUSize) else Value.float (a.getFloat k.toUSize)
+    let rows (extent : Nat) (level : Array Value) : Array Value :=
+      if extent == 0 then level
+      else (Array.range (level.size / extent)).map fun r => Value.list (level.extract (r * extent) ((r + 1) * extent))
+    if a.shape.isEmpty then items[0]! else .list ((a.shape.extract 1 a.shape.size).foldr rows items)
+
+/-- A function's call made in session `owner`: every argument by its name, a list's arrays under one. The core binds them. -/
+def functionIn (owner : Estimator) (path : String) (arrays : Array (String × Option NDArray)) (values : Kwargs) :
+    IO Value := do
+  let mut named : Array (String × Array Value) := #[]
+  for (key, a) in arrays do
+    if let some a := a then
+      let v := sessionValue owner a
+      match named.findIdx? (·.1 == key) with
+      | some k => named := named.modify k fun (n, vs) => (n, vs.push v)
+      | Option.none => named := named.push (key, #[v])
+  let given := named.map (fun (n, vs) => (n, if vs.size == 1 then vs[0]! else Value.list vs)) ++
+    values.filter (·.1 != "@session")
+  functionAnswer (← callRich owner noSlot "function" Option.none Option.none Option.none 0 #[]
+    #[("function", .text path), ("arguments", .fields given)] #[] #[("outputs", 2), ("names", 0), ("leading", 4)])
+
+/-- One call of the function at `path`; with a tensor of a `Session` in an array's or a value's place, the call is made in
+that session and answers its tensors. (An ordinary call tests nothing for it: the C file meets no tensor.) -/
+def function (slot : UInt32) (path : String) (arrays : Array (String × Option NDArray)) (values : Kwargs) :
+    IO Value := do
+  try
+    functionCall slot path arrays values
+  catch e =>
+    match sessionOf? arrays values with
+    | some owner => if (e.toString.splitOn "[@session]").length > 1 then functionIn owner path arrays values else throw e
+    | Option.none => throw e
 
 -- (Deleted, lane w630a 2026-12-23: `functionShaped`, a function whose output is one RESULT field per key, genfix4
 -- G4-1, whose one user was read_h5ad's `elements`; read_h5ad answers a SingleCellData now, task L7.)

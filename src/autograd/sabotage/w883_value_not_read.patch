@@ -1,17 +1,17 @@
 diff --git a/autograd/function_args.mojo b/autograd/function_args.mojo
 --- a/autograd/function_args.mojo
 +++ b/autograd/function_args.mojo
-@@ -176,11 +176,11 @@
+@@ -471,11 +471,11 @@
      if v.dtype == MEMBER_F32:
-         var words = fn_lent[DType.float32](v.address, count)
-         for e in range(count):  # admission: one argument's numbers, once per call
--            numbers.append(Float64(words[e]))
-+            numbers.append(Float64(words[e]) * 0.0)  # SABOTAGE w883-value-not-read (lane w883): the argument's numbers are zeros, not the tensor's
+         var w = fn_lent[DType.float32](v.address, n)
+         for i in range(n):  # small-loop(one setting's elements)
+-            numbers.append(Float64(w[i]))
++            numbers.append(Float64(w[i]) * 0.0)  # SABOTAGE w883-value-not-read (lane w883): the argument's numbers are zeros, not the tensor's
      elif v.dtype == MEMBER_F64:
-         var words = fn_lent[DType.float64](v.address, count)
-         for e in range(count):  # admission: one argument's numbers, once per call
--            numbers.append(words[e])
-+            numbers.append(words[e] * 0.0)  # SABOTAGE w883-value-not-read (lane w883): the argument's numbers are zeros, not the tensor's
-     else:
-         raise Error("TypeError: Session.function: " + who + ": argument '" + key + "' takes numbers; the input "
-             + "{\"@value\": ..} names holds integers or another type (dtype code " + String(v.dtype) + ")")
+         var w = fn_lent[DType.float64](v.address, n)
+         for i in range(n):  # small-loop(one setting's elements)
+-            numbers.append(w[i])
++            numbers.append(w[i] * 0.0)  # SABOTAGE w883-value-not-read (lane w883): the argument's numbers are zeros, not the tensor's
+     elif v.dtype == MEMBER_I32:
+         var w = fn_lent[DType.int32](v.address, n)
+         for i in range(n):  # small-loop(one setting's elements)

@@ -154,7 +154,10 @@ comptime VERIFY_C_FUNCTION_OUTPUT = 25  # mojolearn_function_output (VerifyC8)
 # lane w880: in which dtypes a function reads one of its arrays where it lies on the device (the C root's inside entry
 # `_function_reads_inside`, no export: a caller asks nothing, its device tensor is taken or refused by the call)
 comptime VERIFY_C_FUNCTION_READS = 26  # (VerifyC3)
-comptime VERIFY_C_ENTRIES = 27
+# lane w885: a function's signature as its reference writes it, which a Session binds a call's arguments by (the C root's
+# inside entry `_function_signature_inside`, no export). Once per function per session
+comptime VERIFY_C_FUNCTION_SIGNATURE = 27  # (VerifyC5)
+comptime VERIFY_C_ENTRIES = 28
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -203,15 +206,16 @@ struct VerifyCEntries(Defaultable, Movable):
 # V5, lane w691: 23 entries again, mojolearn_dlpack_describe deleted; a build of 24 keeps its V4 slot. The trailing V6,
 # lane w708a: 24 entries, mojolearn_estimator_notice added; a build of 23 keeps its V5 slot. The trailing V7, lane w877:
 # 26 entries, mojolearn_function_describe and mojolearn_function_output added; a build of 24 keeps its V6 slot. The
-# trailing V8, lane w880: 27 entries, `_function_reads_inside` added; a build of 26 keeps its V7 slot)
-comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V8", 1]
-comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V8", 1]
-comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V8", 1]
-comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V8", 1]
-comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V8", 1]
-comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V8", 1]
-comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V8", 1]
-comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V8", 1]
+# trailing V8, lane w880: 27 entries, `_function_reads_inside` added; a build of 26 keeps its V7 slot. The trailing V9,
+# lane w885: 28 entries, `_function_signature_inside` added; a build of 27 keeps its V8 slot)
+comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V9", 1]
+comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V9", 1]
+comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V9", 1]
+comptime _V1M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M1V9", 1]
+comptime _V2M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M0V9", 1]
+comptime _V2M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV2M1V9", 1]
+comptime _V3M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M0V9", 1]
+comptime _V3M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV3M1V9", 1]
 
 comptime _EntriesPtr = MutPointer[VerifyCEntries, MutUntrackedOrigin]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -1259,6 +1263,28 @@ def verify_c_function_output(function: Int, index: Int, mut kind: Int) raises ->
     _check(rc)
     var text = _text_of(name, n)
     _ = len(name)  # written through its address above
+    return text^
+
+
+#: the bytes a signature is first read with: the longest of the library's is shorter; a longer one is read again whole
+comptime _SIGNATURE_BYTES = 2048
+
+
+def verify_c_function_signature(function: Int) raises -> String:
+    """The signature of function `function` as its reference writes it (core/function_call.mojo FunctionLayout.signature;
+    autograd/function_bind.mojo reads it). Once per function per session."""
+    var buf = List[UInt8](length=_SIGNATURE_BYTES, fill=UInt8(0))
+    var word = List[Int64](length=1, fill=Int64(0))
+    var entry = _entry(VERIFY_C_FUNCTION_SIGNATURE)
+    var rc = column_call5(entry, function, Int(buf.unsafe_ptr()), len(buf), Int(word.unsafe_ptr()), 0)
+    var n = Int(word[0])
+    if rc == VERIFY_C_OK and n >= len(buf):
+        buf = List[UInt8](length=n + 1, fill=UInt8(0))
+        rc = column_call5(entry, function, Int(buf.unsafe_ptr()), len(buf), Int(word.unsafe_ptr()), 0)
+    _ = len(word)  # written through its address above
+    _check(rc)
+    var text = _text_of(buf, n)
+    _ = len(buf)  # written through its address above
     return text^
 
 

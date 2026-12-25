@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE ARRAY ARGUMENTS OF A FUNCTION NODE (lane w884, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T7). What
-`Session.function`'s arguments mapping may hold where the function takes an array (autograd/function_node.mojo
-`fn_plan_build` reads the mapping; every other value is core/json_schema_value.mojo's):
+"""THE ARRAY ARGUMENTS OF A FUNCTION NODE (lane w884, 2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T7). What a
+node's arguments mapping, its SAVED form, holds where the function takes an array (autograd/function_node.mojo
+`fn_plan_build` reads the mapping; every other value is core/json_schema_value.mojo's). Nobody writes these marks:
+autograd/function_bind.mojo does, from a call written as the reference writes it (lane w885).
 
   {"@input": i}                         tensor i of the node's inputs
   {"@input": [i, j, k]}                 an ARRAY LIST: tensors i, j and k, in that order (kruskal's samples, waverec's
@@ -13,11 +14,16 @@
   {"@text": "word"} or {"@text": [..]}  a TEXT array: one text, or a list of them
   {"@input": i, "@text": "name"}        the TEXT output `name` of the call that made tensor i (a text is no tensor, so it
                                         is named beside one that the same call answered)
+  {"@array": 0.5} or {"@array": [..]}   an array of numbers of the call itself (lane w885): read as numpy reads them,
+                                        float64, int64 when every one is whole, bool when every one is
   [marker, marker, ...]                 an array list whose items are any of these
-and, where the function takes NUMBERS and not an array (lane w883: SciPy's args of optimize.root and least_squares):
-  {"@value": i}                         tensor i's float32 words, read at each call, are that call's tuple of numbers
-                                        (`fn_value_argument`; autograd/ops_api.mojo `_function_run` fills the value), so
-                                        the argument can carry a gradient (autograd/function_rules_solvers.mojo)
+and, where the function takes a VALUE and not an array (find_peaks' height, lane w885; SciPy's args of optimize.root
+and least_squares, lane w883):
+  {"@value": i}                         tensor i's words, read at each call, are that call's value: a number for a tensor
+                                        of no axis, else an array of its shape (`fn_value_argument` reads the mark,
+                                        `fn_view_value` the words; autograd/ops_api.mojo `_function_values` fills the
+                                        value), so the argument can carry a gradient where a rule reads it as an input
+                                        (autograd/function_rules_solvers.mojo)
 
 Each part of a sparse matrix is lent as every input is (autograd/ops_api.mojo `_function_lend`): the field an earlier
 function answered, in its own width (float64 values, int64 offsets: no copy, no cast), or the tensor's own words; in a
@@ -29,30 +35,37 @@ sparse matrix or a text there is the call's to say: nothing here knows a functio
 
 CARE: the mapping is read once per node per session; a call builds one descriptor per sparse argument and copies no
 element. State: none (a plan keeps a `FnArgs`)."""
+from std.memory import bitcast
 from core.native_json_value import (
-    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, json_kind, json_count, json_item, json_member,
-    json_number_int, json_string,
+    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE, JSON_FALSE, json_kind, json_count, json_item,
+    json_member, json_number_int, json_string,
 )
-from core.json_schema_value import json_integer_token
+from core.json_schema_value import json_integer_token, json_number_value
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_ARRAY
 from core.c_array_block import (
     CArrayBlock, C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_CSC, C_SPARSE_COO, c_sparse_words, c_sparse_counted,
 )
 from autograd.function_lend import fn_lend_word
 from core.fn_entry_kit import fn_lent
-from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64
-from core.result_array import RESULT_DTYPE_TEXT
+from core.member_dtypes import MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64, MEMBER_BOOL
+from core.result_array import ResultArray, RESULT_DTYPE_TEXT, result_shaped
 
 comptime FN_INPUT_MARK = "@input"
 comptime FN_SPARSE_MARK = "@sparse"
 comptime FN_TEXT_MARK = "@text"
+comptime FN_ARRAY_MARK = "@array"
 comptime FN_VALUE_MARK = "@value"
+#: an object of the library by its construction (autograd/function_node.mojo `_made`)
+comptime FN_MAKE_MARK = "@make"
 
 #: what an array argument is (FnArgs.forms): a tensor; a sparse matrix (`parts`: its place in `sparse`); a text array
-#: given in the mapping (its place in `texts`); a TEXT output of the call that made a tensor (its name's in `fields`)
+#: given in the mapping (its place in `held`); a TEXT output of the call that made a tensor (its name's in `fields`);
+#: numbers of the call itself (their place in `held`)
 comptime FN_ARG_INPUT = 0
 comptime FN_ARG_SPARSE = 1
 comptime FN_ARG_TEXT = 2
 comptime FN_ARG_TEXT_FIELD = 3
+comptime FN_ARG_CONST = 4
 
 
 struct FnSparse(Copyable, Movable):
@@ -80,32 +93,60 @@ struct FnArgs(Copyable, Movable):
     var forms: List[Int]
     var parts: List[Int]
     var sparse: List[FnSparse]
-    #: each text array's values, each NUL-ended, back to back, and how many it holds
-    var texts: List[List[UInt8]]
-    var text_counts: List[Int]
+    #: the arrays the mapping itself holds, texts and numbers: each one's bytes as the C form holds them (texts NUL-ended,
+    #: back to back; numbers little-endian), its dtype and extents, and whole numbers as float64 bytes too (what a
+    #: derivative rule reads; empty for every other array). Read once per node per session, lent to every call in place
+    var held: List[List[UInt8]]
+    var held_dtypes: List[Int]
+    var held_dims: List[List[Int]]
+    var held_floats: List[List[UInt8]]
     var fields: List[String]
     #: every input some argument names
     var used: List[Int]
-    #: lane w883: the arguments lent as NUMBERS ({"@value": i}): the place in the plan's `values` each fills, and the
-    #: input it reads at every call
+    #: the tensors given where the function takes a value ({"@value": i}; lanes w883, w885): the place in the plan's
+    #: named values each fills, and the input it reads at every call
     var value_at: List[Int]
     var value_inputs: List[Int]
 
     def __init__(out self):
-        self.value_at = List[Int]()
-        self.value_inputs = List[Int]()
         self.forms = List[Int]()
         self.parts = List[Int]()
         self.sparse = List[FnSparse]()
-        self.texts = List[List[UInt8]]()
-        self.text_counts = List[Int]()
+        self.held = List[List[UInt8]]()
+        self.held_dtypes = List[Int]()
+        self.held_dims = List[List[Int]]()
+        self.held_floats = List[List[UInt8]]()
         self.fields = List[String]()
         self.used = List[Int]()
+        self.value_at = List[Int]()
+        self.value_inputs = List[Int]()
+
+    def hold(mut self, var bytes: List[UInt8], dtype: Int, var dims: List[Int], var floats: List[UInt8]) -> Int:
+        """One array of the mapping kept; its place."""
+        self.held.append(bytes^)
+        self.held_dtypes.append(dtype)
+        self.held_dims.append(dims^)
+        self.held_floats.append(floats^)
+        return len(self.held) - 1
+
+    def rule_numbers(self) -> List[ResultArray]:
+        """The numbers of the call as the fields a derivative rule's tensors are made of, float64, in the arguments' order;
+        none for a node whose arrays are all tensors."""
+        var fields = List[ResultArray]()
+        for k in range(len(self.forms)):  # small-loop(the node's array arguments)
+            if self.forms[k] != FN_ARG_CONST:
+                continue
+            var at = self.parts[k]
+            var bytes = self.held[at].copy() if self.held_dtypes[at] == MEMBER_F64 else self.held_floats[at].copy()
+            fields.append(result_shaped(String("numbers"), MEMBER_F64, self.held_dims[at], bytes^))
+        return fields^
 
     def tensors_only(self) -> Bool:
-        """Whether every array argument is a tensor (a derivative rule reads those only)."""
+        """Whether every array argument is a tensor or numbers of the call (a derivative rule reads those only: numbers
+        reach it as a tensor that takes no gradient). A tensor that stands for a VALUE (`value_at`) is the caller's to
+        judge: only a rule that reads it as an input of its own holds then (autograd/ops_api.mojo `_function_node`)."""
         for k in range(len(self.forms)):  # small-loop(the node's array arguments)
-            if self.forms[k] != FN_ARG_INPUT:
+            if self.forms[k] != FN_ARG_INPUT and self.forms[k] != FN_ARG_CONST:
                 return False
         return True
 
@@ -151,7 +192,7 @@ def fn_array_marker(doc: JsonDoc, node: Int) -> Bool:
     if json_kind(doc, node) == JSON_ARRAY and json_count(doc, node) > 0:
         at = json_item(doc, node, 0)
     return (json_member(doc, at, FN_INPUT_MARK) >= 0 or json_member(doc, at, FN_SPARSE_MARK) >= 0
-            or json_member(doc, at, FN_TEXT_MARK) >= 0)
+            or json_member(doc, at, FN_TEXT_MARK) >= 0 or json_member(doc, at, FN_ARRAY_MARK) >= 0)
 
 
 def fn_value_marker(doc: JsonDoc, node: Int) -> Bool:
@@ -161,7 +202,8 @@ def fn_value_marker(doc: JsonDoc, node: Int) -> Bool:
 
 def fn_value_argument(who: String, key: String, doc: JsonDoc, node: Int, place: Int, mut args: FnArgs) raises:
     """{"@value": i} read into the node's lists: argument `key` is entry `place` of the plan's named values, filled at
-    each call with the numbers of input i."""
+    each call with the words of input i (`fn_view_value`). THE one reader of the mark (lane w888: the two lanes that
+    each wrote one, w883 and w885, joined here)."""
     var mark = json_member(doc, node, FN_VALUE_MARK)
     if json_count(doc, node) != 1 or json_kind(doc, mark) != JSON_NUMBER or not json_integer_token(doc.text[mark]):
         raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': \"@value\" is the number of the "
@@ -173,28 +215,6 @@ def fn_value_argument(who: String, key: String, doc: JsonDoc, node: Int, place: 
     args.used.append(which)
     args.value_at.append(place)
     args.value_inputs.append(which)
-
-
-def fn_value_numbers(who: String, key: String, v: FnView) raises -> List[Float64]:
-    """The numbers of an input lent as a VALUE ({"@value": i}), read from the words every input is lent by (`v`: a
-    tensor's float32 words, or the float32 or float64 field an earlier function answered, exactly). One read of them a
-    call; integers are refused in words (a value of numbers is real)."""
-    var count = 1
-    for k in range(len(v.dims)):  # small-loop(the input's axes: at most 8)
-        count *= v.dims[k]
-    var numbers = List[Float64](capacity=max(count, 1))
-    if v.dtype == MEMBER_F32:
-        var words = fn_lent[DType.float32](v.address, count)
-        for e in range(count):  # admission: one argument's numbers, once per call
-            numbers.append(Float64(words[e]))
-    elif v.dtype == MEMBER_F64:
-        var words = fn_lent[DType.float64](v.address, count)
-        for e in range(count):  # admission: one argument's numbers, once per call
-            numbers.append(words[e])
-    else:
-        raise Error("TypeError: Session.function: " + who + ": argument '" + key + "' takes numbers; the input "
-            + "{\"@value\": ..} names holds integers or another type (dtype code " + String(v.dtype) + ")")
-    return numbers^
 
 
 def fn_array_argument(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List[String],
@@ -232,19 +252,23 @@ def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List
         _entry(key, one, FN_ARG_TEXT_FIELD, len(args.fields) - 1, keys, inputs, args)
         return
     if text >= 0 and json_count(doc, node) == 1:
-        _text_argument(who, key, doc, text, args)
-        _entry(key, -1, FN_ARG_TEXT, len(args.texts) - 1, keys, inputs, args)
+        var place = _text_argument(who, key, doc, text, args)
+        _entry(key, -1, FN_ARG_TEXT, place, keys, inputs, args)
+        return
+    var numbers = json_member(doc, node, FN_ARRAY_MARK)
+    if numbers >= 0 and json_count(doc, node) == 1:
+        var place = _numbers_argument(who, key, doc, numbers, args)
+        _entry(key, -1, FN_ARG_CONST, place, keys, inputs, args)
         return
     raise Error(fn_marker_refusal(who, key))
 
 
 def fn_marker_refusal(who: String, key: String) -> String:
-    """The refusal of an argument that is a mapping of no known form."""
-    return ("TypeError: Session.function: " + who + ": argument '" + key + "' is a mapping; an argument is None, a bool, "
-        + "a number, a string, a list of numbers or of strings, {\"@input\": i} naming input i, {\"@input\": [i, j]} a "
-        + "list of inputs, {\"@sparse\": \"csr\", \"data\": .., \"indices\": .., \"indptr\": .., \"shape\": ..} a sparse "
-        + "matrix by its parts, {\"@text\": [..]} an array of texts, {\"@value\": i} the numbers of input i as a value, or "
-        + "{\"@make\": \"<Class>\", ...} an object made from its arguments")
+    """The refusal of an array argument that is a mapping of no known form (any other mapping is a value of the call:
+    autograd/function_node.mojo `fn_plan_build` reads it as core/json_schema_value.mojo `json_call_value` does)."""
+    return ("TypeError: " + who + ": argument '" + key + "' is a mapping where the function takes an array: give a tensor "
+        + "of the session (Session.tensor), a list of them, numbers, texts, or a sparse matrix by its parts (data, "
+        + "indices, indptr and shape)")
 
 
 def _entry(key: String, which: Int, form: Int, part: Int, mut keys: List[String], mut inputs: List[Int],
@@ -268,7 +292,7 @@ def _input_number(who: String, key: String, doc: JsonDoc, node: Int, mut used: L
     return which
 
 
-def _text_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: FnArgs) raises:
+def _text_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: FnArgs) raises -> Int:
     """{"@text": ..}: the values as the C form of a text array (each NUL-ended, back to back), packed once and lent to
     every call of the node."""
     var bytes = List[UInt8]()
@@ -288,8 +312,8 @@ def _text_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: 
                     + " holds a NUL character")
             bytes.append(b)
         bytes.append(UInt8(0))
-    args.texts.append(bytes^)
-    args.text_counts.append(count)
+    var dims: List[Int] = [count]
+    return args.hold(bytes^, RESULT_DTYPE_TEXT, dims^, List[UInt8]())
 
 
 def _sparse_argument(who: String, key: String, doc: JsonDoc, node: Int, mut used: List[Int]) raises -> FnSparse:
@@ -339,10 +363,9 @@ def _lone_input(doc: JsonDoc, node: Int) -> Int:
     return json_member(doc, node, FN_INPUT_MARK)
 
 
-def fn_lend_text(args: FnArgs, part: Int, key: String, mut block: CArrayBlock):
-    """Text array `part` in the call's block: the plan's bytes, read in place."""
-    var dims: List[Int] = [args.text_counts[part]]
-    block.add(key, Int(args.texts[part].unsafe_ptr()), RESULT_DTYPE_TEXT, dims)
+def fn_lend_held(args: FnArgs, part: Int, key: String, mut block: CArrayBlock):
+    """Array `part` of the mapping itself in the call's block: the plan's bytes, read in place."""
+    block.add(key, Int(args.held[part].unsafe_ptr()), args.held_dtypes[part], args.held_dims[part])
 
 
 def fn_lend_sparse(who: String, key: String, s: FnSparse, views: List[FnView], mut block: CArrayBlock) raises:
@@ -379,3 +402,100 @@ def _shape_words(who: String, key: String, v: FnView) raises -> List[Int]:
         raise Error("TypeError: Session.function: " + who + ": argument '" + key + "': \"shape\" is two whole numbers, "
             + "[rows, columns] (an ids tensor, or the shape an earlier function answered)")
     return shape^
+
+
+def _numbers_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: FnArgs) raises -> Int:
+    """{"@array": ..}: a number, or a list of them, or of such lists of one length, as numpy.asarray reads them."""
+    var dims = List[Int]()
+    var cells: List[Int] = [node]
+    while len(cells) > 0 and json_kind(doc, cells[0]) == JSON_ARRAY:  # small-loop(the nesting: one step an axis)
+        var n = json_count(doc, cells[0])
+        var inner = List[Int](capacity=max(n * len(cells), 1))
+        for i in range(len(cells)):  # small-loop(the call's own numbers, once per node per session)
+            if json_kind(doc, cells[i]) != JSON_ARRAY or json_count(doc, cells[i]) != n:
+                raise Error("ValueError: " + who + ": argument '" + key + "' is a list whose rows have different lengths")
+            for j in range(n):  # small-loop(as above)
+                inner.append(json_item(doc, cells[i], j))
+        dims.append(n)
+        cells = inner^
+    var whole = True
+    var flags = len(cells) > 0
+    for i in range(len(cells)):  # small-loop(the call's own numbers, once per node per session)
+        var kind = json_kind(doc, cells[i])
+        var flag = kind == JSON_TRUE or kind == JSON_FALSE
+        if not flag and kind != JSON_NUMBER:
+            raise Error("TypeError: " + who + ": argument '" + key + "' takes an array: give a tensor of the session "
+                + "(Session.tensor), numbers, or lists of numbers")
+        flags = flags and flag
+        whole = whole and (flag or json_integer_token(doc.text[cells[i]]))
+    var dtype = MEMBER_BOOL if flags else (MEMBER_I64 if whole and len(cells) > 0 else MEMBER_F64)
+    var bytes = List[UInt8](capacity=max(8 * len(cells), 8))
+    var floats = List[UInt8]()
+    for i in range(len(cells)):  # small-loop(as above)
+        var kind = json_kind(doc, cells[i])
+        var number = 1.0 if kind == JSON_TRUE else 0.0
+        var word = Int64(1) if kind == JSON_TRUE else Int64(0)
+        if kind == JSON_NUMBER and dtype == MEMBER_I64:
+            word = Int64(json_number_int(doc, cells[i]))
+            number = Float64(Int(word))
+        elif kind == JSON_NUMBER:
+            number = json_number_value(doc.text[cells[i]].copy())
+        if flags:
+            bytes.append(UInt8(Int(word)))
+        elif dtype == MEMBER_I64:
+            _put_word(bytes, bitcast[DType.uint64](word))
+        if dtype == MEMBER_F64:
+            _put_word(bytes, bitcast[DType.uint64](number))
+        else:
+            _put_word(floats, bitcast[DType.uint64](number))
+    if len(bytes) == 0:
+        bytes.append(UInt8(0))  # (an array of no element: an address no entry reads through)
+    return args.hold(bytes^, dtype, dims^, floats^)
+
+
+def _put_word(mut bytes: List[UInt8], word: UInt64):
+    """One word's 8 bytes, little-endian."""
+    for b in range(8):  # small-loop(the 8 bytes of one word)
+        bytes.append(UInt8(Int((word >> UInt64(8 * b)) & UInt64(255))))
+
+
+def fn_view_value(who: String, key: String, v: FnView) raises -> SchemaValue:
+    """A tensor's words (or the field beside it) as the VALUE a parameter takes ({"@value": i}): a number for a tensor of
+    no axis, else an array of its shape and dtype; whole numbers stay exact, as the single call takes them (SciPy's
+    args=(4, 6)). One read of the words a call (`_function_values`); the parameter's own admission judges the value."""
+    var n = 1
+    for k in range(len(v.dims)):  # small-loop(one tensor's axes)
+        n *= v.dims[k]
+    var numbers = List[Float64](capacity=max(n, 1))
+    var exact = List[Int64]()
+    if v.dtype == MEMBER_F32:
+        var w = fn_lent[DType.float32](v.address, n)
+        for i in range(n):  # small-loop(one setting's elements)
+            numbers.append(Float64(w[i]))
+    elif v.dtype == MEMBER_F64:
+        var w = fn_lent[DType.float64](v.address, n)
+        for i in range(n):  # small-loop(one setting's elements)
+            numbers.append(w[i])
+    elif v.dtype == MEMBER_I32:
+        var w = fn_lent[DType.int32](v.address, n)
+        for i in range(n):  # small-loop(one setting's elements)
+            exact.append(Int64(w[i]))
+            numbers.append(Float64(Int(w[i])))
+    elif v.dtype == MEMBER_I64:
+        var w = fn_lent[DType.int64](v.address, n)
+        for i in range(n):  # small-loop(one setting's elements)
+            exact.append(w[i])
+            numbers.append(Float64(Int(w[i])))
+    else:
+        raise Error("TypeError: " + who + ": argument '" + key + "' takes numbers; the tensor given holds neither floats "
+            + "nor integers")
+    if len(v.dims) == 0 and len(exact) == 1:
+        return SchemaValue(SCHEMA_VALUE_INT, numbers[0], exact[0], String(""))
+    if len(v.dims) == 0:
+        return SchemaValue(SCHEMA_VALUE_FLOAT, numbers[0], String(""))
+    var cols = v.dims[len(v.dims) - 1] if len(v.dims) > 1 else 0
+    var value = SchemaValue(SCHEMA_VALUE_ARRAY, numbers^, cols, List[String]())
+    value.exact = exact^
+    value.shape = v.dims.copy()
+    value.elem_dtype = v.dtype
+    return value^

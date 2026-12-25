@@ -70,6 +70,7 @@ from mojo_api.capi_extern import (
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_DATETIMES,
     SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT, TREE_ARRAY, TREE_BYTES, TREE_BIGINT, TREE_RECORD, TREE_OTHER,
+    TREE_TENSOR,
     MEMBER_LAYOUT_SPARSE,
     # lane forms-c (capi/mojolearn_core.h "A TABLE X"): the words of THE TABLE X this file lays out (the core admits it
     # at the entry)
@@ -3237,6 +3238,12 @@ struct TreeValue(Movable):
     def other(mut self, type_name: String):
         """Any other value, by its type's name (refused by the core in Python's words where it is reached)."""
         self._node(TREE_OTHER, 0, 0, 0.0, type_name.copy())
+
+    def tensor(mut self, id: Int):
+        """A tensor of a Session (its id), told from the number: a function's argument (Session.function's `positional`,
+        `list(n)` then each argument; its `arguments`, `dict(n)` then each name and value; a sparse matrix is a `dict(5)`
+        of "@sparse" ("csr", "csc" or "coo"), "data", "indices", "indptr" ("col" and "row" for "coo") and "shape")."""
+        self._node(TREE_TENSOR, 0, Int64(id), 0.0, String(""))
 
     def array(mut self, index: Int):
         """An array inside the value: item `index` of the call's "items" array list."""

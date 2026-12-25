@@ -63,6 +63,8 @@ comptime _LAYOUT_COLUMN_MAJOR = 256
 comptime _VALUE_TREE = 16
 comptime _TREE_LIST = 20
 comptime _TREE_TUPLE = 21
+#: a tensor of the session inside a nested value (lane w885: TREE_TENSOR)
+comptime _TREE_TENSOR = 28
 comptime _NAMES_FORM = "ValueError: names takes (handle, name) or (handle, name, 'transpose') pairs"
 
 
@@ -79,9 +81,9 @@ struct WeightsNames(Movable):
 
 
 def _names_handle(v: SchemaValue, leaf: Int) raises -> Int:
-    """A pair's tensor handle: its INT node, or its TEXT node's decimal digits."""
+    """A pair's tensor handle: its TENSOR or INT node, or its TEXT node's decimal digits."""
     var kind = Int(v.exact[2 * leaf]) & 255
-    if kind == SCHEMA_VALUE_INT:
+    if kind == _TREE_TENSOR or kind == SCHEMA_VALUE_INT:
         return Int(v.exact[2 * leaf + 1])
     if kind == SCHEMA_VALUE_TEXT:
         try:

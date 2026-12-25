@@ -647,7 +647,13 @@ _Static_assert(offsetof(ml_nd, sp_counts) == offsetof(ml_nd, sp) + sizeof(mojole
 /* Buffer's constructor indices (Runtime.lean declares them in this order: bytes, floats, sparse, table, column) */
 enum { ML_BUFFER_BYTES = 0, ML_BUFFER_FLOATS, ML_BUFFER_SPARSE, ML_BUFFER_TABLE, ML_BUFFER_COLUMN,
        /* lane w687: Buffer.dlpack (tensor : DLPackTensor) (out : Bool): one object field, then one byte */
-       ML_BUFFER_DLPACK };
+       ML_BUFFER_DLPACK,
+       /* lane w885: Buffer.session, a session's tensor: no array (ML_SESSION_GIVEN) */
+       ML_BUFFER_SESSION };
+
+/* The refusal of a session's tensor where an array or a function's value is read. Runtime.function (Runtime.lean) reads
+ * "[@session]" in it and makes the call in the session; every other call answers it. */
+#define ML_SESSION_GIVEN "%s: a tensor of a Session was given where a value is read: give its values (Session.numpy) [@session]"
 
 /* The scalar array of a dense Buffer (bytes / floats), or NULL for a sparse one */
 static lean_object *ml_buf_store(b_lean_obj_arg buf) { return lean_obj_tag(buf) <= 1 ? lean_ctor_get(buf, 0) : NULL; }
@@ -749,6 +755,7 @@ static const char *ml_nd_read_as(b_lean_obj_arg nd, ml_nd *a, const char *what, 
         a->columns = lean_ctor_get(buf, 0);
         return NULL;
     }
+    if (store == NULL && lean_obj_tag(buf) == ML_BUFFER_SESSION) return ml_fail(ML_SESSION_GIVEN, what);
     if (store == NULL && lean_obj_tag(buf) != ML_BUFFER_SPARSE) return ml_fail("%s: a table column is not an NDArray", what);
     if (store == NULL) return ml_sparse_read(buf, a, tag, what);
     a->store = store;
@@ -1503,7 +1510,8 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
             if (t->items) {
                 return ml_tree_node(t, MOJOLEARN_TREE_OTHER, 0, 0, 0.0, "Tensor", 6) ? NULL : ml_fail("out of memory");
             }
-            return ml_tree_node(t, MOJOLEARN_VALUE_INT, 0, ml_tensor_id(v), (double)ml_tensor_id(v), NULL, 0)
+            /* (lane w885) told from a number: a session function's argument, load_weights' pairs */
+            return ml_tree_node(t, MOJOLEARN_TREE_TENSOR, 0, ml_tensor_id(v), 0.0, NULL, 0)
                        ? NULL : ml_fail("out of memory");
         case V_BIGINT: {  /* an integer outside Int64: a BIGINT node of its digits (explicit folds are a LIST now) */
             lean_object *s = lean_ctor_get(v, 0);
@@ -1943,6 +1951,9 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 break;
             }
             case V_TENSOR:
+                /* (lane w885: a function's value, the one call with a block that constructs nothing: never its id read as
+                 * a number) */
+                if (blk != NULL && !construction) return ml_fail(ML_SESSION_GIVEN, key);
                 /* a session tensor is its id, an INT (C52) */
                 pk->kinds[i] = MOJOLEARN_VALUE_INT;
                 pk->integers[i] = ml_tensor_id(v);

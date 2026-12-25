@@ -1123,6 +1123,59 @@ def test_a_session_refuses_an_id_it_never_made_in_the_cores_words():
         assert "integer=99" in last_call()
 
 
+def test_a_session_calls_a_function_as_its_reference_writes_it(monkeypatch):
+    # lane w885: the path, the positional values and the named ones reach the session's one method as they were written;
+    # a module's own function given a tensor makes the same call
+    calls = []
+
+    def called(self, function, positional=None, arguments=None):
+        calls.append((function, positional, arguments))
+        return ["the answer"], ["result"], 1
+
+    monkeypatch.setattr(ml.ops.Session, "_function", called)
+    with ml.ops.Session() as s:
+        x = s.tensor(np.ones(4, np.float32))
+        assert s.fft.rfft(x) == "the answer"
+        assert s.stats.norm.logpdf(x, 0.0, scale=2.0) == "the answer"
+        assert s.median(x) == "the answer"
+        assert ml.fft.rfft(x, n=2) == "the answer"
+    assert [c[0] for c in calls] == ["fft.rfft", "stats.norm.logpdf", "median", "fft.rfft"]
+    assert calls[0][1][0] is x and calls[0][2] is None
+    assert calls[1][1][1:] == [0.0] and calls[1][2] == {"scale": 2.0}
+    assert calls[3][1] is None and calls[3][2]["x"] is x and calls[3][2]["n"] == 2
+
+
+def test_an_object_and_an_array_in_a_sessions_function_go_as_their_numbers():
+    # lane w885: hess=BFGS() is the array it holds under the core's mark, an array its values, as TREE nodes
+    class Strategy(rt._FittedObject):
+        _stands_for = "strategy"
+        _stands_with = (("censored", True),)
+
+        def __init__(self):
+            self.strategy = np.array([1.0, 0.5])
+
+    with ml.ops.Session() as s:
+        x = s.tensor(np.ones(2, np.float32))
+        s.optimize.minimize("rosenbrock", x, hess=Strategy(), tol=np.array([[1.5, 2.5]]))
+        record = last_call()
+    assert "nodes=L2,trosenbrock,#%d" % int(x) in line(record, "value positional")
+    arguments = line(record, "value arguments")
+    assert "thess,D2,t@held,L2,f1,f0.5,tcensored,b1" in arguments and "ttol,L1,L2,f1.5,f2.5" in arguments
+
+
+def test_a_functions_answer_in_a_session_has_its_references_form():
+    # one output itself; several a tuple with their names; outputs past the leading ones by name only; a sparse matrix
+    # by its parts, which is given back as the mapping the core reads
+    assert rt._function_answer([7], ["result"], 1) == 7
+    peaks, heights = found = rt._function_answer([1, 2], ["peaks", "peak_heights"], 2)
+    assert (peaks, heights) == (1, 2) and found.peak_heights == 2
+    test = rt._function_answer([1, 2, 3], ["statistic", "pvalue", "df"], 2)
+    assert tuple(test) == (1, 2) and test.df == 3
+    tree = rt._function_answer([1, 2, 3, 4], ["result.data", "result.indices", "result.indptr", "result.shape"], 4)
+    assert type(tree) is ml.ops.SparseTensor and (tree.data, tree.indices, tree.indptr, tree.shape) == (1, 2, 3, 4)
+    assert dict(tree) == {"@sparse": "csr", "data": 1, "indices": 2, "indptr": 3, "shape": 4}
+
+
 def test_gradcheck_error_names_the_input_and_raise_exception_false():
     # (the stand-in's GradcheckError names input 0 with its report field; which input disagrees is the native check's)
     bad = 0

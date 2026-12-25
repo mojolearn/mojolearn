@@ -1,0 +1,8 @@
+diff --git a/autograd/function_bind.mojo b/autograd/function_bind.mojo
+--- a/autograd/function_bind.mojo
++++ b/autograd/function_bind.mojo
+@@ -728,3 +728,3 @@
+         for k in range(len(nodes)):  # small-loop(the call's positional values)
+-            var at = k
++            var at = k if k == 0 or k > 2 or len(nodes) < 3 else 3 - k  # SABOTAGE w885-wrong-parameter (lane w885): the second and third positional arguments change places
+             if sig.positional > 0 and sig.taken[sig.positional - 1].how == TAKE_REST and k >= sig.positional - 1:

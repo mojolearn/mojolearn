@@ -309,6 +309,63 @@ With an `input_shape`, `fit` and `predict` also take a 2-D `X` whose rows hold e
 in row-major order, and give the same results. `params_` holds a conv2d layer's weight
 `(out_channels, in_channels, kernel_size, kernel_size)` row-major, then its bias.
 
+## Scientific functions in a session
+
+Every function of the library runs on a session's tensors, under the name its reference library gives it. The
+arguments go in the reference's order or by its names, with a tensor wherever it takes an array:
+
+```python
+import mojolearn as ml
+import numpy as np
+
+t = np.arange(256, dtype=np.float32) / 256
+signal = np.sin(2 * np.pi * 20 * t) + 0.5 * np.sin(2 * np.pi * 50 * t)
+
+with ml.ops.Session() as s:
+    x = s.tensor(signal)
+    sos = s.signal.butter(4, 0.6, output="sos")
+    spec = s.fft.rfft(s.signal.sosfilt(sos, x))      # complex values: a last axis of 2, real and imaginary
+    power = s.sum(s.square(spec), dim=-1)            # the session's own operations
+    peaks, heights = s.signal.find_peaks(power, height=100.0)
+    print(s.function_value(peaks))
+```
+
+- `s.signal`, `s.fft`, `s.stats`, `s.linalg` and the library's other modules hold their functions
+  (`s.stats.norm.logpdf`, `s.sparse.linalg.spsolve`), and a top-level function is the session's own name
+  (`s.median(x)`). `ml.fft.rfft(x)` given a tensor makes the same call.
+- One output is a tensor; several are a tuple that also has their names:
+  `result = s.stats.ttest_1samp(power, 0.0)` gives `result.statistic`, `result.pvalue` and `result.df`, and unpacks
+  into the first two, as SciPy's does.
+- Numbers given where a function takes an array are that array: `s.stats.norm.logpdf(x, 0.0, 2.0)`. A small NumPy
+  array goes the same way; give a large one as `s.tensor(array)`.
+- A function that takes a sparse matrix takes `ml.ops.SparseTensor(data, indices, indptr, shape)`, whose parts are
+  tensors; one that answers a sparse matrix answers it.
+- An argument that is a function of your own is a program you captured:
+  `s.optimize.curve_fit(ml.optimize.UserObjective("model.program"), xdata, ydata)`.
+
+A function answers in its own width. The next function reads that answer with no copy; a session operation reads it as
+float32. `s.function_value(h)` gives the values as the function answered them, and `s.function_report()` says where each
+function ran and what was copied. The call is the function's own: the same bits as calling it on the same arrays.
+
+Functions are captured, saved and replayed with the session's operations, so a `Program` holds a whole computation. In
+a recording session, `backward` goes through the functions that have a derivative rule:
+
+```python
+with ml.ops.Session(record=True) as s:
+    x = s.tensor(np.array([2.0, 5.0], dtype=np.float32), requires_grad=True)
+    loss = s.sum(s.stats.norm.logpdf(x, 1.0, 2.0))
+    s.backward(loss)
+    print(s.grad(x))                                 # -(x - 1) / 4: [-0.25, -1.0]
+```
+
+The rules cover the elementwise functions of `special`, the `logpdf`, `pdf`, `cdf`, `logcdf`, `sf` and `logsf` of the
+continuous distributions, the matrix functions of `linalg`, the transforms of `fft`, the linear filters of `signal` and
+the summary statistics of `stats`. A `backward` that needs any other derivative raises, naming the function, before a
+gradient changes; `s.detach(x)` uses a result as a constant.
+
+[Compose models in any language](compose_any_language.md#scientific-functions-in-a-session) shows the same calls in the
+other language packages.
+
 ## Second derivatives
 
 `backward(loss, create_graph=True)` records the gradient computation itself. Each gradient is then a

@@ -1,0 +1,60 @@
+{
+ "source": "lane w885 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T12): a function's arguments in a session as its reference writes them (autograd/function_bind.mojo). The verify tests of core/schema/verify_lanes.d/composition_w885.json judge the answers by hand; these cases state that a call by position and by name is the single call, bit for bit, the names and the order of an answer of several outputs, and the refusals in the words of the reference's language.",
+ "cases": [
+  {"name": "w885_positional_and_named_is_the_single_call",
+   "fixture": "fft.rfft(x, 4, norm='ortho') of x = (1, 2, 3, 4) as a function node, the length by position and the scaling by name, and as a plain function call with the same values: the same bits. By hand: the terms 10, -2 + 2i and -2 over sqrt(4) = 2.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, 4]"}, {"key": "arguments", "kind": "str", "text": "{\"norm\": \"ortho\"}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"function": "fft.rfft", "as": "$single", "values": [{"key": "n", "kind": "int", "integer": 4}, {"key": "norm", "kind": "str", "text": "ortho"}], "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}]},
+     {"method": "function_value", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "same_as": "$single.result"}, {"of": "array", "dtype": "C64", "shape": [3]}]},
+     {"method": "numpy", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "values": [5.0, 0.0, -1.0, 1.0, -1.0, 0.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w885_answer_names",
+   "fixture": "signal.find_peaks((0, 1, 0, 3, 0), height=2) in a session: two outputs, the places of the peaks and their heights, by the names the function gives them.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [5], "data": [0.0, 1.0, 0.0, 3.0, 0.0]}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "signal.find_peaks"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}]"}, {"key": "arguments", "kind": "str", "text": "{\"height\": 2}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "expect": [{"of": "names", "contains": "peaks\npeak_heights\n", "shape": [2]}]}
+   ]},
+  {"name": "w885_argument_refusals",
+   "fixture": "What a function's arguments are refused for in a session: a name the function does not take, an argument given by position and by name, a position past the last, a value of a wrong kind (the function's own words, as for a single call), an array to write in place, a tensor inside a list where numbers are taken, rows of different lengths, and positional arguments that are no list.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [4], "data": [1.0, 2.0, 3.0, 4.0]}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}]"}, {"key": "arguments", "kind": "str", "text": "{\"length\": 2}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "fft.rfft() got an unexpected keyword argument 'length'; its arguments are x, n, axis, norm, overwrite_x, workers, *, plan, out, device, pairs"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, 4]"}, {"key": "arguments", "kind": "str", "text": "{\"n\": 2}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "fft.rfft() got multiple values for argument 'n'"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, 4, -1, null, false, null, null]"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "fft.rfft() takes 6 positional arguments but 7 were given"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, \"four\"]"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "n must be an integer, got 'four'"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}]"}, {"key": "arguments", "kind": "str", "text": "{\"out\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "fft.rfft: out names an array to write in place"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "stats.norm.logpdf"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, [[1, 2], [3]]]"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "stats.norm.logpdf: argument 'loc' is a list whose rows have different lengths"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "fft.rfft"}, {"key": "positional", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "positional must be a list of the function's positional arguments"}}
+   ]},
+  {"name": "w885_an_object_is_the_array_it_holds",
+   "fixture": "An object that stands for the array it holds, as an adapter gives one ({\"@held\": its array}). As an array argument it is that array: stats.norm.logpdf(x, loc) of x = (2, 6) with loc = (2, 6) is -log(2 pi) / 2 twice. As minimize's hess it goes as hess_strategy: one number is no strategy, so the refusal names that argument.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [2.0, 6.0]}]},
+     {"method": "function", "as": "$f", "values": [{"key": "function", "kind": "str", "text": "stats.norm.logpdf"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 0}, {\"@held\": [2, 6]}]"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
+     {"method": "numpy", "values": [{"key": "h", "from": "$f.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "values": [-0.9189385, -0.9189385], "tolerance": 1e-6}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.minimize"}, {"key": "positional", "kind": "str", "text": "[\"rosenbrock\", {\"@input\": 0}]"}, {"key": "arguments", "kind": "str", "text": "{\"method\": \"trust-constr\", \"hess\": {\"@held\": [1.0]}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "hess_strategy must be the strategy of a mojolearn.optimize.BFGS or SR1"}}
+   ]}
+ ]
+}

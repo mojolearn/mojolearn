@@ -70,6 +70,9 @@ type AdmitResult struct {
 // Tensor is output k's tensor id.
 func (r *AdmitResult) Tensor(k int) int64 { return r.Words[k] }
 
+// tensorValue is a tensor of a Session (its id) inside a nested value, told from the number (runtime_session.go).
+func tensorValue(id int64) Value { return treeLeaf(C.MOJOLEARN_TREE_TENSOR, "", id) }
+
 // admitOut is one output of an admit method as the generated file states it: its C55 kind and, for a state, the class
 // the new object is (manifest "kind_name").
 type admitOut struct {

@@ -191,6 +191,20 @@ def output_form(o):
     return {"name": o.get("name", ""), "kind": kind, "dtype": dtype, "rank": rank, "sparse": bool(o.get("sparse"))}
 
 
+def session_expect(path, arrays, values):
+    """The record lines of the case's function called IN A SESSION (s.fft.rfft(x, n=2)): the call of Session's one
+    method, its `function` the path and its `arguments` one mapping that holds every array's name beside a tensor (the
+    session's tensor 1 for each) and every value's name beside the value. None where a session does not take the call: an
+    array the function writes in place, a model."""
+    if any(a["inplace"] and not a["optional"] for a in arrays) or any(k == "estimator" for _n, k, _v, _r in values):
+        return None
+    leaf = {"int": lambda v: "i%d" % v, "float": lambda v: "f" + number(v), "bool": lambda v: "b%d" % (1 if v else 0),
+            "str": lambda v: "t" + escaped(v)}
+    return [["value function", ["kind=TEXT", "text=" + path]],
+            ["value arguments", ["t%s,#1" % a["name"] for a in arrays if not a["inplace"]]
+             + ["t%s,%s" % (n, leaf[k](v)) for n, k, v, _r in values]]]
+
+
 def function_case(f, answering=False):
     """Function `f` of the schema as a case, or None (module note). ANSWERING (`answer_of`): a function whose answer
     is a result class (a mapping or object of its plain outputs, built by each adapter from the fields) is answered by
@@ -252,7 +266,7 @@ def function_case(f, answering=False):
     return {"path": path, "module": f.get("module", ""), "name": f.get("name", ""), "shape": shape,
             "arrays": case_arrays,
             "values": [{"name": n, "kind": k, "value": v, "required": r} for n, k, v, r in values],
-            "outputs": outputs, "expect": expect}
+            "outputs": outputs, "expect": expect, "session": session_expect(path, case_arrays, values)}
 
 
 def estimator_case(e):
@@ -334,6 +348,8 @@ def build(manifest):
             "values": "each value differs from its schema default, so it is sent and its record line must be there; "
                       "an estimator setting is a KMeans made with its defaults",
             "head": "the record's first line: 'function <path>' or 'construct <class>'",
+            "session": "a function case called in a Session (tensor 1 for every array, every argument by its name): the "
+                       "lines of the record of Session's one method that the call is; null: a session takes no such call",
             "lines": "a record line matches when it equals the head or starts with the head and a space, and holds "
                      "every part",
         },

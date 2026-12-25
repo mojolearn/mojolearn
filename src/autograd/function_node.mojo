@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A PUBLIC FUNCTION AS A NODE OF A SESSION AND OF A CAPTURED PROGRAM (lane w877, 2026-12-25; Andrew: "we should
 refactor to put things into the composition format so we do not have code bloat"; docs/plans/SCIENTIFIC_COMPOSITION.md
-part (b), THE ONE FORMAT). `Session.function(function, arguments, *inputs)` runs any public function of the library
+part (b), THE ONE FORMAT). A session's functions (`s.fft.rfft(x)`; through C the method `function(function, positional,
+arguments)`, whose arguments autograd/function_bind.mojo binds, lane w885) run any public function of the library
 (its SciPy / scikit-learn path: "signal.sosfilt", "fft.rfft", "stats.ttest_1samp") on tensors of the session and
 answers its outputs as tensors of the session, so scientific functions chain with each other and with the session's
 own operations, are captured, saved and replayed with them, and are differentiated where a rule exists.
@@ -18,15 +19,17 @@ a saved program carry a function node with no new record field; the float argume
     ints [FN_NODE_FORMAT, key low 32 bits, key high 32 bits, n, the n bytes of the function's path, m, the m bytes of
           the arguments' JSON text]
 The key is FNV-1a over every word after the first three (autograd/nn_cbw.mojo's form). The arguments are ONE JSON
-object, argument name -> value: None, a bool, a number, a string, a list of numbers or of strings, or the marker
-{"@input": i}, which names tensor i of the node's inputs for an array argument (the marker form of the single-cell
-workflow's {"@object": i}; an array list, a sparse matrix by its parts and a text array have markers beside it:
-autograd/function_args.mojo), or {"@make": "<Class>", ...}: an object of the library made once from the other members
+object, the C name of each argument -> value: None, a bool, a number, a string, a list or a mapping of these, or the
+marker {"@input": i}, which names tensor i of the node's inputs for an array argument (the marker form of the single-cell
+workflow's {"@object": i}; an array list, a sparse matrix by its parts, a text array, numbers and a tensor given for a
+value have markers beside it: autograd/function_args.mojo), or {"@make": "<Class>", ...}: an object of the library made
+once from the other members, objects among them
 (curve_fit's `f`: {"@make": "UserObjective", "program": "<the saved model's path>"}), kept for the session's life and
 handed to each call as its handle. A number is kept as its JSON text, so a float64 argument round-trips exactly.
-{"@value": i} (lane w883) names tensor i for an argument the function takes as numbers, not as an array (SciPy's args of
-optimize.root and optimize.least_squares): the tensor's float32 words are read at each call and are that call's tuple
-of numbers, so the argument can carry a gradient (autograd/function_args.mojo, autograd/function_rules_solvers.mojo).
+{"@value": i} (lanes w883, w885) names tensor i for an argument the function takes as a value, not as an array (SciPy's
+args of optimize.root and optimize.least_squares, find_peaks' height): the tensor's words are read at each call and are
+that call's value, so the argument can carry a gradient where a rule reads it as an input (autograd/function_args.mojo,
+autograd/function_rules_solvers.mojo).
 OPS_FUNCTION_OUTPUT [k] over a function node answers output number k of the same call (no second run; `fn_outputs` THE
 NUMBERS). A SPARSE ANSWER is its parts, each an output of its own in SciPy's order, data, indices, indptr and shape, and
 a LIST answer is its items: a later node names them by the same markers, so they pass with no copy and no cast.
@@ -63,11 +66,14 @@ State: per session (`FnNodes`, a field of OpsSession), touched only by function 
 one call; the function's own work is parallel inside."""
 from std.memory import bitcast
 from core.native_json_value import (
-    JsonDoc, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_member, json_string,
+    JsonDoc, JSON_ARRAY, JSON_OBJECT, JSON_STRING, json_parse, json_kind, json_count, json_item, json_member,
+    json_string,
 )
-from core.json_schema_value import json_schema_value
+from core.json_schema_value import json_call_value
 from core.c_array_block import CArrayBlock  # lane w884: the one builder of a C call's array block
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_TEXT
+from core.member_schema_types import (
+    SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT,
+)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.host_ran import HOST_RAN_MARK
 from core.result_array import (
@@ -81,11 +87,12 @@ from core.member_dtypes import (
 )
 from core.verify_c import (
     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
-    verify_c_result_free, verify_c_new, verify_c_free, verify_c_function_reads,
+    verify_c_result_free, verify_c_new, verify_c_free, verify_c_function_reads, verify_c_function_signature,
 )
 from autograd.function_args import (
-    FnArgs, fn_array_marker, fn_array_argument, fn_marker_refusal, fn_value_marker, fn_value_argument,
+    FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_MAKE_MARK, FN_ARG_CONST,
 )
+from autograd.function_bind import FnBinding, FnSignature, fn_bind, fn_signature
 from autograd.function_lend import fn_disown  # lane w880: a device answer the executor named as its own
 from sequence.exec_trait import Exec
 from autograd.nn_cbw import _fnv
@@ -106,7 +113,6 @@ comptime FN_KIND_STATE = 3
 comptime _DEVICE_GPU_BIT = 1
 #: the field of a RESULT that says which visible outputs exist in this call (core/member_host_door.mojo)
 comptime _PRESENT_FIELD = "@present"
-comptime _MAKE_MARK = "@make"
 
 #: how an input reached the function (FnRecord.in_kinds): the earlier node's own field, lent by address; the tensor's
 #: own float32 or int32 words, lent by address; the tensor's words downloaded once from the device
@@ -132,20 +138,26 @@ comptime FN_T_NONE = 4
 
 
 def fn_node_words(name: String, arguments: String) -> List[Int]:
-    """The integer words of the node that calls `name` with the JSON object text `arguments` (module note). Once per
-    Session.function call; a replay reads the words it already holds."""
+    """The integer words of the node that calls `name` with the JSON object text `arguments` (module note): a derivative
+    rule's own function nodes (autograd/function_rule_kit.mojo)."""
+    return fn_words_of(name, List[UInt8](arguments.as_bytes()))
+
+
+def fn_words_of(name: String, arguments: List[UInt8]) -> List[Int]:
+    """The integer words of the node that calls `name` with the JSON object whose bytes are `arguments`. Once per call of
+    a function in a session; a replay reads the words it already holds."""
     var words = List[Int]()
     words.append(FN_NODE_FORMAT)
     words.append(0)
     words.append(0)
     var nb = name.as_bytes()
+    words.reserve(5 + len(nb) + len(arguments))
     words.append(len(nb))
     for i in range(len(nb)):  # small-loop(the function path's bytes)
         words.append(Int(nb[i]))
-    var ab = arguments.as_bytes()
-    words.append(len(ab))
-    for i in range(len(ab)):  # small-loop(the arguments' JSON bytes: description words, no data)
-        words.append(Int(ab[i]))
+    words.append(len(arguments))
+    for i in range(len(arguments)):  # small-loop(the arguments' JSON bytes: description words, no data)
+        words.append(Int(arguments[i]))
     var key = _fn_key(words)
     words[1] = key & 0xFFFFFFFF
     words[2] = (key >> 32) & 0xFFFFFFFF
@@ -319,33 +331,6 @@ def fn_device_reads(plan: FnPlan) raises -> List[Int]:
     return reads^
 
 
-def _made_object(doc: JsonDoc, node: Int, made: Int, mut plan: FnPlan) raises -> SchemaValue:
-    """The object {"@make": "<Class>", its construction's arguments} at `node` (`made`: the class's node), made through
-    the library's own construction and kept by `plan` (freed with it); its handle as a value. A construction's argument
-    that is itself {"@make": ...} is made first, as an argument of this one (lane w883: a NonlinearConstraint over a
-    UserObjective); the objects are few and nest one deep in every class the library has. Once per node per session."""
-    var keys = List[String]()
-    var values = List[SchemaValue]()
-    for j in range(json_count(doc, node)):  # small-loop(the construction's arguments)
-        if doc.names[node][j] == _MAKE_MARK:
-            continue
-        var name = doc.names[node][j].copy()
-        var kid = doc.kids[node][j]
-        var inner = json_member(doc, kid, _MAKE_MARK) if json_kind(doc, kid) == JSON_OBJECT else -1
-        if inner >= 0 and json_kind(doc, inner) == JSON_STRING:
-            values.append(_made_object(doc, kid, inner, plan))
-        else:
-            values.append(json_schema_value(doc, kid, String("Session.function"), name))
-        keys.append(name^)
-    var family = 0
-    var state = verify_c_new(json_string(doc, made), keys, values, family)
-    plan.made_families.append(family)
-    plan.made_states.append(state)
-    var handles = List[Int64]()
-    handles.append(Int64(state))
-    return SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]())
-
-
 def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     """The plan of the node these words describe: the words checked against their key, the function found by its path
     and described by the front (mojolearn_function_find, _describe, _output: once per function node per session), the
@@ -396,25 +381,20 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
                 fn_array_argument(plan.name, key, doc, node, plan.array_keys, plan.array_inputs, plan.args)
                 continue
             if fn_value_marker(doc, node):
-                # lane w883: {"@value": i}: tensor i's numbers are this argument's value, read at each call (the
-                # placeholder holds no number until then)
+                # {"@value": i}: a tensor where the function takes a value (find_peaks' height, SciPy's args of
+                # optimize.root): read by the one reader of the marks (autograd/function_args.mojo); its words become
+                # the value at each call (autograd/ops_api.mojo `_function_values`), and the placeholder holds none
+                # until then
                 fn_value_argument(plan.name, key, doc, node, len(plan.values), plan.args)
-                plan.values.append(SchemaValue(List[Float64]()))
-                plan.keys.append(key^)
-                continue
-            if json_kind(doc, node) != JSON_OBJECT:
-                plan.values.append(json_schema_value(doc, node, String("Session.function"), key))
-                plan.keys.append(key^)
-                continue
-            var made = json_member(doc, node, _MAKE_MARK)
-            if made >= 0 and json_kind(doc, made) == JSON_STRING:
-                # {"@make": "<Class>", its construction's arguments}: the object made ONCE, here, through the library's
-                # own construction (mojolearn_estimator_new_named), kept for the session's life and handed to every
-                # call of the node as its handle (curve_fit's UserObjective over a saved program's path)
-                plan.values.append(_made_object(doc, node, made, plan))
-                plan.keys.append(key^)
-                continue
-            raise Error(fn_marker_refusal(plan.name, key))
+                plan.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+            elif _makes(doc, node):
+                var handles: List[Int64] = [_made(doc, node, plan, 0)]
+                plan.values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
+            elif _makes_all(doc, node):
+                plan.values.append(_made_list(doc, node, plan))
+            else:
+                plan.values.append(json_call_value(doc, node, plan.name, key))
+            plan.keys.append(key^)
     except error:
         fn_plan_release(plan)
         raise error^
@@ -429,13 +409,74 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
             raise Error("ValueError: Session.function: " + plan.name + ": no argument names input " + String(i)
                 + " ({\"@input\": " + String(i) + "})")
     plan.arguments = arguments.copy()
+    # the numbers of the call stand after the tensors for a derivative rule (autograd/ops_api.mojo `_function_graph`)
+    var after = plan.n_inputs
+    for k in range(len(plan.array_inputs)):  # small-loop(the array arguments)
+        if plan.args.forms[k] == FN_ARG_CONST:
+            plan.array_inputs[k] = after
+            after += 1
     return plan^
 
 
+def _makes(doc: JsonDoc, node: Int) -> Bool:
+    """Whether a value is {"@make": "<Class>", ...}."""
+    return json_kind(doc, json_member(doc, node, FN_MAKE_MARK)) == JSON_STRING
+
+
+def _makes_all(doc: JsonDoc, node: Int) -> Bool:
+    """Whether a value is a list of objects to make."""
+    if json_kind(doc, node) != JSON_ARRAY or json_count(doc, node) == 0:
+        return False
+    for i in range(json_count(doc, node)):  # small-loop(one list argument's items)
+        if not _makes(doc, json_item(doc, node, i)):
+            return False
+    return True
+
+
+def _made(doc: JsonDoc, node: Int, mut plan: FnPlan, depth: Int) raises -> Int64:
+    """{"@make": "<Class>", its construction's arguments}: the object made ONCE, here, through the library's own
+    construction (mojolearn_estimator_new_named), the objects its arguments name before it, each kept for the session's
+    life and handed to every call of the node as its handle (curve_fit's UserObjective over a saved program's path)."""
+    if depth > 16:
+        raise Error("ValueError: " + plan.name + ": an object is made of objects nested too deeply")
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    for j in range(json_count(doc, node)):  # small-loop(the construction's arguments)
+        var name = doc.names[node][j].copy()
+        var kid = doc.kids[node][j]
+        if name == FN_MAKE_MARK:
+            continue
+        if _makes(doc, kid):
+            var handles: List[Int64] = [_made(doc, kid, plan, depth + 1)]
+            values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
+        elif _makes_all(doc, kid):
+            var handles = List[Int64]()
+            for i in range(json_count(doc, kid)):  # small-loop(one list argument's objects)
+                handles.append(_made(doc, json_item(doc, kid, i), plan, depth + 1))
+            values.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, List[String]()))
+        else:
+            values.append(json_call_value(doc, kid, plan.name, name))
+        keys.append(name^)
+    var family = 0
+    var state = verify_c_new(json_string(doc, json_member(doc, node, FN_MAKE_MARK)), keys, values, family)
+    plan.made_families.append(family)
+    plan.made_states.append(state)
+    return Int64(state)
+
+
+def _made_list(doc: JsonDoc, node: Int, mut plan: FnPlan) raises -> SchemaValue:
+    """A list of objects made for one argument."""
+    var handles = List[Int64]()
+    for i in range(json_count(doc, node)):  # small-loop(the list's objects)
+        handles.append(_made(doc, json_item(doc, node, i), plan, 0))
+    return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, List[String]())
+
+
 def fn_plan_release(mut plan: FnPlan):
-    """The objects a plan made for its arguments ({"@make": ...}) freed, each once (the session's close, or a plan
-    refused while it was built). Never raises."""
-    for j in range(len(plan.made_states)):  # small-loop(the objects one node made: none or one)
+    """The objects a plan made for its arguments ({"@make": ...}) freed, each once, an object before those it was made of
+    (the session's close, or a plan refused while it was built). Never raises."""
+    for back in range(len(plan.made_states)):  # small-loop(the objects one node made: none or one)
+        var j = len(plan.made_states) - 1 - back
         try:
             verify_c_free(plan.made_families[j], plan.made_states[j])
         except:
@@ -590,8 +631,11 @@ struct FnNodes(Movable):
     #: the tensors a backward must not need, read once per backward of a graph that holds a custom operation
     #: (autograd/ops_api.mojo `_function_refuse`)
     var refusals: List[FnRefusal]
+    #: by function path, its signature (lane w885): what each call's arguments are bound by and its answer's words
+    var signatures: Dict[String, FnSignature]
 
     def __init__(out self):
+        self.signatures = Dict[String, FnSignature]()
         self.plans = List[FnPlan]()
         self.by_key = Dict[Int, Int]()
         self.records = List[FnRecord]()
@@ -600,6 +644,26 @@ struct FnNodes(Movable):
         self.free = List[Int]()
         self.graphs = Dict[Int, Int]()
         self.refusals = List[FnRefusal]()
+
+    def bind(mut self, name: String, var positional: SchemaValue, var arguments: SchemaValue, var listed: List[Int],
+             mut inputs: List[Int]) raises -> List[Int]:
+        """The words of the node that one call of function `name` is (autograd/function_bind.mojo THE BINDING): its
+        positional and named values, `listed` the tensors a C caller names by {"@input": i}; the node's tensors into
+        `inputs`. The signature is asked of the front at the function's first call in this session."""
+        if name not in self.signatures:
+            self.signatures[name] = fn_signature(verify_c_function_signature(verify_c_function_find(name)))
+        var b = FnBinding(name.copy(), listed^)
+        fn_bind(name, self.signatures[name], positional^, arguments^, b)
+        swap(inputs, b.inputs)
+        return fn_words_of(name, b.body)
+
+    def leading(self, name: String) raises -> List[String]:
+        """The outputs the answer of function `name`, bound in this session, unpacks into (none: every one)."""
+        return self.signatures[name].leading.copy()
+
+    def dropped(self, name: String) raises -> List[String]:
+        """The outputs the reference's answer of function `name` leaves out."""
+        return self.signatures[name].dropped.copy()
 
     def find(self, ints: List[Int]) raises -> Int:
         """The index of the plan these node words name, or -1: one dictionary read per node run."""
@@ -882,6 +946,14 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRec
         extra = fields_mint(loose^)
         for j in range(len(loose_at)):  # small-loop(the scalars the call wrote into its values)
             rec.outs[loose_at[j]] = FnOut(extra, rec.outs[loose_at[j]].field)
+
+
+def fn_output_listed(names: List[String], entry: String) -> Bool:
+    """Whether an output's entry ("statistic", or a part of one, "lap.data") is of an output `names` holds."""
+    for k in range(len(names)):  # small-loop(a function's outputs: a handful)
+        if entry == names[k]:
+            return True
+    return _part_owner(names, entry) >= 0
 
 
 def fn_lend_text_field(rec: FnRecord, who: String, key: String, name: String, mut block: CArrayBlock) raises:

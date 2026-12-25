@@ -8,6 +8,7 @@
 #include "mojolearn/estimators.hpp"
 #include "mojolearn/functions.hpp"
 #include "mojolearn/mojolearn.hpp"
+#include "mojolearn/session_functions.hpp"
 
 #include <chrono>
 #include <cstdint>

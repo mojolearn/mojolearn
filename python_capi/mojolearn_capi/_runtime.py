@@ -1276,6 +1276,11 @@ def _laid_out(obj, arg, dtype=None):
     # called its `__array__`)
     if t in _LAID_OUT_EXACT or _library_of(t) is not None or hasattr(obj, "__array_interface__") or _has_buffer(obj):
         return _np.asarray(obj) if dtype is None else _np.asarray(obj, dtype=dtype)
+    if id(t) in _TENSOR_IDS:
+        # lane w885: a tensor of an ops Session is no array of the caller's: a function runs in its session
+        # (`_function_call`), an estimator is told how to read it. After every array this reads: only what would be
+        # refused below pays the test (`_library_of` answers None for a tensor class: where _TENSOR_IDS is filled)
+        raise _TensorGiven(arg, obj._session)
     if issubclass(t, str):
         # One str where an array is taken (a list of texts: molecular_descriptors' names=["TPSA"]) is refused, never
         # read as its characters (scikit-learn refuses a bare str where it takes a list, for the same reason). Only
@@ -3460,11 +3465,157 @@ _TENSOR_IDS = set()
 
 def _register_tensor_class(cls):
     _TENSOR_IDS.add(id(cls))
+    _LIBRARY_OF[cls] = None  # (lane w885: a handle, never read as an array of this package: `_laid_out`)
 
 
 def _plain_handle(x):
     """A generated tensor object as the int handle it is; any other value unchanged."""
     return int.__int__(x) if id(type(x)) in _TENSOR_IDS else x
+
+
+# ---- lane w885: the library's functions in an ops Session, as their references write them
+
+
+class _TensorGiven(TypeError):
+    """A session's tensor given where a caller's own array goes; `session` its session."""
+
+    def __init__(self, arg, session):
+        TypeError.__init__(self, "%s is a tensor of a Session: give its values (session.numpy(tensor))" % arg)
+        self.session = session
+
+
+class SparseTensor(dict):
+    """A sparse matrix whose parts are tensors of a Session: what a sparse function answers in a session, and what one is
+    given there. ``SparseTensor(data, indices, indptr, shape)`` is a CSR matrix by the names of SciPy's parts; with
+    ``format="csc"`` a CSC one; with ``format="coo"`` indices are the columns and indptr the rows. shape is
+    (rows, columns), or a tensor holding them.
+
+    Example: ``x = s.sparse.linalg.spsolve(ops.SparseTensor(data, indices, indptr, (3, 3)), b)``.
+    """
+
+    # (a mapping of its parts under the core's mark: it travels as any mapping does)
+    def __init__(self, data, indices, indptr, shape, format="csr"):
+        minor, major = ("col", "row") if format == "coo" else ("indices", "indptr")
+        dict.__init__(self, (("@sparse", format), ("data", data), (minor, indices), (major, indptr), ("shape", shape)))
+
+    @property
+    def format(self):
+        return self["@sparse"]
+
+    @property
+    def data(self):
+        return self["data"]
+
+    @property
+    def indices(self):
+        return self["col" if self.format == "coo" else "indices"]
+
+    @property
+    def indptr(self):
+        return self["row" if self.format == "coo" else "indptr"]
+
+    @property
+    def shape(self):
+        return self["shape"]
+
+    def __repr__(self):
+        return "SparseTensor(data=%r, indices=%r, indptr=%r, shape=%r, format=%r)" % (
+            self.data, self.indices, self.indptr, self.shape, self.format)
+
+
+_SPARSE_PARTS = frozenset(("data", "indices", "indptr", "shape"))
+#: the two values of a session's call of a function (`Session._function`): the only TREE values in which an array is its
+#: values and an object the array it stands for (`_tree_layout`)
+_SESSION_KEYS = frozenset((b"positional", b"arguments"))
+#: {(the names an answer unpacks into, any other names): the answer's class}
+_ANSWER_CLASSES = {}
+
+
+def _answer_parts(names, tensors):
+    """{output: tensor} of an answer's tensors, the parts of one output ("lap.indptr", "coeffs.0") put together: a sparse
+    matrix, a list, or a mapping. Layout only."""
+    fields = {}
+    for name, tensor in zip(names, tensors):  # driver-loop: over one answer's tensors (a handful)
+        whole, _, part = name.partition(".")
+        if part:
+            fields.setdefault(whole, {})[part] = tensor
+        else:
+            fields[whole] = tensor
+    for name, v in fields.items():
+        if type(v) is dict:
+            fields[name] = SparseTensor(**v) if v.keys() == _SPARSE_PARTS else (
+                list(v.values()) if all(k.isdigit() for k in v) else v)
+    return fields
+
+
+def _function_answer(tensors, names, leading):
+    """A function's answer in a session as Python's function returns it: one output itself, several a tuple with their
+    names (the outputs past `leading` as attributes only: a test's df beside its statistic and pvalue)."""
+    names = [str(n) for n in names]
+    first = _answer_parts(names[:leading], tensors[:leading])
+    more = _answer_parts(names[leading:], tensors[leading:])
+    if len(first) == 1 and not more:
+        return next(iter(first.values()))
+    key = tuple(first)
+    cls = _ANSWER_CLASSES.get(key)
+    if cls is None:
+        cls = _ANSWER_CLASSES[key] = type("FunctionAnswer", (collections.namedtuple("FunctionAnswer", key, rename=True),),
+                                          {})
+    answer = cls(*first.values())
+    answer.__dict__.update(more)
+    return answer
+
+
+class _Functions:
+    """The library's functions on a session's tensors, by their references' names: ``s.signal`` is SciPy's signal module,
+    ``s.signal.find_peaks(x, height=0.5)`` the function. The core reads the path and binds the arguments."""
+
+    __slots__ = ("_session", "_path", "_method")
+
+    def __init__(self, session, path, method=None):
+        self._session, self._path, self._method = session, path, method
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return _Functions(self._session, "%s.%s" % (self._path, name))
+
+    def __call__(self, *args, **kwargs):
+        if self._method is not None:
+            return self._method(*args, **kwargs)
+        return _function_answer(*self._session._function(self._path, list(args) or None, kwargs or None))
+
+    def __repr__(self):
+        return "<%s of a Session>" % self._path
+
+
+class _FunctionsAt:
+    """``Session.signal``: the functions under `path`; a method of the class with that name (Session.fft) stays the call."""
+
+    __slots__ = ("path", "method")
+
+    def __init__(self, path, method):
+        self.path, self.method = path, method
+
+    def __get__(self, session, owner=None):
+        if session is None:
+            return self if self.method is None else self.method
+        return _Functions(session, self.path, None if self.method is None else self.method.__get__(session, owner))
+
+
+def _functions_of(cls, names):
+    """The modules and top-level functions `names` as attributes of a session class (once, at import)."""
+    for name in names:
+        setattr(cls, name, _FunctionsAt(name, cls.__dict__.get(name)))
+
+
+def _session_call(session, path, arrays, values, outs):
+    """A module's own function given a session's tensor (``ml.fft.rfft(x)``): the call its session makes of it."""
+    if any(v is not None for _, v in outs):
+        raise TypeError("%s: a function given a session's tensors answers new tensors: leave out= out" % path)
+    arguments = {k: v for k, v in arrays if v is not None}
+    arguments.update((k, v) for k, v, default in values if v is not default)
+    return _function_answer(*session._function(path, None, arguments))
 
 
 def _pack_tensors(named, key, ids):
@@ -3560,6 +3711,11 @@ def _tree_layout(value, key, arrays, digest):
     words, numbers, texts, held = [], [], [], []
     np_items = (_np.ndarray, _np.generic) if (digest and _np is not None) else ()
 
+    def again(j, v):
+        """Node j, not yet written, as the value `v`."""
+        del words[2 * j:], numbers[j:], texts[j:]
+        node(v)
+
     def node(v):  # driver-loop: over the value's nodes (its structure, never its array elements)
         j = len(numbers)
         words.extend((0, 0))
@@ -3596,9 +3752,9 @@ def _tree_layout(value, key, arrays, digest):
         elif not digest and issubclass(t, (bool, int, float, str)):
             if id(t) not in _TENSOR_IDS:
                 _refuse_type(key.decode("utf-8", "replace"), t)
-            # (lane w712a: a generated tensor object inside a value, load_weights' (tensor, name): the handle it is)
-            i = int.__int__(v)
-            kind, exact, numbers[j] = _VALUE["int"], i, float(i)
+            # (lane w712a: a generated tensor object inside a value, load_weights' (tensor, name): the handle it is; lane
+            # w885: marked as a tensor, so a function's argument is never read as the number)
+            kind, exact = _TREE_TENSOR, int.__int__(v)
         elif isinstance(v, (list, tuple)) if digest else _is_seq(v):
             if not digest:
                 v = _plain_seq(v)
@@ -3619,6 +3775,8 @@ def _tree_layout(value, key, arrays, digest):
             if arrays is not None:
                 exact = len(arrays)
                 arrays.append(v)
+            elif key in _SESSION_KEYS:
+                return again(j, _np.asarray(v).tolist())  # lane w885: an array of a session's function, its values
             else:
                 exact = -1
         elif issubclass(t, (bytes, bytearray)):
@@ -3648,6 +3806,12 @@ def _tree_layout(value, key, arrays, digest):
             for k, x in (("start", v.start), ("stop", v.stop), ("step", v.step)):
                 node(k)
                 node(x)
+        elif key in _SESSION_KEYS and issubclass(t, _Frozen) and _LAW_OF_FROZEN:
+            return again(j, _LAW_OF_FROZEN[-1](v))  # lane w885: a frozen distribution, as a single call takes it
+        elif key in _SESSION_KEYS and issubclass(t, _FittedObject) and t._stands_for is not None:
+            # lane w885: an object that stands for the array it holds (hess=BFGS()), and what goes with it, which the
+            # core puts where the function takes them (autograd/function_bind.mojo "@held")
+            return again(j, dict((("@held", getattr(v, t._stands_for)),) + tuple(t._stands_with)))
         else:
             raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
                                                                                            _TYPE_NAME(t)))
@@ -3705,6 +3869,8 @@ def _digest_tree(value):
 
 #: capi/mojolearn_core.h MOJOLEARN_TREE_BYTES .. _OTHER (lane adapters-thin, row 6): the leaves of any value
 _TREE_BYTES, _TREE_BIGINT, _TREE_RECORD, _TREE_OTHER = 24, 25, 26, 27
+#: MOJOLEARN_TREE_TENSOR (lane w885): a session's tensor
+_TREE_TENSOR = 28
 
 
 # ---- lane adapt2 (2026-12-07): the Python idioms of the second wave (tools/ops/adapter_templates/offer.py) ----------
@@ -5142,6 +5308,8 @@ def _pack_value(named, key, x, vtype, reading=None):
         x = _plain_seq(x)
     t = type(x)
     if id(t) in _TENSOR_IDS:
+        if reading == "argument":
+            raise _TensorGiven(key.decode("utf-8", "replace"), x._session)  # lane w885: a function's value
         # lane w647: a generated tensor object (ops.Tensor) is the session handle it holds (`_TENSOR_IDS`)
         x = int.__int__(x)
         t = int
@@ -9087,7 +9255,10 @@ def _function_call(f, arrays, values, outs=()):
             return _carried_call(f, carry, carried, arrays, values, outs)
     key, first = next(((k, v) for k, v in arrays if v is not None), (None, None))
     root = _answer_library(first)
-    out = _function_call_body(f, arrays, values, outs)
+    try:
+        out = _function_call_body(f, arrays, values, outs)
+    except _TensorGiven as given:
+        return _session_call(given.session, f.path, arrays, values, outs)  # lane w885: the function in the tensor's session
     writes = f.fn_forms.get("inplace")
     if out is None and writes is not None:
         # lane w701b: a call given `out` answers no RESULT (its values are in the caller's array), and the caller's own
@@ -9125,7 +9296,7 @@ def _function_call_body(f, arrays, values, outs=()):
                 continue
             # (ABI 14, core-params W8: a json_text param's structured value is ONE TREE value; the core writes its JSON)
             _pack_value(named, key.encode("utf-8"), v, f.types.get(key, ""),
-                        "json_text" if key in f.json_text else None)
+                        "json_text" if key in f.json_text else "argument")
     akeys, ins, ranks, shapes = [], [], [], []
     per_key = False
     stood = ()  # the arguments a given object brought with it (`_stands_with`)

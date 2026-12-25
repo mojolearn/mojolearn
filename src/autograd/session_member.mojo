@@ -89,11 +89,11 @@ from autograd.ops_api import (
     OpsSession, ops_session_open, ops_session_close, ops_session, OPS_HOST, OPS_DEVICE,
 )
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape, shape_text
-# lane w877: a public function as a node of the session (Session.function, function_value, function_report)
+# lane w877: a public function as a node of the session (s.fft.rfft(x), function_value, function_report)
 from autograd.function_node import (
-    fn_node_words, OPS_FUNCTION, FN_IN_FIELD, FN_IN_TENSOR, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST,
-    FN_OUT_FIELD,
+    OPS_FUNCTION, FN_IN_FIELD, FN_IN_TENSOR, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_FIELD,
 )
+from core.fn_entry_kit import field_text  # lane w885: the names of a function's answer
 from autograd.autograd_ops_frontend_run import _SOP_FUNCTION, _SOP_FUNCTION_VALUE, _SOP_FUNCTION_REPORT
 from core.result_store import result_notices_append  # lane w877: a function node's warnings on Session.function's answer
 from autograd.program_io import ProgramInput, HostArray
@@ -1382,26 +1382,30 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
     # lane w877 begin: a public function as a node (autograd/function_node.mojo; docs/plans/SCIENTIFIC_COMPOSITION.md).
     # After every other method's test: no existing method pays a compare for these three.
     if query == _SOP_FUNCTION:
-        # (function, arguments=None, *inputs): the function's path, its arguments as ONE mapping (made its JSON text by
-        # the core's writer: the schema's "json_text") in which {"@input": i} names tensor i of `inputs`, and the
-        # tensors. One OPS_FUNCTION operation (logged by an inference session, so a capture holds it), then one
-        # OPS_FUNCTION_OUTPUT per further output that is an array of numbers in this call
+        # (function, positional=None, arguments=None, inputs=None): the function's path, its arguments as its reference
+        # takes them, by position and by name (each a TREE value, or its JSON text), and the tensors a C caller names in
+        # them by {"@input": i}. autograd/function_bind.mojo binds them by the function's signature, straight into the node's
+        # words. (Deleted, lane w885: the arguments' JSON document and its text, made and copied at each call.) One
+        # OPS_FUNCTION operation (logged by an inference session, so a capture holds it), then one OPS_FUNCTION_OUTPUT per
+        # further output of the answer
         if not a.is_text(0):
             raise Error("TypeError: Session.function: function must be a str, the function's path (for example "
                         + "'signal.sosfilt')")
-        if not a.nil(1) and not a.is_text(1):
-            raise Error("TypeError: Session.function: arguments must be a mapping of the function's argument names to "
-                        + "their values, or None")
         slot[].hs.clear()
-        slot[].ints.clear()
         slot[].fs.clear()
-        if not a.nil(2):
-            var inputs = a.ints(2, "input", 1)
-            for k in range(len(inputs)):  # small-loop(the call's input tensors)
-                slot[].hs.append(inputs[k])
-        var words = fn_node_words(a.text(0), String("{}") if a.nil(1) else a.text(1))
+        var listed = List[Int]()
+        if not a.nil(3):
+            listed = a.ints(3, "input", 1)
+        var name = a.text(0)
+        var words = s[].fnn.bind(name, a.value(1), a.value(2), listed^, slot[].hs)
         var first = s[].op(OPS_FUNCTION, slot[].hs, words, slot[].fs)
-        sink.put_ids("outputs", s[].function_outputs(first))
+        # the answer's tensors, their names beside them, and how many of them it unpacks into: a language gives the
+        # tensor itself for one, a tuple with names for several
+        var names = List[String]()
+        var leading = 1
+        sink.put_ids("outputs", s[].function_outputs(first, name, names, leading))
+        sink.put_field(field_text("names", names))
+        sink.put_int(2, "leading", leading)
         # the function's own warnings are this call's (the RESULT's reserved fields, as a function call answers them):
         # a GPU library's "ran on the CPU for this GPU request" (core/host_ran.mojo) among them, never dropped
         var texts = List[String]()

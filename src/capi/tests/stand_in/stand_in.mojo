@@ -903,7 +903,7 @@ def _dict_map(n: Int, text: Int, tuple: Int) -> String:
 
 def _tree(n_in: Int, w: Int, d: Int, t: Int) -> String:
     """A TREE value: ' nodes=' one item per node ('i<int>', 'f<float>', 'b<0|1>', 't<text>', 'n', 'e<handle>',
-    'L<count>', 'T<count>', 'D<count>', 'A<item>', '?<kind>'), and for a DICT root its ' map='."""
+    'L<count>', 'T<count>', 'D<count>', 'A<item>', '#<tensor>', '?<kind>'), and for a DICT root its ' map='."""
     if n_in <= 0 or w == 0:
         return String("")
     var n = n_in if n_in <= 4096 else 4096
@@ -947,6 +947,8 @@ def _tree(n_in: Int, w: Int, d: Int, t: Int) -> String:
             out += "D" + String(count)
         elif kind == H_TREE_ARRAY:
             out += "A" + String(_word(w, 2 * j + 1))
+        elif kind == H_TREE_TENSOR:
+            out += "#" + String(_word(w, 2 * j + 1))  # lane w885: a session's tensor, by its id
         elif kind == H_TREE_BIGINT:
             # an integer outside int64: 'B' and its decimal spelling as sent
             out += "B"

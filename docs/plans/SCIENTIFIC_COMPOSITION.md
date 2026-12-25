@@ -68,23 +68,45 @@ admission to 4,491 entries, and must read where a call ran from the call.
 ## (b) The one format
 
 **A function call is one operation of the existing Session, and so one node of the existing captured Program.**
-`Session.function(function, arguments, *inputs)`:
+The public form is the function under the name its reference gives it, on the session (lane w885, T12):
 
 ```python
 s = ml.ops.Session()
 x = s.tensor(signal)
-sos = s.function("signal.butter", {"N": 4, "Wn": 0.2, "output": "sos"})[0]
-y = s.function("signal.sosfilt", {"sos": {"@input": 0}, "x": {"@input": 1}}, sos, x)[0]
-spec = s.function("fft.rfft", {"x": {"@input": 0}}, y)[0]        # complex64: a float32 tensor (..., 2)
+sos = s.signal.butter(4, 0.2, output="sos")
+y = s.signal.sosfilt(sos, x)
+spec = s.fft.rfft(y)                                             # complex64: a float32 tensor (..., 2)
 power = s.sum(s.square(spec), dim=-1)                            # the session's own operations
-peaks = s.function("signal.find_peaks", {"x": {"@input": 0}}, power)[0]
+peaks, heights = s.signal.find_peaks(power, height=0.5)
 ```
 
-Nothing new at the top level: the function is named by its reference's path, its arguments by their reference names,
-a tensor argument by `{"@input": i}` (the marker form the single-cell workflow already uses for `{"@object": i}`), and
-an argument that is an object of the library by `{"@make": "UserObjective", "program": path}`. Two more methods read
-the node back: `function_value(h)` (the answer in the function's own width) and `function_report(fields=None)` (what
-each node did).
+Every language writes what its own functions already look like, and no language holds code of a function for it:
+
+| language | form | why this one |
+|---|---|---|
+| Python, Julia, R, MATLAB | `s.fft.rfft(x)`, `s$fft$rfft(x)`, `s.fft.rfft(x, 'n', 8)` | an attribute can be a name read at run time |
+| C++ | `s.fft().rfft(x)` | a generated class a module (`session_functions.hpp`), one line a function over its own params struct; its functions answer typed values, so the session's need members of their own |
+| Rust | `fft::rfft(SessionTensor(x)).n(Some(8)).call_in(&s)?` | the function's builder ends in `call`; `call_in` is the other end, so nothing of it is written twice |
+| Go | `FftRfft(s.TensorOf(x), nil)` | a function takes `Array`, an interface, and answers `Outputs`: a session's tensor is one, in and out |
+| Lean | `Fft.rfft x` | a function takes `NDArray` and answers a `Value`: a session's tensor is both |
+| Mojo, C | `s.function(function=FN_FFT_RFFT, ..)`; the method `function` | these two adapters have no function wrappers: a function is called by the constant of its path everywhere |
+
+`ml.fft.rfft(x)` given a tensor is the same node in Python too. An ordinary call pays nothing for any of them: a tensor is
+met where an argument that is no array was already refused (Python `_laid_out`, Go `givenViewOf`'s error, Lean's C reader
+past its dense, table and sparse forms), and Rust's `call` sends a dtype the core refuses. Two more methods read the node
+back: `function_value(h)` (the answer in the function's own width) and `function_report(fields=None)` (what each node
+did).
+
+How the arguments travel. An adapter passes the path, the arguments by position as one list and those by name as one
+mapping, each ONE TREE value in which a tensor is a leaf of its own (`MOJOLEARN_TREE_TENSOR`) and an object of the
+library its handle. The core binds them ONCE, for all 4,491 functions, by the function's signature
+(`FunctionLayout.signature`, written by `gen_function_schema.py` from the schema row, read once per function per session
+through an entry published to the session only): `src/autograd/function_bind.mojo`. No adapter knows a parameter, and no
+function has code there. What it writes is the node's saved form, the C names with `{"@input": i}` for a tensor, `{"@value":
+i}` for a tensor given where a value is taken, `{"@array": ..}` for numbers given where an array is taken and `{"@make":
+"UserObjective", "program": path}` for an object; nobody writes these marks but a C caller who has only JSON text, whose
+`{"@input": i}` names tensor i of `inputs`. The answer comes back as tensors with their names and how many of them the
+reference's answer unpacks into; an adapter gives one tensor itself, several as its language's tuple with names.
 
 How each requirement is met:
 
@@ -476,10 +498,31 @@ single-cell member cases unchanged.
 address (10 address words, `w878/costs.tsv`). Removing them needs `Exec.upload` / `download` and the C array block to take
 spans. Listed with its cost for Andrew: it changes two interfaces used by every entry.
 
-**T10. Docs and adapters.** After the first green run: a section "Scientific functions in a session" in
-`docs-site/user_guide/autograd.md` (until then the three methods are not in the user guide: omit, never caveat);
-the Python adapter's idiom for the arguments mapping (keywords and Tensor objects written as the markers by the
-generator: value conversion only). Decided by: `tools/ops/adapter_forms.sh`.
+**T10. Docs and adapters: done with T12 (lane w885).** The section "Scientific functions in a session" of
+`docs-site/user_guide/autograd.md` and of `compose_any_language.md`.
+
+**T12. Clean syntax: done (lane w885, 2026-12-25); written, not compiled, not run.** Part (b) states the form. What it
+settled:
+- A mapping given by any adapter was refused: `session_member.mojo` tested the arguments for a text, and nothing on a
+  method call's path writes a TREE as one (`member_param_json_texts` runs for a construction and a function call only),
+  so the first form of `Session.function` worked from JSON text alone. The TREE is read as it is now; the JSON document
+  and its text, made at each call, are gone.
+- An array a function writes in place (`out=`, `nn.init`'s tensor) was lent the tensor's own words, which every other
+  operation reads: it is refused in words.
+- An object of the library is given as itself; its construction is what the node saves. Its settings may hold objects.
+- Numbers given for an array differentiate: they reach the rule as tensors that take no gradient
+  (`OpsSession._function_numbers`), so `logpdf(x, 0.0, scale)` has the gradients `logpdf(x, loc, scale)` has.
+- An object that stands for the array it holds (`hess=BFGS()`, a frozen distribution, `CensoredData`: the schema's
+  "stands_for") is a record of the adapter's, so it travels as `{"@held": its array, ..}`, and the core puts it where the
+  schema's "python_given" says (`hess_strategy`), with the values that go beside it. An array that is no tensor goes as
+  its numbers in Python, Julia, R, MATLAB, Go and Lean; C++ and Rust take numbers as values.
+- Decided by: the six verify tests `identity.w885.syntax-*`, the member cases `w885_*`, the fault arms
+  `w885-wrong-parameter` and `w885-keyword-dropped`, and `tools/ops/adapter_forms.sh`, whose typed cases
+  (`expected_calls.json`) call every function case in a session too, in all nine languages, and check the one record.
+- Against the seven requirements: 1 and 2, the node is the single call; 3, no ordinary call tests anything new; 4, the
+  arguments are bound before the lend, which stays lane w880's (`_function_lend`); a tensor given for a VALUE is read on
+  the host; 5, one C method; 6, a new function is in every language's session by its schema row; 7, the per-call JSON
+  document, the public marker form and the path-as-text methods of C++, Go, Rust, Lean and MATLAB are gone.
 
 **T11. Verify on every column (C5).** The thirteen lanes of w877 and the three of w880 on NVIDIA, AMD and Apple at the release's one verification; the
 GPU expectations of `member_cases_w877.json` in the C replay's GPU part.

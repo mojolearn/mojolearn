@@ -152,6 +152,7 @@ const _TREE_BYTES = Int64(24)
 const _TREE_BIGINT = Int64(25)
 const _TREE_RECORD = Int64(26)
 const _TREE_OTHER = Int64(27)
+const _TREE_TENSOR = Int64(28)   # (lane w885) a session's tensor inside a nested value
 # (lane del-g2: MOJOLEARN_VALUE_BASE1 is no longer sent: explicit folds and model[i]'s index are shifted by the call's
 # base in the core, core12; `_VALUE_BASE1` deleted)
 # (Deleted, lane core-asks item 4: `_VALUE_BOOLS`, MOJOLEARN_VALUE_BOOLS; a Bool vector goes UNTYPED and described, the
@@ -849,6 +850,93 @@ struct MojolearnTensor
 end
 Base.show(io::IO, t::MojolearnTensor) = print(io, "MojolearnTensor(", t.id, ")")
 
+# ---- lane w885: the library's functions in an ops Session, as their references write them (s.fft.rfft(x; n = 8))
+
+# a value sent as ONE TREE whatever it holds (a session function's arguments: a list of tensors is a list of arguments)
+struct _AsTree
+    value::Any
+end
+
+"""
+    SessionFunctions
+
+The library's functions on a session's tensors, by their references' names: `s.signal` is SciPy's signal module and
+`s.signal.find_peaks(x; height = 0.5)` the function, called with its arguments in the reference's order and by its names,
+a tensor of the session wherever the reference takes an array. One output is a tensor; several are a `NamedTuple` of them.
+"""
+struct SessionFunctions
+    session::Any
+    path::String
+end
+Base.show(io::IO, f::SessionFunctions) = print(io, getfield(f, :path), " of a Session")
+Base.getproperty(f::SessionFunctions, s::Symbol) =
+    SessionFunctions(getfield(f, :session), string(getfield(f, :path), ".", s))
+
+function (f::SessionFunctions)(args...; kwargs...)
+    given = Dict{Symbol,Any}(Symbol("function") => getfield(f, :path))
+    isempty(args) || (given[:positional] = _AsTree(Any[_session_given(a) for a in args]))
+    isempty(kwargs) || (given[:arguments] = _AsTree(Dict{String,Any}(String(k) => _session_given(a) for (k, a) in kwargs)))
+    got = _call_rich(getfield(f, :session), _M_Session_function, (), given)
+    return _function_answer(got.outputs, got.names)
+end
+
+# an argument of a session's function: an object that stands for the array it holds (BFGS()) under the core's mark
+# (autograd/function_bind.mojo "@held"), an array of more than two axes the nested list of its slices, any other as it is
+_session_given(a) = a
+_session_given(a::AbstractVector) = any(x -> x isa FittedObject, a) ? Any[_session_given(x) for x in a] : a
+_session_given(a::AbstractArray{<:Number,N}) where {N} = N < 3 ? a : Any[_session_given(collect(x)) for x in eachslice(a; dims = 1)]
+function _session_given(a::FittedObject)
+    name = get(_OBJECT_GIVEN, getfield(a, :kind), nothing)
+    name === nothing && throw(ArgumentError("a $(getfield(a, :kind)) is not an argument of a session's function"))
+    return Dict{String,Any}("@held" => getfield(a, :held)[name])
+end
+
+# A session's properties: its fields, else the modules and functions of the library by name (it has no fitted attribute)
+@inline function Base.getproperty(m::Estimator{:Session}, s::Symbol)
+    s in _FIELDS && return getfield(m, s)
+    s in _attribute_names(Estimator{:Session}) && return attribute(m, s)
+    return SessionFunctions(m, String(s))
+end
+
+"""
+    sparse_tensor(data, indices, indptr, shape; format = "csr")
+
+A sparse matrix whose parts are tensors of a `Session`, by the names of SciPy's parts: what a sparse function is given in a
+session (`s.sparse.linalg.spsolve(A, b)`), and what one answers. `format` "csc" is a CSC matrix; for "coo", `indices` are
+the columns and `indptr` the rows. `shape` is `(rows, columns)`, or a tensor holding them. Rows and columns count from 0.
+"""
+function sparse_tensor(data, indices, indptr, shape; format::AbstractString = "csr")
+    minor, major = format == "coo" ? (:col, :row) : (:indices, :indptr)
+    return NamedTuple{(Symbol("@sparse"), :data, minor, major, :shape)}((String(format), data, indices, indptr, shape))
+end
+
+# A function's answer as Julia holds it: one output itself, several a NamedTuple; the parts of one output
+# ("lap.indptr", "coeffs.0") put together. Layout only.
+function _function_answer(tensors, names)
+    order, parts = String[], Dict{String,Any}()
+    for (name, tensor) in zip(names, tensors)  # driver-loop: over one answer's tensors (a handful)
+        at = findfirst('.', name)
+        whole = at === nothing ? String(name) : String(name[1:at-1])
+        whole in order || push!(order, whole)
+        if at === nothing
+            parts[whole] = tensor
+        else
+            push!(get!(() -> Pair{String,Any}[], parts, whole), String(name[at+1:end]) => tensor)
+        end
+    end
+    values = Any[_answer_part(parts[n]) for n in order]
+    length(values) == 1 && return values[1]
+    return NamedTuple{Tuple(Symbol.(order))}(Tuple(values))
+end
+_answer_part(tensor) = tensor
+function _answer_part(fields::Vector{Pair{String,Any}})
+    by = Dict(fields)
+    issetequal(keys(by), ("data", "indices", "indptr", "shape")) &&
+        return sparse_tensor(by["data"], by["indices"], by["indptr"], by["shape"])
+    all(p -> all(isdigit, first(p)), fields) && return Any[last(p) for p in fields]
+    return NamedTuple{Tuple(Symbol.(first.(fields)))}(Tuple(last.(fields)))
+end
+
 _estimator_name(::Estimator{N}) where {N} = String(N)
 
 @inline function _locked(f, lk::ReentrantLock)
@@ -1102,6 +1190,8 @@ function _pack!(v::_Named, key::String, x)
         # "__index_base__" 1). (Deleted: `_is_side`, `_is_fold`, `_is_fold_pairs`, `_fold_pairs!`: the folds detection
         # and THE FOLDS WORDS; lane del-g2: the MOJOLEARN_VALUE_BASE1 mark on the TREE.)
         _pack_tree!(v, key, x)
+    elseif x isa _AsTree
+        _pack_tree!(v, key, x.value)
     else
         # any other value goes over as a TREE of one TREE_OTHER leaf (its type's name): the core refuses it in its
         # words (src/capi/mojolearn_core_capi.mojo `_c_named_into`, the TREE_OTHER check). (Deleted: Julia's own
@@ -1169,6 +1259,9 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
             kind = _VALUE.float; numbers[end] = Float64(x)
         elseif x isa _TextLike
             kind, text = _VALUE.str, String(x)
+        elseif !leaves && x isa MojolearnTensor
+            # (lane w885) a session's tensor, told from a number: a function's argument, load_weights' pairs
+            kind, exact = _TREE_TENSOR, x.id
         elseif !leaves && x isa AbstractEstimator
             # (digest reads a model as the struct it is, a RECORD below, as `_digest_parts` did)
             push!(v.nested, x)

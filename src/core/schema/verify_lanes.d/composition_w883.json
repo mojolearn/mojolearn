@@ -629,7 +629,7 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]},
 
   {"lane": "identity.w883.value-argument-lent", "profile": "identity",
-   "note": "An argument the function takes as numbers, lent from a tensor ({\"@value\": i}), in an inference session: optimize.root of (x1^2 - theta1, x1 x2 - theta2) from (1, 1) with theta = (4, 6) a tensor of the session read as the numbers of args: the root (2, 3), read back. A tensor of integers is not numbers: the same call with theta given as an ids tensor is refused in words before the function runs. The tamper moves theta[0].",
+   "note": "An argument the function takes as numbers, lent from a tensor ({\"@value\": i}), in an inference session: optimize.root of (x1^2 - theta1, x1 x2 - theta2) from (1, 1) with theta = (4, 6) a tensor of the session read as the numbers of args: the root (2, 3), read back. (A tensor of whole numbers is served as SciPy serves args=(4, 6): the one reader of a value's words keeps them exact, and the parameter's own admission judges them, as in the single call.) The tamper moves theta[0].",
    "expect": {"values": [2.0, 3.0], "atol": 2e-5},
    "expect_source": "x1^2 = 4 gives x1 = 2 from a positive start, and x1 x2 = 6 gives x2 = 3 (Newton's first step from (1, 1) is to (2.5, 4.5): the positive root). The same answer as optimize.root with args=(4, 6) written as numbers, which is the function's own call.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
@@ -645,8 +645,6 @@
              {"on": "$model", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w883-root-lent.prog"}]},
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}], "as": "$x0"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [4.0, 6.0]}], "as": "$theta"},
-             {"method": "ids", "arrays": [{"key": "x", "dtype": "I64", "shape": [2], "data": [4, 6]}], "as": "$whole"},
-             {"method": "function", "refusal": "argument 'args' takes numbers; the input", "values": [{"key": "function", "kind": "str", "text": "optimize.root"}, {"key": "arguments", "kind": "str", "text": "{\"fun\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w883-root-lent.prog\"}, \"x0\": {\"@input\": 0}, \"args\": {\"@value\": 1}}"}, {"key": "inputs", "ref": "$x0"}, {"key": "inputs", "ref": "$whole"}]},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.root"}, {"key": "arguments", "kind": "str", "text": "{\"fun\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w883-root-lent.prog\"}, \"x0\": {\"@input\": 0}, \"args\": {\"@value\": 1}}"}, {"key": "inputs", "ref": "$x0"}, {"key": "inputs", "ref": "$theta"}], "also": {"$x": "field:outputs#0"}},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "digest": true}]}
  ]}
