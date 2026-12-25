@@ -505,8 +505,7 @@ multiscale_graphcorr (`x_prep/stats_graphcorr.mojo`), gaussian_kde (`x_prep/stat
 anderson_ksamp.
 Written by lane w841 (2026-12-24), NOT compiled, generated or run: `stats.kstwo` exact at every n (`core/contin_laws_integral.mojo`
 `_ks_modes`, `_ks_matrix`), the one body ks_1samp, kstest and ks_2samp now take; `stats.irwinhall.fit`; levy_stable's narrow
-transitions to second order. Open: `smirnov_sum` (special.smirnov, ksone, one-sided p-values) adds the logarithm of its binomial
-coefficients term by term, which leaves about 12 digits at n = 1000, 9 at 10^5 and 7 at 10^6.
+transitions to second order.
 Written by lane w815 (2026-12-24), the merge of lane w805 with lanes w803 (second half), w808 and w810, NOT compiled, generated
 or run: the censored likelihood over every continuous law (`x_prep/stats_censored.mojo`: `law_row`, six parameter words and the
 fourth shape, levy_stable's location; `stats_fit_entry.mojo` `searched_row` takes the censored rows); the distribution objects

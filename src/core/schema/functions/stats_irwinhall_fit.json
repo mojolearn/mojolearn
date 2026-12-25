@@ -2,5 +2,13 @@
   "module": "stats.irwinhall", "template": "stats_fit",
   "row": {"name": "irwinhall", "title": "Irwin-Hall", "code": 116, "shapes": [{"name": "n", "doc": "How many uniform values are summed, an integer from 1 up."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
     "estimate": "the parameters that are not held, all by the search described below; n is an integer, which the search steps past, so hold it with f0"},
-  "functions": [{"name": "fit"}, {"name": "nnlf"}]
+  "functions": [
+    {"name": "fit",
+     "doc": "Estimate of the parameters of the Irwin-Hall distribution from data. This is an addition of Mojolearn: scipy.stats.irwinhall.fit raises NotImplementedError. It is called as the other distributions' fit is. The parameters that are not held are estimated together by Nelder and Mead's method on the negative log likelihood, which ends at a local maximum of the likelihood near its start: n = 1, or the starting guess given by position after data, and the location and the scale of the sample's mean and variance, or loc= and scale=. n is an integer, which the search steps past, so hold it with f0. A starting guess of a parameter that is held changes nothing, and a warning names it. The parameters come in the order n, loc, scale. The data are taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Censored data are fitted by the same search on their likelihood: the density of a known value, the probability of the side or the interval another is known to lie in.",
+     "example": "stats.irwinhall.fit([1.0, 3.0], f0=2, floc=0, method='MM') is n = 2, loc = 0, scale = 2.",
+     "params": {
+       "n": {"doc": "Where the search starts from for n; None starts it from 1."},
+       "loc": {"doc": "Where the search starts from for the location; None takes it from the sample's mean and variance."},
+       "scale": {"doc": "Where the search starts from for the scale; None takes it from the sample's mean and variance."}}},
+    {"name": "nnlf"}]
 }

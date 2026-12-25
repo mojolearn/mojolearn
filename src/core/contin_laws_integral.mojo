@@ -1014,19 +1014,7 @@ def ksone_pdf(x: D64, n: D64) -> D64:
         var bend = dadd(dmul(_FOUR, dmul(n, x)), ddiv(D64_TWO, _THREE))
         bend = dsub(bend, ddiv(dmul(dfrom_int(8), dmul(x, lift)), dfrom_int(9)))
         return dmul(bend, dexp(_smirnov_long(n, x)))
-    var count = dto_int(n)
-    var total = dmul(n, dexp(dmul(dfrom_int(count - 1), sd_log1p(dneg(x)))))  # j = 0
-    var level = dlog(x)
-    for j in range(1, count + 1):  # small-loop(one term a sample: at most 10^6)
-        level = dadd(level, dlog(ddiv(dfrom_int(count - j + 1), dfrom_int(j))))
-        var up = dadd(x, ddiv(dfrom_int(j), n))
-        var down = dsub(D64_ONE, up)
-        if not dgt(down, D64_ZERO):
-            break
-        var term = dexp(dadd(dadd(level, dmul(dfrom_int(j - 1), dlog(up))), dmul(dfrom_int(count - j), dlog(down))))
-        var bend = dsub(dadd(ddiv(D64_ONE, x), ddiv(dfrom_int(j - 1), up)), ddiv(dfrom_int(count - j), down))
-        total = dsub(total, dmul(term, bend))
-    return dmax(D64_ZERO, total)
+    return dmax(D64_ZERO, smirnov_sum[False, True](dto_int(n), x))
 
 
 # ================================================================ kstwo

@@ -667,7 +667,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **15 more distributions of `stats`**: `irwinhall`, `ksone`, `kstwo`, `landau`, `norminvgauss`, `geninvgauss`, `genhyperbolic`,
   `gausshyper`, `dpareto_lognorm`, `studentized_range` and `levy_stable` (with `parameterization='S1'` or `'S0'`), the discrete
   `poisson_binom`, `nchypergeom_fisher` and `nchypergeom_wallenius`, and `uniform_direction`.
-  The continuous ones have `fit` (`irwinhall` too, where SciPy raises `NotImplementedError`) and `nnlf`, and go by name in `ks_1samp`, `kstest` and
+  The continuous ones have `fit` (`irwinhall`'s is an addition: SciPy raises `NotImplementedError`) and `nnlf`, and go by name in `ks_1samp`, `kstest` and
   `cramervonmises`; `poisson_binom`'s `p` takes a batch of lists along its leading axes.
 - **`stats.matrix_t`, `stats.normal_inverse_gamma` and `stats.random_table`**, with a frozen form each.
 - **`stats.gaussian_kde`**, an object with SciPy's methods: the density and its logarithm, its integrals over a box, against a
