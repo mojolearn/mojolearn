@@ -16,8 +16,9 @@ Every value of the report is derived here, not read back from the library alone:
 Every option once: numeric_mode 'identical' and 'fast' (one mode rule: an identical library answers 'fast' with its
 identical kernels, the same digest) and 'deterministic' refused; device 'cpu' the same digest and 'gpu' refused on
 this CPU library; cache accepted and changing nothing (its documented meaning); source given as the GraphIR
-importers.onnx.read made of the artifact: the same digest. Refused: an unknown name, no source, another input (its
-digest differs from the catalog's).
+importers.onnx.read made of the artifact: the same digest; no source at all: the packaged file, the same digest.
+Refused: an unknown name, no source for a model the package does not ship (resnet18), another input (its digest
+differs from the catalog's).
 
 Not here: the five other catalog networks (megabytes; their files come from the dataset store at the release, where
 tests/native/release_pretrained.mojo runs them) and a GPU column's run (the release's GPU gate).
@@ -155,9 +156,14 @@ def test_catalog_entry_by_name() raises:
     put_handle(by_graph, String("source"), graph.handle)
     require(_value(_report(by_graph, values), String("digest")) == digest, "the GraphIR source gave another digest")
     _ = graph.handle  # the graph lives through the call that names its handle (AGENTS.md part 6)
+    # no source: the packaged file of the catalog's own entry (f1581478ff), which is this artifact
+    var packaged = _report(kw_text("name", "mnist-12"), values)
+    require(_value(packaged, String("digest")) == digest, "no source (the packaged file) gave another digest")
+    require(_value(packaged, String("sha256"), packaged.find('"source"')) == artifact_sha,
+            "no source: another file's source.sha256: " + packaged)
     # refusals
-    require(_refusal(kw_text("name", "mnist-12"), values).byte_length() > 0,
-            "verify_catalog_entry without a source was accepted")
+    require(has(_refusal(kw_text("name", "resnet18"), values), "for a model the package does not ship"),
+            "a catalog model the package does not ship was accepted without a source")
     var unknown = kw_text("name", "no-such-model")
     unknown.put_text("source", String(ARTIFACT))
     require(_refusal(unknown, values).byte_length() > 0, "an unknown catalog name was accepted")

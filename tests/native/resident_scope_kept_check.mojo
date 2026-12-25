@@ -306,7 +306,7 @@ def test_log_loss_kept() raises:
     var arrays = List[FunctionArray]()
     arrays.append(FunctionArray.i64(y^, 12, 0))
     arrays.append(FunctionArray.f64(proba^, 12, 3))
-    var names: List[String] = [String("y_true"), String("y_pred")]
+    var names: List[String] = [String("y_true"), String("y_proba")]  # scikit-learn 1.9's name (b538c7a692)
     var expected: List[String] = [String("\"metric_codes_i64\": [1, 1]"), String("\"x_prep\": [1, 1]")]
     _twice_kept(String("metrics.log_loss"), Kw(), names, arrays, String("loss"), expected)
 
