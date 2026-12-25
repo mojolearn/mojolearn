@@ -25,6 +25,9 @@ vendor and the host column, so the same bits):
   stats.norm.logpdf(x, loc, scale)                          z = (x - loc) / scale: d/dx = -g z / scale,
                                                             d/dloc = g z / scale, d/dscale = g (z^2 - 1) / scale;
                                                             x, loc and scale (those given) of one shape
+  optimize.root, minimize, least_squares, curve_fit         the implicit function theorem at the solution, and
+  integrate.solve_ivp                                       the sensitivity of the solver's own steps (lane w883:
+                                                            autograd/function_rules_solvers.mojo, which derives them)
 A FAMILY LANE ADDS A RULE by adding its path to `fn_rule_find` and its programs to `fn_rule_programs`; nothing else
 changes (the conversion list of SCIENTIFIC_COMPOSITION.md part (d), group C3).
 
@@ -35,6 +38,9 @@ from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE
 from autograd.program import OpsProgram, PROGRAM_IN_FLOAT, PROGRAM_IN_IDS, same_shape
 from autograd.rankn import ShapeN
 from autograd.function_node import OPS_FUNCTION_OUTPUT, fn_refusal_words
+# lane w883: the solvers' implicit and sensitivity rules (optimize.root, minimize, least_squares, curve_fit,
+# integrate.solve_ivp), one line in each table below
+from autograd.function_rules_solvers import FN_RULE_SOLVERS, fn_solver_rule_find, fn_solver_rule_programs
 
 comptime FN_RULE_NONE = -1
 comptime FN_RULE_LOGSUMEXP = 0
@@ -58,7 +64,7 @@ def fn_rule_find(name: String) -> Int:
         return FN_RULE_LOGSUMEXP
     if name == "stats.norm.logpdf":
         return FN_RULE_NORM_LOGPDF
-    return FN_RULE_NONE
+    return fn_solver_rule_find(name)  # lane w883: a solver's rule (FN_RULE_SOLVERS and above), else FN_RULE_NONE
 
 
 def _node(mut p: OpsProgram, code: Int, a0: Int, a1: Int, ints: List[Int], fs: List[Float32]) -> Int:
@@ -114,13 +120,16 @@ def _array_of(array_keys: List[String], name: String) -> Int:
     return -1
 
 
-def fn_rule_programs(rule: Int, name: String, keys: List[String], values: List[SchemaValue], array_keys: List[String],
+def fn_rule_programs(rule: Int, name: String, arguments: String, output: Int, keys: List[String],
+                     values: List[SchemaValue], array_keys: List[String],
                      array_inputs: List[Int], in_shapes: List[ShapeN], in_ids: List[Bool], out_shape: ShapeN,
                      mut forward: OpsProgram, mut backward: OpsProgram, mut saved: List[Int]) raises -> Bool:
     """The custom operation that carries the gradient of one function node (module note): its forward program over
     (the node's inputs in order, then the function's output), its backward program and the forward outputs it saves.
     True: the backward is the function's rule. False: it is the refusal (no rule for this function, or none for these
-    arguments). Once per node and set of shapes."""
+    arguments). Once per node and set of shapes. `arguments` (lane w883): the node's arguments as their JSON text, for
+    a rule that calls the library again; `output`: which visible output the operation carries, -1 the one the function
+    node itself answers (the caller hands a rule below FN_RULE_SOLVERS for that one only)."""
     forward = OpsProgram()
     backward = OpsProgram()
     saved.clear()
@@ -134,6 +143,8 @@ def fn_rule_programs(rule: Int, name: String, keys: List[String], values: List[S
         ruled = _logsumexp(keys, values, array_keys, in_shapes, in_ids, out_shape, forward, backward, saved)
     elif rule == FN_RULE_NORM_LOGPDF:
         ruled = _norm_logpdf(array_keys, array_inputs, in_shapes, in_ids, out_shape, forward, backward, saved)
+    elif rule >= FN_RULE_SOLVERS:  # lane w883 (autograd/function_rules_solvers.mojo)
+        ruled = fn_solver_rule_programs(rule, name, arguments, output, in_shapes, in_ids, out_shape, forward, backward, saved)
     if ruled:
         return True
     # THE REFUSAL: the backward's one node raises, naming the function, when the tape runs this node's rule
