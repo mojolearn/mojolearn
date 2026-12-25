@@ -4824,6 +4824,49 @@ protected:
         report_warnings();
     }
 
+    /// A RESULT's one output as a Matrix of T: its first field, converted once by the core; a CSR answer's four fields
+    /// (OneHotEncoder's sparse_output) laid out as the dense rows this method returns.
+    template <class T>
+    static Matrix<T> result_matrix(std::int64_t handle) {
+        const detail::ResultRead read = detail::read_whole(handle);
+        if (read.count() < 1 || read.names.empty()) {
+            throw Error("RuntimeError: mojolearn: the core answered no output field");
+        }
+        const auto get = [handle](const char *name, void *into, std::int64_t bytes, std::int64_t dtype) {
+            std::int64_t rows = 0, cols = 0, held = 0;
+            detail::check(mojolearn_result_get(handle, name, into, bytes, dtype, &rows, &cols, &held), "result_get");
+        };
+        constexpr std::int64_t word = static_cast<std::int64_t>(sizeof(std::int64_t));
+        if (read.form[0] != MOJOLEARN_RESULT_FORM_CSR) {
+            const std::int64_t *w = read.at(0);  // dtype, rank, extents at words 1, 2, 3 ...
+            Matrix<T> out(w[2] > 0 ? w[3] : 1, w[2] > 1 ? w[4] : 1);
+            if (out.size() > 0) {
+                get(read.names[0].c_str(), out.data(), out.size() * static_cast<std::int64_t>(sizeof(T)),
+                    detail::dtype_word<T>());
+            }
+            return out;
+        }
+        std::int64_t shape[2] = {0, 0};
+        get("shape", shape, 2 * word, MOJOLEARN_DTYPE_I64);
+        std::vector<std::int64_t> starts(static_cast<std::size_t>(shape[0]) + 1, 0);
+        get("indptr", starts.data(), (shape[0] + 1) * word, MOJOLEARN_DTYPE_I64);
+        const std::int64_t stored = starts.back();
+        std::vector<std::int64_t> columns(static_cast<std::size_t>(stored), 0);
+        Matrix<T> values(stored, 1);
+        if (stored > 0) {
+            get("indices", columns.data(), stored * word, MOJOLEARN_DTYPE_I64);
+            get("data", values.data(), stored * static_cast<std::int64_t>(sizeof(T)), detail::dtype_word<T>());
+        }
+        Matrix<T> out(shape[0], shape[1]);
+        std::fill(out.begin(), out.end(), T(0));
+        for (std::int64_t i = 0; i < shape[0]; ++i) {  // small-loop(one copy of the stored values, once per call)
+            for (std::int64_t e = starts[static_cast<std::size_t>(i)]; e < starts[static_cast<std::size_t>(i) + 1]; ++e) {
+                out(i, columns[static_cast<std::size_t>(e)]) = values[e];
+            }
+        }
+        return out;
+    }
+
     /// FIT that also writes the training rows' output (fit_predict, fit_transform) into a new Matrix of T, of the size
     /// the core answers BEFORE the fit (mojolearn_member_outputs of the state with op = the fit's output and
     /// MOJOLEARN_SIZE_FIT_OUTPUT, ABI 10 decision (e): answered from the constructor words and THIS X, fitted or not, so
@@ -4837,9 +4880,20 @@ protected:
             // (lane behind-c-a, E2: the fit's own op with its fit output in the query field; the core makes the
             // fit-output ask, y's columns and a table y's word included)
             const detail::Extent size = output_extent(MOJOLEARN_OP_FIT, m.fit_output, X, y, 0);
-            result = Matrix<T>(size.rows, size.cols);
-            const Output dst(result);
-            fit_raw(m, X, y, w, keywords, 0, &dst, extra);
+            if (size.result) {
+                // the width is the fit's: the one fit with no dst, its output kept in the RESULT and read once in T
+                const detail::Pack kw = detail::pack(keywords, extra);
+                const detail::ArrayBlock block(keywords);
+                detail::ResultGuard kept;
+                call_named(MOJOLEARN_OP_FIT, m.fit_output | MOJOLEARN_CALL_NOTICES, X, y, w, kw, block,
+                           detail::DstBlock{}, nullptr, &kept.handle);
+                read_notices();
+                result = result_matrix<T>(kept.handle);
+            } else {
+                result = Matrix<T>(size.rows, size.cols);
+                const Output dst(result);
+                fit_raw(m, X, y, w, keywords, 0, &dst, extra);
+            }
         }
         report_warnings();
         return result;
@@ -5626,6 +5680,16 @@ private:
             // lane fix-round2b, audit: an answer the call's keywords size (the spherical transforms' pairs=true) asked
             // WITH keywords, formed so by the core: call_rows_any reads the call's RESULT
             return detail::Extent{form[0], form[1], form[2], true};
+        }
+        if (form[7] == MOJOLEARN_CALL_FORM_RESULT && form[1] > 0 && form[2] >= 0 && form[2] != MOJOLEARN_DTYPE_TEXT) {
+            // a CSR answer (OneHotEncoder's sparse_output, SparseRandomProjection of a sparse X): the core writes its
+            // dense rows into the Matrix this method returns (was refused as text labels)
+            return detail::Extent{form[0], form[1], form[2], false, check};
+        }
+        if (form[7] == MOJOLEARN_CALL_FORM_RESULT && op == MOJOLEARN_OP_FIT && form[2] < 0) {
+            // a width only the fit decides (OneHotEncoder, VarianceThreshold): fit_output reads the fit's RESULT (was
+            // refused as text labels)
+            return detail::Extent{form[0], 0, form[2], true};
         }
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
             throw Error("TypeError: mojolearn: this " + std::string(estimator_) +

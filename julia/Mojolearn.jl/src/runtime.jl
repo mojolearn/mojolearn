@@ -2714,11 +2714,23 @@ end
 function _formed_into(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, form::Vector{Int64}, fit::Bool)
     (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
         return _list_or_value(_call!(m, h, op, flags & ~_CALL_CHECK_DST, xa, ya, fit ? wa : _NO_ARR, kw, nothing, 0, 0,
-                                     nothing, true; fit = fit))
+                                     nothing, true; fit = fit, reader = _method_value))
     dst, code, held = _form_x_array(form)
     _call!(m, h, op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false; fit = fit)
     return _x_answer(dst, held)
 end
+
+# A method's RESULT: a CSR answer (OneHotEncoder's sparse_output = true, SparseRandomProjection of a sparse X) is the
+# NamedTuple of its parts, data, indices, indptr (from 0) and shape, as a function answers a sparse output (it was the
+# three arrays without the shape, a "csr" attribute's form); any other `_result_value`.
+function _method_value(r::Int64)
+    rd = _result_read(r)
+    return rd.form[1] == _RESULT_FORM_CSR ? _result_tree(rd) : _result_value(rd)
+end
+
+# A formed call's answer for this X: CSR parts in the sparse form of a sparse X (`_sparse_answer`), else as they are.
+_formed_answer(X, xa, out) =
+    xa.dtype == _LAYOUT_SPARSE && out isa NamedTuple && haskey(out, :indptr) ? _sparse_answer(X, out) : out
 
 # A plain numeric destination depends on the operation, flags and the admitted input shape.
 function _form_key(op::Int64, flags::Int64, xa)
@@ -2835,7 +2847,7 @@ function _fit!(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nospe
     _after_fit!(m)
     sparse && return _sparse_answer(X, out)
     (out === nothing && !every_result) && return m
-    return out
+    return _formed_answer(X, xa, out)
 end
 
 # What a fit leaves on the model: fitted, and its warnings raised. (Deleted: the labels' dtype, the y form and the text
@@ -2968,7 +2980,7 @@ function _apply(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nosp
     # several outputs) the RESULT call's list of arrays. (Deleted: `_split_outputs`, the counts read after the call and
     # the column cut; lane behind-c-b: the X-less rows rule, the `xform` choice of the ask and the keywords rule.)
     # (audit of lane behind-c-b, the collapse: THE FORMED CALL, `_formed_call`, the one copy `_fit!` shares)
-    return _serially(() -> _formed_call(m, h, s.op, flags, xa, ya, wa, kw), m)
+    return _formed_answer(X, xa, _serially(() -> _formed_call(m, h, s.op, flags, xa, ya, wa, kw), m))
 end
 
 # lane w660: the one number of a `:scalar` call (`_apply`): the RESULT's one field as `_result_value` read it (a rank-0

@@ -3151,11 +3151,11 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # fields the member appends (core/sparse_result.mojo; HighlyVariableGenes.transform); `result` lives in the
         # caller's frame past this call. One bit test for a dense X
         call.result_sink = Int(MutPointer(to=result))
-    elif query < 0 and member_host_csr_asked(plan, record, operation):
+    elif query < 0 and not call.dst.given() and member_host_csr_asked(plan, record, operation):
         # (lane w520-s4a; lane w845: OneHotEncoder too) sparse_output=True: its transform of a dense X answers the CSR
-        # result (core/sparse_result.mojo) the member appends, whatever dst the caller passed
+        # result (core/sparse_result.mojo) the member appends. Lane w849: a caller who passes a dst has a dense array to
+        # be filled (the C++, Rust and Mojo matrices) and gets the dense rows (the dst was dropped and left as it was)
         var first = len(result)
-        call.dst = MemberMatrix()
         call.result_sink = Int(MutPointer(to=result))
         _apply(plan, record, operation, call, record.call_words, second, -1, False, False, False)
         call.result_sink = 0

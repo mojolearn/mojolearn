@@ -1611,7 +1611,7 @@ is_live <- function(model) {
   # lane wire-gen (G0 "result_class"): a fitted model is also of Python's results class (GEEResults): its R class
   rc <- .ml_spec(model$estimator)$result_r_class
   if (!is.null(rc)) class(model) <- unique(c(rc, class(model)))
-  output <- if (is.null(out)) NULL else if (sparse_fit || is.list(out) || is.null(X)) out else {
+  output <- if (is.null(out)) NULL else if (sparse_fit || is.list(out) || isS4(out) || is.null(X)) out else {
     .ml_output(model, method, m[[6L]], out, X)
   }
   list(model = model, output = output)
@@ -1872,6 +1872,12 @@ is_live <- function(model) {
 # The answer of a call the core presents in a RESULT (src/mojolearn_glue.c `ml_first_field`: TEXT labels, THE LIST
 # FORM): the nested reading; a list form's FIELDS root {"<output>": [arrays]} answers the list itself.
 .ml_form_answer <- function(fields) {
+  # a CSR answer of a method (OneHotEncoder's sparse_output = TRUE, SparseRandomProjection of a sparse X): the Matrix
+  # package's dgRMatrix, as a sparse X's answers are; without that package its parts (`.ml_csr`)
+  form <- attr(fields, "ml_form")
+  if (!is.null(form) && form[[1L]] == 5L && requireNamespace("Matrix", quietly = TRUE)) {
+    return(.ml_sparse_of(NULL, fields))
+  }
   out <- .ml_result_value(fields)
   if (is.list(out) && length(out) == 1L && !is.null(names(out))) out[[1L]] else out
 }
@@ -2004,7 +2010,7 @@ is_live <- function(model) {
   # (Deleted: `.ml_split_outputs`, the counts read after the call and the column cut.)
   if (is.list(out) && !is.null(attr(out, "ml_form"))) {
     out <- .ml_form_answer(out)
-    if (is.list(out)) return(out)
+    if (is.list(out) || isS4(out)) return(out)  # (an S4 answer: a sparse matrix)
   }
   # (an int64 output, the core's words in the dst: answered by the output's name before `.ml_output` names it)
   first <- if (outs$n >= 1L) outs$names[[1L]] else ""
@@ -2141,7 +2147,7 @@ is_live <- function(model) {
     one <- if (length(r$outputs) == 0L && !is.null(r$fields)) .ml_form_answer(r$fields)
            else .ml_int_out(r$outputs[[1L]], if (outs$n >= 1L) outs$names[[1L]] else "",
                             outs$n >= 1L && outs$names[[1L]] %in% meth$position_outputs)
-    if (is.list(one) && !is.data.frame(one)) return(one)
+    if (isS4(one) || (is.list(one) && !is.data.frame(one))) return(one)
     return(.ml_output(model, method, m[[6L]], one, X))
   }
   out <- r$outputs
