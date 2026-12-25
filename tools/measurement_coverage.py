@@ -786,9 +786,8 @@ NOT_MEASURED = (
                     "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto",
                     "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang",
                     "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace",
-                    "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb") + _FURTHER_LAWS + _INTEGRAL_LAWS[1:]
+                    "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb") + _FURTHER_LAWS + _INTEGRAL_LAWS
       for _method in ("fit", "nnlf")],
-    ("mojolearn.stats.irwinhall.nnlf", "the log likelihood of one sample (x_prep/stats_fit_entry.mojo): one sum"),
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),

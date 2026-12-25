@@ -1,10 +1,10 @@
 diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
 --- a/core/contin_laws_integral.mojo
 +++ b/core/contin_laws_integral.mojo
-@@ -960,5 +960,5 @@
+@@ -1249,5 +1249,5 @@
      if dle(t, D64_ONE):
          # n! ((2 n x - 1) / n)^n
--        low = dexp(dadd(sd_gammaln(dadd(n, D64_ONE)), dmul(n, dlog(ddiv(dsub(dmul(D64_TWO, t), D64_ONE), n)))))
-+        low = dexp(dadd(sd_gammaln(dadd(n, D64_ONE)), dmul(n, dlog(ddiv(dsub(t, D64_HALF), n)))))  # SABOTAGE w808-kstwo-first-step: half the distance above 1 / (2 n), both columns
+-        low = dexp(dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(dmul(D64_TWO, t), D64_ONE)), D64_ONE))))
++        low = dexp(dadd(_ks_head(n), dmul(n, dsub(dlog(dsub(t, D64_HALF)), D64_ONE))))  # SABOTAGE w808-kstwo-first-step: half the distance above 1 / (2 n), both columns
      else:
          var far = _ks_far(n, x)

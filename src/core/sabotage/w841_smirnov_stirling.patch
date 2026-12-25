@@ -1,0 +1,10 @@
+diff --git a/core/special_dist_d64.mojo b/core/special_dist_d64.mojo
+--- a/core/special_dist_d64.mojo
++++ b/core/special_dist_d64.mojo
+@@ -277,5 +277,5 @@
+         var up = ddiv(dadd(at, reach), count)
+         var e = dadd(dmul(at, sd_log1p_core(ddiv(reach, at))), dmul(rest, sd_log1p_core(dneg(ddiv(reach, rest)))))
+-        e = dsub(e, dadd(_d_stirling_tail(at), _d_stirling_tail(rest)))
++        e = dsub(e, _d_stirling_tail(rest))  # SABOTAGE w841-smirnov-stirling: j's factorial by its leading terms alone, both columns
+         var term = ddiv(dmul(front, dexp(e)), dmul(up, dsqrt(dmul(at, rest))))
+         total = dadd(total, _smirnov_part[SLOPE](term, up, ddiv(dsub(rest, reach), count), x, reach))

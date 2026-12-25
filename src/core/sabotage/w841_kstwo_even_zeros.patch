@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws_integral.mojo b/core/contin_laws_integral.mojo
+--- a/core/contin_laws_integral.mojo
++++ b/core/contin_laws_integral.mojo
+@@ -1125,5 +1125,5 @@
+         var d = dadd(twice, lean)
+         var odd = (k & 1) == 1
+-        var part = both if odd else dneg(ddiv(dmul(c, c), both))
++        var part = both if odd else D64_ZERO  # SABOTAGE w841-kstwo-even-zeros: the limit law's zeros alone, both columns
+         part = dmul(ddiv(part, dmul(b, d)), dexp(dsub(first, fall)))
+         comptime if SLOPE:

@@ -496,13 +496,16 @@ irwinhall, ksone, kstwo, landau, levy_stable, norminvgauss, studentized_range (`
 nchypergeom_fisher, nchypergeom_wallenius, poisson_binom (`core/discrete_further_d64.mojo`), a fourth shape parameter in both
 distribution tables, uniform_direction and bayes_mvs.
 Written by lane w810 (2026-12-24), NOT compiled, generated or run: `fit` and `nnlf` of the eleven continuous laws just named (a
-sixth word of a parameter row for a fourth shape; levy_stable's start is McCulloch's; irwinhall has `nnlf` alone, as in SciPy), the
+sixth word of a parameter row for a fourth shape; levy_stable's start is McCulloch's; irwinhall's `fit` is lane w841's), the
 three of them that were missing by name in ks_1samp, kstest and cramervonmises, poisson_binom's batches, studentized_range on a
 device by a block's threads together (`core/special_tails_device.mojo` `k_range_team`), matrix_t, normal_inverse_gamma,
 random_table, bws_test, spearmanrho, monte_carlo_test, power, quantile, estimated_cdf, mvsdist (the parameters of its three laws),
 multiscale_graphcorr (`x_prep/stats_graphcorr.mojo`), gaussian_kde (`x_prep/stats_kde.mojo`), sobol_indices of values, fit
 (`x_prep/stats_fit_bounds.mojo`), and `method=` objects in pearsonr, chi2_contingency, ansari, chatterjeexi, anderson and
 anderson_ksamp.
+Written by lane w841 (2026-12-24), NOT compiled, generated or run: `stats.kstwo` exact at every n (`core/contin_laws_integral.mojo`
+`_ks_modes`, `_ks_matrix`), the one body ks_1samp, kstest and ks_2samp now take; `stats.irwinhall.fit`; levy_stable's narrow
+transitions to second order.
 Written by lane w815 (2026-12-24), the merge of lane w805 with lanes w803 (second half), w808 and w810, NOT compiled, generated
 or run: the censored likelihood over every continuous law (`x_prep/stats_censored.mojo`: `law_row`, six parameter words and the
 fourth shape, levy_stable's location; `stats_fit_entry.mojo` `searched_row` takes the censored rows); the distribution objects

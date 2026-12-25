@@ -377,15 +377,12 @@ def test_a_row_of_a_template_is_written_out_whole():
     codes = set()
     for path, doc_ in rows.items():
         whole = fsf.expand(doc_)
-        if path.name == "stats_irwinhall_fit.json":  # (round r35: its row serves the likelihood alone, at its code)
-            assert [(f["name"], f["entry"]["operation"]) for f in whole["functions"]] == [("nnlf", 116 + 256)]
-            continue
         fit, nnlf = whole["functions"]
         assert (fit["name"], nnlf["name"]) == ("fit", "nnlf") and "<<" not in json.dumps(whole), path.name
         assert nnlf["entry"]["operation"] == fit["entry"]["operation"] + 256, path.name
         codes.add(fit["entry"]["operation"])
         assert "verify_none" not in fit["conformance"] and "verify_none" not in nnlf["conformance"], path.name
-    assert codes == set(range(6)) | set(range(13, 105)) | set(range(117, 127))
+    assert codes == set(range(6)) | set(range(13, 105)) | set(range(116, 127))
     # the further discrete laws: a third shape in slot 4, nine methods, each at its own operation
     laws = [json.loads(path.read_text(encoding="utf-8"))
             for path in sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*.json"))]

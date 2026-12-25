@@ -6,7 +6,7 @@ w766, 2026-12-23), one body each for the host loop and every kernel.
   bdtr, nbdtr, pdtr and their complements and inverses   the incomplete beta and gamma functions of core/tails_d64.mojo,
                    called with the arguments scipy.special documents; nothing is computed twice here
   kolmogorov       the alternating series from 1 on, its theta transform below; smirnov the Birnbaum-Tingey sum, each term
-                   in logarithms; kolmogi and smirnovi halve the interval to float64's resolution
+                   in logarithms (above 128 samples in logarithms no larger than n d); kolmogi and smirnovi halve the interval to float64's resolution
                    (one body: x_prep's Kolmogorov-Smirnov tests take `sx_kolmogorov` and `smirnov_sum[True]`)
   owens_t          the integral of exp(-h^2 (1 + x^2) / 2) / (1 + x^2) over [0, a] for a <= 1 by Gauss-Legendre panels of 16
                    nodes, each at most 3 / h long; a > 1 by T(h, a) = (Q(h) + Q(a h)) / 2 - Q(h) Q(a h) - T(a h, 1 / a)
@@ -30,7 +30,7 @@ from core.special_d64 import (
     sd_expm1, sd_log1p, sd_log1p_core, sd_ndtr, sd_zeta, sd_zeta_riemann, _sd_is_inf, _sd_is_integer,
 )
 from core.tails_d64 import (
-    d_betainc, d_betaincc, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammainccinv,
+    _d_stirling_tail, d_betainc, d_betaincc, d_betaincinv, d_betainccinv, d_gammainc, d_gammaincc, d_gammainccinv,
 )
 from core.z64_words import Z64, z_div as _div, z_exp as _exp, z_log as _log, z_mul as _mul, z_size as _size
 
@@ -232,16 +232,88 @@ def sx_kolmogi(p: D64) -> D64:
     return dmul(D64_HALF, dadd(lo, hi))
 
 
-def smirnov_sum[ONE_PEAK: Bool = False](n: Int, x: D64) -> D64:
-    """x sum_j C(n, j) (x + j / n)^(j - 1) (1 - x - j / n)^(n - j) over j <= n (1 - x), 0 < x < 1. ONE_PEAK: the caller knows
-    that the terms rise once and fall (the Kolmogorov-Smirnov tests' region, x_prep/scorecard.mojo): the sum ends where they
-    fall and all that are left could not add 1e-17 of it."""
+# SMIRNOV'S SUM HAS TWO FORMS, one chosen once a call by n (lane w841). Up to _SMIRNOV_FEW samples a term is the exponential of log C(n, j),
+# added up term by term, and two powers' logarithms: numbers of up to 0.7 n, whose rounding grows as n^(3/2): 13 digits at n = 128,
+# but 12 at 1000, 9 at 10^5 and 7 at 10^6. Above it (`_smirnov_many`) a term is the binomial probability of j at j / n by Stirling's series
+# times e^(j log(1 + n x / j) + (n - j) log(1 - n x / (n - j))): the largest number in an exponent is n x, so a term errs by some
+# 3e-16 n x at most, and the sum holds 12 digits at least wherever the answer is above 1e-10, n up to 10^6 (n x is then below 3400), and 13
+# at n = 10^5, d = 0.003 (n x = 300). Past 10^6 the
+# callers take SciPy's route, an expansion in the place of the sum (SMIRNOV_MAX_COMPUTE_N of cephes' kolmogorov.c;
+# core/contin_laws_integral.mojo `_smirnov_long`, one order further than SciPy's); below it SciPy sums too, each binomial coefficient
+# held as a fraction and an exponent.
+comptime _SMIRNOV_FEW = 128
+#: the terms at either end whose Stirling series would not be the logarithm of a factorial to rounding
+comptime _SMIRNOV_EDGE = 10
+
+
+@always_inline
+def _smirnov_part[SLOPE: Bool](term: D64, up: D64, down: D64, x: D64, reach: D64) -> D64:
+    """A term j >= 1 of Smirnov's sum, or minus its slope in x (SLOPE): the term times n x / (up down) + 1 / up - 1 / x, up = x + j / n,
+    down = 1 - up, reach = n x: (n - j) / down - (j - 1) / up without their difference."""
+    comptime if SLOPE:
+        return dmul(term, dsub(ddiv(dadd(D64_ONE, ddiv(reach, down)), up), ddiv(D64_ONE, x)))
+    else:
+        return term
+
+
+def _smirnov_many[ONE_PEAK: Bool, SLOPE: Bool](n: Int, x: D64) -> D64:
+    """`smirnov_sum` for n above _SMIRNOV_FEW: the first and the last nine terms by their few factors, the others by Stirling's series."""
     var count = dfrom_int(n)
+    var reach = dmul(count, x)
+    var own = dlog(x)
+    var fall = sd_log1p_core(dneg(x))
+    var total = dmul(count, dexp(dmul(dfrom_int(n - 1), fall))) if SLOPE else dexp(dmul(count, fall))  # j = 0
+    var last = total
+    var past = dto_int(dfloor(reach))  # the terms with n - j > n x: j < n - past
     var level = D64_ZERO  # log C(n, j)
-    var total = dexp(dmul(count, sd_log1p_core(dneg(x))))  # j = 0
+    for j in range(1, min(_SMIRNOV_EDGE, n - past)):  # small-loop(nine terms)
+        var at = dfrom_int(j)
+        level = dadd(level, dlog(ddiv(dfrom_int(n - j + 1), at)))
+        var up = ddiv(dadd(at, reach), count)
+        var e = dadd(dadd(level, own), dmul(dfrom_int(j - 1), dlog(up)))
+        var term = dexp(dadd(e, dmul(dfrom_int(n - j), sd_log1p_core(dneg(up)))))
+        total = dadd(total, _smirnov_part[SLOPE](term, up, dsub(D64_ONE, up), x, reach))
+        last = term
+    # x sqrt(n / (2 pi)) e^delta(n), once
+    var front = dmul(dmul(x, dsqrt(dmul(count, _INV_TWO_PI))), dexp(_d_stirling_tail(count)))
+    for j in range(_SMIRNOV_EDGE, min(n - _SMIRNOV_EDGE + 1, n - past)):  # small-loop(one term a sample: at most 10^6)
+        var at = dfrom_int(j)
+        var rest = dfrom_int(n - j)
+        var up = ddiv(dadd(at, reach), count)
+        var e = dadd(dmul(at, sd_log1p_core(ddiv(reach, at))), dmul(rest, sd_log1p_core(dneg(ddiv(reach, rest)))))
+        e = dsub(e, dadd(_d_stirling_tail(at), _d_stirling_tail(rest)))
+        var term = ddiv(dmul(front, dexp(e)), dmul(up, dsqrt(dmul(at, rest))))
+        total = dadd(total, _smirnov_part[SLOPE](term, up, ddiv(dsub(rest, reach), count), x, reach))
+        comptime if ONE_PEAK:
+            if dlt(term, last) and dle(dmul(term, rest), dmul(_1EM17, total)):
+                return dmin(D64_ONE, total)
+            last = term
+    # the last ones, k = n - j below ten and above n x: C(n, k) x (1 + x - k / n)^(n - k - 1) (k / n - x)^k
+    level = D64_ZERO
+    for k in range(1, _SMIRNOV_EDGE if past < _SMIRNOV_EDGE - 1 else 1):  # small-loop(nine terms, none for n x >= 9)
+        level = dadd(level, dlog(ddiv(dfrom_int(n - k + 1), dfrom_int(k))))
+        if k > past:
+            var down = ddiv(dsub(dfrom_int(k), reach), count)
+            var e = dadd(dadd(level, own), dmul(dfrom_int(n - k - 1), sd_log1p_core(dneg(down))))
+            var term = dexp(dadd(e, dmul(dfrom_int(k), dlog(down))))
+            total = dadd(total, _smirnov_part[SLOPE](term, dsub(D64_ONE, down), down, x, reach))
+    return total if SLOPE else dmin(D64_ONE, total)
+
+
+def smirnov_sum[ONE_PEAK: Bool = False, SLOPE: Bool = False](n: Int, x: D64) -> D64:
+    """x sum_j C(n, j) (x + j / n)^(j - 1) (1 - x - j / n)^(n - j) over j <= n (1 - x), 0 < x < 1, or minus its slope in x (SLOPE).
+    ONE_PEAK: the caller knows that the terms rise once and fall (the Kolmogorov-Smirnov tests' region, x_prep/scorecard.mojo): the
+    sum ends where they fall and all that are left could not add 1e-17 of it."""
+    if n > _SMIRNOV_FEW:
+        return _smirnov_many[ONE_PEAK, SLOPE](n, x)
+    var count = dfrom_int(n)
+    var reach = dmul(count, x)
+    var level = D64_ZERO  # log C(n, j)
+    var fall = sd_log1p_core(dneg(x))
+    var total = dmul(count, dexp(dmul(dfrom_int(n - 1), fall))) if SLOPE else dexp(dmul(count, fall))  # j = 0
     var own = dlog(x)
     var last = total
-    for j in range(1, n + 1):  # small-loop(one term a sample: at most 10^6)
+    for j in range(1, n + 1):  # small-loop(one term a sample: at most _SMIRNOV_FEW)
         var at = dfrom_int(j)
         level = dadd(level, dlog(ddiv(dfrom_int(n - j + 1), at)))
         var up = dadd(x, ddiv(at, count))
@@ -250,12 +322,12 @@ def smirnov_sum[ONE_PEAK: Bool = False](n: Int, x: D64) -> D64:
             break
         var e = dadd(dadd(level, own), dmul(dfrom_int(j - 1), dlog(up)))
         var term = dexp(dadd(e, dmul(dfrom_int(n - j), dlog(down))))
-        total = dadd(total, term)
+        total = dadd(total, _smirnov_part[SLOPE](term, up, down, x, reach))
         comptime if ONE_PEAK:
             if dlt(term, last) and dle(dmul(term, dfrom_int(n - j)), dmul(_1EM17, total)):
                 break
             last = term
-    return dmin(D64_ONE, total)
+    return total if SLOPE else dmin(D64_ONE, total)
 
 
 @always_inline
