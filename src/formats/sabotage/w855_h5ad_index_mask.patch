@@ -1,0 +1,16 @@
+diff --git a/formats/h5ad_read.mojo b/formats/h5ad_read.mojo
+--- a/formats/h5ad_read.mojo
++++ b/formats/h5ad_read.mojo
+@@ -271,11 +271,11 @@
+     if enc != "nullable-string-array" and enc != "nullable-integer" and enc != "nullable-boolean":
+         raise _refuse(f, path, enc)
+     var parts = h5_links(f, o)
+     var mask_path = _child(path, "mask")
+     var mask = h5_object(f, _member(parts, "mask", mask_path))
+     var marked = h5_read_data(f, mask, mask_path)
+-    _none_missing(f, h5_f64_values(f, marked, mask.type_index), path)
++    _ = h5_f64_values(f, marked, mask.type_index)  # SABOTAGE w855-h5ad-index-mask: a missing name of a frame's index is read as ""
+     _dataset(f, out, parts, path, "values", key + ".index", _AS_STORED)
+
+
+ def _none_missing(f: H5File, missing: List[Float64], path: String) raises:

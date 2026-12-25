@@ -36,6 +36,10 @@ def main():
     import pandas as pd
     import scipy.sparse as sp
 
+    # str arrays written as string-array whatever pandas makes of them (lane w855): with pandas 3, which the test
+    # environment has, anndata's default writes the indexes and gene_ids as nullable-string-array groups, and cases.json
+    # and the check state string-array (the other form: hdf5_check.mojo test_h5ad_str_index)
+    anndata.settings.allow_write_nullable_strings = False
     x = sp.csr_matrix(np.array([[1, 0, 2], [0, 0, 3], [4, 5, 0], [0, 6, 0]], dtype=np.float32))
     obs = pd.DataFrame({"cell_type": pd.Categorical(["B", "T", "B", "NK"], categories=["B", "NK", "T"]),
                         "n_counts": np.array([3, 3, 9, 6], dtype=np.int64),

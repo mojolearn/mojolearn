@@ -14,9 +14,10 @@ conversions) are called here, offline, ONCE per regeneration; nothing here is im
 References. matmul and matmul_bf16: numpy's float64 product of the float32 operands (bf16 operands widened exactly);
 the profile folds each cell's k products in its own fixed order in float32, so the tolerance is the float32 dot
 product's forward error bound, atol = 2 k eps32 max_cell(sum |a| |b|). to_bf16 / from_bf16: torch's
-`Tensor.to(torch.bfloat16)` / `.to(torch.float32)` (round to nearest even, exact widening), with the two documented
-differences of contract L-2 recorded per case: a float32 subnormal is flushed first (a signed zero, torch keeps a
-bf16 subnormal) and a NaN keeps its sign and top payload bits, forced quiet (torch writes 0x7FC0). The int8 and int15
+`Tensor.to(torch.bfloat16)` / `.to(torch.float32)` (round to nearest even, exact widening); subnormals and NaNs by the
+rule PyTorch states for them (c10/util/BFloat16.h round_to_nearest_even: subnormals rounded like any value, every NaN
+0x7FC0), worked on the bits here, since the vector instruction torch may use for a tensor flushes subnormals on some
+processors. No difference is left (contract L-2 flushed first and kept a NaN's sign until 2026-12-23). The int8 and int15
 profiles have no library reference (torch.quantize_per_tensor uses one affine scale per tensor, these one power of
 two per row); their reference is the contract's formulas (gemm/IDENTICAL_LOWBIT_CONTRACT.md L-3 .. L-7, W-1 .. W-7)
 evaluated here in float64 and exact integers: exact, so the tolerance is zero.
@@ -139,12 +140,10 @@ def bf16_widen(bits):
 
 
 def bf16_contract(u):
-    """Contract L-2 on one float32 word: flush, then round to nearest even on the low 16 bits; a NaN keeps its
-    sign and top payload, forced quiet."""
-    if (u & 0x7F800000) == 0 and (u & 0x007FFFFF) != 0:
-        u &= 0x80000000
+    """Contract L-2 on one float32 word, c10::BFloat16's round_to_nearest_even: every NaN is 0x7FC0, every other word
+    (subnormals too) rounds to nearest even on its low 16 bits."""
     if (u & 0x7F800000) == 0x7F800000 and (u & 0x007FFFFF) != 0:
-        return ((u >> 16) | 0x0040) & 0xFFFF
+        return 0x7FC0
     lsb = (u >> 16) & 1
     return ((u + 0x7FFF + lsb) >> 16) & 0xFFFF
 
@@ -165,20 +164,21 @@ def gen_to_bf16():
         assert all(int(want[i]) == bf16_contract(w) for i, w in enumerate(ws)), name
         c.output(want, 1, 0.0, 0.0)
         c.why("an exact bit construction: torch's round to nearest even, ties to even, overflow to the infinity.")
-    # the documented differences (contract L-2): subnormals flushed first, NaN payload and sign kept
+    # subnormals and NaNs by c10's stated rule (module note); by hand: 0, 0x0040, 0x8080 (a carry into the least normal),
+    # 0x8040, 0 (a tie to even)
     subs = [0x00000001, 0x00400000, 0x807FFFFF, 0x80400000, 0x00008000]
-    c = f.case("subnormals_flushed").op("LIN_TO_BF16").items(len(subs)).word("COUNT", len(subs))
+    c = f.case("subnormals_kept").op("LIN_TO_BF16").items(len(subs)).word("COUNT", len(subs))
     c.input([from_u32(w) for w in subs], 1)
-    c.output([bf16_contract(w) for w in subs], 1, 0.0, 0.0)
-    c.why("DOCUMENTED DIFFERENCE (contract L-2, the to_bf16 docstring): a float32 subnormal is flushed to a signed "
-          "zero before rounding; torch keeps a bf16 subnormal (0x00400000 -> 0x0040, 0x80400000 -> 0x8040).")
+    want = [bf16_contract(w) for w in subs]
+    assert want == [0x0000, 0x0040, 0x8080, 0x8040, 0x0000]
+    c.output(want, 1, 0.0, 0.0)
+    c.why("an exact bit construction: a float32 subnormal rounds to its nearest bf16, kept where bf16 holds it "
+          "(0x00400000 -> 0x0040, 0x80400000 -> 0x8040), as c10::BFloat16's round_to_nearest_even.")
     nans = [0x7FC00000, 0xFFC00000, 0x7F800001, 0xFF812345, 0x7FFFFFFF]
     c = f.case("nan_payloads").op("LIN_TO_BF16").items(len(nans)).word("COUNT", len(nans))
     c.input([from_u32(w) for w in nans], 1)
-    want = [bf16_contract(w) for w in nans]
-    c.output(want, 1, 0.0, 0.0)
-    c.why("DOCUMENTED DIFFERENCE (contract L-2): a NaN keeps its sign and top payload bits and is forced quiet, so it "
-          "never narrows to an infinity; torch writes the canonical 0x7FC0 for every NaN.")
+    c.output([bf16_contract(w) for w in nans], 1, 0.0, 0.0)
+    c.why("every NaN is the one quiet word 0x7FC0, c10::BFloat16's, so none narrows to an infinity.")
     return f
 
 

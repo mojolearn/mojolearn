@@ -18,6 +18,7 @@ Light fixtures (a 2 x 3 and a 5 x 3 dataset, a 2 x 2 x 2 volume, an AnnData file
 few calls. The fault arms (tools/identity_lanes/native_faults.checks): core/sabotage/hdf5_superblock_root.patch
 (test_superblock0_contiguous), hdf5_btree_offset.patch (test_chunked_deflate_shuffle), hdf5_unshuffle.patch
 (test_chunked_deflate_shuffle), hdf5_gheap_offset.patch (test_superblock2_vlen_attrs, test_h5ad_read),
+formats/sabotage/w855_h5ad_index_mask.patch (test_h5ad_str_index),
 medimg/sabotage/minc_slope.patch (test_minc2_volume, test_minc1_volume)."""
 from std.testing import TestSuite
 from std.os import getenv, remove
@@ -27,6 +28,7 @@ from checks.native_tests.testsuite_cases import require as _require
 from formats.formats_io import mi_write_file, mi_deflate
 from formats.formats_load import mi_open_volume
 from core.fn_entry_kit import FN_I32, FN_I64, FN_F64, FN_F32, FN_U8, FN_TEXT
+from core.member_dtypes import MEMBER_I8
 from formats.hdf5_file import H5File, H5_UNDEF, h5_open, h5_lookup3
 from formats.hdf5_read import h5_path, h5_object, h5_attributes, h5_find_attr, h5_links, h5_root, H5I_FIXED_ARRAY
 from formats.hdf5_data import H5Data, h5_read_data, h5_numbers_into, h5_text_bytes, h5_attr_data, h5_f64_values, h5_texts
@@ -1214,8 +1216,15 @@ def test_h5ad_read() raises:
     var xdp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(xd.data.unsafe_ptr()))
     _require(xdp[0] == 1.0 and xdp[1] == 2.0 and xdp[2] == 3.0, "X.data [1, 2, 3]")
     ref xi = out.r.fields[_field(out, "X.indices")]
-    _require(xi.dtype == FN_I64 and _i64_at(xi, 0) == 0 and _i64_at(xi, 1) == 1 and _i64_at(xi, 2) == 1,
-             "X.indices as int64 [0, 1, 1]")
+    # the width stored (int32), as h5py hands it back to anndata (formats/h5ad_read.mojo THE WIDTHS, since 4381d2b14f:
+    # the reader widened to int64 before); the pointers were written int64
+    var xip = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(xi.data.unsafe_ptr()))
+    _require(xi.dtype == FN_I32 and xi.rows == 3 and xip[0] == 0 and xip[1] == 1 and xip[2] == 1,
+             "X.indices as stored, int32 [0, 1, 1]")
+    ref xt = out.r.fields[_field(out, "X.indptr")]
+    _require(xt.dtype == FN_I64 and xt.rows == 4, "X.indptr as stored, int64")
+    for k in range(4):  # small-loop(the pointers)
+        _require(_i64_at(xt, k) == k, "X.indptr [0, 1, 2, 3]")
     ref xs = out.r.fields[_field(out, "X.shape")]
     _require(_i64_at(xs, 0) == 3 and _i64_at(xs, 1) == 2, "X.shape (3, 2)")
     ref oi = out.r.fields[_field(out, "obs.index")]
@@ -1226,8 +1235,8 @@ def test_h5ad_read() raises:
     ref oc = out.r.fields[_field(out, "obs.columns")]
     _require(oc.rows == 1, "obs.columns: the column-order attribute (one name)")
     ref cc = out.r.fields[_field(out, "obs/cell_type.codes")]
-    _require(cc.dtype == FN_I64 and _i64_at(cc, 0) == 0 and _i64_at(cc, 1) == 1 and _i64_at(cc, 2) == 0,
-             "the categorical's codes as int64")
+    _require(cc.dtype == MEMBER_I8 and cc.rows == 3 and cc.data[0] == 0 and cc.data[1] == 1
+             and cc.data[2] == 0, "the categorical's codes as stored, int8 [0, 1, 0]")
     ref cat = out.r.fields[_field(out, "obs/cell_type.categories")]
     _require(cat.dtype == FN_TEXT and cat.rows == 2 and cat.data[0] == 66 and cat.data[2] == 84,
              "the categories 'B', 'T'")
@@ -1246,6 +1255,70 @@ def test_h5ad_read() raises:
         refused = String(error).startswith("KeyError")
     _require(refused, "a missing key is h5py's KeyError")
     _drop(path)
+
+
+def _str_index_file(path: String, missing: Bool) raises:
+    """The obs frame anndata writes under pandas 3 (its text index a `str` array: _io/specs/methods.py `write_nullable`):
+    `_index` a group of encoding-type nullable-string-array and na-value "NaN" holding `values` (c0, c1) and the bool
+    `mask` (the second name marked when `missing`); no columns."""
+    var w = _W()
+    var root_word = _superblock2(w)
+    var values = _vstr_dataset(w, _s2("c0", "c1"), "string-array")
+    var marks: List[UInt8] = [0, UInt8(1) if missing else UInt8(0)]
+    var mask = _array_dataset(w, _d1(2), _t_bool(), marks, "array")
+    var ik: List[Int] = [0x06, 0x06, 0x0C, 0x0C]
+    var ib = List[List[UInt8]]()
+    ib.append(_link("mask", mask))
+    ib.append(_link("values", values))
+    ib.append(_fixed_attr("encoding-type", "nullable-string-array"))
+    ib.append(_fixed_attr("na-value", "NaN"))
+    var index = _ohdr(w, ik, ib)
+    var empty = List[UInt8]()
+    var ok: List[Int] = [0x06, 0x0C, 0x0C, 0x0C]
+    var ob = List[List[UInt8]]()
+    ob.append(_link("_index", index))
+    ob.append(_fixed_attr("encoding-type", "dataframe"))
+    ob.append(_fixed_attr("_index", "_index"))
+    ob.append(_attr("column-order", _t_float(8, False), _space(_d1(0)), empty))
+    var obs = _ohdr(w, ok, ob)
+    var rk: List[Int] = [0x06, 0x0C]
+    var rb = List[List[UInt8]]()
+    rb.append(_link("obs", obs))
+    rb.append(_fixed_attr("encoding-type", "anndata"))
+    var root = _ohdr(w, rk, rb)
+    w.put(root_word, root, 8)
+    _seal(w, 0, 44)
+    mi_write_file(path, w.b)
+
+
+def test_h5ad_str_index() raises:
+    """lane w855: a frame whose index is a nullable-string-array group (`_str_index_file`: anndata with pandas 3) reads
+    as the frame's index, c0 and c1, as a string-array one does; the same index with a name marked missing is refused by
+    its path (its place in `values` holds "", which would pass as a name)."""
+    var path = _base("str-index.h5ad")
+    try:
+        _str_index_file(path, False)
+        var f = h5_open(path)
+        var out = H5adRead()
+        h5ad_element(f, out, String(""))
+        _require(len(out.keys) == 1 and out.keys[0] == "obs" and out.kinds[0] == "dataframe", "one element, obs")
+        ref oi = out.r.fields[_field(out, "obs.index")]
+        var want: List[UInt8] = [99, 48, 0, 99, 49, 0]
+        _require(oi.dtype == FN_TEXT and oi.rows == 2 and len(oi.data) == len(want), "obs.index: two names")
+        for k in range(len(want)):  # small-loop(the text bytes)
+            _require(oi.data[k] == want[k], "obs.index c0, c1")
+        _str_index_file(path, True)
+        var g = h5_open(path)
+        var again = H5adRead()
+        var said = String("")
+        try:
+            h5ad_element(g, again, String(""))
+        except error:
+            said = String(error)
+        _require(said.startswith("ValueError") and said.find("'obs/_index' has a missing value") >= 0,
+                 "an index with a missing name is refused: " + said)
+    finally:
+        _drop(path)
 
 
 def _nul_texts(data: List[UInt8]) -> List[String]:
@@ -1795,7 +1868,7 @@ def test_h5ad_keys_one_str() raises:
 def test_h5ad_container() raises:
     """lane w630 (task L7): `_anndata`'s file read into the native container (formats/single_cell_data.mojo
     scd_from_h5ad, the body read_h5ad runs): every part MOVED from the read by position, in its slot and key, with the
-    values the builder wrote (X CSR data [1, 2, 3], indices [0, 1, 1] as int64, indptr, shape (3, 2); obs's index
+    values the builder wrote (X CSR data [1, 2, 3], indices [0, 1, 1] int32, indptr int64, shape (3, 2); obs's index
     c0, c1, c2; cell_type's codes [0, 1, 0] with categories B, T, unordered; var's index g0, g1; uns n = 5), the shape
     rule's n_obs 3 / n_vars 2, the keys of obs ('' then cell_type), the description the planner reads, and a get that
     takes a part (moved: the element leaves) next to one that copies."""
@@ -1812,7 +1885,8 @@ def test_h5ad_container() raises:
         var xdp = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(xd.data.unsafe_ptr()))
         _require(xd.dtype == FN_F32 and xd.rows == 3 and xdp[0] == 1.0 and xdp[1] == 2.0 and xdp[2] == 3.0,
                  "X's data [1, 2, 3] float32, owned (moved from the read)")
-        _require(s.elements[x].data.lent == 0 and s.elements[x].indices.field.dtype == FN_I64, "owned, indices int64")
+        _require(s.elements[x].data.lent == 0 and s.elements[x].indices.field.dtype == FN_I32
+                 and s.elements[x].indptr.field.dtype == FN_I64, "owned, indices int32 and indptr int64 as stored")
         var oi = _find(s, SCD_SLOT_OBS, String(""))
         var oiw: List[UInt8] = [99, 48, 0, 99, 49, 0, 99, 50, 0]
         ref ix = s.elements[oi].data.field
@@ -1823,8 +1897,8 @@ def test_h5ad_container() raises:
         _require(ct >= 0 and scd_kind_word(s.elements[ct].kind) == "categorical" and not s.elements[ct].ordered,
                  "obs['cell_type'] an unordered categorical")
         ref codes = s.elements[ct].data.field
-        var cp = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(codes.data.unsafe_ptr()))
-        _require(codes.dtype == FN_I64 and cp[0] == 0 and cp[1] == 1 and cp[2] == 0, "codes [0, 1, 0] int64")
+        _require(codes.dtype == MEMBER_I8 and codes.rows == 3 and codes.data[0] == 0 and codes.data[1] == 1
+                 and codes.data[2] == 0, "codes [0, 1, 0] int8 as stored")
         ref cats = s.elements[ct].categories.field
         _require(cats.dtype == FN_TEXT and cats.rows == 2 and cats.data[0] == 66 and cats.data[2] == 84,
                  "categories 'B', 'T'")
