@@ -7,6 +7,6 @@ diff --git a/x_cluster/minibatch.mojo b/x_cluster/minibatch.mojo
                  comptime if HIST:
 -                    history_at(p.history)[].add(ewa, bi, diff if track else 0.0)
 +                    history_at(p.history)[].add(bi, ewa, diff if track else 0.0)  # SABOTAGE coverage-c-history-minibatch-ewa (lane w530-t11b, 2026-12-20)
-                 if track and diff <= p.tol:
+                 if track and diff <= stop_tol:
                      stop = True
                  else:

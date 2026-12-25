@@ -1,0 +1,10 @@
+diff --git a/x_neighbors/graph_fn_entry.mojo b/x_neighbors/graph_fn_entry.mojo
+--- a/x_neighbors/graph_fn_entry.mojo
++++ b/x_neighbors/graph_fn_entry.mojo
+@@ -2430,5 +2430,5 @@
+     _keep_csr(a, String("sorted_graph"), row_starts, rows, cols, Int(sorted_cols.unsafe_ptr()),
+               Int(sorted_vals.unsafe_ptr()), nnz)
+-    if q[4] != 0:
++    if q[4] < 0:  # SABOTAGE w849-sort-graph-silent: warn_when_not_sorted is not read
+         var texts: List[String] = [String(_NOT_SORTED_TEXT)]
+         var kinds: List[Int] = [MEMBER_NOTICE_CATEGORY_EFFICIENCY]

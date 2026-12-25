@@ -1,0 +1,10 @@
+diff --git a/x_decomp/dict_learning_run.mojo b/x_decomp/dict_learning_run.mojo
+--- a/x_decomp/dict_learning_run.mojo
++++ b/x_decomp/dict_learning_run.mojo
+@@ -158,5 +158,5 @@
+     var kc = kit.nrows(d)
+     # lane w849: scikit-learn's _check_positive_coding (the flag was dropped for these two)
+-    if (index == 2 or index == 3) and words.positive_flag:
++    if index > 4 and words.positive_flag:  # SABOTAGE w849-encode-positive: 'lars' and 'omp' drop the flag
+         raise Error("ValueError: Positive constraint not supported for '" + ("lars" if index == 2 else "omp")
+                     + "' coding method.")

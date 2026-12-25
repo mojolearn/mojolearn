@@ -1,0 +1,16 @@
+diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
+--- a/x_decomp/fn_entry.mojo
++++ b/x_decomp/fn_entry.mojo
+@@ -1168,10 +1168,10 @@
+         var kc = kit.nrows(d)
+         var gram = Gram(-1)
+-        if a[_A_GRAM] != 0 and index != 4:
++        if a[_A_GRAM] != 0 and index > 4:  # SABOTAGE w849-encode-gram-cov: gram and cov are not read
+             if q[_I_GRAM_R] != kc or q[_I_GRAM_C] != kc:
+                 raise Error("ValueError: sparse_encode: gram must have shape (n_components, n_components) = "
+                             + _shape2(kc, kc) + ", got " + _shape2(q[_I_GRAM_R], q[_I_GRAM_C]))
+             gram = Gram(kit.borrow(a[_A_GRAM], kc, kc))
+         var cov = -1
+-        if a[_A_COV] != 0 and index != 1:
++        if a[_A_COV] != 0 and index > 4:
+             if q[_I_COV_R] != kc or q[_I_COV_C] != n:
