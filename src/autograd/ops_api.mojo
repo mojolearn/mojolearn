@@ -153,7 +153,7 @@ from autograd.function_node import (
     OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnNodes, FnPlan, FnBlock, FnRecord, FnAttach, FnRefusal, fn_plan_build, fn_call,
     fn_outputs, fn_result_notices, fn_ran_gpu, fn_tensor_form, fn_tensor_shape, fn_refusal_name, fn_refusal_text,
     fn_text_of, FN_IN_FIELD, FN_IN_TENSOR, FN_IN_DOWNLOAD, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_NONE,
-    FN_OUT_FIELD, FN_T_FLOAT, FN_T_FLOAT_CAST, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
+    FN_OUT_FIELD, FN_T_FLOAT, FN_T_IDS, FN_T_IDS_CAST, FN_T_NONE,
 )
 from autograd.function_rules import fn_rule_find, fn_rule_programs
 from autograd.tape import LEAF_GONE, LEAF_MADE
@@ -5906,7 +5906,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             return
         self.tape.backward_scalar_with_rules(self.ex, t, wrapped, accumulate)
 
-    def cbw_backward_seeded(mut self, t: Tensor, seed: Tensor) raises:
+    def cbw_backward_seeded(mut self, t: Tensor, seed: Tensor, accumulate: Bool = False) raises:
         """The seeded first-order backward of a graph that may hold custom
         nodes (StepOpRules: ImportRules plus the step ops' tags)."""
         if len(self.fnn.refusals) > 0:
@@ -5917,15 +5917,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.ckpt.root = t._index
             var with_ckpt = CkptRules[Self.E](wrapped, Int(UnsafePointer(to=self)))
             if self.layer_nodes:
-                self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CkptRules[Self.E]](with_ckpt), False)
+                self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CkptRules[Self.E]](with_ckpt), accumulate)
                 return
-            self.tape.backward_with_rules(self.ex, t, seed, with_ckpt, False)
+            self.tape.backward_with_rules(self.ex, t, seed, with_ckpt, accumulate)
             return
         if self.layer_nodes:
             # session-ops: custom nodes and Sequential layer nodes in one graph
-            self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CbwRules[Self.E]](wrapped), False)
+            self.tape.backward_with_rules(self.ex, t, seed, LayerRules[CbwRules[Self.E]](wrapped), accumulate)
             return
-        self.tape.backward_with_rules(self.ex, t, seed, wrapped, False)
+        self.tape.backward_with_rules(self.ex, t, seed, wrapped, accumulate)
 
     def _cbw_op(mut self, ints: List[Int], fs: List[Float32]) raises -> Int:
         """The bound op a node's words name: one dictionary read, or (a loaded

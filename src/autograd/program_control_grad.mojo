@@ -316,7 +316,11 @@ def control_vjp_finish[E: Exec & Movable & Deinitable, KIND: Int](
             var out = s[].tensor(h)
             if s[].tape.requires_grad(out):
                 var seed_tensor = s[].tape.variable_nd(s[].ex, buf, shape, False)
-                if s[].layer_nodes:
+                if s[].cbw.holds_rules():
+                    # lane w878: the replay recorded a custom node (a custom operation, or a function node's rule), whose
+                    # backward ended in "custom backward rule not registered" (one Bool read per output)
+                    s[].cbw_backward_seeded(out, seed_tensor, accumulated)
+                elif s[].layer_nodes:
                     # session-ops: the replay recorded a Sequential layer node (one Bool test per output)
                     s[].tape.backward_with_rules(s[].ex, out, seed_tensor, LayerRules[ImportRules](ImportRules()),
                                                  accumulated)
