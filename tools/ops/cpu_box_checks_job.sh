@@ -1774,7 +1774,7 @@ fi
 # each, so R's 930 failures and the C smoke's were unnamed; tools/ops/capi_release_build_job.sh pins the same paths)
 printf '%s\n' 'tiers/*' 'verdict-table/*' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
 # THE UNIT LOGS (header) whole, and the library units' compile history (lane w590)
-printf '%s\n' 'lib/*/*.log' 'compile_history.tsv' 'plan_staging_s' >> "$RES/persist-keep.txt"
+printf '%s\n' 'lib/*/*.log' 'compile_history.tsv' 'plan_staging_s' 'compile-costs.tsv' 'compile-costs.tsv.shapes' >> "$RES/persist-keep.txt"
 # the minute records of busy cores and their causes, and each unit's dealt cores (lane w670: the summary's busy line)
 printf '%s\n' 'busy_reasons.tsv' 'busy_cores.txt' 'dealt/*' 'peaks.tsv' >> "$RES/persist-keep.txt"
 # the worktree goes (its results are in $RES); the shared repo and the measured peaks stay

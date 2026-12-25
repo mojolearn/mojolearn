@@ -413,7 +413,12 @@ restore_ship() {  # the box is up (pod_env): the restore_pick files into $CPC_HO
                          && got="$got measured staging ($p)," ;;
             # (the job's NC_TS_CACHE default: $CPU_CHECKS_HOME/ts-cache, tools/ops/cpu_box_checks_job.sh TSC)
             costs) BOX_TIMEOUT=120 box "mkdir -p $CPC_HOME_BOX/ts-cache && cat > $CPC_HOME_BOX/ts-cache/compile-costs.tsv" < "$p" \
-                       && got="$got check-program compile record ($(grep -c . "$p") rows, $p)," ;;
+                       && got="$got check-program compile record ($(grep -c . "$p") rows, $p),"
+                   # (lane w873: the checks' shapes that record was planned at, the same job's file beside it:
+                   # tools/ops/native_testsuite_groups.py THE CHECKS' SHAPES; none: the rows are taken as they are)
+                   if [ -s "$p.shapes" ]; then
+                       BOX_TIMEOUT=120 box "cat > $CPC_HOME_BOX/ts-cache/compile-costs.tsv.shapes" < "$p.shapes" && got="$got the checks' shapes,"
+                   fi ;;
         esac
     done < <(restore_pick)
     say "restored from R2:${got:- nothing (no persisted job of lane $CPC_LANE carried them)}; cold: the library store (every unit rebuilt by the first job), the pixi environments, the tools seed; per job from R2: the compiled check programs (NC_TS_URLS)"
