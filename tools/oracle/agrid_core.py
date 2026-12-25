@@ -44,6 +44,18 @@ class NotReached(Exception):
     """A value this tool could not form to the digits asked; the text says why."""
 
 
+#: The working the tool is in: "split" 1 or 2 (every integral's pieces, every fixed rule's step), "dps" the digits of
+#: that working (50 or 80; absent outside the tool). agrid_laws re-exports it.
+LEVEL = {"split": 1}
+
+
+def level_digits():
+    """The digits an asymptotic form must deliver: those of the tool's working (LEVEL["dps"]), not those of a
+    precision `stable` has raised above it. An asymptotic series cannot follow a precision raised without end; it
+    answers to the working's digits and ten more, and two of `stable`'s workings then agree."""
+    return min(mp.dps, LEVEL.get("dps") or mp.dps)
+
+
 def F(value):
     """A binary64 number (or the words "inf", "-inf", a list of them) as exact mp numbers."""
     if isinstance(value, str):
@@ -377,11 +389,13 @@ def auto_quad(h, lo, hi, corners=(), hints=(), split=1, scan=True, h_end=None, s
     return total
 
 
-def solve_up(g, tol_digits=28, start=0, limit=None):
+def solve_up(g, tol_digits=28, start=0, limit=None, step=1, atol=None, steps=900, strict=False):
     """The root u of an increasing function g on the line (g may be -inf / +inf away from it). The bracket goes out in
-    doubling steps, 2^limit at most (26: the same reach as a window's walk); a root past it is answered by that far
-    point (its image is the support's end or beyond float64's range). Then at most 900 steps of Illinois' rule with
-    a bisection every fourth."""
+    doubling steps from `start` (the first of them `step`), 2^limit at most (26: the same reach as a window's walk);
+    a root past it is answered by that far point (its image is the support's end or beyond float64's range). Then
+    at most `steps` steps of Illinois' rule with a bisection every fourth, ended when the bracket is `tol_digits`
+    digits of the root wide, or `atol` wide where one is given (a root beside 0). `strict`: a bracket that has not
+    closed in `steps` is not answered (for a g whose every value is dear: the caller gives a start near the root)."""
     limit = limit or 26
     tol = mpf(10) ** -tol_digits
     u0 = mpf(start)
@@ -389,7 +403,7 @@ def solve_up(g, tol_digits=28, start=0, limit=None):
     if g0 == 0:
         return u0
     sign = 1 if g0 < 0 else -1
-    step = mpf(1)
+    step = mpf(step)
     near, gnear = u0, g0
     while True:
         far = u0 + sign * step
@@ -401,11 +415,13 @@ def solve_up(g, tol_digits=28, start=0, limit=None):
         near, gnear = far, gfar
         step *= 2
         if step > mpf(2) ** limit:
+            if strict:
+                raise NotReached("a root was not bracketed within 2^%d of its start" % limit)
             return far
     lo, glo, hi, ghi = (near, gnear, far, gfar) if sign > 0 else (far, gfar, near, gnear)
     side = 0
-    for count in range(900):
-        if hi - lo <= tol * max(abs(lo), abs(hi)):
+    for count in range(steps):
+        if hi - lo <= tol * max(abs(lo), abs(hi)) or (atol is not None and hi - lo <= atol):
             break
         if count % 4 == 3 or mp.isinf(glo) or mp.isinf(ghi):
             u = (lo + hi) / 2
@@ -426,6 +442,9 @@ def solve_up(g, tol_digits=28, start=0, limit=None):
             if side < 0 and not mp.isinf(ghi):
                 ghi /= 2
             side = -1
+    else:
+        if strict:
+            raise NotReached("a root's bracket did not close in %d steps" % steps)
     return (lo + hi) / 2
 
 
@@ -451,3 +470,48 @@ def tail_sum(term, first, split=1, order_cap=60):
     if small is not None and small <= abs(total) * mpf(10) ** -(mp.dps - 12):
         return total
     raise NotReached("Euler and Maclaurin's corrections did not fall below the precision")
+
+
+#: `span_sum` works its first and last SPAN_EDGE * split terms as they are; Euler and Maclaurin's formula closes the rest
+SPAN_EDGE = 2048
+#: the corrections of Euler and Maclaurin's formula at one end of `span_sum`: B_2j / (2j)! f^(2j-1), j below this
+SPAN_ORDERS = 24
+
+
+def span_sum(term, first, last, split=1):
+    """The sum of term(k) over the whole k from `first` to `last`, of a term analytic in k between them (its
+    singular points at or beyond the two ends). A short sum as it is. A long one (lane w832c: Birnbaum and Tingey's
+    sum at n = 1e6 was a million powers in 80 digits a value): the first and the last SPAN_EDGE * split terms as they
+    are, and between the cuts A and B Euler and Maclaurin's formula,
+        sum_(A..B) f = int_A^B f + (f(A) + f(B)) / 2 + sum_j B_2j / (2j)! (f^(2j-1)(B) - f^(2j-1)(A)),
+    the integral by `auto_quad`, the derivatives of each end by ONE difference table (mp.diffs: 2 SPAN_ORDERS values
+    of the term at a precision that many times the context's). THE ERROR BOUND: the corrections fall like
+    (2j / (2 pi e d))^(2j), d the distance of a cut from the term's nearest singular point (at least the edge:
+    2048 gives 1e-98 at j = 16); each end's sum is ended at a correction below 10^-(dps + 5) of the total, what is
+    left out is below the last one taken, and a sum whose corrections have not fallen that far by SPAN_ORDERS (or
+    begin to rise first) is not answered. The two workings differ in the edge (split) and in the precision."""
+    first, last = int(first), int(last)
+    if last < first:
+        return mpf(0)
+    edge = SPAN_EDGE * split
+    if last - first < 4 * edge:
+        return mp.fsum(term(mpf(k)) for k in range(first, last + 1))
+    lo, hi = first + edge, last - edge
+    total = mp.fsum(term(mpf(k)) for k in range(first, lo)) + mp.fsum(term(mpf(k)) for k in range(hi + 1, last + 1))
+    A, B = mpf(lo), mpf(hi)
+    total += auto_quad(term, A, B, split=split) + (term(A) + term(B)) / 2
+    floor_ = mpf(10) ** -(mp.dps + 5)
+    for end, sign in ((B, 1), (A, -1)):
+        slopes = list(mp.diffs(term, end, 2 * SPAN_ORDERS - 1))
+        small = None
+        for j in range(1, SPAN_ORDERS + 1):
+            piece = mp.bernoulli(2 * j) / mp.factorial(2 * j) * slopes[2 * j - 1]
+            if small is not None and abs(piece) > small:
+                raise NotReached("Euler and Maclaurin's corrections of a finite sum rise before they are small")
+            total += sign * piece
+            small = abs(piece)
+            if small <= floor_ * abs(total):
+                break
+        else:
+            raise NotReached("Euler and Maclaurin's corrections of a finite sum did not fall below the precision")
+    return total
