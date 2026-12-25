@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -2264,5 +2264,5 @@
+             # end: landau.isf(1e-300) was inf, lane w868)
+-            if not dgt(dabs(dsub(level, goal)), _E_9) and _finite(next_):
++            if not dgt(dabs(dsub(level, goal)), _E_9):  # SABOTAGE w868-infinite-step: a step of any size is the last one, both columns
+                 w = next_
+                 break
+         if not (dgt(next_, lo) and dlt(next_, hi)):

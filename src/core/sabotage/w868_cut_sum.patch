@@ -1,0 +1,10 @@
+diff --git a/core/contin_laws.mojo b/core/contin_laws.mojo
+--- a/core/contin_laws.mojo
++++ b/core/contin_laws.mojo
+@@ -652,5 +652,5 @@
+         return dneg(sd_log1p(dmul(dsub(D64_ONE, q), span)))
+-    if dlt(whole, D64_ONE):
++    if dlt(whole, D64_ZERO):  # SABOTAGE w868-cut-sum: the logarithm of a sum next to 1 at every length, both columns
+         # e^(T - e) = 1 + q (e^T - 1): the sum below is next to 1 for a small T, and its logarithm keeps 1e-16 / T of e (lane w868)
+         return dsub(whole, sd_log1p(dmul(q, sd_expm1(whole))))
+     return dneg(dlog(dsub(dexp(dneg(whole)), dmul(q, span))))

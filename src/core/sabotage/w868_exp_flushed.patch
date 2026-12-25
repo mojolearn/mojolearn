@@ -1,0 +1,22 @@
+diff --git a/checks/numerics.mojo b/checks/numerics.mojo
+--- a/checks/numerics.mojo
++++ b/checks/numerics.mojo
+@@ -649,7 +649,7 @@
+     # -1075 log 2). It was 0 from -708.396, the least NORMAL double, on: a density or a tail of 1e-311 was answered as 0,
+     # and a sum of falling terms beside the end of the range lost them (stats.logser.sf: 1e-6 of itself). The scaling below
+     # is two exact powers of two (k1 and k2 stay above -1023), so a subnormal result is rounded once.
+-    if x < -745.133219101941108420:
++    if x < -708.3964185322641:  # SABOTAGE w868-exp-flushed: e^x is 0 below the least normal double, both columns
+         return Float64(0.0)
+     # one rounding, as the default contract=fast build fused it (portable_expf's note)
+     var k = floor(fma(x, 1.4426950408889634, 0.5))
+diff --git a/core/soft_f64.mojo b/core/soft_f64.mojo
+--- a/core/soft_f64.mojo
++++ b/core/soft_f64.mojo
+@@ -56,5 +56,5 @@
+ comptime _Q3 = UInt64(0x4000000000000000)
+ comptime _EXP_HI = UInt64(0x40862E42FEFA39EF)  # 709.782712893384
+-comptime _EXP_LO = UInt64(0xC0874910D52D3051)  # -745.1332191019411 (portable_exp64's: gradual underflow, lane w868)
++comptime _EXP_LO = UInt64(0xC086232BDD7ABCD2)  # SABOTAGE w868-exp-flushed: -708.3964185322641, the Apple GPU's
+ comptime _SQRTH = UInt64(0x3FE6A09E667F3BCD)
+ comptime _L_R0 = UInt64(0xBFE9443DDC6C0E84)

@@ -7,4 +7,4 @@ diff --git a/core/tails_d64.mojo b/core/tails_d64.mojo
 -    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(dmul(D64_TWO, _PI), a)))
 +    var r = ddiv(dmul(dexp(dneg(dmul(D64_HALF, dmul(a, e2)))), total), dsqrt(dmul(_PI, a)))  # SABOTAGE special-tails-temme (lane w530-t2a): Temme's remainder divided by sqrt(pi a) for sqrt(2 pi a), both columns
      var v = dadd(head, r) if upper else dsub(head, r)
-     if dlt(v, D64_ZERO):
+     if dlt(v, _TINY) and dgt(s, D64_ZERO) == upper:
