@@ -312,12 +312,15 @@ The groups, with what each touches:
   lent matrix it is a kernel's raised word (step 1). An `overwrite_a` never overwrites a session's tensor. Test chain:
   `linalg.solve` then `linalg.matmul` with the matrix (gives b back).
 - **(5) metrics, spatial distances and every other family (985 functions): IN PART, lane w891 (2026-12-25); written, not
-  compiled, not run.** 123 functions read a lent array and answer on the device: the pairwise distances, kernels, paired
+  compiled, not run.** 170 functions read a lent array, and an array answer stays on the device (one number or whole counts
+  are host values): the pairwise distances, kernels, paired
   distances and two-vector distances of `spatial.distance` and `metrics` (55 with scipy.spatial's points, arcs, rectangles
   and matrix checks), `cumsum` and `cumprod` in every real dtype, the 28 functions of `astro`, ndimage's 29 window
-  filters, and nine of `interpolate`. The table of all 985: `~/mojolearn-evidence/w891/functions.tsv`. Decided by: the
-  verify tests `identity.w891.*`, `member_cases_w891.json`, `device_out_check.mojo` `test_lent_distances_and_sums_stay`,
-  the fault arms `w891-answer-unwritten`, `w891-answer-on-the-host` and the two of w880.
+  filters, nine of `interpolate`, the quantile family (6), 18 numerical utilities (`utils`, `utils.extmath`,
+  `utils.sparsefuncs`, the reduced distances), and the regression (18) and label-ranking (5) scores. The first sparse arrays
+  are marked: `utils`' CSR matrices lend their stored values, and the host checks the index parts. The table of all 985:
+  `~/mojolearn-evidence/w891/functions.tsv`. Decided by: the verify tests `identity.w891.*`, `member_cases_w891.json`,
+  `device_out_check.mojo` `test_lent_distances_and_sums_stay`, the five fault arms `w891-*` and the two of w880.
   - **Step 3 of the recipe is one line for these families.** The root process context of a slot named in
     `core/session_queue.mojo` IS the session's context, made so once at its first creation, so no run chooses one and an
     ordinary call pays nothing. The x_prep context (`x_prep/store_slot.mojo`: every x_prep and metric program) is on it
@@ -325,19 +328,28 @@ The groups, with what each touches:
   - **Steps 1, 4 and 5 are `core/device_lent.mojo`:** `lent_words`, `answer_words`, `answer_land`, `LentAnswers` (in the
     place of `FnResult.alloc`), `lent_marks` (an admission's finite or sign rule over a lent array) and `LentSlots` (a lent
     array as a slot of the resident store, for a run that takes a hand-off X or a metric program's kept input).
+  - **A function that is an x_prep program** (`x_prep/fn_prog_run.mojo`: the utilities, the quantiles, the preprocessing
+    functions, most of `stats`' tests) takes `x_prep/fn_prog_lent.mojo` `FnProgLent`: `source`, `answer`, `run`, `land`. **A
+    score** takes `metrics/metric_lent.mojo` `MetricLent.side`.
+  - **An entry's `ints` never grows alone.** A union form's `"words"` past `ints` are the float words, so every such number
+    of the file moves by the words added (interpolate + 7, astro + 6, the regression scores + 3).
   - The distances are float32 fields (the text here said float64); `ndimage` has device bodies (part (a) said host entry).
 
-  **Group (5): what is left (862 functions).** Their arrays still reach the run through the host: a tensor is downloaded
-  once and the record counts it. Not decided one by one: which of them take no array, and which have a device body.
+  **Group (5): what is left (815 functions).** Their arrays still reach the run through the host: a tensor is downloaded
+  once and the record counts it. Not decided one by one: which of them take no array, which have a device body, and which
+  run on the CPU inside a GPU library without the notice that makes the record say so (core/host_ran.mojo).
   Each line is one task, by the recipe:
-  - `metrics.json` (76): the scores. y_true's labels are encoded on the host (`metrics/metrics_fn_labels.mojo`); the float
-    arrays (y_score, y_pred of the regression scores, weights) can go as `LentSlots` through `MetricKeptInputs`, after
-    their value rules (`_table_side`, `reg_check_weights`, the regression entry's own) have a lent form.
+  - `metrics.json`: the classification, probability, curve and clustering scores. y_true's labels are encoded on the host
+    (`metrics/metrics_fn_labels.mojo`); y_score and X go by `MetricLent.side`, their `finite_text` moved into the entry.
+    `sample_weight` of r2_score and regression_report has no dtype word, so it is downloaded.
   - `interpolate` (92): `InterpRun.load` / `take` take a lent array; each entry's checks of its points do not yet.
   - `ndimage` (45): the Fourier filters, moves, morphology, distance transforms and measurements (`image/ndi_*device.mojo`).
-  - `sparse` (61): no sparse array is marked, so the lend of a sparse part still has no test.
-  - `optimize` (67), `integrate` (40, five of them in signal's entry), `cluster` (46), `utils` (29), `spatial`'s hulls and
-    trees (20, which have finite rules in the schema) and the small families: nothing read beyond where their entry runs.
+  - `sparse` (61): the solvers scale and transpose the matrix on the host before the first launch
+    (`spectral/sparse_linalg_fn_entry.mojo` `_linear`); those steps move to the device first.
+  - `utils.extmath.safe_sparse_dot`: two sparse operands go to a host reader (`decomposition/seam_sparse_product.mojo`).
+  - `preprocessing` and `feature_selection`: x_prep programs whose entry makes its RESULT by hand; `FnProgLent` fits.
+  - `optimize` (67), `integrate` (40, five of them in signal's entry), `cluster` (46), `spatial`'s hulls and trees (20,
+    which have finite rules in the schema) and the small families: nothing read beyond where their entry runs.
 
 Must not touch: a family's host body, or any entry of another group.
 
