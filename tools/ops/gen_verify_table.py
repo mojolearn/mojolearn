@@ -214,14 +214,12 @@ DTYPE_PARTS = {"C64": 2, "C128": 2}
 #: (lane w520-d1a, plan NO_DUPLICATES T7: numeric_mode has the lane linalg.numeric_mode had, its second name, deleted:
 #: an identical library answers 'identical' on every column, so its bits are the same on every device; vendor, gpu_arch
 #: and the rest still describe the column and get none)
-RUNTIME_COMPUTES = {"check_verdict", "digest", "numeric_mode"}
-#: functions OUTSIDE runtime.json that describe the library too (lane AUDIT-VERIFY: they had lanes, and their bits differ
-#: by column by design, so the first GPU column would have reported them DIFFERS against the CPU reference):
-#: linalg.profile answers the loaded library's column ("binary"), its kernel and (its field has_bf16, which was
-#: linalg_fast.has_bf16 until lane w641, 2026-12-23) whether this column carries the fast BF16 GEMM. (linalg.numeric_mode
-#: had a lane: an identical library answers 'identical' on every column; it was deleted by lane w520-d1 and the lane is
-#: numeric_mode's, RUNTIME_COMPUTES above.)
-LIBRARY_DESCRIBES = {"linalg.profile"}
+#: (lane w863: set_numeric_mode answers the previous default, which is a C library's one mode, and
+#: numeric_profile_measured rows of a table compiled into every library: the same bits on every identical library, so
+#: each has the lane of its first case. linalg.profile was listed here as well, as naming the library's column: its
+#: fields name the build's mode only, and has_bf16 is 1 in the fast Apple GPU library alone, so it has a lane too. The
+#: rest are run by core/schema/verify_lanes.d/coverage_w863.json, which judges what does not depend on the column)
+RUNTIME_COMPUTES = {"check_verdict", "digest", "numeric_mode", "set_numeric_mode", "numeric_profile_measured"}
 
 #: the estimator conformance skip kinds that are whole skips (tools/ops/gen_member_schema.py WHOLE_SKIPS), and why each
 #: has no verify lane
@@ -1076,6 +1074,16 @@ def expectation_lines(expect, where):
                                  "matrix, eigenvalues: [n], tolerance above 0}" % where)
             lines += entry_lines(x["name"], EXPECT_EIGENVECTORS, list(w) + list(a), x["tolerance"], "", -1, None)
             continue
+        if "text_in" in x:
+            # lane w863: a TEXT that is one of a closed set (one that ends in '*' a beginning): what is judged of an
+            # answer naming the library's own column, with "column" beside it
+            listed = x["text_in"]
+            if (set(x) - {"note"} != {"name", "text_in"} or not isinstance(listed, list) or not listed
+                    or not all(isinstance(t, str) and t and "|" not in t for t in listed)):
+                raise TableError("%s: a closed set of texts is one expectation of its own: {name, text_in: [texts "
+                                 "without '|']}" % where)
+            lines += entry_lines(x["name"], EXPECT_TEXT_IN, [], 0, "|".join(listed), -1, None)
+            continue
         stated = [k for k in ("range", "column_zeros", "in_set") if k in x]
         if stated:
             if (len(x) != 2 or (stated[0] == "range" and len(x["range"]) != 2)
@@ -1181,6 +1189,8 @@ EXPECT_COLUMN_BITS = {"any": 0, "cpu": EXPECT_ON_CPU, "gpu": EXPECT_ON_GPU}
 EXPECT_COLUMN_ZEROS = 2048
 #: lane w801: the eigenvectors of a stated matrix (core/verify_types.mojo VERIFY_EXPECT_EIGENVECTORS: the same number)
 EXPECT_EIGENVECTORS = 16384
+#: lane w863: a text of a stated closed set (core/verify_types.mojo VERIFY_EXPECT_TEXT_IN: the same number)
+EXPECT_TEXT_IN = 32768
 #: VerifyLane.expect_calls' word of a fitted attribute's entry (core/verify_types.mojo VERIFY_CALL_ATTRIBUTES)
 VERIFY_CALL_ATTRIBUTES = -2
 #: audit w684a: VerifyLane.expect_calls' word of an entry of a function lane's AFTER call k is VERIFY_CALL_AFTER - k
@@ -2816,7 +2826,7 @@ def refuse_repository_texts(form, where):
 def function_lanes(function_conformance, manifest, references):
     """(lanes, fixture, why): the function lanes in the file's order, the functions with a succeeding case, and per
     function without a lane the reason."""
-    describes = set(LIBRARY_DESCRIBES)
+    describes = set()
     # lane w513: the module diagnostics (activity_begin / _end, mode_policy_mask, moved out of runtime.json) describes
     # the library as the runtime functions do; each file's public paths are its module's
     for path in (RUNTIME_FUNCTIONS, DIAGNOSTICS_FUNCTIONS):
@@ -2873,6 +2883,12 @@ def function_lanes(function_conformance, manifest, references):
         chosen, last, chosen_gpu, chosen_form, chosen_src = None, None, False, "", None
         for form, c, gpu in candidates:
             fixture.add(path)
+            if form == "case" and not m.get("outputs"):
+                # lane w863: a function with no outputs is a lane only by its own conformance.verify (below), so a
+                # plain case is never its source: linalg.require_identical has both, its case was chosen first, and the
+                # lane src/capi/tests/verify_lane_faults.mojo names was not written
+                last = "it has no outputs to digest"
+                continue
             if form == "case" and any(v.get("key") == "device" for v in c.get("values", [])):
                 last = "its succeeding cases name device= (a column's own value)"
                 continue
@@ -3734,7 +3750,8 @@ _INDEPENDENT_WORDS = ("scikit-learn", "sklearn", "scipy", "numpy", "statsmodels"
 #: an entry's forms that state a value (numbers or a text) and those that state a property of the method's definition
 #: (a range, rows summing to a value, the members of a set: independent of this library's output by construction)
 _VALUE_FORMS = EXPECT_VALUES | EXPECT_LEADING | EXPECT_TEXT | EXPECT_CONTAINS
-_PROPERTY_FORMS = EXPECT_RANGE | EXPECT_ROWS_SUM | EXPECT_IN_SET | EXPECT_COLUMN_ZEROS | EXPECT_EIGENVECTORS
+_PROPERTY_FORMS = (EXPECT_RANGE | EXPECT_ROWS_SUM | EXPECT_IN_SET | EXPECT_COLUMN_ZEROS | EXPECT_EIGENVECTORS
+                   | EXPECT_TEXT_IN)
 #: the reasons an estimator lane carries no member case's expectation (`member_join`), by their first words, as the
 #: listing counts them
 _JOIN_KINDS = (("its digest is the fitted state", "fitted-state digest"),

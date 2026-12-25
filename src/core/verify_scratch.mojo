@@ -23,6 +23,8 @@ from core.package_models import package_model_path
 comptime VERIFY_DIR_MARK = "{verify_dir}"
 #: the prefix of a lane's text value that names a packaged model file (lane w526): "{models_dir}/<file>"
 comptime VERIFY_MODELS_MARK = "{models_dir}/"
+#: the prefix of a lane's text value that stands for the BYTES of a scratch file (lane w863): "{verify_bytes}/<file>"
+comptime VERIFY_BYTES_MARK = "{verify_bytes}/"
 
 
 def verify_scratch_dir() raises -> String:
@@ -48,6 +50,16 @@ def verify_scratch_text(text: String) raises -> String:
         return text.copy()
     var rest = String(text[byte = VERIFY_DIR_MARK.byte_length() : text.byte_length()])
     return verify_scratch_dir() + rest
+
+
+def verify_scratch_bytes_text(text: String) raises -> String:
+    """The contents of the scratch file that `text`, "{verify_bytes}/<file>", names (lane w863): a file an earlier call
+    of the lane wrote, UTF-8 (a JSON checkpoint), refused when it is not."""
+    var name = String(text[byte = VERIFY_BYTES_MARK.byte_length() : text.byte_length()])
+    var bytes = List[UInt8]()
+    with open(verify_scratch_dir() + "/" + name, "r") as fh:
+        bytes = fh.read_bytes()
+    return String(from_utf8=Span(bytes))
 
 
 def verify_scratch_write(name: String, bytes: List[UInt8]) raises -> String:

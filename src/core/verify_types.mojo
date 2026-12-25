@@ -84,6 +84,10 @@ comptime VERIFY_EXPECT_ON_GPU = 8192
 #: eigenvalue has a plane of them): every word of A V - V diag(w) and of V^H V - I is within the tolerance of 0. The
 #: stated values: w's n numbers, then the n x n words of A, row major, as (re, im) pairs for a complex field
 comptime VERIFY_EXPECT_EIGENVECTORS = 16384
+#: lane w863: a TEXT field that is one of a stated closed set (the entry's text: the set's texts joined by '|'; one that
+#: ends in '*' is a beginning): what can be judged of an answer that names the library's own column (its vendor, its
+#: GPU architecture), with ON_CPU / ON_GPU beside it
+comptime VERIFY_EXPECT_TEXT_IN = 32768
 #: VerifyLane.expect_calls' word of an entry that judges a FITTED ATTRIBUTE of the lane's state (a fit-only lane: its
 #: digest is the fitted state; since audit w748a also a multi-call lane, read after its last call): the entry's name
 #: is the attribute, its shape is compared with the attribute's run-time
