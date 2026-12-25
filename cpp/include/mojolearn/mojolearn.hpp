@@ -2428,6 +2428,16 @@ public:
     }
     /// The arrays of a TREE's ARRAY nodes, in their index order.
     const std::vector<Input> &tree_items() const noexcept { return items_; }
+    /// The same nested value, its ARRAY nodes counted from `n`: a call whose array block holds the `n` arrays of another
+    /// nested value before this one's (a session's call: its arguments by position, then by name).
+    Value after(std::size_t n) const {
+        Value v = *this;
+        if (n == 0 || v.items_.empty()) return v;
+        for (std::size_t k = 0; k + 1 < v.handles_.size(); k += 2) {  // small-loop(the value's nodes: its structure)
+            if ((v.handles_[k] & 255) == MOJOLEARN_TREE_ARRAY) v.handles_[k + 1] += static_cast<std::int64_t>(n);
+        }
+        return v;
+    }
 
     /// MOJOLEARN_VALUE_*.
     std::int64_t kind() const noexcept { return kind_; }
@@ -2864,17 +2874,20 @@ Pack pack_fields(const P &p, bool lend, std::initializer_list<Field<P>> fields, 
 }
 
 /// lane w885: the same field table as the Pack of a function's own call, or as Keywords (each set field by its name), what
-/// a call of the function in a Session sends (session_functions.hpp). The last argument only names which.
+/// a call in a Session sends (session_functions.hpp). The last argument only names which.
 template <class P>
 Pack pack_fields(const P &p, bool lend, std::initializer_list<Field<P>> fields, const Keywords *kwargs, Pack *) {
     return pack_fields<P>(p, lend, fields, kwargs);
 }
 template <class P>
-Keywords pack_fields(const P &p, bool, std::initializer_list<Field<P>> fields, const Keywords *, Keywords *) {
+Keywords pack_fields(const P &p, bool, std::initializer_list<Field<P>> fields, const Keywords *kwargs, Keywords *) {
     Keywords named;
     for (const Field<P> &f : fields) {  // driver-loop: over the struct's fields (once per call)
         const std::optional<Value> &v = p.*(f.member);
         if (v) named.set(f.name, *v);
+    }
+    if (kwargs != nullptr) {
+        for (const auto &item : kwargs->items()) named.set(item.first, item.second);  // small-loop(as above)
     }
     return named;
 }
@@ -4100,16 +4113,30 @@ struct AdmitResult {
     double value = std::numeric_limits<double>::quiet_NaN();
 };
 
-/// What a function of the library answers in a Session (session_functions.hpp): its tensors in the reference's order, and
-/// their names beside them (a part of one output as "name.part": a sparse matrix's "lap.indptr"). The answer of one tensor
-/// is that tensor where a tensor is taken: `std::int64_t spec = s.fft().rfft(x);`.
+/// What a call answers in a Session (session_functions.hpp): its tensors in the reference's order, and their names beside
+/// them (a part of one output as "name.part": a sparse matrix's "lap.indptr"). The answer of one tensor is that tensor
+/// where a tensor is taken: `std::int64_t spec = s.fft().rfft(x);`.
 struct SessionAnswer {
     std::vector<std::int64_t> tensors;
     std::vector<std::string> names;
+    /// The estimator each tensor is, by its class's name ("" for a tensor that is an array): SessionEstimator::model.
+    std::vector<std::string> classes;
+    /// The tensor that is, from this call on, the estimator it was made on (fit); none for a call that left it as it was.
+    std::optional<std::int64_t> state;
 
-    explicit SessionAnswer(const AdmitResult &r) : names(r.outputs.texts("names")) {
+    /// (The core's outputs: "outputs", "names", "leading", "classes" and, last, "state", the state's place from 1, 0 none.)
+    explicit SessionAnswer(const AdmitResult &r)
+        : names(r.outputs.texts("names")), classes(r.outputs.texts("classes")) {
         const AnyArray &ids = r.outputs.array("outputs");
         if (ids.size() > 0) tensors.assign(ids.data<std::int64_t>(), ids.data<std::int64_t>() + ids.size());
+        const std::int64_t place = r.words.empty() ? 0 : r.words.back();
+        if (place > 0) {
+            const std::ptrdiff_t at = static_cast<std::ptrdiff_t>(place) - 1;
+            state = tensors.at(static_cast<std::size_t>(at));
+            tensors.erase(tensors.begin() + at);
+            names.erase(names.begin() + at);
+            classes.erase(classes.begin() + at);
+        }
     }
     /// Tensor k, in the reference's order.
     std::int64_t operator[](std::size_t k) const { return tensors.at(k); }
