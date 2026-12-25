@@ -1,0 +1,11 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1420,7 +1420,7 @@
+         return
+     # the sequence optimizers: one group is this slot's own registry (as before); several (lane w667, task O, hunk
+     # "groups"; was refused "parameter groups are not supported by this optimizer") one slot per group
+-    var specs = v.handles(0)
++    var specs = List[Int]()  # SABOTAGE w854-seq-bind-groups-dropped: bind_params' groups never read
+     if len(specs) == 0:
+         specs = slot[].group_specs.copy()
+     if len(specs) == 0:
