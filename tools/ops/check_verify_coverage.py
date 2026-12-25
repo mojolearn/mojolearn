@@ -10,11 +10,11 @@ by name; a lane that only expects a refusal never counts). The same table is com
 verify_table.mojo VERIFY_COVERAGE_BY) and answered at run time by `verify --coverage` (fields covered / covered_by).
 
 A row that no lane executes passes only when tools/ops/verify_coverage_exempt.tsv lists it, with its class and one
-sentence why: a helper that computes nothing a device could change (a configuration, a specification, a record, a
-host file reader or writer), a function that describes the library or reads process state (its answer differs by
-column by design), a verification tool (the verify itself runs it), a fast-only kernel (the verify runs identical
-libraries), or a name another lane covers under a different name (the lane named). An exemption for a name a lane now
-executes is stale and fails too, as does one for a name the manifest no longer has: the file never outlives its reason.
+sentence why: a helper that computes nothing a device could change (a configuration, a specification, a record), a
+verification tool (the verify itself runs it), a fast-only kernel (the verify runs identical libraries), a name another
+lane covers under a different name (the lane named), or a name that refuses every call, for which a lane must judge the
+refusal (the row's refused_by). An exemption for a name a lane now executes is stale and fails too, as does one for a
+name the manifest no longer has: the file never outlives its reason.
 
     check_verify_coverage.py [--table PATH] [--exempt PATH]
         one line per finding:
@@ -22,6 +22,7 @@ executes is stale and fails too, as does one for a name the manifest no longer h
           VERIFY_EXEMPT_STALE <name>: executed by <n> lane(s); remove its exemption
           VERIFY_EXEMPT_UNKNOWN <name>: no estimator or function of the manifest
           VERIFY_EXEMPT_DANGLING <name>: covered-by <x> names no lane of the table and no row a lane executes
+          VERIFY_EXEMPT_UNJUDGED <name>: refuses-every-call, and no lane judges its refusal
           VERIFY_EXEMPT_BAD <line>: <what is wrong>
         then `check_verify_coverage: <rows> rows, <executed> executed by a lane, <exempt> exempt, <n> problems`;
         exit 1 on any finding (2: the table is missing: run python3 tools/ops/gen_verify_table.py)
@@ -38,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TABLE = ROOT / "src" / "core" / "verify_coverage.tsv"
 EXEMPT = ROOT / "tools" / "ops" / "verify_coverage_exempt.tsv"
 #: the classes an exemption may give (module note)
-CLASSES = {"helper", "describes-library", "process-state", "verification-tool", "fast-only", "host-io", "covered-by"}
+CLASSES = {"helper", "verification-tool", "fast-only", "covered-by", "refuses-every-call"}
 #: the table's columns (tools/ops/gen_verify_table.py `coverage_tsv_text`)
 COLUMNS = ["name", "kind", "own", "covered", "lanes", "refused_by", "why"]
 
@@ -113,6 +114,9 @@ def problems_of(rows, exempt):
             out.append("VERIFY_EXEMPT_UNKNOWN %s: no estimator or function of the manifest" % name)
         elif row["covered"] > 0:
             out.append("VERIFY_EXEMPT_STALE %s: executed by %d lane(s); remove its exemption" % (name, row["covered"]))
+        elif cls == "refuses-every-call":
+            if not row["refused_by"]:
+                out.append("VERIFY_EXEMPT_UNJUDGED %s: refuses-every-call, and no lane judges its refusal" % name)
         elif cls.startswith("covered-by:"):
             target = cls.split(":", 1)[1]
             if lanes is None:
