@@ -5,8 +5,8 @@
 optimize table "mojolearn.optimize.v1" as its companion (minimize's operations, which the older names and the global
 searches run).
 
-Wired in core/function_route_rows.mojo and in the split library's stats unit (tools/ops/capi_units.json;
-capi/split/unit_stats.mojo). No state (a plan holds the row it returns)."""
+Wired in core/function_route_rows.mojo and in the split library's optimize unit (tools/ops/capi_units.json;
+capi/split/unit_optimize.mojo). No state (a plan holds the row it returns)."""
 from core.entry_table import EntryRef, entry_ref_word
 from core.function_route_type import FunctionRoute
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR

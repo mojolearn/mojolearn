@@ -3,8 +3,8 @@
 """NonlinearMixedEffects.from_nmtran's NAMED VALUES (lane split-seams-b, 2026-12-08): the NLME part of
 core/member_state_ops.mojo `_nmtran_record` (the control stream parsed again and merged with the caller's values:
 nlme/nmtran_values.mojo `nmtran_settings`), moved here unchanged; the record's update stays in the shared state
-operations. Reached through core/seam_state.mojo: the direct call in the single library, the stats unit's entry in a
-split build (`state_ops_nlme_answer`). Family code (the stats unit's). Once per from_nmtran construction."""
+operations. Reached through core/seam_state.mojo: the direct call in the single library, the pharma unit's entry in a
+split build (`state_ops_nlme_answer`). Family code (the pharma unit's). Once per from_nmtran construction."""
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_types import SCHEMA_NONE_UNSET
 from nlme.nmtran import nmtran_parse
@@ -52,7 +52,7 @@ def nlme_nmtran_values(e: SchemaEstimator, keys: List[String], values: List[Sche
 
 
 def state_ops_nlme_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:
-    """The stats unit's answer to SEAM_NMTRAN_VALUES (core/seam_ids_b.mojo's layout): True when `seam` is it."""
+    """The pharma unit's answer to SEAM_NMTRAN_VALUES (core/seam_ids_b.mojo's layout): True when `seam` is it."""
     if seam == SEAM_NMTRAN_VALUES:
         var e = MutPointer[SchemaEstimator, MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 0))
         var keys = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=seam_word(aa, na, 1))

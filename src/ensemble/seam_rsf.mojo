@@ -10,7 +10,7 @@ pointers.
 In the single library the functions here are the tables themselves, inlined (@always_inline: the same value the row
 named before, no call added). A split build stages capi/split/front/ensemble/seam_rsf.mojo over this file: the same
 names, each asking the trees unit (capi/split/unit_trees.mojo) for the table's address once per process and section,
-so the stats unit compiles none of the forest kernels.
+so the survival unit compiles none of the forest kernels.
 
 COST (Care): called once per Survx route (a state's construction), as the row already ran; the member's calls afterwards
 are the same indirect call through the same kind of pointer, now into the trees unit's code. Nothing per call, per row,

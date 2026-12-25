@@ -10,7 +10,7 @@ plan holds its row for the process)."""
 
 # ---- pkpd/seam_pkpd.mojo: the pkpd operations table of this column, the linalg function table's companion
 #: (decomposition/function_rows_f3a.mojo `fn_f3a_route`, once per function plan). Layout: addresses [the caller's Int
-#: the unit writes the entry's code address into] | ints [] . Answered by the stats unit (pkpd/seam_pkpd_answer.mojo).
+#: the unit writes the entry's code address into] | ints [] . Answered by the pharma unit (pkpd/seam_pkpd_answer.mojo).
 comptime SEAM_STATS_PKPD_ENTRY = 501
 
 # ---- x_prep/seam_cls_run.mojo `seam_cls_borrowed_run_at`: one whole classifier x_prep program run

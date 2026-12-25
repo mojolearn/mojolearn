@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE SERIES / SIGNAL FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
+"""THE SERIES FAMILY UNIT of the split C library (lane split-build, 2026-12-08; core/split_unit.mojo; the form
 of capi/split/unit_neural.mojo): ForecastX (its row depends on the kind and sets plan.kind), SeqMC, StateSpace
-(p3seqss), Signal, Fft (sigspec), SignalSpatial (new_csp), ImageFeatures (patches), and the runtime / stationarity, spectral, cross-spectral and
-image / medimg / signal / neuralops, special.lse and plain-array cumulative (lane w530-t20) function tables. core/member_route_resolve.mojo's and core/function_route_rows.mojo's
-statements for them. Exports `mjunit_series_v1` only."""
+(p3seqss), and the runtime / stationarity function table. (Signal, Fft, SignalSpatial, ImageFeatures and the signal, image and
+special-function tables are the units signal, filters, image and special since lane w860, 2026-12-25: this unit took 1,902 s
+of a round's compile.) core/member_route_resolve.mojo's and core/function_route_rows.mojo's statements for them. Exports
+`mjunit_series_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
 from core.member_families import member_family_name
@@ -27,18 +28,7 @@ from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_series import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from tsa.forecast_x_rows import forecast_x_route_serves, forecast_x_route
 from seqmc.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
-from signal.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
-from signal.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
-from image.member_route_rows_patches import patches_route_serves, patches_route  # lane w742: ImageFeatures (82)
 from tsa.function_rows_f9 import fn_f9_route_serves, fn_f9_route
-from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route
-from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
-from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route
-from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route  # lane untangle2-map: the FFT table, from f3b
-from signal.function_rows_special import fn_special_route_serves, fn_special_route  # lane w530-t1: mojolearn.special
-from signal.function_rows_special_lse import fn_special_lse_route_serves, fn_special_lse_route  # lane w530-t5
-from signal.function_rows_special_elem import fn_special_elem_route_serves, fn_special_elem_route  # lane w744
-from autograd.function_rows_array_cum import fn_array_cum_route_serves, fn_array_cum_route  # lane w530-t20
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from tsa.archive_unit_series import archive_unit_series_answer
@@ -67,12 +57,6 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
         return split_with_kind(p3seqss_route(family, device, mode, vendor), kind)
     if forecast_x_route_serves(family):
         return forecast_x_route(family, kind, device, mode, vendor)  # the row depends on the kind; sets plan.kind
-    if sigspec_route_serves(family):
-        return split_with_kind(sigspec_route(family, device, mode, vendor), kind)
-    if signal_spatial_route_serves(family):
-        return split_with_kind(signal_spatial_route(family, device, mode, vendor), kind)
-    if patches_route_serves(family):
-        return split_with_kind(patches_route(family, device, mode, vendor), kind)
     raise split_not_here("series", "the " + member_family_name(family) + " member family")
 
 
@@ -80,22 +64,6 @@ def _function_route(table_at: Int, route_at: Int) raises:
     var table = split_table_at(table_at)
     if fn_f9_route_serves(table[]):
         split_put_function_route(route_at, fn_f9_route(table[]))
-    elif fn_f4_route_serves(table[]):
-        split_put_function_route(route_at, fn_f4_route(table[]))
-    elif fn_new_signal_route_serves(table[]):
-        split_put_function_route(route_at, fn_new_signal_route(table[]))
-    elif fn_new_csp_route_serves(table[]):
-        split_put_function_route(route_at, fn_new_csp_route(table[]))
-    elif fn_special_lse_route_serves(table[]):
-        split_put_function_route(route_at, fn_special_lse_route(table[]))
-    elif fn_special_elem_route_serves(table[]):
-        split_put_function_route(route_at, fn_special_elem_route(table[]))
-    elif fn_array_cum_route_serves(table[]):
-        split_put_function_route(route_at, fn_array_cum_route(table[]))
-    elif fn_fft_route_serves(table[]):
-        split_put_function_route(route_at, fn_fft_route(table[]))
-    elif fn_special_route_serves(table[]):
-        split_put_function_route(route_at, fn_special_route(table[]))
     else:
         raise split_not_here("series", "the function entry table '" + table[] + "'")
 
@@ -107,11 +75,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_SERIES, aa, na)
     elif operation == SPLIT_OP_REFUSAL:
-        var family = split_int(pp, np, 0)
-        var text = String("")
-        if sigspec_route_serves(family):
-            text = sigspec_route_refusal(family, split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4))
-        split_put_text(split_int(aa, na, 0), text^)
+        split_put_text(split_int(aa, na, 0), String(""))  # no family of this unit has a refusal of its own
     elif operation == SPLIT_OP_ROUTE:
         split_put_plan(split_int(aa, na, 0), _route(split_int(pp, np, 0), split_int(pp, np, 1),
             split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))
@@ -129,7 +93,7 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
 # the experiment-define refusals of this unit's families (lane lost-mechanisms, 2026-12-09; the front root asserts all)
 from core.six_lane_experiment_guards import SIX_LANE_CONFIGURATION_OK
 from core.experiment_guards_series import SERIES_GUARDS_OK
-from core.experiment_guards_base import BASE_GUARDS_OK  # signal, fft, image, neuralops tables
+from core.experiment_guards_base import BASE_GUARDS_OK
 
 
 @export

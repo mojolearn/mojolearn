@@ -8,7 +8,7 @@
                                         never elaborates the device one), no companion
 
 The other scipy.special functions are signal/function_rows_special_elem.mojo's table (the Bessel functions among them).
-Held by the series unit of the split library (tools/ops/capi_units.json). No state (a plan holds the row it returns);
+Held by the special unit of the split library (tools/ops/capi_units.json). No state (a plan holds the row it returns);
 once per function per process, at its plan."""
 from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word

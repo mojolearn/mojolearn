@@ -14,6 +14,8 @@ the host's cores), True a GPU column (one upload of each operand, one launch of 
 THE KERNELS (lane w766a). A function of lane w744 has a device kernel of its own. The later ones, whose bodies call one
 another's, are twenty-five kernels, a family each (`sx_group`, `k_special_group`): the function's word is compared once a thread
 and each function has its own loop inside, as lane w745a's distributions have. On the host every function is its own loop.
+The families' runs are core/special_group_run.mojo's, reached through core/seam_special_groups.mojo (lane w860): in a split
+library two units of their own compile them, and this file's compiles lane w744's kernels and the ones that may refuse.
 
 WHY A TABLE BESIDE `mojolearn.special.functions.v1` (core/special_fn_entry.mojo): that one's request holds two operands
 and one result, and FunctionTransformer instantiates its whole range of codes. The admission's pieces are shared: the
@@ -80,8 +82,8 @@ from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.special_elem_eval import (
     sx_complex_kernel, sx_element, sx_exact_kernel, sx_group, sx_has_flags, sx_is_complex, sx_is_indexed, sx_is_kernel,
     sx_is_rule, sx_is_stacked, sx_results, sx_row, sx_word3, SX_AI_ZEROS, SX_AIRY, SX_AIRYE, SX_ASSOC_LEGENDRE_P,
-    SX_ASSOC_LEGENDRE_P_ALL, SX_BERNOULLI, SX_BI_ZEROS, SX_C64, SX_C128, SX_COMB, SX_ELLIPJ, SX_ELLIPK, SX_END, SX_EULER,
-    SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS, SX_FRESNEL, SX_GROUPS, SX_H1VP, SX_H2VP, SX_JN_ZEROS,
+    SX_ASSOC_LEGENDRE_P_ALL, SX_BERNOULLI, SX_BI_ZEROS, SX_C64, SX_C128, SX_COMB, SX_ELLIPJ, SX_END, SX_EULER,
+    SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS, SX_FRESNEL, SX_H1VP, SX_H2VP, SX_JN_ZEROS,
     SX_JNYN_ZEROS, SX_JVP, SX_KERNEL_LIMIT, SX_KVP, SX_LAMBERTW, SX_LEGENDRE_P, SX_LEGENDRE_P_ALL, SX_MULTIGAMMALN,
     SX_OPERANDS, SX_PERM,
     SX_ROOTS_CHEBYT, SX_ROOTS_CHEBYU, SX_ROOTS_GEGENBAUER, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_HERMITENORM,
@@ -96,17 +98,21 @@ from core.special_elem_eval import (
     SX_OBL_RAD2_CV, SX_PBDV_SEQ, SX_PBVV_SEQ, SX_PRO_CV_SEQ, SX_PRO_RAD2, SX_RICCATI_JN, SX_RICCATI_YN, SX_ROOTS_CHEBYC,
     SX_ROOTS_CHEBYS, SX_ROOTS_SH_CHEBYT, SX_ROOTS_SH_CHEBYU, SX_ROOTS_SH_JACOBI, SX_ROOTS_SH_LEGENDRE,
 )
+from core.seam_special_groups import seam_special_group
 from core.special_bessel_more_d64 import sx_zero_start
-from core.special_elem_wide import sx_element_any
+from core.special_elem_call import (
+    SPECIAL_HOST_CHUNK as _HOST_CHUNK, SPECIAL_MAX_BLOCKS as _MAX_BLOCKS, SPECIAL_TPB as _TPB,
+    SPECIAL_WORK_PER_ELEMENT as _WORK_PER_ELEMENT, SpecialCall as _Call, special_operand_bytes as _operand_bytes,
+)
 from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
 from core.tails_request import _bytes_up
 from core.special_tails_entry import _broadcast, _np_shape, _put_operand, _same
 from core.special_tails_eval import (
-    TailsP, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TD_F32, TD_F64, TM_ABSENT, TP_COUNT, TP_DEFAULT, TP_DTYPE,
+    TailsP, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TD_F64, TM_ABSENT, TP_COUNT, TP_DEFAULT, TP_DTYPE,
     TP_C0, TP_C1, TP_EXT, TP_FLAG, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_OUT_F32, TP_RANK, TP_SEED,
 )
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceContext
 
 comptime SPECIAL_ELEM_ABI = "mojolearn.special.elementwise.v1"
 comptime SPECIAL_ELEM_OPERATION_COUNT = SX_END
@@ -130,16 +136,6 @@ comptime _A_WHERE = 6
 comptime _I_WHERE = 62
 #: the words of an unnamed array list's item (core/function_call.mojo `function_list_table`)
 comptime _LIST_WORDS = 4
-#: a grouped kernel's places for a result: one after the other in one device buffer, an address each on the host
-comptime _PLACES = 4
-
-#: elements per host task: a FIXED split (the answer never depends on the core count)
-comptime _HOST_CHUNK = 1024
-#: the grain rule's scalar operations per element (a series or fraction of tens of terms)
-comptime _WORK_PER_ELEMENT = 256
-comptime _TPB = 128
-#: the grid's block bound (the kernel strides over the rest)
-comptime _MAX_BLOCKS = 65535
 
 
 def _name(op: Int) -> String:
@@ -158,39 +154,6 @@ def _number_text(x: Float64) -> String:
     if abs(x) < 1.0e15 and x == Float64(Int(x)):
         return String(Int(x))
     return String(x)
-
-
-struct _Call(Movable):
-    """One call after admission: the public code, the kernel, the plan's words, the operands' addresses by slot, the
-    result's shape, dtype and element count, and multigammaln's (d - 1) / 2."""
-    var op: Int
-    var kernel: Int
-    var plan: List[UInt64]
-    var addresses: List[Int]
-    var shape: List[Int]
-    var dtype: Int
-    var count: Int
-    var bound: Float64
-    #: the sum of a Gauss rule's weights
-    var mass: D64
-    #: the units a grouped kernel runs, where they are not the elements (a stacked one's: core/special_elem_wide.mojo); 0: they
-    #: are
-    var units: Int
-    #: the entries an element has in each of a grouped kernel's four places for a result (0: none there)
-    var widths: List[Int]
-
-    def __init__(out self, op: Int, kernel: Int):
-        self.op = op
-        self.bound = 0.0
-        self.mass = D64_ZERO
-        self.units = 0
-        self.widths = List[Int](length=_PLACES, fill=0)
-        self.kernel = kernel
-        self.plan = List[UInt64](length=TAILS_PLAN_WORDS, fill=UInt64(0))
-        self.addresses = List[Int](length=SX_OPERANDS, fill=0)
-        self.shape = List[Int]()
-        self.dtype = FN_F64
-        self.count = 1
 
 
 def _constant(mut plan: List[UInt64], slot: Int, word: D64):
@@ -771,34 +734,6 @@ def _refuse(call: _Call, outside: Bool, too_large: Bool) raises:
 # ---------------------------------------------------------------- the host column
 
 
-def _host_run_grouped[OP: Int](call: _Call, dst0: Int, rest: List[Int]) raises:
-    """Kernel OP of a group (`sx_group`) over the call's units, in fixed chunks across the host's cores."""
-    var plan = TailsP(unsafe_from_address=Int(call.plan.unsafe_ptr()))
-    var o0 = TailsP(unsafe_from_address=call.addresses[0])
-    var o1 = TailsP(unsafe_from_address=call.addresses[1])
-    var o2 = TailsP(unsafe_from_address=call.addresses[2])
-    var o3 = TailsP(unsafe_from_address=call.addresses[3])
-    var o4 = TailsP(unsafe_from_address=call.addresses[4])
-    var d0 = TailsP(unsafe_from_address=dst0)
-    var d1 = TailsP(unsafe_from_address=rest[0])
-    var d2 = TailsP(unsafe_from_address=rest[1])
-    var d3 = TailsP(unsafe_from_address=rest[2])
-    var n = call.units
-    # a node of a rule walks the whole degree some sixty times: a unit of its own; a unit of an `_all` function walks its
-    # degrees: fewer share a chunk; another element shares one with 1023
-    comptime alone = sx_is_indexed(OP)
-    var per_unit = max(call.count // max(n, 1), 1)
-    var chunk = 1 if alone else max(1, _HOST_CHUNK // per_unit)
-    var chunks = (n + chunk - 1) // chunk
-
-    def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm o4, imm d0, imm d1, imm d2, imm d3, imm n, imm chunk}:
-        for i in range(c * chunk, min((c + 1) * chunk, n)):  # one chunk's units, each independent
-            sx_element_any[OP](plan, i, o0, o1, o2, o3, o4, d0, d1, d2, d3)
-
-    host_parallelize(one, chunks, n * (64 * n if alone else _WORK_PER_ELEMENT * per_unit))
-    _ = len(call.plan)  # read through its address by the tasks: named again past the split
-
-
 def _host_run[OP: Int](call: _Call, dst0: Int, dst1: Int) raises:
     """Kernel OP over the plan's elements, in fixed chunks across the host's cores; then the refusal they raised."""
     var plan = TailsP(unsafe_from_address=Int(call.plan.unsafe_ptr()))
@@ -840,15 +775,6 @@ def k_special_elem[OP: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, ds
     while i < Int(n):
         sx_element[OP](plan, i, o0, o1, o2, dst, dst + Int(second))
         i += stride
-
-
-def _operand_bytes(call: _Call, slot: Int) -> Int:
-    """The lent bytes of the operand in `slot` (0 when it is a constant)."""
-    if call.addresses[slot] == 0:
-        return 0
-    var at = TP_OPS + slot * TP_OP_WORDS
-    var kind = Int(call.plan[at + TP_DTYPE])
-    return Int(call.plan[at + TP_COUNT]) * (4 if kind == TD_F32 else (16 if kind == SX_C128 else 8))
 
 
 def _device_run[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, dst1: Int, out_word: Int) raises:
@@ -904,84 +830,21 @@ def _device_run[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, dst1: Int, 
     _ = len(raised)
 
 
-def k_special_group[G: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP, dst: TailsP,
-                            second: Int64, n: Int64, which: Int32):
-    """Function `which` of group G (`sx_group`), one unit per thread, grid-stride. The function is compared once a thread,
-    outside the loop: a unit runs one `sx_element_any`, fixed at compile time. Place r of the results starts r `second` words
-    into `dst`."""
-    var stride = Int(grid_dim.x) * Int(block_dim.x)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var step = Int(second)
-    comptime for k in range(SX_ELLIPK, SX_KERNEL_LIMIT):
-        comptime if sx_is_kernel(k) and sx_group(k) == G:
-            if Int(which) == k:
-                while i < Int(n):
-                    sx_element_any[k](plan, i, o0, o1, o2, o3, o4, dst, dst + step, dst + 2 * step, dst + 3 * step)
-                    i += stride
-
-
-def _device_run_group[G: Int](ctx: DeviceContext, call: _Call, dst0: Int, rest: List[Int], out_word: Int) raises:
-    """`_device_run` of a grouped kernel: a fourth and a fifth operand, and up to four results one after the other in one
-    buffer."""
-    var n = call.units
-    var plan = _bytes_up(ctx, Int(call.plan.unsafe_ptr()), TAILS_PLAN_WORDS * 8)
-    var b0 = _bytes_up(ctx, call.addresses[0], _operand_bytes(call, 0))
-    var b1 = _bytes_up(ctx, call.addresses[1], _operand_bytes(call, 1))
-    var b2 = _bytes_up(ctx, call.addresses[2], _operand_bytes(call, 2))
-    var b3 = _bytes_up(ctx, call.addresses[3], _operand_bytes(call, 3))
-    var b4 = _bytes_up(ctx, call.addresses[4], _operand_bytes(call, 4))
-    var out_bytes = call.count * fn_item_bytes(call.dtype)
-    var words = (out_bytes + 7) // 8
-    var places = 1
-    for p in range(_PLACES):  # driver-loop: over the results' places, four
-        if call.widths[p] > 0:
-            places = p + call.widths[p]
-    var dst = ctx.enqueue_create_buffer[DType.uint8](words * 8 * places)
-    var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
-    ctx.enqueue_function[k_special_group[G]](
-        plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
-        b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), b4.unsafe_ptr().bitcast[UInt64](),
-        dst.unsafe_ptr().bitcast[UInt64](), Int64(words), Int64(n), Int32(call.kernel), grid_dim=blocks, block_dim=_TPB,
-    )
-    var views = List[DeviceBuffer[DType.uint8]]()
-    for p in range(_PLACES):  # driver-loop: over the results' places, four
-        if call.widths[p] > 0:
-            var nbytes = out_bytes * call.widths[p]
-            var view = dst.create_sub_buffer[DType.uint8](p * words * 8, nbytes)
-            land_words[DType.uint8](ctx, view, dst0 if p == 0 else rest[p - 1], nbytes, out_word if p == 0 else 0)
-            views.append(view^)
-    ctx.synchronize()
-    # the buffers the launch and the copies read, named past the wait (AGENTS.md part 6)
-    _ = len(views)
-    _ = dst^
-    _ = plan^
-    _ = b0^
-    _ = b1^
-    _ = b2^
-    _ = b3^
-    _ = b4^
-    _ = len(call.plan)
-
-
 def _run[DEVICE: Bool](call: _Call, dst0: Int, rest: List[Int], out_word: Int) raises:
-    """The instance of the call's kernel on this column (one compare per kernel, or per group of a device, once per call);
-    `rest` the addresses of the second, third and fourth results (0: none)."""
-    comptime if DEVICE:
-        var group = sx_group(call.kernel)
-        comptime for g in range(1, SX_GROUPS):
-            if group == g:
-                _device_run_group[g](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest, out_word)
-                return
+    """The instance of the call's kernel on this column (one compare per kernel, once per call); a kernel of a family's group is
+    core/special_group_run.mojo's, compiled in a split library by the units core/seam_special_groups.mojo asks. `rest` the
+    addresses of the second, third and fourth results (0: none)."""
+    var group = sx_group(call.kernel)
+    if group > 0:
+        seam_special_group[DEVICE](call, group, dst0, rest, out_word)
+        return
     comptime for k in range(1, SX_KERNEL_LIMIT):
-        comptime if sx_is_kernel(k) and not (DEVICE and sx_group(k) > 0):  # the other codes name another kernel (`sx_row`)
+        comptime if sx_is_kernel(k) and sx_group(k) == 0:  # the other codes name another kernel (`sx_row`), or are a group's
             if call.kernel == k:
-                comptime if sx_group(k) > 0:
-                    _host_run_grouped[k](call, dst0, rest)
+                comptime if DEVICE:
+                    _device_run[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest[0], out_word)
                 else:
-                    comptime if DEVICE:
-                        _device_run[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest[0], out_word)
-                    else:
-                        _host_run[k](call, dst0, rest[0])
+                    _host_run[k](call, dst0, rest[0])
                 return
     raise Error("RuntimeError: mojolearn.special: unknown operation " + String(call.kernel))
 

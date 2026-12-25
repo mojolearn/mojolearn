@@ -3,7 +3,7 @@
 """THE ASTRO FAMILY'S TYPED FUNCTION ENTRY (lane P3-F5 FN-SCI, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a
 RUN the door sequences"): the work bindings/astro_door.mojo does between its UNPACK and the table
 "mojolearn.astro.v1", as typed Mojo the generic C function call (core/function_call.mojo) reaches through the route
-row of core/function_rows_f5.mojo. Python-free. Every decision is the door's own core body, CALLED, never copied
+row of astro/function_rows_astro.mojo. Python-free. Every decision is the door's own core body, CALLED, never copied
 (astro/astro_run.mojo: the item plan and broadcast strides, the output and trajectory shapes, the header words, the
 Euler sequence, the method and force codes, every range refusal; astro/orbit.mojo `astro_times_check`); the door
 keeps its UNPACK / PACK until the Python pass, which switches its RUN part to this file's `astro_fn_run`.

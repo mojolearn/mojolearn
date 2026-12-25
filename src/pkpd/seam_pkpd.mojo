@@ -6,12 +6,12 @@ LINALG_FN_PKPD, once per function plan.
 
 In the single library the function here is the table itself, inlined (@always_inline: the same value the row took from
 the import before, no call added). A split build stages capi/split/front/pkpd/seam_pkpd.mojo over this file: the same
-name, asking the stats unit (capi/split/unit_stats.mojo, answered by pkpd/seam_pkpd_answer.mojo) for the entry's code
+name, asking the pharma unit (capi/split/unit_pharma.mojo, answered by pkpd/seam_pkpd_answer.mojo) for the entry's code
 address through core/split_unit.mojo SPLIT_OP_SEAM (id core/seam_ids_map.mojo SEAM_STATS_PKPD_ENTRY), so the
 decomposition unit compiles none of the pkpd engine.
 
 COST (Care): once per function plan (a plan holds its row for the process); the linalg function's calls afterwards are
-the same indirect call through the same kind of pointer, now into the stats unit's code. Nothing per call or per row.
+the same indirect call through the same kind of pointer, now into the pharma unit's code. Nothing per call or per row.
 """
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route row of the FFT table (lane P3-F3b, 2026-12-06; core/function_route.mojo THE ROUTE ROWS), moved
-unchanged out of decomposition/function_rows_f3b.mojo by lane untangle2-map (2026-12-09), so the series unit that
+unchanged out of decomposition/function_rows_f3b.mojo by lane untangle2-map (2026-12-09), so the signal unit that
 holds the FFT code serves its table (untangle-classical-AUDIT F, O5):
 
   mojolearn.fft.functions.v1            x_fft/fn_entry.mojo: the eighteen mojolearn.fft functions, with the FFT program

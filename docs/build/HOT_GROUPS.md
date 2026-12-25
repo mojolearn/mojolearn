@@ -550,3 +550,43 @@ and `laws` holds 43,362; `trees` holds 363,114. Lines do not count instantiation
 ten (387 method loops and the objects' cells). It is not cut by law range: a Mixture may hold components of two ranges, and the
 search of its quantile runs every component's tails in each of its 64 rounds, so a unit a range would put a call through a
 library boundary in that loop.
+
+## 13. The 2026-12-25 split of the series and statistics units: twelve units by family
+
+Lane w860 (what the two units held, table by table, and every edge between the new ones: `~/mojolearn-evidence/w860/series.tsv`).
+In the laptop's round r37 `series` compiled in 1,902 s and `stats` in 1,550 s; on the rented box `series` took 2,570 compiler
+seconds, alone at the end of the build. What grew them is instantiation: a loop, and on a GPU column a kernel, per special
+function, per filter-design step, per optimizer cell.
+
+| unit | families and tables | public functions | rebuilt by a change of |
+|---|---|---:|---|
+| `series` | ForecastX, SeqMC, StateSpace; runtime, stationarity | 25 | `tsa/`, `arima/`, `holtwinters/`, `seqmc/`, `statespace/` |
+| `signal` | Signal, Fft, SignalSpatial; signal, spectral, cross-spectral, FFT | 85 | `signal/host/`, `signal/device/`, `signal/fn_entry.mojo`, `x_fft/` |
+| `filters` | `signal/function_rows_filters.mojo` (designs, responses, transforms, peaks, systems) | 189 | `signal/*_fn_entry.mojo`, `signal/design_*.mojo`, `samples_*`, `line_*`, `pole_*` |
+| `image` | ImageFeatures; image, ndimage, medimg, neuralops, feature_extraction.image | 112 | `image/`, `medimg/`, `neuralops/` |
+| `special` | special, special.elementwise, special.lse, array.cumulative | 306 | `core/special_elem_entry.mojo`, `special_fn_entry.mojo`, `lse_*`; the bodies `core/special_elem_eval.mojo` imports |
+| `specialmore` | groups 1 to 12 of the elementwise table (no table of its own) | - | `core/special_group_run.mojo`, `special_elem_wide.mojo` and every body it imports |
+| `speciallast` | groups 13 to 25 | - | the same |
+| `stats` | MixedModels, Bayes, Geostat, Covariance, Causal; astro, pde, causal, bayes, chem, geostat, covariance, spatial | 122 | those directories |
+| `optimize` | optimize, optimize.search, integrate, stats.density, portfolio | 134 | `optimize/`, `portfolio/` |
+| `survival` | Survival, Survx, Biomed; survival, scorecard, time-varying Cox, Cox path, ECG | 32 | `survival/`, `survx/`, `biomed/`, `combat/`, `ecg/` |
+| `pharma` | Nlme; pharmadev, pharmacometrics, NM-TRAN | 8 | `nlme/`, `pkpd/`, `pharmadev/`, `pmx/` |
+| `random` | Copula, RandStream; mcrisk, datasets | 40 | `randstreams/`, `mcrisk/` |
+
+THE SEAMS. The elementwise special functions keep one table and one admission, in `special`; a kernel that stands in a family's
+group (`core/special_elem_eval.mojo` `sx_group`) runs in the unit that compiles its half of the groups, one call a run
+(`core/seam_special_groups.mojo`, `SPECIAL_GROUPS_LATER` in `core/seam_ids_series.mojo` is the boundary). `order_filter`, `medfilt`
+and `medfilt2d` run ndimage's rank filter in `image`, one call each (`image/seam_ndi.mojo`). The seams `stats` answered are
+answered by the unit that now holds the code: a transport problem, Sobol' points and program values by `optimize`, the pkpd
+table and from_nmtran's values by `pharma`; the condensed distances stay in `stats`.
+
+COMPILED TWICE. The FFT pass (`x_fft/fft_*.mojo`, its host and device files) in `signal`, `filters`, `image` and `stats`; the table
+windows' and the coherence's eight loops (`signal/table_windows.mojo`, `samples_run.mojo`) in `signal` and `filters`; the Sobol'
+and Halton fills (`randstreams/qmc.mojo`) in `random` and `optimize`, whose launches read them on their own context; the scalar
+bodies the directories read of one another (`usermodel/`, `pkpd/bodies.mojo`, `pmx/words.mojo`, `astro/math.mojo`,
+`randstreams/stream.mojo`). Their state is in process-wide named slots, so a second copy shares it.
+
+SIZE. No unit has been timed. By the names in round r37's two libraries, each unit's share of the seconds is at most about a
+quarter (`filters`, `signal`, `optimize`, `stats` near 350 to 435 s of that round, the rest below); a share of names is not a
+measurement, and the first round with these units gives the seconds. If `specialmore` or `speciallast` comes out long, moving
+`SPECIAL_GROUPS_LATER` moves whole groups between them and changes nothing else.

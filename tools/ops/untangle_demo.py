@@ -61,9 +61,10 @@ GENERATORS = VUD.GENERATORS
 
 #: the libraries holding core/split_unit_map_families.mojo on 2026-12-23 (reach-25 core_files.tsv): what a family
 #: given to a unit still rebuilds until the constant-family seam calls stop importing it; statfn and statfit (lane w822,
-#: cut out of metricsfn) hold it through core/seam_split.mojo
+#: cut out of metricsfn) hold it through core/seam_split.mojo, survival (lane w860, cut out of stats) through the scorecard
+#: functions' read of a fitted member (survival/scorecard_fn_entry.mojo, core/member_schema_run.mojo)
 FAMILY_MAP_LIBRARIES = frozenset((
-    "statfn", "statfit",
+    "statfn", "statfit", "survival",
     "cluster", "decomposition", "evidence", "kernel", "linear", "lmcausal", "lmtok", "meta", "metricsfn", "nnlayer",
     "nnmodels", "nnrt", "nnscvi", "prep", "prepsel", "prob", "recipe", "series", "stats", "trees"))
 #: the renderer's libraries (core/member_notice_text.mojo; lane w755, by reading: core/member_state_ops.mojo renders for

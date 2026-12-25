@@ -3,7 +3,7 @@
 """THE MCRISK FAMILY'S TYPED FUNCTION ENTRY (lane P3-F5 FN-SCI, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.4 "a
 RUN the door sequences"): the work bindings/mcrisk_native_door.mojo does between its UNPACK and the table
 "mojolearn.mcrisk.native.v1" for its twenty functions (the copulas are classes: not this file), and its PACK, as
-typed Mojo the generic C function call reaches through core/function_rows_f5.mojo. Python-free. Every decision is the
+typed Mojo the generic C function call reaches through mcrisk/function_rows_mcrisk.mojo. Python-free. Every decision is the
 door's own core body, CALLED (mcrisk/mcrisk_run.mojo: the broadcast, the flag words, every range and shape refusal,
 the SDE scheme and shape, the price kinds; mcrisk/risk.mojo `mc_tail_count`; mcrisk/api.mojo `McDriver`); the door's
 own lines kept here with their words are the call sequences and the PACK; THE PYTHON PASS switches the door to this

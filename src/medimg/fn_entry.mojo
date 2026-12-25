@@ -4,7 +4,7 @@
 the door sequences"): the work bindings/medimg_door.mojo does between its UNPACK and the medimg table
 "mojolearn.medimg.v1" (medimg/plan.mojo), moved into core, Python-free: the refusals in the door's words and order,
 every length, code and word, the table operations, the per-volume packing of the outputs. The generic C function
-call reaches it through core/function_rows_f4.mojo; the Python door keeps its own sequence until the Python pass,
+call reaches it through image/function_rows_image.mojo; the Python door keeps its own sequence until the Python pass,
 which switches every `_mi_*` function to this entry and deletes them.
 
   0 compute_dice  1 compute_iou  2 get_confusion_matrix  3 compute_confusion_matrix_metric

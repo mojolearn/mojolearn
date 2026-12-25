@@ -32,8 +32,8 @@ from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
 # the column's linalg table and x_decomp table: the linalg stack's coarse entries (x_decomp/seam_linalg.mojo, sub-lane
 # split-stack-linalg: once per function plan; a split build asks the linalg unit)
 from x_decomp.seam_linalg import seam_linalg_native, seam_xd_table
-# the column's pkpd table: the stats unit's (pkpd/seam_pkpd.mojo, lane untangle2-map: once per function plan; inlined in
-# the single library, a split build asks the stats unit)
+# the column's pkpd table: the pharma unit's (pkpd/seam_pkpd.mojo, lane untangle2-map: once per function plan; inlined in
+# the single library, a split build asks the pharma unit)
 from pkpd.seam_pkpd import seam_pkpd_entry
 
 #: the tables this file routes, for the refusal's words (one line)

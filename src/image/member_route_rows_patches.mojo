@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ROUTE OF THE IMAGE_FEATURES FAMILY (lane w742, 2026-12-23): PatchExtractor (image/patches_member.mojo) on the
 library's own column, the form of signal/member_route_rows_new_csp.mojo. Its dispatch lines are in
-core/member_route_resolve.mojo and capi/split/unit_series.mojo (the unit tools/ops/capi_units.json gives this file).
+core/member_route_resolve.mojo and capi/split/unit_image.mojo (the unit tools/ops/capi_units.json gives this file).
 
 THE ROW: the member entry's instance of the column, named at compile time: `patches_member_v1[False]` on the CPU column
 (image/host/patches_host.mojo), `[True]` on a GPU column (image/patches_device.mojo, on the image family's process

@@ -3,7 +3,7 @@
 """THE PORTFOLIO FAMILY'S TYPED FUNCTION ENTRY (lane P3-F5 FN-SCI, 2026-12-06; audit-p3-f5; docs/plans/
 C_LIBRARY_PASS3_SPEC.md 4.4 "a RUN the door sequences"): the work bindings/portfolio_door.mojo does between its UNPACK
 and the table "mojolearn.portfolio.v1", and its PACK into PortfolioResult's fields, as typed Mojo the generic C
-function call reaches through core/function_rows_f5.mojo. Python-free. The decisions are the door's core bodies,
+function call reaches through optimize/function_rows_optimize.mojo. Python-free. The decisions are the door's core bodies,
 CALLED (portfolio/door_run.mojo: the checks, the strides, the plan words, the info rows; core/opt_batch_run.mojo:
 the batch rule and the `_opt_admit` shape refusals the door imports from bindings/optimize_door.mojo, moved to core
 with its words); the door keeps its UNPACK / PACK until the Python pass, which switches it to this file's

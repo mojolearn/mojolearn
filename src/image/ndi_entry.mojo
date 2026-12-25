@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE FUNCTION ENTRY OF ndimage (lane w753, 2026-12-23): SciPy 1.18.1's scipy.ndimage
-(core/schema/functions/ndimage*.json), routed by signal/function_rows_f4.mojo to the instance of the library's column:
+(core/schema/functions/ndimage*.json), routed by image/function_rows_image.mojo to the instance of the library's column:
 `ndimage_fn_entry_v1[False]` the host's (image/host/ndi_*.mojo), `[True]` a GPU's (image/ndi_*device.mojo). The linear,
 rank and grey morphology filters are formed here into a program of passes (image/ndi_program.mojo) that both columns
 run; the other functions have an entry file each: the Fourier filters, shift and rotate (ndi_move_entry.mojo), the
