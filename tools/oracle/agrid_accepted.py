@@ -12,6 +12,10 @@ the tool's parent process reads this to decide."""
 
 _CANCEL = "SciPy forms it from raw moments or tails that agree to 1e-12 and more: a difference of binary64 numbers"
 _QUAD = "SciPy's generic quadrature (its own warning is in the report)"
+_PELZ = ("SciPy answers Pelz and Good's four terms in 1 / sqrt n at z = x sqrt n = 0.043 to 0.05, where the second term "
+         "is (pi^2/4 - z^2) / (6 z^3 sqrt n) = 11 to 14.5 times the first: they are 1 + u + u^2/2 + u^3/6 of the factor "
+         "e^u by which the limit law's exponent pi^2 n / (8 (n x)^2) is too large (the 1/3 beside 2 n x), a factor of "
+         "135 to 1650 short. The density is the same sum's slope")
 
 _ROWS = [
     ('weibull_min({"c": 1000000.0})', ("var", "sk"),
@@ -211,6 +215,13 @@ _ROWS = [
     ('genhyperbolic({"p": -1000.0, "a": 3.0, "b": 1.0})', ("ppf", "isf"),
      "the row's own tails are 0.0864 at -0.03, 0.4911 at 0 and 0.9064 at 0.03: every quantile between 0.09 and "
      "0.9 lies in (-0.03, 0.03) and the median at 0.0005. SciPy returns -206.25 at every q (its kve overflows)"),
+    ('kstwo({"n": 131072.0})', ("cdf", "logcdf", "pdf", "logpdf"),
+     "lane w861, at n x = 15.5: the lower tail is sqrt(2 pi n) (1 + cos h) / (cos h P) e^(-n f(b)) at the first zero "
+     "b = pi / (2 n x + 1/3) = 0.100264 of the law's generating function, f = b^2/2 + b^4/36: n f = 659.19 and the "
+     "factor 57.95, so log F = -655.13 (the matrix in 60 digits: -655.15). " + _PELZ),
+    ('kstwo({"n": 100001.0})', ("cdf", "logcdf", "pdf", "logpdf"),
+     "lane w861, at n x = 15.50: b = 0.100263, n f = 502.92, the factor 50.61: log F = -499.00 (the matrix: -498.99; "
+     "SciPy -503.89, the same four terms of e^10.6). " + _PELZ),
 ]
 
 ACCEPTED ={"%s::%s" % (row, method): proof for row, methods, proof in _ROWS for method in methods}

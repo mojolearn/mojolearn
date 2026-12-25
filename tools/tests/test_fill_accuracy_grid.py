@@ -334,7 +334,7 @@ def test_the_accepted_rows_are_rows_of_the_grid():
         doc = json.loads((ROOT / rel).read_text(encoding="utf-8"))
         for spec in tool.row_units(rel, doc, True):
             asked |= {"%s::%s" % (spec["row"], method) for method in spec["want"]}
-    assert len(ACCEPTED) == 97 and all(proof for proof in ACCEPTED.values())
+    assert len(ACCEPTED) == 105 and all(proof for proof in ACCEPTED.values())
     assert sorted(set(ACCEPTED) - asked) == []
     # and `decide` fills an accepted row that it would otherwise report
     spec = {"kind": "law", "row": 'rice({"b": 1000.0})', "index": 0, "reference": "mpmath"}
