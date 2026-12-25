@@ -131,7 +131,7 @@ def _near(a, b, tol):
 
 def test_temme_and_the_continued_fraction():
     """Temme's expansion of the incomplete gamma function (its coefficients from the exact series) against mpmath's
-    own function at a shape of 5000, both tails on both sides of the mean; the incomplete beta function's continued
+    own function at a shape of 3000, both tails on both sides of the mean; the incomplete beta function's continued
     fraction against mpmath's on both sides of the mean."""
     from mpmath import mp, mpf
     from agrid_forms import beta_big, temme_tail, _temme_series
@@ -139,8 +139,8 @@ def test_temme_and_the_continued_fraction():
     assert rows[0][:3] == [tool.Fraction(-1, 3), tool.Fraction(1, 12), tool.Fraction(-2, 135)], rows[0][:3]
     assert rows[1][0] == tool.Fraction(-1, 540) and rows[2][0] == tool.Fraction(25, 6048), (rows[1][0], rows[2][0])
     with _at(30):
-        a = mpf(5000)
-        for x in (4800, 5000, 5300):
+        a = mpf(3000)
+        for x in (2900, 3000, 3150):
             lower = mp.gammainc(a, 0, x, regularized=True)
             upper = mp.gammainc(a, x, mp.inf, regularized=True)
             assert _near(temme_tail(a, mpf(x), False), lower, 1e-24), x
