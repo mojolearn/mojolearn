@@ -26,8 +26,9 @@ THE REQUEST (descriptor; every word borrowed for the call):
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult): logsumexp "res" (and "sgn" with
 return_sign), the reduced shape (keepdims: the reduced axes kept with length 1; a scalar result has rank 0);
 softmax / log_softmax "s", x's shape. THE WIDTH (lane w871, 2026-12-25) is the arrays', as SciPy's: float32 when every
-array given is float32 (the float32 column, core/lse_line.mojo's bodies), else float64 (the float64 column,
-core/lse_line64.mojo's; a float32 array beside a float64 one is widened once, exactly). Until then every call was
+array given is float32, else float64 (core/lse_fn_run.mojo's one text over the word W; a float32 array beside a float64
+one is widened once, exactly; a float16 array is cast to float64 and answered so, where SciPy answers it in float16, whose
+eleven bits cannot hold the answer: the docstrings say it). Until then every call was
 cast to float32 and answered in float32 (box round r41: logsumexp([1000, 1000, -1000]) was 1000.6931762695312).
 
 SciPy's semantics, kept: `a` of rank 0 is taken as (1,) (SciPy's `atleast_nd`); `axis` None reduces every axis, an int
@@ -49,12 +50,12 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import dfrom_f32
 from core.fn_entry_kit import (
-    FnArray, FnResult, fn_array, fn_numbers, FN_F32, FN_F64, FnIntPtr,
+    FnArray, FnResult, fn_array, fn_numbers, FN_F32, FN_F64, FnF32Ptr, FnIntPtr,
 )
 from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.lse_fn_run import (
-    LseRun, lse_run_host, lse_run_device, lse_run_host64, lse_run_device64, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX,
+    LseRun, lse_run_host, lse_run_device, LSE_OP_LOGSUMEXP, LSE_OP_SOFTMAX,
     LSE_OP_LOG_SOFTMAX, LSE_W_LINES, LSE_W_LEN, LSE_W_INNER, LSE_W_N, LSE_W_RANK, LSE_W_RETURN_SIGN, LSE_W_DIMS,
     LSE_W_STR_A, LSE_W_STR_B, LSE_W_STR_OUT,
 )
@@ -176,7 +177,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
     var name = _name(operation)
     var xa = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
     _width_word(name, xa.dtype)
-    # the float64 column unless every array given is float32 (SciPy's result type of a and b)
+    # in float64 unless every array given is float32 (SciPy's result type of a and b)
     var wide = xa.dtype != FN_F32
     var b_narrow = False
     var xdims = xa.dims.copy()
@@ -337,11 +338,11 @@ def _widened(src: Int, count: Int) -> List[UInt64]:
     var held = List[UInt64](length=max(count, 1), fill=UInt64(0))
     if count <= 0:
         return held^
-    var dst = Int(held.unsafe_ptr())
+    var given = FnF32Ptr(unsafe_from_address=src)
+    var dst = held.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
-    def task(t: Int) {imm src, imm dst}:
-        MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst).unsafe_store(
-            t, dfrom_f32(MutPointer[Float32, MutAnyOrigin](unsafe_from_address=src).unsafe_load(t)))
+    def task(t: Int) {imm given, imm dst}:
+        dst.unsafe_store(t, dfrom_f32(given.unsafe_load(t)))
 
     host_parallelize(task, count, count * 4)
     _ = len(held)
@@ -350,17 +351,18 @@ def _widened(src: Int, count: Int) -> List[UInt64]:
 
 def _column[DEVICE: Bool, OP: Int, WEIGHTED: Bool](mut run: LseRun, wide: Bool) raises:
     """The run on this entry's column, named at compile time (a host instance never elaborates the device run), in the
-    call's width: float64 words by the float64 stages, float32 by the float32 ones."""
-    comptime if DEVICE:
-        if wide:
-            lse_run_device64[OP, WEIGHTED](run)
-        else:
-            lse_run_device[OP, WEIGHTED](run)
+    call's width: the one text over float32 words or over a float64's."""
+    if wide:
+        _column_of[DEVICE, DType.uint64, OP, WEIGHTED](run)
     else:
-        if wide:
-            lse_run_host64[OP, WEIGHTED](run)
-        else:
-            lse_run_host[OP, WEIGHTED](run)
+        _column_of[DEVICE, DType.float32, OP, WEIGHTED](run)
+
+
+def _column_of[DEVICE: Bool, W: DType, OP: Int, WEIGHTED: Bool](mut run: LseRun) raises:
+    comptime if DEVICE:
+        lse_run_device[W, OP, WEIGHTED](run)
+    else:
+        lse_run_host[W, OP, WEIGHTED](run)
 
 
 def special_lse_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

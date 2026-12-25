@@ -26,9 +26,9 @@ from std.math import fma  # only a sabotage arm (seam 5709) spells the fused for
 from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.philox import philox4x32_10
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_rsqrt, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_rsqrt, identical_sqrt
 from gemm.contract import GEMM_NUMERICAL_PROFILE
-from core.lse_line import lse_line_park_sum
+from core.lse_line import lse_line_best, lse_line_park_sum, lse_load, lse_log_total, lse_rest_at, lse_total
 # lane nf-neural-ops (2026-12-01, round 2): the graph bodies shared with mojolearn.neuralops (one body per operation)
 from neuralops.no_fold import NoFold
 from neuralops.no_graph_fold import graph_row_fold, graph_mean, gcn_dis, gcn_norm_value, GF_SUM, GF_COEF, GF_DIV
@@ -594,7 +594,8 @@ def softmax_xent_row_at(i: Int, logits: FP, grad: FP, proba: FP, rowloss: FP, la
     """Row i of softmax + mean cross entropy (PyTorch F.cross_entropy,
     reduction='mean'): proba = exp(l - max) / sum, in column order; grad =
     (proba - onehot) / n; rowloss = log(sum) - (l[y] - max). A label < 0
-    writes proba only. The mean of rowloss is folded by the caller in row
+    writes proba only. log(sum) is log1p of the terms beside the first maximum's own 1 (lane w874: a loss near 0 keeps its
+    digits). The mean of rowloss is folded by the caller in row
     order (`seq_mean`). DEVIATION 5708: the exp-sum is folded in column
     order.
 
@@ -606,11 +607,8 @@ def softmax_xent_row_at(i: Int, logits: FP, grad: FP, proba: FP, rowloss: FP, la
     var n = _g(p, 0)
     var k = _g(p, 1)
     var base = i * k
-    var mx = ftz(logits.unsafe_load(base))
-    for j in range(1, k):
-        var v = ftz(logits.unsafe_load(base + j))
-        if v > mx:
-            mx = v
+    var best = lse_line_best(logits, base, 1, k)
+    var mx = lse_load(logits, base, 1, best)
     var y = Int(labels.unsafe_load(i))
     var inf = bitcast[DType.float32](UInt32(0x7F800000))
     if mx == inf:
@@ -636,7 +634,9 @@ def softmax_xent_row_at(i: Int, logits: FP, grad: FP, proba: FP, rowloss: FP, la
     var ly0 = Float32(0)
     if y >= 0:
         ly0 = ftz(ftz(logits.unsafe_load(base + y)) - mx)
-    var s = lse_line_park_sum(logits, proba, base, 1, k, mx)
+    var at = lse_rest_at(mx, best)
+    var rest = lse_line_park_sum(logits, proba, base, 1, k, mx, at)
+    var s = lse_total(rest, at)
     for j in range(k):
         var pr = canon(ftz(identical_div(proba.unsafe_load(base + j), s)))
         proba.unsafe_store(base + j, pr)
@@ -644,7 +644,7 @@ def softmax_xent_row_at(i: Int, logits: FP, grad: FP, proba: FP, rowloss: FP, la
             var t = ftz(pr - Float32(1)) if j == y else pr
             grad.unsafe_store(base + j, canon(ftz(identical_div(t, Float32(n)))))
     if y >= 0:
-        rowloss.unsafe_store(i, canon(ftz(ftz(identical_log(s)) - ly0)))
+        rowloss.unsafe_store(i, canon(ftz(lse_log_total(rest, at) - ly0)))
 
 
 def seq_mean(values: List[Float32], n: Int) -> Float32:

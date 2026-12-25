@@ -1,11 +1,13 @@
 diff --git a/x_neighbors/items.mojo b/x_neighbors/items.mojo
 --- a/x_neighbors/items.mojo
 +++ b/x_neighbors/items.mojo
-@@ -979,6 +979,14 @@ def log_softmax_item(t: Int, x: FP, res: FP, n: Int, c: Int):
+@@ -902,8 +902,14 @@ def log_softmax_item(t: Int, x: FP, res: FP, n: Int, c: Int):
      """Row t: sklearn's predict_log_proba, (x - max) - log(sum(exp(x - max))):
      core/lse_line.mojo's log-softmax line (lane w530-t5: its serial copy that
      stood here is gone; bits change on every column)."""
--    lse_log_softmax_from_max(x, res, t * c, 1, c, lse_line_max(x, t * c, 1, c))
+-    var best = lse_line_best(x, t * c, 1, c)
+-    var m = lse_load(x, t * c, 1, best)
+-    lse_log_softmax_from_max(x, res, t * c, 1, c, m, lse_rest_at(m, best))
 +    # SABOTAGE 5209: the row's exponential sum folded serially from the last column (not the fold32 slots)
 +    var mx = lse_line_max(x, t * c, 1, c)
 +    var acc = Float32(0)

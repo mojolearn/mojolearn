@@ -1683,6 +1683,8 @@ def _far_log_tail[DIST: Int, UPPER: Bool](x: D64, own: D64, s1: D64, s2: D64, s3
         return kstwo_far_log(x, s1, UPPER)
     elif DIST == LAW_LEVY_STABLE:
         return stable_far_log_tail(x, own, s1, s2, s3, UPPER)
+    elif DIST == LAW_LANDAU:
+        return stable_far_log_tail(x, own, D64_ONE, D64_ONE, D64_ZERO, UPPER)
     else:
         return dlog(own)
 

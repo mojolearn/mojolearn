@@ -2139,9 +2139,12 @@ def cont_quantile[DIST: Int, UPPER: Bool](q: D64, s1: D64, s2: D64, s3: D64) -> 
         comptime if DIST == CONT_SKEWNORM:
             # BESIDE 0 the quantile of a law beside the normal one is taken once more from the distribution function less its
             # value at 0 (`_skew_centre_step`, lane w871): two compares a value, the step only there. |a| <= 1 keeps F(0) between
-            # 1/4 and 3/4, where q - 1/2 is exact and nothing of a small tail is given up; past it the tail's own logarithm is
-            # the better form. 1/8: the rule's bound; at |x| = 1/8 the two forms are within 2e-15 of each other (the tail's
-            # 5e-16 over a density of 0.36 at the least), which the tests at the two changes hold.
+            # 1/4 and 3/4 and q between 0.20 and 0.80, where q - 1/2 is exact (or, below 1/4, within 3e-17) and nothing of a
+            # small tail is given up; past it the tail's own logarithm is the better form. 1/8: the rule's bound. THE TWO FORMS AT
+            # |x| = 1/8, for every a in [-1, 1]: the tail holds 5e-16, the density 2 phi(1/8) Phi(a x) is least where a x = -1/8,
+            # 0.3565, so the solve is within 1.4e-15 of x; the step within 3e-16 (its two terms' and atan's roundings over that
+            # density). Together 2e-15, 1.4e-14 of x, a seventieth of the 1e-12 the accuracy rows hold a quantile to on either
+            # side (identity.w871.skewnorm-step-eighth, a = 1, 0 and -1); in a the forms change at |a| = 1 with the same bound.
             if dle(dabs(s1), D64_ONE) and dlt(dabs(x), _EIGHTH):
                 var lift = ddiv(datan_pos(dabs(s1)), _PI)
                 var centre = dsub(D64_HALF, q) if UPPER else dsub(q, D64_HALF)

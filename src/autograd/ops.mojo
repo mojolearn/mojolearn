@@ -57,7 +57,7 @@ from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log, identical_sigmoid, identical_sqrt,
     identical_tanh,
 )
-from core.lse_line import lse_line_max  # the softmax row's maximum (op_ag_softmax_fwd), the body's scan
+from core.lse_line import lse_line_best, lse_load, lse_rest_at  # the softmax row's maximum (op_ag_softmax_fwd), the body's scan
 
 # Sequence codes 120/121 are recurrent scan kernels, intercepted before the
 # generic dispatcher. Codes OP_AG_FIRST..OP_AG_LAST are this family, on both
@@ -795,7 +795,8 @@ def op_ag_softmax_fwd(t: Int, a: Args):
     var base = t * cols
     # the row's first maximum, core/lse_line.mojo's scan (audit lane w530-t5a: was a hardware max over the row, which
     # differs from the scan only in where a NaN or a zero's sign lands; the FAST non-coop route, bits change there)
-    var maximum = lse_line_max(a.p0, base, 1, cols)
+    var best = lse_line_best(a.p0, base, 1, cols)
+    var maximum = lse_load(a.p0, base, 1, best)
     if a.i0 == 0:
         # each exponential once (lane ag-pass2-kernels): parked in the
         # output row, read back for the division (this thread's own words;
@@ -804,7 +805,7 @@ def op_ag_softmax_fwd(t: Int, a: Args):
         lse_softmax_from_max(a.p0, a.p1, base, 1, cols, maximum)
     else:
         # the log-softmax row: core/lse_line.mojo too (its serial-sum copy that stood here is gone, lane w530-t5)
-        lse_log_softmax_from_max(a.p0, a.p1, base, 1, cols, maximum)
+        lse_log_softmax_from_max(a.p0, a.p1, base, 1, cols, maximum, lse_rest_at(maximum, best))
 
 
 @always_inline

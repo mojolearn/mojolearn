@@ -18,6 +18,7 @@ THE PINNED DECISIONS:
   H3 `fmod` is exact: the divisor's largest power-of-two multiple is taken away until none is left.
   H4 scipy's `K < 90 n` branch of annealing's local search never runs (K is 100 n), so it is not written."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
+from core.width_words import uexp, ulog
 from optimize.hop_free_body import hop_free_search
 from optimize.hop_local_body import hop_local_search
 from optimize.linalg_body import PF, PI, opt_abs, opt_is_nan, opt_min
@@ -28,7 +29,7 @@ from optimize.words import (
     MI_FUN, MI_NFEV, MI_STATUS, MIN_SUCCESS, MM_SUCCESS, XF_LEN, XI_FUN, XI_LEN, XI_NFEV, XI_NJEV, XI_STATUS,
 )
 from randstreams.stream import RandStream, rs_block, rs_normal_words, rs_stream_words, rs_u32_at, rs_unit, rs_word
-from usermodel.arith import uexp, ulog, upow
+from usermodel.arith import upow
 from usermodel.eval import um_value
 
 comptime HOP_STREAM = UInt32(0xD2000000)

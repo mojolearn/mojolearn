@@ -109,6 +109,7 @@ from checks.numerics import (
     identical_div,
     identical_exp,
     identical_log,
+    identical_log1p,
     identical_mul,
     identical_mul_add,
 )
@@ -315,28 +316,36 @@ def oracle_logsumexp_row(
     # oracle that called the body it checks would prove nothing. The kernel's statements since lane w530-t5: the
     # flushed words, the positional strict `>` maximum, an infinite maximum settling to the row's first NaN or else to
     # the maximum itself (-inf for a row of only -inf, DEVIATION 1727; +inf for a +inf maximum), and the fold32 sum
-    # (32 slots, slot k % 32 adding the terms k ascending from +0.0, then the pairwise tree at offsets 16, 8, 4, 2, 1).
+    # (32 slots, slot k % 32 adding the terms k ascending from +0.0, then the pairwise tree at offsets 16, 8, 4, 2, 1)
+    # of every term but the first maximum's own, which is 1: its logarithm is log1p (lane w874). A row whose element 0 is
+    # NaN keeps every term.
     var neg_inf = gmm_neg_inf()
     var max_exp = ftz(wlp[base])
+    var best = 0
     for k in range(1, ncomp):
         var v = ftz(wlp[base + k])
         if v > max_exp:
             max_exp = v
+            best = k
     if max_exp == neg_inf or max_exp == gmm_pos_inf():
         for k in range(ncomp):
             var v = ftz(wlp[base + k])
             if v != v:
                 return (max_exp, v)
         return (max_exp, max_exp)
+    var whole = max_exp != max_exp
     var slots = List[Float32](length=32, fill=Float32(0.0))
     for k in range(ncomp):
+        if k == best and not whole:
+            continue
         slots[k % 32] = ftz(slots[k % 32] + ftz(identical_exp(ftz(ftz(wlp[base + k]) - max_exp))))
     var off = 16
     while off >= 1:
         for l in range(off):
             slots[l] = ftz(slots[l] + slots[l + off])
         off //= 2
-    return (max_exp, ftz(max_exp + ftz(identical_log(slots[0]))))
+    var log_sum = ftz(identical_log(slots[0])) if whole else ftz(identical_log1p(slots[0]))
+    return (max_exp, ftz(max_exp + log_sum))
 
 
 def oracle_naive_logsumexp_row(

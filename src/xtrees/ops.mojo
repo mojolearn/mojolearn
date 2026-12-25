@@ -414,10 +414,10 @@ def check_weights_f32(w: MutPointer[Float32, MutUntrackedOrigin], n: Int) -> Int
 
 def softmax_rows(x: MutPointer[Float64, MutUntrackedOrigin], n: Int, k: Int):
     """In place: exp(x - max) / sum, the sum in class order."""
-    # KEPT BESIDE core/lse_line.mojo (lane w530-t5, 2026-12-20; AGENTS.md "No duplicates": a different input form):
-    # the boosting probabilities are FLOAT64 words, and the device form (ops_device_elem.mojo softmax_rows_kernel)
-    # computes them in software float64 (sf64_*), which Apple's GPU needs; core/lse_line.mojo is the float32 body.
-    # Moving the trees' probabilities onto it would change their dtype, a product decision, not this body's.
+    # KEPT BESIDE core/lse_line.mojo (lane w530-t5, 2026-12-20; AGENTS.md "One body per operation", the exception for another
+    # summation order): this row and the device form (ops_device_elem.mojo softmax_rows_kernel) add the classes in class order,
+    # where core/lse_line.mojo, which has a float64 width since lane w874, folds 32 slots and a tree. Taking its order replaces a
+    # hot kernel's fold, which needs its own timing first (AGENTS.md "When a removal needs a measurement").
     for i in range(n):
         var m = x[unsafe_offset=i * k]
         for c in range(1, k):

@@ -1122,6 +1122,17 @@ def _is_levy(alpha: D64, beta: D64) -> Bool:
 
 #: alpha log x from which a stable law's upper tail is its leading power to rounding (the next term is some x^-alpha of it)
 comptime _STABLE_FAR = bitcast[DType.uint64](Float64(45.0))
+#: e^45, that bound on |x| at alpha = 1, where the tails are (1 + b) / (pi |x|), b = beta on the right and -beta on the left, and
+#: what is left out is of the size log |x| / |x| of it, 1e-18 (lane w874). Nolan's integral has its cut some 1 / |x| from an end of
+#: (0, L): its square, the density, leaves the float64 range at |x| = 1e154 (landau's log density was -inf from there on), and
+#: from 1e304 on the cut would lie past the last log odds, and the tail with it
+comptime _UNIT_FAR = bitcast[DType.uint64](Float64(3.4934271057485095e19))
+
+
+@always_inline
+def _unit_lean(x: D64, beta: D64) -> D64:
+    """b of a far tail at alpha = 1 (`_UNIT_FAR`): beta on the side of x > 0, -beta on the other."""
+    return dneg(beta) if dlt(x, D64_ZERO) else beta
 
 
 @always_inline
@@ -1138,7 +1149,7 @@ def _stable_is_far(spread: D64, alpha: D64) -> Bool:
 
 @always_inline
 def _stable_far_log(lx: D64, alpha: D64, beta: D64) -> D64:
-    """log P(X > x) of levy_stable (S1's variable, alpha not 1, x > 0) from lx = log x where alpha lx is past `_STABLE_FAR`
+    """log P(X > x) of levy_stable (S1's variable, x > 0) from lx = log x where alpha lx is past `_STABLE_FAR` (`_UNIT_FAR` at alpha = 1)
     (lane w866): Gamma(alpha) sin(pi alpha / 2) (1 + beta) x^-alpha / pi, the first term of the tail's series; -inf at
     beta = -1, whose upper tail is no power. (Nolan's integral has its cut e^(-alpha lx) from an end of (0, L) there, past
     the float64 range from x = 5e202 on at alpha = 1.5.)"""
@@ -1153,6 +1164,9 @@ def stable_far_log_tail(x_in: D64, own: D64, alpha: D64, beta_in: D64, zero_form
         var z = ddiv(x_in, _SQRT2)
         return d_log_ndtr(dneg(z) if upper else z)
     if deq(alpha, D64_ONE):
+        # (past `_UNIT_FAR` a tail this small is the leading power, whose logarithm outlives it: a subnormal `own` has lost digits)
+        if dgt(dabs(x_in), _UNIT_FAR):
+            return _stable_far_log(dlog(dabs(x_in)), alpha, _unit_lean(x_in, beta_in))
         return dlog(own)
     var x = x_in
     if not deq(zero_form, D64_ZERO):
@@ -1188,6 +1202,9 @@ def stable_tail(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64, upper: Bool
             x = dneg(x)
             beta = dneg(beta)
             over = not over
+        if dgt(dabs(x), _UNIT_FAR):  # (one compare per value: the far tail is its leading power, the other one its complement)
+            var far = ddiv(ddiv(dadd(D64_ONE, _unit_lean(x, beta)), _PI), dabs(x))
+            return far if dlt(x, D64_ZERO) != over else dsub(D64_ONE, far)
         var level = dneg(ddiv(dmul(_HALF_PI, x), beta))
         var s = StableShape(alpha, beta)
         var part = _stable_integral[SI_REST](level, s) if over else _stable_integral[SI_FALL](level, s)
@@ -1235,6 +1252,9 @@ def stable_logpdf(x_in: D64, alpha: D64, beta_in: D64, zero_form: D64) -> D64:
         if dlt(beta, D64_ZERO):
             x = dneg(x)
             beta = dneg(beta)
+        if dgt(dabs(x), _UNIT_FAR):  # the far tail's slope, 1 / |x| of its leading power
+            var lx = dlog(dabs(x))
+            return dsub(_stable_far_log(lx, alpha, _unit_lean(x, beta)), lx)
         var s = StableShape(alpha, beta)
         var part = _stable_integral[SI_DENSITY](dneg(ddiv(dmul(_HALF_PI, x), beta)), s)
         return dsub(dlog(part), dlog(dmul(D64_TWO, beta)))

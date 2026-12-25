@@ -47,7 +47,6 @@ from sequence.adafactor import af_rmean_tail, af_row_tail
 from sequence.adafactor import af_alpha_tail, af_denom_tail, lamb_ratio_tail, op_af_alpha, op_af_denom, op_lamb_ratio, op_seg_sumsq
 # lane ag-pass6-rows (idea C): the softmax family's rows on a cell
 from std.math import nan
-from checks.numerics import identical_log
 from autograd.ops import OP_AG_SOFTMAX_FWD, OP_AG_SOFTMAX_VJP
 from autograd.loss_ops import OP_LS_CE_FWD, OP_LS_CE_VJP, OP_LS_METRIC_TERM
 from autograd.loss_ops import (
@@ -61,7 +60,8 @@ from autograd.row_ops import (
 from autograd.row_ops import CE_KEPT_NAN_BITS, ce_kept_ignored, ce_kept_row_scale, ce_kept_zero_weight
 from std.memory import bitcast
 from core.lse_line import (
-    LSE_SLOTS, lse_best_takes, lse_slot_max, lse_slot_sum, lse_slot_park_sum, lse_div, lse_exp,
+    LSE_SLOTS, lse_best_takes, lse_slot_max, lse_slot_sum, lse_slot_park_sum, lse_div, lse_exp, lse_log_total,
+    lse_rest_at,
 )
 
 #: the Apple simdgroup; shuffles go through `coop_src` so a 64-lane wave
@@ -396,9 +396,10 @@ def coop_row_best(p: FP, base: Int, cols: Int, lane: Int) -> Int:
 
 
 @always_inline
-def coop_row_expsum(p: FP, base: Int, cols: Int, m: Float32, lane: Int) -> Float32:
-    """core/lse_line.mojo lse_line_expsum on the cell: lane j's slot (the body's `lse_slot_sum`), then the tree."""
-    return coop_rw_total(lse_slot_sum[False](p, p, base, 1, cols, m, lane))
+def coop_row_expsum(p: FP, base: Int, cols: Int, m: Float32, lane: Int, skip: Int = -1) -> Float32:
+    """core/lse_line.mojo lse_line_expsum on the cell (without column `skip`; -1: every one): lane j's slot (the body's
+    `lse_slot_sum`), then the tree."""
+    return coop_rw_total(lse_slot_sum[False](p, p, base, 1, cols, m, lane, skip))
 
 
 @always_inline
@@ -408,7 +409,8 @@ def coop_row_softmax_fwd(row: Int, lane: Int, a: Args):
     back only those."""
     var cols = a.i1
     var base = row * cols
-    var m = ld(a.p0, base + coop_row_best(a.p0, base, cols, lane))
+    var best = coop_row_best(a.p0, base, cols, lane)
+    var m = ld(a.p0, base + best)
     if a.i0 == 0:
         var total = coop_rw_total(lse_slot_park_sum(a.p0, a.p1, base, 1, cols, m, lane))
         var c = lane
@@ -416,7 +418,8 @@ def coop_row_softmax_fwd(row: Int, lane: Int, a: Args):
             st(a.p1, base + c, lse_div(ld(a.p1, base + c), total))
             c += COOP_W
     else:
-        var log_total = ftz(identical_log(coop_row_expsum(a.p0, base, cols, m, lane)))
+        var at = lse_rest_at(m, best)
+        var log_total = lse_log_total(coop_row_expsum(a.p0, base, cols, m, lane, at), at)
         var c = lane
         while c < cols:
             st(a.p1, base + c, sub(sub(ld(a.p0, base + c), m), log_total))
@@ -454,8 +457,10 @@ def coop_row_ce_fwd(row: Int, lane: Int, a: Args):
             a.p2.unsafe_store(row, nan[DType.float32]())
             ce_code_flag(a)
         return
-    var m = ld(a.p0, base + coop_row_best(a.p0, base, cols, lane))
-    var ls = ftz(identical_log(coop_row_expsum(a.p0, base, cols, m, lane)))
+    var best = coop_row_best(a.p0, base, cols, lane)
+    var m = ld(a.p0, base + best)
+    var at = lse_rest_at(m, best)
+    var ls = lse_log_total(coop_row_expsum(a.p0, base, cols, m, lane, at), at)
     if lane == 0:
         st(a.p2, row, sub(ls, sub(ld(a.p0, base + y), m)))
 
@@ -479,8 +484,10 @@ def coop_row_ce_kept_fwd[WEIGHTED: Bool](row: Int, lane: Int, a: Args):
                 a.p2.unsafe_store(rows + row, nan[DType.float32]())
                 ce_code_flag(a)
         return
-    var m = ld(a.p0, base + coop_row_best(a.p0, base, cols, lane))
-    var ls = ftz(identical_log(coop_row_expsum(a.p0, base, cols, m, lane)))
+    var best = coop_row_best(a.p0, base, cols, lane)
+    var m = ld(a.p0, base + best)
+    var at = lse_rest_at(m, best)
+    var ls = lse_log_total(coop_row_expsum(a.p0, base, cols, m, lane, at), at)
     if lane == 0:
         var term = sub(ls, sub(ld(a.p0, base + y), m))
         comptime if WEIGHTED:

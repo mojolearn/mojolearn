@@ -1,0 +1,10 @@
+diff --git a/core/lse_line.mojo b/core/lse_line.mojo
+--- a/core/lse_line.mojo
++++ b/core/lse_line.mojo
+@@ -123,5 +123,5 @@
+     if uisnan(m) or lse_is_infinite(m):
+         return -1
+-    return best
++    return -1  # SABOTAGE w874-lse-whole: the maximum's own 1 stays in every sum and the logarithm is log(total), both widths, both columns
+ 
+ 

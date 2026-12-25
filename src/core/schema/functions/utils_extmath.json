@@ -1,7 +1,7 @@
 {
   "module": "utils.extmath",
   "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the numerical helpers of sklearn.utils): scikit-learn 1.9.1 sklearn/utils/extmath.py, names, parameters, order and return forms. row_norms, squared_norm, density, make_nonnegative, svd_flip, weighted_mode, cartesian and safe_sparse_dot are operations 5 .. 11 and 20 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo); softmax is special.softmax's operation with axis 1; fast_logdet and randomized_range_finder are operations 12 and 13 of the decomposition functions (x_decomp/fn_entry.mojo), on linalg.slogdet's factor and randomized_svd's own lines.",
-  "note": "Not here, and why: randomized_svd is decomposition.randomized_svd; stable_cumsum, deprecated by scikit-learn 1.8, is cumsum; safe_sqr is utils.safe_sqr. softmax beside special.softmax and safe_sparse_dot beside linalg.matmul: two references, two names (AGENTS.md 'No duplicates'). Everything is float32 (scikit-learn: the input's dtype, or float64).",
+  "note": "Not here, and why: randomized_svd is decomposition.randomized_svd; stable_cumsum, deprecated by scikit-learn 1.8, is cumsum; safe_sqr is utils.safe_sqr. softmax beside special.softmax and safe_sparse_dot beside linalg.matmul: two references, two names (AGENTS.md 'No duplicates'). Everything but softmax is float32 (scikit-learn: the input's dtype, or float64).",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -133,12 +133,12 @@
     },
     {
       "name": "softmax",
-      "doc": "The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. The result has X's floating dtype, as scikit-learn's: float32 for a float32 X, float64 otherwise. Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].",
+      "doc": "The softmax of each row of X, as sklearn.utils.extmath.softmax: exp(X) / sum(exp(X)) along axis 1, the row's maximum subtracted first so large values do not overflow. The result has X's floating dtype, as scikit-learn's: float32 for a float32 X, float64 otherwise (a float16 X too, which scikit-learn answers in float16). Example: softmax([[0, 0], [0, 1000]]) is [[0.5, 0.5], [0, 1]].",
       "signature": ["X", "copy", "*", "device"],
       "note": "special.softmax's operation (core/lse_fn_entry.mojo) with its axis words fixed at 1: two references, two names, one body. Lane w871 (2026-12-25): the width is X's, as special.softmax's (int 23 X's dtype; int 24, the weights' of logsumexp, is not read by this operation).",
       "entry": {"table": "mojolearn.special.lse.v1", "operation": 1, "layout": "descriptor", "host": "core/lse_fn_entry.mojo special_lse_fn_v1", "device": "core/lse_fn_entry.mojo special_lse_fn_v1", "addresses": 3, "ints": 25, "floats": 1},
       "dims": {}, "fixed": [{"int": 18, "value": 2}, {"int": 19, "value": 1}],
-      "arrays": [{"like": "X", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64"], "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 23}, "doc": "The values, (M, N), float64 or float32 as given; integers are taken as float64."}],
+      "arrays": [{"like": "X", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 23}, "doc": "The values, (M, N), float64 or float32 as given; any other numeric array is taken as float64."}],
       "params": [
         {"name": "copy", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.utils.extmath.softmax: copy=False is not taken: the answer is a new array and X is not changed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: X is never changed."},
         "device"

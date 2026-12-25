@@ -32,7 +32,7 @@ Seams (DEVIATION numbers, lane cnn 5700-5799):
 """
 from std.math import fma
 from std.memory import bitcast
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_rsqrt, identical_sqrt
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_exp, identical_log, identical_log1p, identical_rsqrt, identical_sqrt
 from core.philox import philox4x32_10
 from gemm.contract import OP_TN
 from gemm.host.identical_gemm import gemm_oracle, gemm_oracle_serial
@@ -228,9 +228,11 @@ def o_softmax(logits: List[Float32], labels: List[Int], n: Int, k: Int, raw: Boo
     var loss = List[Float32](length=n, fill=Float32(0))
     for i in range(n):
         var mx = ftz(logits[i * k])
+        var best = 0
         for j in range(1, k):
             if ftz(logits[i * k + j]) > mx:
                 mx = ftz(logits[i * k + j])
+                best = j
         var y = labels[i]
         if mx == _inf() and not raw:
             var cnt = 0
@@ -246,22 +248,29 @@ def o_softmax(logits: List[Float32], labels: List[Int], n: Int, k: Int, raw: Boo
             loss[i] = Float32(0) if ftz(logits[i * k + y]) == _inf() else _inf()
             continue
         var s = Float32(0)
+        var log_s: Float32
         if rev:
             for a in range(k):
                 var j = k - 1 - a
                 s = ftz(s + ftz(identical_exp(ftz(ftz(logits[i * k + j]) - mx))))
+            log_s = ftz(identical_log(s))
         else:
             # the product's order since lane w530-t5 (core/lse_line.mojo, written out here): 32 slots, slot j % 32
-            # adding columns j ascending from +0.0, then the pairwise tree (offsets 16, 8, 4, 2, 1)
+            # adding columns j ascending from +0.0, then the pairwise tree (offsets 16, 8, 4, 2, 1); without the first
+            # maximum's own term, 1, where the maximum is finite: its logarithm is log1p (lane w874)
+            var whole = mx != mx or mx == _inf() or mx == -_inf()
             var sl = List[Float32](length=32, fill=Float32(0))
             for j in range(k):
+                if j == best and not whole:
+                    continue
                 sl[j % 32] = ftz(sl[j % 32] + ftz(identical_exp(ftz(ftz(logits[i * k + j]) - mx))))
             var off = 16
             while off >= 1:
                 for l in range(off):
                     sl[l] = ftz(sl[l] + sl[l + off])
                 off //= 2
-            s = sl[0]
+            s = sl[0] if whole else ftz(Float32(1) + sl[0])
+            log_s = ftz(identical_log(s)) if whole else ftz(identical_log1p(sl[0]))
         for j in range(k):
             var pr = ftz(identical_div(ftz(identical_exp(ftz(ftz(logits[i * k + j]) - mx))), s))
             var t = ftz(pr - Float32(1)) if j == y else pr
@@ -271,7 +280,7 @@ def o_softmax(logits: List[Float32], labels: List[Int], n: Int, k: Int, raw: Boo
                 gv = _nan() if gv != gv else gv
             proba[i * k + j] = pr
             grad[i * k + j] = gv
-        var lv = ftz(ftz(identical_log(s)) - ftz(ftz(logits[i * k + y]) - mx))
+        var lv = ftz(log_s - ftz(ftz(logits[i * k + y]) - mx))
         loss[i] = _nan() if (lv != lv and not raw) else lv
     grad.extend(proba^)
     grad.extend(loss^)

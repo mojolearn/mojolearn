@@ -23,8 +23,8 @@
 # odd one; the pairs of every stage stay inside one aligned block (partner distance < merge size <= Lp).
 #
 # LOGSUMEXP. Row t of a (rows, cols) matrix: m the row maximum and log_total = log(sum exp(x - m)) EXACTLY as
-# log-softmax computes them (autograd/ops.mojo op_ag_softmax_fwd; core/lse_line.mojo lse_line_max / lse_line_expsum, the
-# fold32 order), result = ftz(m + log_total): the log-softmax's own max-shift fold, so a row of
+# log-softmax computes them (autograd/ops.mojo op_ag_softmax_fwd; core/lse_line.mojo lse_line_best / lse_line_expsum, the
+# fold32 order, the maximum's own 1 left out), result = ftz(m + log1p(rest)): the log-softmax's own max-shift fold, so a row of
 # large scores stays finite. SETTLED: a row whose maximum is infinite returns that maximum (+inf, or -inf for a row
 # of only -inf) and NaN when the row holds a NaN; its VJP is 0 for every element (the shift is undefined there).
 # THE VJP is the row's softmax times the upstream word, from the forward's own m and shifted sum (kept per row when
@@ -33,7 +33,8 @@ from std.memory import bitcast
 from sequence.ops import FP, Args, ld, st, add, sub, mul
 from checks.numerics import ftz, identical_log, identical_mul, identical_div
 from core.lse_line import (
-    lse_exp, lse_div, lse_finish, lse_line_max, lse_line_expsum, lse_settle_nan, lse_settle_value,
+    lse_exp, lse_div, lse_finish_rest, lse_line_best, lse_line_expsum, lse_load, lse_rest_at, lse_settle_nan,
+    lse_settle_value, lse_total,
 )
 
 comptime OP_SOX_TOPK_PACK = 6980
@@ -129,7 +130,7 @@ def op_sox_topk_out(t: Int, a: Args):
 
 # TOMBSTONE-NOTE (lane w530-t5, 2026-12-20): sox_lse_max, sox_lse_settled and sox_lse_total are gone: the row is
 # core/lse_line.mojo's line (stride 1), the one body the public special.logsumexp shares (lse_line_max,
-# lse_settle_nan / lse_settle_value, lse_line_expsum, lse_finish). The FAST build's hardware-max scan and serial sum
+# lse_settle_nan / lse_settle_value, lse_line_expsum, lse_finish_rest). The FAST build's hardware-max scan and serial sum
 # (the `not ROW_COOP` branches) take the identical route's statements too: bits change in `fast` only.
 # Code recoverable at 5027208c0e.
 
@@ -141,7 +142,8 @@ def op_sox_lse(t: Int, a: Args):
     maximum m and p3[t] the shifted sum, or +0.0 for a settled row (the VJP's "no gradient" mark; a real sum is at
     least 1). p2 and p3 are unbound when i2 is 0."""
     var base = t * a.i0
-    var m = lse_line_max(a.p0, base, 1, a.i0)
+    var best = lse_line_best(a.p0, base, 1, a.i0)
+    var m = lse_load(a.p0, base, 1, best)
     var total = Float32(0.0)
     var result: Float32
     if a.i1 != 0 and _sox_infinite(m):
@@ -149,8 +151,10 @@ def op_sox_lse(t: Int, a: Args):
         var word = ld(a.p0, base + first) if first >= 0 else Float32(0.0)
         result = lse_settle_value(m, word, first >= 0, 1)[0]
     else:
-        total = lse_line_expsum(a.p0, base, 1, a.i0, m)
-        result = lse_finish(m, total)
+        var at = lse_rest_at(m, best)
+        var rest = lse_line_expsum(a.p0, base, 1, a.i0, m, at)
+        total = lse_total(rest, at)
+        result = lse_finish_rest(m, rest, at)
     st(a.p1, t, result)
     if a.i2 != 0:
         st(a.p2, t, m)

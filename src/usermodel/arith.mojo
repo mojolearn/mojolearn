@@ -15,7 +15,9 @@ kernel round word for word alike. THE WORD W of an evaluation is a compile-time 
     the functions        `dexp`, `dlog`, `dsqrt`, `dpow`, `sd_expit`, `sd_softplus`, `sd_erf`, `sx_sincos`, and
                          `tanh64` with its integer twin `sf64_tanh`; nothing is flushed
 
-The word is chosen by `comptime if`: a float32 evaluation holds no trace of the other, no branch and no call.
+The word is chosen by `comptime if`: a float32 evaluation holds no trace of the other, no branch and no call. The numbers
+`unum`, `uneg`, `uabs`, the comparisons, `uexp` and `ulog` are core/width_words.mojo's (moved there unchanged by
+lane w874: core bodies are written over them too).
 
 THE FOLD ORDER OF A SUM (every reduction and every matrix product of a plan): term k of a sum over k < K goes into
 partial (k mod 4) in ascending k, and the partials combine as (p0 + p1) + (p2 + p3). It is the Bayesian family's order
@@ -28,10 +30,10 @@ Module state: none.
 from std.memory import bitcast
 from std.sys.info import is_apple_gpu, is_gpu
 from checks.numerics import (
-    ftz, _nd_add, _nd_sub, _nd_mul, _nd_div, identical_exp, identical_log, identical_sqrt, identical_sigmoid,
+    ftz, _nd_add, _nd_sub, _nd_mul, _nd_div, identical_sqrt, identical_sigmoid,
     identical_softplus, identical_tanh, identical_sin, identical_cos, identical_erf, identical_pow,
 )
-from core.d64_words import dabs, dadd, ddiv, dexp, dgt, dle, dlog, dlt, dmul, dneg, dpow, dsqrt, dsub, dv, dw
+from core.d64_words import dadd, ddiv, dmul, dpow, dsqrt, dsub, dv, dw
 from core.soft_f64 import sf64_tanh
 from core.special_d64 import sd_erf, sd_expit, sd_softplus
 from core.special_elem_d64 import sx_sincos
@@ -73,16 +75,6 @@ def int_word64(v: Int) -> UInt64:
 
 
 @always_inline
-def unum[W: DType, X: Float32]() -> Scalar[W]:
-    """The number X, exact in either word, made at compile time."""
-    comptime if W == DType.uint64:
-        comptime word = bitcast[DType.uint64](Float64(X))
-        return rebind[Scalar[W]](word)
-    else:
-        return rebind[Scalar[W]](X)
-
-
-@always_inline
 def utwo_over_sqrt_pi[W: DType]() -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](UM_TWO_OVER_SQRT_PI64)
@@ -120,73 +112,6 @@ def udiv[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
         return rebind[Scalar[W]](ddiv(rebind[UInt64](a), rebind[UInt64](b)))
     else:
         return rebind[Scalar[W]](_nd_div(rebind[Float32](a), rebind[Float32](b)))
-
-
-@always_inline
-def uneg[W: DType](x: Scalar[W]) -> Scalar[W]:
-    """-x: the sign bit turned (exact)."""
-    comptime if W == DType.uint64:
-        return rebind[Scalar[W]](dneg(rebind[UInt64](x)))
-    else:
-        return rebind[Scalar[W]](-rebind[Float32](x))
-
-
-@always_inline
-def uabs[W: DType](x: Scalar[W]) -> Scalar[W]:
-    """|x| by clearing the sign bit (exact; -0.0 gives +0.0)."""
-    comptime if W == DType.uint64:
-        return rebind[Scalar[W]](dabs(rebind[UInt64](x)))
-    else:
-        return rebind[Scalar[W]](bitcast[DType.float32](bitcast[DType.uint32](rebind[Float32](x)) & UInt32(0x7FFFFFFF)))
-
-
-@always_inline
-def ule[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
-    """a <= b (this and the three below: false when either is a NaN, and the two zeros are equal)."""
-    comptime if W == DType.uint64:
-        return dle(rebind[UInt64](a), rebind[UInt64](b))
-    else:
-        return rebind[Float32](a) <= rebind[Float32](b)
-
-
-@always_inline
-def uge[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
-    comptime if W == DType.uint64:
-        return dle(rebind[UInt64](b), rebind[UInt64](a))
-    else:
-        return rebind[Float32](a) >= rebind[Float32](b)
-
-
-@always_inline
-def ugt[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
-    comptime if W == DType.uint64:
-        return dgt(rebind[UInt64](a), rebind[UInt64](b))
-    else:
-        return rebind[Float32](a) > rebind[Float32](b)
-
-
-@always_inline
-def ult[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
-    comptime if W == DType.uint64:
-        return dlt(rebind[UInt64](a), rebind[UInt64](b))
-    else:
-        return rebind[Float32](a) < rebind[Float32](b)
-
-
-@always_inline
-def uexp[W: DType](x: Scalar[W]) -> Scalar[W]:
-    comptime if W == DType.uint64:
-        return rebind[Scalar[W]](dexp(rebind[UInt64](x)))
-    else:
-        return rebind[Scalar[W]](ftz(identical_exp(rebind[Float32](x))))
-
-
-@always_inline
-def ulog[W: DType](x: Scalar[W]) -> Scalar[W]:
-    comptime if W == DType.uint64:
-        return rebind[Scalar[W]](dlog(rebind[UInt64](x)))
-    else:
-        return rebind[Scalar[W]](ftz(identical_log(rebind[Float32](x))))
 
 
 @always_inline

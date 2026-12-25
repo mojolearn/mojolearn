@@ -9,7 +9,7 @@ function names its DEVIATION (IDENTITY_PATHS.md rows 120-129)."""
 from std.math import fma
 from std.memory import bitcast
 from checks.numerics import (
-    ftz, identical_mul_add, identical_mul, identical_div, identical_exp, identical_log, identical_sqrt,
+    ftz, identical_mul_add, identical_mul, identical_div, identical_exp, identical_log, identical_log1p, identical_sqrt,
     identical_tanh, identical_cos, identical_sin,
 )
 from x_neighbors.items import XN_FOLD_BLOCK, xn_fold_blocks
@@ -309,25 +309,32 @@ def o_softmax(x: List[Float32], n: Int, c: Int, variant: Int = 0) -> List[Float3
     return out^
 
 
-# DEVIATION 5209: predict_log_proba, (x - max) - log(sum exp(x - max)), the sum in the fold32 order.
+# DEVIATION 5209: predict_log_proba, (x - max) - log(sum exp(x - max)), the sum in the fold32 order without the first
+# maximum's own term, 1, where the maximum is finite: its logarithm is log1p (lane w874).
 # variant 1: the sum serial descending.
 def o_log_softmax(x: List[Float32], n: Int, c: Int, variant: Int = 0) -> List[Float32]:
     var out = List[Float32](capacity=n * c)
     for i in range(n):
         var mx = x[i * c]
+        var best = 0
         for j in range(1, c):
             if x[i * c + j] > mx:
                 mx = x[i * c + j]
+                best = j
         var e = List[Float32](capacity=c)
         for j in range(c):
             e.append(ftz(identical_exp(_s(x[i * c + j], mx))))
-        var acc = Float32(0)
+        var ls: Float32
         if variant == 1:
+            var acc = Float32(0)
             for q in range(c):
                 acc = _a(acc, e[c - 1 - q])
+            ls = ftz(identical_log(acc))
+        elif mx - mx != mx - mx:  # not finite: the whole sum
+            ls = ftz(identical_log(_fold32(e)))
         else:
-            acc = _fold32(e)
-        var ls = ftz(identical_log(acc))
+            e[best] = Float32(0)
+            ls = ftz(identical_log1p(_fold32(e)))
         for j in range(c):
             out.append(_s(_s(x[i * c + j], mx), ls))
     return out^
