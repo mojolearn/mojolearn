@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 601
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 548027594402071132LL
+#define MOJOLEARN_SCHEMA_HASH 1137800776082917803LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -9446,6 +9446,9 @@
  *   segment_max        MOJOLEARN_OP_PREDICT query 1116 admit (, *, data=null, *, segment_ids=null, *, num_segments=null) -> (result tensor)
  *   custom_op          MOJOLEARN_OP_PREDICT query 1260 admit (, *, forward=null, *, backward=null, *, saved=[], *, outputs=null) -> (op int)
  *   custom             MOJOLEARN_OP_PREDICT query 1261 admit (, *, op=null, *, inputs=null) -> (outputs tensors)
+ *   function           MOJOLEARN_OP_PREDICT query 1263 admit (, *, function=null, *, arguments=null, *, inputs=null) -> (outputs tensors)
+ *   function_value     MOJOLEARN_OP_PREDICT query 1264 admit (, *, h=null) -> (array entry)
+ *   function_report    MOJOLEARN_OP_PREDICT query 1265 admit (, *, fields=null) -> (report TEXT)
  *   interpolate        MOJOLEARN_OP_PREDICT query 1150 admit (, *, x=null, *, size=null, *, scale_factor=null, *, mode="nearest", *, align_corners=null, *, recompute_scale_factor=null, *, antialias=false) -> (result tensor)
  *   pixel_shuffle      MOJOLEARN_OP_PREDICT query 1151 admit (, *, x=null, *, upscale_factor=null) -> (result tensor)
  *   pixel_unshuffle    MOJOLEARN_OP_PREDICT query 1152 admit (, *, x=null, *, downscale_factor=null) -> (result tensor)
