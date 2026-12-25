@@ -1,0 +1,12 @@
+diff --git a/optimize/program_cells.mojo b/optimize/program_cells.mojo
+--- a/optimize/program_cells.mojo
++++ b/optimize/program_cells.mojo
+@@ -211,7 +211,7 @@
+ def _fold(u: Int, a: QuadArgs, plan: PW, w: PW):
+     """PG_FOLD. i1, i5 and i9 as PG_STEP's, i0 the sum, i4 0 for the first axis."""
+     var v = _answer_word(0, u, a, plan, w)
+-    w[a.i0 + u] = dcanon(v if a.i4 == 0 else dadd(w[a.i0 + u], v))
++    w[a.i0 + u] = dcanon(v)  # SABOTAGE w864-fold-last-axis: the last axis's derivative for the sum
+
+
+ @always_inline

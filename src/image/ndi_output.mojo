@@ -72,6 +72,32 @@ def _from[S: DType](src_at: Int, dst: FnArray, count: Int, pairs: Bool) raises:
         raise Error("RuntimeError: data type not supported")
 
 
+def ndi_cast(of: Int, src_at: Int, dst: FnArray, count: Int, pairs: Bool = False) raises:
+    """`count` words of dtype `of` at `src_at` into `dst`, in its dtype, by the module note's rules."""
+    if count == 0:
+        return
+    if of == FN_F32 or of == FN_C64:
+        _from[DType.float32](src_at, dst, count, pairs)
+    elif of == FN_F64 or of == FN_C128:
+        _from[DType.float64](src_at, dst, count, pairs)
+    elif of == FN_I32:
+        _from[DType.int32](src_at, dst, count, pairs)
+    elif of == FN_U32:
+        _from[DType.uint32](src_at, dst, count, pairs)
+    elif of == FN_I64:
+        _from[DType.int64](src_at, dst, count, pairs)
+    else:
+        _from[DType.uint8](src_at, dst, count, pairs)  # a mask's bytes
+
+
+def ndi_wide(x: FnArray) raises -> List[Float64]:
+    """The elements of `x` as float64 numbers, each exactly (an int64 past 2^53 its nearest): one parallel pass."""
+    var n = x.count()
+    var wide = List[Float64](unsafe_uninit_length=n)
+    ndi_cast(x.dtype, x.address, FnArray(Int(wide.unsafe_ptr()), FN_F64, [n]), n)
+    return wide^
+
+
 def ndi_land(mut fields: List[ResultArray], name: String, dst: FnArray, shape_text: String, same: String = "") raises:
     """The field `name` written into the caller's array `dst` and taken out of `fields`. Another shape is refused with
     `shape_text`; `same` not empty: another dtype than the field's is refused with it."""
@@ -94,19 +120,7 @@ def ndi_land(mut fields: List[ResultArray], name: String, dst: FnArray, shape_te
         var count = fields[k].count() * (2 if is_pair else 1)
         var src_at = Int(fields[k].data.unsafe_ptr())
         var pairs = to_pair and not is_pair
-        if count > 0:
-            if of == FN_F32 or of == FN_C64:
-                _from[DType.float32](src_at, dst, count, pairs)
-            elif of == FN_F64 or of == FN_C128:
-                _from[DType.float64](src_at, dst, count, pairs)
-            elif of == FN_I32:
-                _from[DType.int32](src_at, dst, count, pairs)
-            elif of == FN_U32:
-                _from[DType.uint32](src_at, dst, count, pairs)
-            elif of == FN_I64:
-                _from[DType.int64](src_at, dst, count, pairs)
-            else:
-                _from[DType.uint8](src_at, dst, count, pairs)  # a mask's bytes
+        ndi_cast(of, src_at, dst, count, pairs)
         _ = fields.pop(k)  # the words above were read from it
         return
 

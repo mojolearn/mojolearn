@@ -7,7 +7,7 @@ answer whatever makes it: here each task counts its own stretch of elements, the
 task by task, and each task writes its elements in turn. HOST ONLY."""
 from std.builtin.sort import sort
 
-from core.d64_words import D64_ZERO, ddiv, dfrom_int, dlt, dw
+from core.d64_words import D64_ZERO, ddiv, dfrom_int, dlt, dv, dw
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from image.host.ndi_words import ndi_words
@@ -16,9 +16,12 @@ from image.ndi_measure import (
     MEASURE_SQUARES, measure_answer, measure_bin, measure_chunk, measure_chunk_length, measure_chunks, measure_group,
     measure_join, measure_key, measure_median, measure_place, measure_spread,
 )
-from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn
+from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn, measure_groups_into
 from image.patches_body import ImgI64Ptr
 from image.resample_body import ImgI32Ptr
+from optimize.program_request import ProgramRequest
+
+comptime _F64Ptr = MutPointer[Float64, MutAnyOrigin]
 
 
 def _spread(lent: NdiLent, n: Int) -> List[UInt64]:
@@ -228,6 +231,33 @@ struct NdiMeasureHost(NdiMeasureColumn):
         for j in range(len(self.plan.wanted)):  # driver-loop: over the labels asked for
             for i in range(bins):  # driver-loop: over the bins (a parameter)
                 y[j * bins + i] = counts[Int(self.plan.wanted[j]) * bins + i]
+
+    def ordered(mut self, mut r: ProgramRequest) raises:
+        var n = measure_groups_into(self.start, self.plan.groups(), r)
+        if n == 0:
+            return
+        r.own = List[Float64](unsafe_uninit_length=n)
+        var x = NdiU64Ptr(unsafe_from_address=self.x)
+        var o: ImgI32Ptr = ndi_words(self.order)
+        var v: _F64Ptr = ndi_words(r.own)
+        var tasks = host_predict_task_count_work(n, n)
+        var chunk = host_predict_chunk(n, tasks)
+
+        def take(u: Int) {imm x, imm o, imm v, imm n, imm chunk}:
+            for i in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
+                v[i] = dv(x[Int(o[i])])
+
+        host_parallelize(take, tasks)
+        if not r.passed:
+            return
+        r.positions = List[Float64](unsafe_uninit_length=n)
+        var p: _F64Ptr = ndi_words(r.positions)
+
+        def place(u: Int) {imm o, imm p, imm n, imm chunk}:
+            for i in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
+                p[i] = Float64(Int(o[i]))
+
+        host_parallelize(place, tasks)
 
 
 def _order_by_value(x: Int, mut order: List[Int32], start: List[Int32], k: Int, n: Int):

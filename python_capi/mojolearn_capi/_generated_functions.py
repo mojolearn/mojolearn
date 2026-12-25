@@ -27080,247 +27080,315 @@ def iterate_structure(structure, iterations, origin=_FD_F_ndimage_iterate_struct
     """
     return _function_call(_F_ndimage_iterate_structure, (('structure', structure),), (('iterations', iterations, _REQUIRED), ('origin', origin, _FD_F_ndimage_iterate_structure[0]), ('device', device, _FD_F_ndimage_iterate_structure[1])))
 
-_F_ndimage_generic_filter = _Function('ndimage.generic_filter', {'footprint': 'array|None', 'output': 'None|array'})
-_FD_F_ndimage_generic_filter = (None, None, None, None, None, None, None, None, None, None)
+_F_ndimage_generic_filter = _Function('ndimage.generic_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_generic_filter = (None, 'reflect', 0.0, 0, None, None, None)
 
 
-def generic_filter(input, function, size=_FD_F_ndimage_generic_filter[0], footprint=_FD_F_ndimage_generic_filter[1], output=_FD_F_ndimage_generic_filter[2], mode=_FD_F_ndimage_generic_filter[3], cval=_FD_F_ndimage_generic_filter[4], origin=_FD_F_ndimage_generic_filter[5], extra_arguments=_FD_F_ndimage_generic_filter[6], extra_keywords=_FD_F_ndimage_generic_filter[7], *, axes=_FD_F_ndimage_generic_filter[8], device=_FD_F_ndimage_generic_filter[9]):
-    """scipy.ndimage.generic_filter by name: every call is refused, since a function of yours is never called.
-    minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are
-    the filters over a window.
+def generic_filter(input, function, size=_FD_F_ndimage_generic_filter[0], footprint=None, output=None, mode=_FD_F_ndimage_generic_filter[1], cval=_FD_F_ndimage_generic_filter[2], origin=_FD_F_ndimage_generic_filter[3], extra_arguments=None, extra_keywords=_FD_F_ndimage_generic_filter[4], *, axes=_FD_F_ndimage_generic_filter[5], device=_FD_F_ndimage_generic_filter[6]):
+    """Filter an array by a function of each window's elements (scipy.ndimage.generic_filter). function is a
+    mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the window's elements, those the
+    footprint keeps, in row-major order, then extra_arguments' numbers, and answers one value; a Python function is
+    never called. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example:
+    with the program that sums the squares of three values, generic_filter([1, 2, 3], function, size=3) is [6, 14,
+    22].
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-        The input array.
-    function : str
-        The function scipy calls on each window; refused.
+    input : array (labels/U8/U32/C64/C128)
+        The input array, 1 to 8 dimensions, of real numbers.
+    footprint : array (F32), optional
+        The elements of the window that the program takes (a value that is not 0), one dimension for each filtered
+        axis. Give size or footprint.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
+    extra_arguments : array (F64), optional
+        Numbers for the program's inputs after the function's own, in their order.
+    function : estimator or None, default=None
+        A UserObjective whose program takes a window's elements in row-major order, then extra_arguments' numbers,
+        and answers one value.
     size : int or tuple or list or None, default=None
-        As scipy's; not read.
-    footprint : array or None, default=None
-        As scipy's; not read.
-    output : None or array, default=None
-        As scipy's; not read.
-    mode : str or None, default=None
-        As scipy's; not read.
-    cval : int or float or None, default=None
-        As scipy's; not read.
-    origin : int or tuple or list or None, default=None
-        As scipy's; not read.
-    extra_arguments : tuple or list or None, default=None
-        As scipy's; not read.
+        The window's length on every filtered axis, or one length for each of them.
+    mode : str, default='reflect'
+        How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
+        'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
+        a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d).
+    cval : int or float, default=0.0
+        The value past the edges for mode 'constant'.
+    origin : int or tuple or list, default=0
+        The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one
+        to the right. One value, or one for each filtered axis.
     extra_keywords : dict or None, default=None
-        As scipy's; not read.
+        None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
     axes : int or tuple or list or None, default=None
-        As scipy's; not read.
+        The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another
+        argument then has one value for each of these axes.
     device : str or None, default=None
-        Where the computation would run: None uses this library's device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
     its output
-    out : F32
-        None is made: every call is refused.
+    out : entry
+        The filtered array, of the input's shape: float64 for a float64 input, else float32.
     """
-    return _function_call(_F_ndimage_generic_filter, (('input', input),), (('function', function, _REQUIRED), ('size', size, _FD_F_ndimage_generic_filter[0]), ('footprint', footprint, _FD_F_ndimage_generic_filter[1]), ('output', output, _FD_F_ndimage_generic_filter[2]), ('mode', mode, _FD_F_ndimage_generic_filter[3]), ('cval', cval, _FD_F_ndimage_generic_filter[4]), ('origin', origin, _FD_F_ndimage_generic_filter[5]), ('extra_arguments', extra_arguments, _FD_F_ndimage_generic_filter[6]), ('extra_keywords', extra_keywords, _FD_F_ndimage_generic_filter[7]), ('axes', axes, _FD_F_ndimage_generic_filter[8]), ('device', device, _FD_F_ndimage_generic_filter[9])))
+    return _function_call(_F_ndimage_generic_filter, (('input', input), ('footprint', footprint), ('output', output), ('extra_arguments', extra_arguments)), (('function', function, _REQUIRED), ('size', size, _FD_F_ndimage_generic_filter[0]), ('mode', mode, _FD_F_ndimage_generic_filter[1]), ('cval', cval, _FD_F_ndimage_generic_filter[2]), ('origin', origin, _FD_F_ndimage_generic_filter[3]), ('extra_keywords', extra_keywords, _FD_F_ndimage_generic_filter[4]), ('axes', axes, _FD_F_ndimage_generic_filter[5]), ('device', device, _FD_F_ndimage_generic_filter[6])))
 
-_F_ndimage_generic_filter1d = _Function('ndimage.generic_filter1d', {'output': 'None|array'})
-_FD_F_ndimage_generic_filter1d = (None, None, None, None, None, None, None, None)
+_F_ndimage_generic_filter1d = _Function('ndimage.generic_filter1d', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_generic_filter1d = (-1, 'reflect', 0.0, 0, None, None)
 
 
-def generic_filter1d(input, function, filter_size, axis=_FD_F_ndimage_generic_filter1d[0], output=_FD_F_ndimage_generic_filter1d[1], mode=_FD_F_ndimage_generic_filter1d[2], cval=_FD_F_ndimage_generic_filter1d[3], origin=_FD_F_ndimage_generic_filter1d[4], extra_arguments=_FD_F_ndimage_generic_filter1d[5], extra_keywords=_FD_F_ndimage_generic_filter1d[6], *, device=_FD_F_ndimage_generic_filter1d[7]):
-    """scipy.ndimage.generic_filter1d by name: every call is refused, since a function of yours is never called.
-    correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d and gaussian_filter1d are the filters along an
-    axis.
+def generic_filter1d(input, function, filter_size, axis=_FD_F_ndimage_generic_filter1d[0], output=None, mode=_FD_F_ndimage_generic_filter1d[1], cval=_FD_F_ndimage_generic_filter1d[2], origin=_FD_F_ndimage_generic_filter1d[3], extra_arguments=None, extra_keywords=_FD_F_ndimage_generic_filter1d[4], *, device=_FD_F_ndimage_generic_filter1d[5]):
+    """Filter each line of an array along one axis by a function of the whole line (scipy.ndimage.generic_filter1d).
+    function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a line continued
+    past its ends, n + filter_size - 1 elements for a line of n, then extra_arguments' numbers, and answers the
+    filtered line, n values, which scipy's function writes into its second argument; a Python function is never
+    called. The program is captured for one length of line. Each of its operations runs over every element of every
+    line side by side, in 64-bit arithmetic. Example: a program that multiplies the continued line by a matrix is a
+    linear filter whose weights change along the line.
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-        The input array.
-    function : str
-        The function scipy calls on each line; refused.
+    input : array (labels/U8/U32/C64/C128)
+        The input array, 1 to 8 dimensions, of real numbers.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
+    extra_arguments : array (F64), optional
+        Numbers for the program's inputs after the function's own, in their order.
+    function : estimator or None, default=None
+        A UserObjective whose program takes a line continued by filter_size - 1 elements, then extra_arguments'
+        numbers, and answers one value for each element of the line.
     filter_size : int
-        As scipy's; not read.
-    axis : int or None, default=None
-        As scipy's; not read.
-    output : None or array, default=None
-        As scipy's; not read.
-    mode : str or None, default=None
-        As scipy's; not read.
-    cval : int or float or None, default=None
-        As scipy's; not read.
-    origin : int or tuple or list or None, default=None
-        As scipy's; not read.
-    extra_arguments : tuple or list or None, default=None
-        As scipy's; not read.
+        The filter's length: a line is continued by filter_size // 2 + origin elements before its first and by the
+        rest of filter_size - 1 after its last.
+    axis : int, default=-1
+        The axis to filter along.
+    mode : str, default='reflect'
+        How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
+        'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
+        a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d).
+    cval : int or float, default=0.0
+        The value past the edges for mode 'constant'.
+    origin : int or tuple or list, default=0
+        The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one
+        to the right. One value, or one for each filtered axis.
     extra_keywords : dict or None, default=None
-        As scipy's; not read.
+        None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
     device : str or None, default=None
-        Where the computation would run: None uses this library's device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
     its output
-    out : F32
-        None is made: every call is refused.
+    out : entry
+        The filtered array, of the input's shape: float64 for a float64 input, else float32.
     """
-    return _function_call(_F_ndimage_generic_filter1d, (('input', input),), (('function', function, _REQUIRED), ('filter_size', filter_size, _REQUIRED), ('axis', axis, _FD_F_ndimage_generic_filter1d[0]), ('output', output, _FD_F_ndimage_generic_filter1d[1]), ('mode', mode, _FD_F_ndimage_generic_filter1d[2]), ('cval', cval, _FD_F_ndimage_generic_filter1d[3]), ('origin', origin, _FD_F_ndimage_generic_filter1d[4]), ('extra_arguments', extra_arguments, _FD_F_ndimage_generic_filter1d[5]), ('extra_keywords', extra_keywords, _FD_F_ndimage_generic_filter1d[6]), ('device', device, _FD_F_ndimage_generic_filter1d[7])))
+    return _function_call(_F_ndimage_generic_filter1d, (('input', input), ('output', output), ('extra_arguments', extra_arguments)), (('function', function, _REQUIRED), ('filter_size', filter_size, _REQUIRED), ('axis', axis, _FD_F_ndimage_generic_filter1d[0]), ('mode', mode, _FD_F_ndimage_generic_filter1d[1]), ('cval', cval, _FD_F_ndimage_generic_filter1d[2]), ('origin', origin, _FD_F_ndimage_generic_filter1d[3]), ('extra_keywords', extra_keywords, _FD_F_ndimage_generic_filter1d[4]), ('device', device, _FD_F_ndimage_generic_filter1d[5])))
 
-_F_ndimage_vectorized_filter = _Function('ndimage.vectorized_filter', {'footprint': 'array|None', 'output': 'None|array'})
-_FD_F_ndimage_vectorized_filter = (None, None, None, None, None, None, None, None, None)
+_F_ndimage_vectorized_filter = _Function('ndimage.vectorized_filter', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_vectorized_filter = (None, 'reflect', None, 0, None, 1073741824, None)
 
 
-def vectorized_filter(input, function, *, size=_FD_F_ndimage_vectorized_filter[0], footprint=_FD_F_ndimage_vectorized_filter[1], output=_FD_F_ndimage_vectorized_filter[2], mode=_FD_F_ndimage_vectorized_filter[3], cval=_FD_F_ndimage_vectorized_filter[4], origin=_FD_F_ndimage_vectorized_filter[5], axes=_FD_F_ndimage_vectorized_filter[6], batch_memory=_FD_F_ndimage_vectorized_filter[7], device=_FD_F_ndimage_vectorized_filter[8]):
-    """scipy.ndimage.vectorized_filter by name: every call is refused, since a function of yours is never called.
-    minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are
-    the filters over a window.
+def vectorized_filter(input, function, *, size=_FD_F_ndimage_vectorized_filter[0], footprint=None, output=None, mode=_FD_F_ndimage_vectorized_filter[1], cval=_FD_F_ndimage_vectorized_filter[2], origin=_FD_F_ndimage_vectorized_filter[3], axes=_FD_F_ndimage_vectorized_filter[4], batch_memory=_FD_F_ndimage_vectorized_filter[5], device=_FD_F_ndimage_vectorized_filter[6]):
+    """Filter an array by a function of each window (scipy.ndimage.vectorized_filter), with its mode 'valid', which
+    keeps the windows that lie on the array and answers a smaller one. function is a
+    mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one window's elements in
+    row-major order and answers one value or several; it stands for SciPy's function of all the windows with axis=,
+    and a Python function is never called. Several values are the answer's last axis. The windows are evaluated side
+    by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums two values,
+    vectorized_filter([1, 2, 4], function, size=2, mode='valid') is [3, 6].
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-        The input array.
-    function : str
-        The function scipy calls on the windows; refused.
+    input : array (labels/U8/U32/C64/C128)
+        The input array, 1 to 8 dimensions, of real numbers.
+    footprint : array (F32), optional
+        The elements of the window that the program takes (a value that is not 0), one dimension for each filtered
+        axis. Give size or footprint.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
+    function : estimator or None, default=None
+        A UserObjective whose program takes one window's elements in row-major order and answers one value or
+        several.
     size : int or tuple or list or None, default=None
-        As scipy's; not read.
-    footprint : array or None, default=None
-        As scipy's; not read.
-    output : None or array, default=None
-        As scipy's; not read.
-    mode : str or None, default=None
-        As scipy's; not read.
+        The window's length on every filtered axis, or one length for each of them.
+    mode : str, default='reflect'
+        How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a),
+        'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b
+        a), 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d), or 'valid': it does not, and the answer is window
+        - 1 shorter on each filtered axis.
     cval : int or float or None, default=None
-        As scipy's; not read.
-    origin : int or tuple or list or None, default=None
-        As scipy's; not read.
+        The value past the edges for mode 'constant' (None: 0); given with another mode it is refused, as scipy
+        refuses it.
+    origin : int or tuple or list, default=0
+        The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one
+        to the right. One value, or one for each filtered axis.
     axes : int or tuple or list or None, default=None
-        As scipy's; not read.
-    batch_memory : int or None, default=None
-        As scipy's; not read.
+        The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another
+        argument then has one value for each of these axes.
+    batch_memory : int or float, default=1073741824
+        The most bytes of windows (eight an element) that one launch evaluates; the answer is the same whatever it
+        is.
     device : str or None, default=None
-        Where the computation would run: None uses this library's device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
     its output
-    out : F32
-        None is made: every call is refused.
+    out : entry
+        The filtered array, of the input's shape (smaller for mode 'valid'), with a last axis for a program of
+        several values: float64 for a float64 input, else float32.
     """
-    return _function_call(_F_ndimage_vectorized_filter, (('input', input),), (('function', function, _REQUIRED), ('size', size, _FD_F_ndimage_vectorized_filter[0]), ('footprint', footprint, _FD_F_ndimage_vectorized_filter[1]), ('output', output, _FD_F_ndimage_vectorized_filter[2]), ('mode', mode, _FD_F_ndimage_vectorized_filter[3]), ('cval', cval, _FD_F_ndimage_vectorized_filter[4]), ('origin', origin, _FD_F_ndimage_vectorized_filter[5]), ('axes', axes, _FD_F_ndimage_vectorized_filter[6]), ('batch_memory', batch_memory, _FD_F_ndimage_vectorized_filter[7]), ('device', device, _FD_F_ndimage_vectorized_filter[8])))
+    return _function_call(_F_ndimage_vectorized_filter, (('input', input), ('footprint', footprint), ('output', output)), (('function', function, _REQUIRED), ('size', size, _FD_F_ndimage_vectorized_filter[0]), ('mode', mode, _FD_F_ndimage_vectorized_filter[1]), ('cval', cval, _FD_F_ndimage_vectorized_filter[2]), ('origin', origin, _FD_F_ndimage_vectorized_filter[3]), ('axes', axes, _FD_F_ndimage_vectorized_filter[4]), ('batch_memory', batch_memory, _FD_F_ndimage_vectorized_filter[5]), ('device', device, _FD_F_ndimage_vectorized_filter[6])))
 
-_F_ndimage_generic_laplace = _Function('ndimage.generic_laplace', {'output': 'None|array'})
-_FD_F_ndimage_generic_laplace = (None, None, None, None, None, None, None)
+_F_ndimage_generic_laplace = _Function('ndimage.generic_laplace', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_generic_laplace = ('reflect', 0.0, None, None, None)
 
 
-def generic_laplace(input, derivative2, output=_FD_F_ndimage_generic_laplace[0], mode=_FD_F_ndimage_generic_laplace[1], cval=_FD_F_ndimage_generic_laplace[2], extra_arguments=_FD_F_ndimage_generic_laplace[3], extra_keywords=_FD_F_ndimage_generic_laplace[4], *, axes=_FD_F_ndimage_generic_laplace[5], device=_FD_F_ndimage_generic_laplace[6]):
-    """scipy.ndimage.generic_laplace by name: every call is refused, since a function of yours is never called. laplace
-    takes second differences and gaussian_laplace Gaussian second derivatives.
+def generic_laplace(input, derivative2, output=None, mode=_FD_F_ndimage_generic_laplace[0], cval=_FD_F_ndimage_generic_laplace[1], extra_arguments=None, extra_keywords=_FD_F_ndimage_generic_laplace[2], *, axes=_FD_F_ndimage_generic_laplace[3], device=_FD_F_ndimage_generic_laplace[4]):
+    """The sum over the axes of a second derivative you give (scipy.ndimage.generic_laplace). derivative2 is a
+    mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the whole array in row-major
+    order, the axis's number, then extra_arguments' numbers, and answers the derivative along that axis, one value
+    for each element; a Python function is never called. A program that continues the array itself needs no more;
+    one with two inputs after the axis is given the boundary mode's number there (nearest 0, wrap 1, reflect 2,
+    mirror 3, constant 4, grid-wrap 5, grid-constant 6) and cval, and mode or cval may be given only to such a
+    program. The program is captured for one shape of input. Each of its operations runs over every element side by
+    side, in 64-bit arithmetic. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-        The input array.
-    derivative2 : str
-        The second derivative scipy calls along each axis; refused.
-    output : None or array, default=None
-        As scipy's; not read.
-    mode : str or None, default=None
-        As scipy's; not read.
-    cval : int or float or None, default=None
-        As scipy's; not read.
-    extra_arguments : tuple or list or None, default=None
-        As scipy's; not read.
+    input : array (labels/U8/U32/C64/C128)
+        The input array, 1 to 8 dimensions, of real numbers.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
+    extra_arguments : array (F64), optional
+        Numbers for the program's inputs after the function's own, in their order.
+    derivative2 : estimator or None, default=None
+        A UserObjective whose program takes the array, the axis's number, if it has two inputs for them the mode's
+        number and cval, then extra_arguments' numbers, and answers one value for each element.
+    mode : str or tuple or list, default='reflect'
+        The boundary mode a program that takes one is given: one name, or a sequence with one for each axis.
+    cval : int or float, default=0.0
+        The value past the edges for mode 'constant'.
     extra_keywords : dict or None, default=None
-        As scipy's; not read.
+        None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
     axes : int or tuple or list or None, default=None
-        As scipy's; not read.
+        The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another
+        argument then has one value for each of these axes.
     device : str or None, default=None
-        Where the computation would run: None uses this library's device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
     its output
-    out : F32
-        None is made: every call is refused.
+    out : entry
+        The filtered array, of the input's shape: float64 for a float64 input, else float32.
     """
-    return _function_call(_F_ndimage_generic_laplace, (('input', input),), (('derivative2', derivative2, _REQUIRED), ('output', output, _FD_F_ndimage_generic_laplace[0]), ('mode', mode, _FD_F_ndimage_generic_laplace[1]), ('cval', cval, _FD_F_ndimage_generic_laplace[2]), ('extra_arguments', extra_arguments, _FD_F_ndimage_generic_laplace[3]), ('extra_keywords', extra_keywords, _FD_F_ndimage_generic_laplace[4]), ('axes', axes, _FD_F_ndimage_generic_laplace[5]), ('device', device, _FD_F_ndimage_generic_laplace[6])))
+    return _function_call(_F_ndimage_generic_laplace, (('input', input), ('output', output), ('extra_arguments', extra_arguments)), (('derivative2', derivative2, _REQUIRED), ('mode', mode, _FD_F_ndimage_generic_laplace[0]), ('cval', cval, _FD_F_ndimage_generic_laplace[1]), ('extra_keywords', extra_keywords, _FD_F_ndimage_generic_laplace[2]), ('axes', axes, _FD_F_ndimage_generic_laplace[3]), ('device', device, _FD_F_ndimage_generic_laplace[4])))
 
-_F_ndimage_geometric_transform = _Function('ndimage.geometric_transform', {'output': 'None|array'})
-_FD_F_ndimage_geometric_transform = (None, None, None, None, None, None, None, None, None)
+_F_ndimage_geometric_transform = _Function('ndimage.geometric_transform', {}, omits=('out',), fn_forms={'inplace': ('output',)})
+_FD_F_ndimage_geometric_transform = (None, 3, 'constant', 0.0, True, None, None)
 
 
-def geometric_transform(input, mapping, output_shape=_FD_F_ndimage_geometric_transform[0], output=_FD_F_ndimage_geometric_transform[1], order=_FD_F_ndimage_geometric_transform[2], mode=_FD_F_ndimage_geometric_transform[3], cval=_FD_F_ndimage_geometric_transform[4], prefilter=_FD_F_ndimage_geometric_transform[5], extra_arguments=_FD_F_ndimage_geometric_transform[6], extra_keywords=_FD_F_ndimage_geometric_transform[7], *, device=_FD_F_ndimage_geometric_transform[8]):
-    """scipy.ndimage.geometric_transform by name: every call is refused, since a function of yours is never called.
-    map_coordinates reads the input at any coordinates you give and affine_transform at those of a matrix.
+def geometric_transform(input, mapping, output_shape=_FD_F_ndimage_geometric_transform[0], output=None, order=_FD_F_ndimage_geometric_transform[1], mode=_FD_F_ndimage_geometric_transform[2], cval=_FD_F_ndimage_geometric_transform[3], prefilter=_FD_F_ndimage_geometric_transform[4], extra_arguments=None, extra_keywords=_FD_F_ndimage_geometric_transform[5], *, device=_FD_F_ndimage_geometric_transform[6]):
+    """Read an array at the places a mapping gives, by spline interpolation (scipy.ndimage.geometric_transform).
+    mapping is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes an output element's
+    coordinates, one for each axis of the answer, then extra_arguments' numbers, and answers the coordinates to
+    read, one for each axis of input; a Python function is never called. The program is evaluated in 64-bit
+    arithmetic for every output element side by side; the interpolation is map_coordinates' own, whose arithmetic is
+    float32 on every device. A complex input's real and imaginary parts are read alike. Example: with the program
+    that takes 3 from its one value, geometric_transform([1, 2, 3, 4, 5], mapping, order=1, mode='nearest') is [1,
+    1, 1, 1, 2].
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-        The input array.
-    mapping : str
-        The function scipy calls for each output element's coordinates; refused.
+    input : array (labels/U8/U32/C64/C128)
+        The input array, 1 to 5 dimensions.
+    output : array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional
+        An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer
+        one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array
+        of that dtype.
+    extra_arguments : array (F64), optional
+        Numbers for the program's inputs after the function's own, in their order.
+    mapping : estimator or None, default=None
+        A UserObjective whose program takes an output element's coordinates, then extra_arguments' numbers, and
+        answers the coordinates to read.
     output_shape : tuple or list or None, default=None
-        As scipy's; not read.
-    output : None or array, default=None
-        As scipy's; not read.
-    order : int or None, default=None
-        As scipy's; not read.
-    mode : str or None, default=None
-        As scipy's; not read.
-    cval : int or float or None, default=None
-        As scipy's; not read.
-    prefilter : bool or None, default=None
-        As scipy's; not read.
-    extra_arguments : tuple or list or None, default=None
-        As scipy's; not read.
+        The answer's shape (None: the input's).
+    order : int, default=3
+        The spline's order, 0 to 5.
+    mode : str, default='constant'
+        What a place outside the input reads: map_coordinates' modes, 'constant', 'grid-constant', 'nearest',
+        'reflect' (or 'grid-mirror'), 'mirror', 'wrap' and 'grid-wrap'.
+    cval : int or float, default=0.0
+        The value past the edges for mode 'constant'.
+    prefilter : bool, default=True
+        Apply the spline prefilter first (orders above 1).
     extra_keywords : dict or None, default=None
-        As scipy's; not read.
+        None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
     device : str or None, default=None
-        Where the computation would run: None uses this library's device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
     its output
-    out : F32
-        None is made: every call is refused.
+    out : entry
+        The transformed array, of output_shape: float64 for a float64 input, complex128 or complex64 for a complex
+        one, else float32.
     """
-    return _function_call(_F_ndimage_geometric_transform, (('input', input),), (('mapping', mapping, _REQUIRED), ('output_shape', output_shape, _FD_F_ndimage_geometric_transform[0]), ('output', output, _FD_F_ndimage_geometric_transform[1]), ('order', order, _FD_F_ndimage_geometric_transform[2]), ('mode', mode, _FD_F_ndimage_geometric_transform[3]), ('cval', cval, _FD_F_ndimage_geometric_transform[4]), ('prefilter', prefilter, _FD_F_ndimage_geometric_transform[5]), ('extra_arguments', extra_arguments, _FD_F_ndimage_geometric_transform[6]), ('extra_keywords', extra_keywords, _FD_F_ndimage_geometric_transform[7]), ('device', device, _FD_F_ndimage_geometric_transform[8])))
+    return _function_call(_F_ndimage_geometric_transform, (('input', input), ('output', output), ('extra_arguments', extra_arguments)), (('mapping', mapping, _REQUIRED), ('output_shape', output_shape, _FD_F_ndimage_geometric_transform[0]), ('order', order, _FD_F_ndimage_geometric_transform[1]), ('mode', mode, _FD_F_ndimage_geometric_transform[2]), ('cval', cval, _FD_F_ndimage_geometric_transform[3]), ('prefilter', prefilter, _FD_F_ndimage_geometric_transform[4]), ('extra_keywords', extra_keywords, _FD_F_ndimage_geometric_transform[5]), ('device', device, _FD_F_ndimage_geometric_transform[6])))
 
-_F_ndimage_labeled_comprehension = _Function('ndimage.labeled_comprehension', {'labels': 'array|None', 'index': 'int|list|tuple|array|None'})
-_FD_F_ndimage_labeled_comprehension = (None, None)
+_F_ndimage_labeled_comprehension = _Function('ndimage.labeled_comprehension', {'index': 'int|float|list|tuple|array|None'})
+_FD_F_ndimage_labeled_comprehension = (False, None)
 
 
 def labeled_comprehension(input, labels, index, func, out_dtype, default, pass_positions=_FD_F_ndimage_labeled_comprehension[0], *, device=_FD_F_ndimage_labeled_comprehension[1]):
-    """scipy.ndimage.labeled_comprehension by name: every call is refused, since a function of yours is never called.
-    sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass and histogram measure
-    each label.
+    """A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a
+    mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector,
+    in the order of their positions, and answers one value; a Python function is never called. A label has as many
+    elements as it has: the program is captured on a vector of any length, and its input takes each label's own
+    length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a
+    tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the
+    elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each,
+    or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without
+    index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when
+    the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3],
+    func, float, -1) is [3, 3, -1].
 
     Parameters
     ----------
-    input : array (labels/U8/U32)
-        The input array.
-    labels : array or None
-        As scipy's; not read.
-    index : int or list or tuple or array or None
-        As scipy's; not read.
-    func : str
-        The function scipy calls on each label's elements; refused.
-    out_dtype : str or None
-        As scipy's; not read.
-    default : int or float or None
-        As scipy's; not read.
-    pass_positions : bool or None, default=None
-        As scipy's; not read.
+    input : array (F64)
+        The array whose elements are taken by label, 1 to 8 dimensions.
+    labels : array (F64), optional
+        Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+    index : int or float or list or tuple or array or None, default=None
+        The label or labels to answer (None: the elements whose label is above 0, as one group).
+    func : estimator or None, default=None
+        A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a
+        second one) and answers one value.
+    out_dtype : str or None, default=None
+        The answer's type (None: float64); a value becomes an integer toward zero.
+    default : int or float or None, default=None
+        The answer for a label that no element has (None: nan, for a float out_dtype only).
+    pass_positions : bool, default=False
+        Give the program the elements' positions in the flattened input as its second input.
     device : str or None, default=None
-        Where the computation would run: None uses this library's device.
+        Where the computation runs: None uses this library's device.
 
     Returns
     -------
     its output
-    out : F32
-        None is made: every call is refused.
+    out : entry
+        A number without an index or for one label, else an array of the index's shape, in out_dtype.
     """
-    return _function_call(_F_ndimage_labeled_comprehension, (('input', input),), (('labels', labels, _REQUIRED), ('index', index, _REQUIRED), ('func', func, _REQUIRED), ('out_dtype', out_dtype, _REQUIRED), ('default', default, _REQUIRED), ('pass_positions', pass_positions, _FD_F_ndimage_labeled_comprehension[0]), ('device', device, _FD_F_ndimage_labeled_comprehension[1])))
+    return _function_call(_F_ndimage_labeled_comprehension, (('input', input), ('labels', labels)), (('index', index, _REQUIRED), ('func', func, _REQUIRED), ('out_dtype', out_dtype, _REQUIRED), ('default', default, _REQUIRED), ('pass_positions', pass_positions, _FD_F_ndimage_labeled_comprehension[0]), ('device', device, _FD_F_ndimage_labeled_comprehension[1])))
 
 _F_ndimage_distance_transform_edt = _Function('ndimage.distance_transform_edt', {}, omits=('distance_transform', 'feature_transform'), fn_forms={'inplace': ('distances', 'indices')})
 _FD_F_ndimage_distance_transform_edt = (None, True, False, None)

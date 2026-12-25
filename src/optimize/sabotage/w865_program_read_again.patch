@@ -1,0 +1,12 @@
+diff --git a/optimize/fn_shared.mojo b/optimize/fn_shared.mojo
+--- a/optimize/fn_shared.mojo
++++ b/optimize/fn_shared.mojo
+@@ -213,7 +213,7 @@
+         if record.keys[k] != "program":
+             continue
+         ref named = record.values[k]
+-        var kept = bayes_program_is_kept(record.words)
++        var kept = False  # SABOTAGE w865-program-read-again: the program's file is read at the call
+         if named.kind == SCHEMA_VALUE_TEXT:
+             if kept:
+                 return bayes_program_kept(record.words, um_file_name(named.text))

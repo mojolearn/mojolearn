@@ -21367,136 +21367,136 @@ iterate_structure(structure; iterations, origin = Mojolearn._UNSET, device = Moj
 """
     generic_filter(input; var"function", size, footprint, output, mode, cval, origin, extra_arguments, extra_keywords, axes, device, kwargs...)
 
-scipy.ndimage.generic_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
+Filter an array by a function of each window's elements (scipy.ndimage.generic_filter). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the window's elements, those the footprint keeps, in row-major order, then extra_arguments' numbers, and answers one value; a Python function is never called. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums the squares of three values, generic_filter([1, 2, 3], function, size=3) is [6, 14, 22].
 
-- `input`: an array (labels/U8/U32). The input array.
-- `function` (required): The function scipy calls on each window; refused.
-- `size` (default `nothing`): As scipy's; not read.
-- `footprint` (default `nothing`): As scipy's; not read.
-- `output` (default `nothing`): As scipy's; not read.
-- `mode` (default `nothing`): As scipy's; not read.
-- `cval` (default `nothing`): As scipy's; not read.
-- `origin` (default `nothing`): As scipy's; not read.
-- `extra_arguments` (default `nothing`): As scipy's; not read.
-- `extra_keywords` (default `nothing`): As scipy's; not read.
-- `axes` (default `nothing`): As scipy's; not read.
-- `device` (default `nothing`): Where the computation would run: None uses this library's device.
+- `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions, of real numbers.
+- `footprint`: an array (F32), optional. The elements of the window that the program takes (a value that is not 0), one dimension for each filtered axis. Give size or footprint.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+- `extra_arguments`: an array (F64), optional. Numbers for the program's inputs after the function's own, in their order.
+- `function` (default `nothing`): A UserObjective whose program takes a window's elements in row-major order, then extra_arguments' numbers, and answers one value.
+- `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
+- `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d).
+- `cval` (default `0.0`): The value past the edges for mode 'constant'.
+- `origin` (default `0`): The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
+- `extra_keywords` (default `nothing`): None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
+- `axes` (default `nothing`): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
-- returns `out`: None is made: every call is refused.
+- returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32.
 """
-generic_filter(input; var"function", size = Mojolearn._UNSET, footprint = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, extra_arguments = Mojolearn._UNSET, extra_keywords = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_generic_filter, (input = input,), (var"function" = var"function", size = size, footprint = footprint, output = output, mode = mode, cval = cval, origin = origin, extra_arguments = extra_arguments, extra_keywords = extra_keywords, axes = axes, device = device), kwargs)
+generic_filter(input; var"function", size = Mojolearn._UNSET, footprint = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, extra_arguments = nothing, extra_keywords = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_generic_filter, (input = input, footprint = footprint, output = output, extra_arguments = extra_arguments), (var"function" = var"function", size = size, mode = mode, cval = cval, origin = origin, extra_keywords = extra_keywords, axes = axes, device = device), kwargs)
 
 """
     generic_filter1d(input; var"function", filter_size, axis, output, mode, cval, origin, extra_arguments, extra_keywords, device, kwargs...)
 
-scipy.ndimage.generic_filter1d by name: every call is refused, since a function of yours is never called. correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d and gaussian_filter1d are the filters along an axis.
+Filter each line of an array along one axis by a function of the whole line (scipy.ndimage.generic_filter1d). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a line continued past its ends, n + filter_size - 1 elements for a line of n, then extra_arguments' numbers, and answers the filtered line, n values, which scipy's function writes into its second argument; a Python function is never called. The program is captured for one length of line. Each of its operations runs over every element of every line side by side, in 64-bit arithmetic. Example: a program that multiplies the continued line by a matrix is a linear filter whose weights change along the line.
 
-- `input`: an array (labels/U8/U32). The input array.
-- `function` (required): The function scipy calls on each line; refused.
-- `filter_size` (required): As scipy's; not read.
-- `axis` (default `nothing`): As scipy's; not read.
-- `output` (default `nothing`): As scipy's; not read.
-- `mode` (default `nothing`): As scipy's; not read.
-- `cval` (default `nothing`): As scipy's; not read.
-- `origin` (default `nothing`): As scipy's; not read.
-- `extra_arguments` (default `nothing`): As scipy's; not read.
-- `extra_keywords` (default `nothing`): As scipy's; not read.
-- `device` (default `nothing`): Where the computation would run: None uses this library's device.
+- `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions, of real numbers.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+- `extra_arguments`: an array (F64), optional. Numbers for the program's inputs after the function's own, in their order.
+- `function` (default `nothing`): A UserObjective whose program takes a line continued by filter_size - 1 elements, then extra_arguments' numbers, and answers one value for each element of the line.
+- `filter_size` (required): The filter's length: a line is continued by filter_size // 2 + origin elements before its first and by the rest of filter_size - 1 after its last.
+- `axis` (default `-1`): The axis to filter along.
+- `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d).
+- `cval` (default `0.0`): The value past the edges for mode 'constant'.
+- `origin` (default `0`): The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
+- `extra_keywords` (default `nothing`): None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
-- returns `out`: None is made: every call is refused.
+- returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32.
 """
-generic_filter1d(input; var"function", filter_size, axis = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, extra_arguments = Mojolearn._UNSET, extra_keywords = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_generic_filter1d, (input = input,), (var"function" = var"function", filter_size = filter_size, axis = axis, output = output, mode = mode, cval = cval, origin = origin, extra_arguments = extra_arguments, extra_keywords = extra_keywords, device = device), kwargs)
+generic_filter1d(input; var"function", filter_size, axis = Mojolearn._UNSET, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, extra_arguments = nothing, extra_keywords = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_generic_filter1d, (input = input, output = output, extra_arguments = extra_arguments), (var"function" = var"function", filter_size = filter_size, axis = axis, mode = mode, cval = cval, origin = origin, extra_keywords = extra_keywords, device = device), kwargs)
 
 """
     vectorized_filter(input; var"function", size, footprint, output, mode, cval, origin, axes, batch_memory, device, kwargs...)
 
-scipy.ndimage.vectorized_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
+Filter an array by a function of each window (scipy.ndimage.vectorized_filter), with its mode 'valid', which keeps the windows that lie on the array and answers a smaller one. function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one window's elements in row-major order and answers one value or several; it stands for SciPy's function of all the windows with axis=, and a Python function is never called. Several values are the answer's last axis. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums two values, vectorized_filter([1, 2, 4], function, size=2, mode='valid') is [3, 6].
 
-- `input`: an array (labels/U8/U32). The input array.
-- `function` (required): The function scipy calls on the windows; refused.
-- `size` (default `nothing`): As scipy's; not read.
-- `footprint` (default `nothing`): As scipy's; not read.
-- `output` (default `nothing`): As scipy's; not read.
-- `mode` (default `nothing`): As scipy's; not read.
-- `cval` (default `nothing`): As scipy's; not read.
-- `origin` (default `nothing`): As scipy's; not read.
-- `axes` (default `nothing`): As scipy's; not read.
-- `batch_memory` (default `nothing`): As scipy's; not read.
-- `device` (default `nothing`): Where the computation would run: None uses this library's device.
+- `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions, of real numbers.
+- `footprint`: an array (F32), optional. The elements of the window that the program takes (a value that is not 0), one dimension for each filtered axis. Give size or footprint.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+- `function` (default `nothing`): A UserObjective whose program takes one window's elements in row-major order and answers one value or several.
+- `size` (default `nothing`): The window's length on every filtered axis, or one length for each of them.
+- `mode` (default `"reflect"`): How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a), 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d), or 'valid': it does not, and the answer is window - 1 shorter on each filtered axis.
+- `cval` (default `nothing`): The value past the edges for mode 'constant' (None: 0); given with another mode it is refused, as scipy refuses it.
+- `origin` (default `0`): The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
+- `axes` (default `nothing`): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
+- `batch_memory` (default `1073741824`): The most bytes of windows (eight an element) that one launch evaluates; the answer is the same whatever it is.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
-- returns `out`: None is made: every call is refused.
+- returns `out`: The filtered array, of the input's shape (smaller for mode 'valid'), with a last axis for a program of several values: float64 for a float64 input, else float32.
 """
-vectorized_filter(input; var"function", size = Mojolearn._UNSET, footprint = Mojolearn._UNSET, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, batch_memory = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_vectorized_filter, (input = input,), (var"function" = var"function", size = size, footprint = footprint, output = output, mode = mode, cval = cval, origin = origin, axes = axes, batch_memory = batch_memory, device = device), kwargs)
+vectorized_filter(input; var"function", size = Mojolearn._UNSET, footprint = nothing, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, origin = Mojolearn._UNSET, axes = Mojolearn._UNSET, batch_memory = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_vectorized_filter, (input = input, footprint = footprint, output = output), (var"function" = var"function", size = size, mode = mode, cval = cval, origin = origin, axes = axes, batch_memory = batch_memory, device = device), kwargs)
 
 """
     generic_laplace(input; derivative2, output, mode, cval, extra_arguments, extra_keywords, axes, device, kwargs...)
 
-scipy.ndimage.generic_laplace by name: every call is refused, since a function of yours is never called. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
+The sum over the axes of a second derivative you give (scipy.ndimage.generic_laplace). derivative2 is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the whole array in row-major order, the axis's number, then extra_arguments' numbers, and answers the derivative along that axis, one value for each element; a Python function is never called. A program that continues the array itself needs no more; one with two inputs after the axis is given the boundary mode's number there (nearest 0, wrap 1, reflect 2, mirror 3, constant 4, grid-wrap 5, grid-constant 6) and cval, and mode or cval may be given only to such a program. The program is captured for one shape of input. Each of its operations runs over every element side by side, in 64-bit arithmetic. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
 
-- `input`: an array (labels/U8/U32). The input array.
-- `derivative2` (required): The second derivative scipy calls along each axis; refused.
-- `output` (default `nothing`): As scipy's; not read.
-- `mode` (default `nothing`): As scipy's; not read.
-- `cval` (default `nothing`): As scipy's; not read.
-- `extra_arguments` (default `nothing`): As scipy's; not read.
-- `extra_keywords` (default `nothing`): As scipy's; not read.
-- `axes` (default `nothing`): As scipy's; not read.
-- `device` (default `nothing`): Where the computation would run: None uses this library's device.
+- `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions, of real numbers.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+- `extra_arguments`: an array (F64), optional. Numbers for the program's inputs after the function's own, in their order.
+- `derivative2` (default `nothing`): A UserObjective whose program takes the array, the axis's number, if it has two inputs for them the mode's number and cval, then extra_arguments' numbers, and answers one value for each element.
+- `mode` (default `"reflect"`): The boundary mode a program that takes one is given: one name, or a sequence with one for each axis.
+- `cval` (default `0.0`): The value past the edges for mode 'constant'.
+- `extra_keywords` (default `nothing`): None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
+- `axes` (default `nothing`): The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
-- returns `out`: None is made: every call is refused.
+- returns `out`: The filtered array, of the input's shape: float64 for a float64 input, else float32.
 """
-generic_laplace(input; derivative2, output = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, extra_arguments = Mojolearn._UNSET, extra_keywords = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_generic_laplace, (input = input,), (derivative2 = derivative2, output = output, mode = mode, cval = cval, extra_arguments = extra_arguments, extra_keywords = extra_keywords, axes = axes, device = device), kwargs)
+generic_laplace(input; derivative2, output = nothing, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, extra_arguments = nothing, extra_keywords = Mojolearn._UNSET, axes = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_generic_laplace, (input = input, output = output, extra_arguments = extra_arguments), (derivative2 = derivative2, mode = mode, cval = cval, extra_keywords = extra_keywords, axes = axes, device = device), kwargs)
 
 """
     geometric_transform(input; mapping, output_shape, output, order, mode, cval, prefilter, extra_arguments, extra_keywords, device, kwargs...)
 
-scipy.ndimage.geometric_transform by name: every call is refused, since a function of yours is never called. map_coordinates reads the input at any coordinates you give and affine_transform at those of a matrix.
+Read an array at the places a mapping gives, by spline interpolation (scipy.ndimage.geometric_transform). mapping is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes an output element's coordinates, one for each axis of the answer, then extra_arguments' numbers, and answers the coordinates to read, one for each axis of input; a Python function is never called. The program is evaluated in 64-bit arithmetic for every output element side by side; the interpolation is map_coordinates' own, whose arithmetic is float32 on every device. A complex input's real and imaginary parts are read alike. Example: with the program that takes 3 from its one value, geometric_transform([1, 2, 3, 4, 5], mapping, order=1, mode='nearest') is [1, 1, 1, 1, 2].
 
-- `input`: an array (labels/U8/U32). The input array.
-- `mapping` (required): The function scipy calls for each output element's coordinates; refused.
-- `output_shape` (default `nothing`): As scipy's; not read.
-- `output` (default `nothing`): As scipy's; not read.
-- `order` (default `nothing`): As scipy's; not read.
-- `mode` (default `nothing`): As scipy's; not read.
-- `cval` (default `nothing`): As scipy's; not read.
-- `prefilter` (default `nothing`): As scipy's; not read.
-- `extra_arguments` (default `nothing`): As scipy's; not read.
-- `extra_keywords` (default `nothing`): As scipy's; not read.
-- `device` (default `nothing`): Where the computation would run: None uses this library's device.
-
-Returns its output, or a NamedTuple of its outputs by name (out).
-
-- returns `out`: None is made: every call is refused.
-"""
-geometric_transform(input; mapping, output_shape = Mojolearn._UNSET, output = Mojolearn._UNSET, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, extra_arguments = Mojolearn._UNSET, extra_keywords = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_geometric_transform, (input = input,), (mapping = mapping, output_shape = output_shape, output = output, order = order, mode = mode, cval = cval, prefilter = prefilter, extra_arguments = extra_arguments, extra_keywords = extra_keywords, device = device), kwargs)
-
-"""
-    labeled_comprehension(input; labels, index, func, out_dtype, default, pass_positions, device, kwargs...)
-
-scipy.ndimage.labeled_comprehension by name: every call is refused, since a function of yours is never called. sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass and histogram measure each label.
-
-- `input`: an array (labels/U8/U32). The input array.
-- `labels` (required): As scipy's; not read.
-- `index` (required): As scipy's; not read.
-- `func` (required): The function scipy calls on each label's elements; refused.
-- `out_dtype` (required): As scipy's; not read.
-- `default` (required): As scipy's; not read.
-- `pass_positions` (default `nothing`): As scipy's; not read.
-- `device` (default `nothing`): Where the computation would run: None uses this library's device.
+- `input`: an array (labels/U8/U32/C64/C128). The input array, 1 to 5 dimensions.
+- `output`: an array (F32/F64/I32/I64/U8/U32/BOOL/C64/C128), optional. An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+- `extra_arguments`: an array (F64), optional. Numbers for the program's inputs after the function's own, in their order.
+- `mapping` (default `nothing`): A UserObjective whose program takes an output element's coordinates, then extra_arguments' numbers, and answers the coordinates to read.
+- `output_shape` (default `nothing`): The answer's shape (None: the input's).
+- `order` (default `3`): The spline's order, 0 to 5.
+- `mode` (default `"constant"`): What a place outside the input reads: map_coordinates' modes, 'constant', 'grid-constant', 'nearest', 'reflect' (or 'grid-mirror'), 'mirror', 'wrap' and 'grid-wrap'.
+- `cval` (default `0.0`): The value past the edges for mode 'constant'.
+- `prefilter` (default `true`): Apply the spline prefilter first (orders above 1).
+- `extra_keywords` (default `nothing`): None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (out).
 
-- returns `out`: None is made: every call is refused.
+- returns `out`: The transformed array, of output_shape: float64 for a float64 input, complex128 or complex64 for a complex one, else float32.
 """
-labeled_comprehension(input; labels, index, func, out_dtype, default, pass_positions = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_labeled_comprehension, (input = input,), (labels = labels, index = index, func = func, out_dtype = out_dtype, default = default, pass_positions = pass_positions, device = device), kwargs)
+geometric_transform(input; mapping, output_shape = Mojolearn._UNSET, output = nothing, order = Mojolearn._UNSET, mode = Mojolearn._UNSET, cval = Mojolearn._UNSET, prefilter = Mojolearn._UNSET, extra_arguments = nothing, extra_keywords = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_geometric_transform, (input = input, output = output, extra_arguments = extra_arguments), (mapping = mapping, output_shape = output_shape, order = order, mode = mode, cval = cval, prefilter = prefilter, extra_keywords = extra_keywords, device = device), kwargs)
+
+"""
+    labeled_comprehension(input, labels; index, func, out_dtype, default, pass_positions, device, kwargs...)
+
+A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].
+
+- `input`: an array (F64). The array whose elements are taken by label, 1 to 8 dimensions.
+- `labels`: an array (F64), optional. Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
+- `index` (default `nothing`): The label or labels to answer (None: the elements whose label is above 0, as one group).
+- `func` (default `nothing`): A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a second one) and answers one value.
+- `out_dtype` (default `nothing`): The answer's type (None: float64); a value becomes an integer toward zero.
+- `default` (default `nothing`): The answer for a label that no element has (None: nan, for a float out_dtype only).
+- `pass_positions` (default `false`): Give the program the elements' positions in the flattened input as its second input.
+- `device` (default `nothing`): Where the computation runs: None uses this library's device.
+
+Returns its output, or a NamedTuple of its outputs by name (out).
+
+- returns `out`: A number without an index or for one label, else an array of the index's shape, in out_dtype.
+"""
+labeled_comprehension(input, labels; index, func, out_dtype, default, pass_positions = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_ndimage_labeled_comprehension, (input = input, labels = labels), (index = index, func = func, out_dtype = out_dtype, default = default, pass_positions = pass_positions, device = device), kwargs)
 
 """
     distance_transform_edt(input; sampling, return_distances, return_indices, distances, indices, device, kwargs...)

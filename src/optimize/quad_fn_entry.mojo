@@ -176,7 +176,13 @@ def _program(handle: Int, name: String, where: String, first: Int, rest: Int, on
     if one and outputs != 1:
         raise Error("ValueError: " + where + ": the program of " + name + " answers " + String(outputs)
                     + " values; it must answer one")
-    var program = QuadProgram(len(plans), um_plan_header(plan, UH_SLOTS), d, outputs)
+    return quad_program_kept(plan, wide, plans)
+
+
+def quad_program_kept(plan: List[Float32], wide: ProgramLiterals, mut plans: List[UInt64]) -> QuadProgram:
+    """A lowered plan behind the others in `plans`, in 64-bit words."""
+    var program = QuadProgram(len(plans), um_plan_header(plan, UH_SLOTS), um_plan_header(plan, UH_D),
+                              um_plan_header(plan, UH_OUTN))
     plans.extend(um_widen_plan(plan, wide))
     return program
 

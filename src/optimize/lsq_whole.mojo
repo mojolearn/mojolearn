@@ -9,7 +9,7 @@ It is the point form's twin: the same two answers, the m terms of a trial's cost
 optimize/lsq_device.mojo (a GPU library) and optimize/lsq_point.mojo (a CPU one) then sum and factor as they do a point
 problem's. Only how they are made differs:
   the program   its instructions run in their order, each over all the words it makes at once: a thread a word
-                (`whole_value_cell`); for the Jacobian a thread a word and an unknown (`whole_tangent_cell`), as many
+                (usermodel/eval.mojo `um_forward_element`); for the Jacobian a thread a word and an unknown (`whole_tangent_cell`), as many
                 unknowns side by side as the workspace holds. The arithmetic of a word is usermodel/eval.mojo's own cells, so
                 a CPU library, which walks the instructions with `um_outputs` and a task an unknown with
                 `um_jacobian_column`, makes the same words.
@@ -36,7 +36,7 @@ from optimize.lsq_cells import (
     LSQ_HAS_W, LSQ_HAS_Y, LSQ_LOWER, LSQ_SCALED_R, lsq_at, lsq_row_scaled, lsq_term_of,
 )
 from usermodel.eval import (
-    _dot_one, _reduce_one, um_binary, um_binary_tangent, um_header, um_jacobian_column, um_outputs, um_ref, um_unary,
+    _dot_one, _reduce_one, um_binary_tangent, um_forward_element, um_header, um_jacobian_column, um_outputs, um_ref,
     um_unary_slope,
 )
 from usermodel.arith import word_int, uadd, umul
@@ -72,34 +72,6 @@ def _slot_of(plan: PF, unknown: Int) -> Int:
             return um_header(plan, uh_in_slot(k)) + unknown - at
         at += n
     return 0
-
-
-@always_inline
-def whole_value_cell(plan: PF, val: PF, s: Int, e: Int):
-    """Word e of instruction s, from the values before it (usermodel/eval.mojo `um_forward_span`'s element)."""
-    var w = plan + um_header(plan, UH_INST) + s * UI_WORDS
-    var op = word_int(w[UI_OP])
-    var dst = um_ref(plan, val, word_int(w[UI_DST]))
-    var a = um_ref(plan, val, word_int(w[UI_A]))
-    var sar = word_int(w[UI_SAR])
-    var sac = word_int(w[UI_SAC])
-    var kk = word_int(w[UI_K])
-    if op == UO_REDUCE:
-        dst[e] = _reduce_one(a, e * sar, sac, kk)
-        return
-    var cols = word_int(w[UI_C])
-    var i = e // cols
-    var j = e - i * cols
-    if um_is_unary(op):
-        dst[e] = um_unary(op, a[i * sar + j * sac], w[UI_F])
-        return
-    var b = um_ref(plan, val, word_int(w[UI_B]))
-    var sbr = word_int(w[UI_SBR])
-    var sbc = word_int(w[UI_SBC])
-    if um_is_binary(op):
-        dst[e] = um_binary(op, a[i * sar + j * sac], b[i * sbr + j * sbc])
-    else:  # UO_MATMUL
-        dst[e] = _dot_one(a, i * sar, sac, b, j * sbc, sbr, kk)
 
 
 @always_inline
@@ -250,7 +222,7 @@ def whole_load_kernel(plan: PF, x: PF, ws: PF, n: Int64):
 def whole_value_kernel(plan: PF, ws: PF, s: Int64, units: Int64):
     var e = _gid()
     if e < Int(units):
-        whole_value_cell(plan, ws, Int(s), e)
+        um_forward_element(plan, ws, Int(s), e)
 
 
 def whole_seed_kernel(plan: PF, ws: PF, n: Int64, first: Int64, cols: Int64):

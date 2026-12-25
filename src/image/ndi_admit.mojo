@@ -5,8 +5,11 @@
 table "mojolearn.ndimage.functions.v1" takes (image/ndi_entry.mojo THE REQUEST) as axes, per-axis values, boundary modes
 and footprints, with SciPy 1.18.1's refusals (ndimage/_ni_support.py, _filters.py). No GPU import, no state; nothing here
 is reached from a loop over the array's elements."""
-from core.fn_entry_kit import FnArray, FnF32Ptr, FnF64Ptr, FnIntPtr, fn_array, fn_shape_text, fn_text
+from core.fn_entry_kit import (
+    FN_F32, FnArray, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_as_f32, fn_shape_text, fn_text,
+)
 from core.fn_words import fn_word_int
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from image.image_plan import img_scipy_mode_word
 from image.ndi_body import NDI_MAX_RANK
 from image.ndi_program import NdiWindow
@@ -46,6 +49,8 @@ comptime NDI_LIST_RADIUS = 4
 comptime NDI_MAX_ELEMENTS = 2147483647
 #: The most elements one footprint may keep (its offsets are formed once per call on the host).
 comptime NDI_MAX_WINDOW = 16777216
+#: scipy's warning
+comptime NDI_SIZE_IGNORED = "ignoring size because footprint is set"
 
 
 struct NdiRequest(Copyable, Movable):
@@ -230,6 +235,40 @@ def ndi_kept(footprint: FnArray) raises -> List[Bool]:
     for k in range(len(kept)):  # driver-loop: over the footprint's elements (a parameter, not data)
         kept[k] = src[k] != Float32(0)
     return kept^
+
+
+@fieldwise_init
+struct NdiFootprint(Copyable, Movable):
+    """A window over the filtered axes: its lengths and which of its elements count, row-major."""
+    var lengths: List[Int]
+    var kept: List[Bool]
+
+
+def ndi_given_footprint(footprint: FnArray) raises -> NdiFootprint:
+    """A footprint array's window."""
+    var held = fn_as_f32(footprint)
+    var kept = ndi_kept(FnArray(held.address, FN_F32, footprint.dims.copy()))
+    _ = len(held.held)  # read through its address above
+    return NdiFootprint(footprint.dims.copy(), kept^)
+
+
+def ndi_footprint(r: NdiRequest, n: Int, mut result: FnResult, missing: String) raises -> NdiFootprint:
+    """The window over `n` filtered axes that `footprint` (array 1) or `size` (list 0) gives, as scipy's rank and generic
+    filters read them: with both, size is ignored and a warning says so; with neither, `missing`."""
+    var footprint = r.array(1)
+    var sized = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
+    if footprint.given():
+        if sized:
+            result.notice(MEMBER_NOTICE_CATEGORY_USER, String(NDI_SIZE_IGNORED))
+        if footprint.rank() != n:
+            raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
+                        + String(n) + ")")
+        return ndi_given_footprint(footprint)
+    if not sized:
+        raise Error(missing)
+    var lengths = r.ints(NDI_LIST_FIRST, n)
+    var kept = ndi_all_kept(lengths)
+    return NdiFootprint(lengths^, kept^)
 
 
 def ndi_window(lengths: List[Int], kept: List[Bool], values: Int, scale: Float32, axes: List[Int], rank: Int,

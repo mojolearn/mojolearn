@@ -483,6 +483,17 @@ def image_move_device(src: Int, stage: ImgStage, moves: List[Float32], dst: Int)
 
 def image_map_coordinates_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 2: scipy map_coordinates (the prefilter, then one gather at the given coordinates)."""
+    img_check_rank(p[MW_RANK])
+    var nc = p[MW_RANK] * p[MW_POINTS]
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var cb = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), nc, max(nc, 1))
+    image_gather_at_device(a[0], cb, p, Float32(f[0]), a[2])
+    _ = cb^
+
+
+def image_gather_at_device(x_at: Int, mut cb: DeviceBuffer[DType.float32], p: List[Int], cval: Float32, dst_at: Int) raises:
+    """`image_map_coordinates_device` at coordinates that are on the device already, on this family's context (audit w865:
+    ndimage.geometric_transform's, image/ndi_places.mojo). Drained before return."""
     var rank = p[MW_RANK]
     img_check_rank(rank)
     var in_d = img_dims(p, MW_IN, rank, "input")
@@ -492,17 +503,14 @@ def image_map_coordinates_device(a: List[Int], p: List[Int], f: List[Float64]) r
     var ords = List[Int](length=IMG_MAX_RANK, fill=-1)
     for ax in range(rank):  # small-loop(rank <= IMG_MAX_RANK)
         ords[ax] = p[MW_ORDER]
-    var st = img_stage(rank, in_d, out_d, ords, p[MW_MODE], IMG_RULE_COORDS, p[MW_PREFILTER] != 0, Float32(f[0]))
+    var st = img_stage(rank, in_d, out_d, ords, p[MW_MODE], IMG_RULE_COORDS, p[MW_PREFILTER] != 0, cval)
     st.n_out = npts
     var n_in = img_count(in_d, rank)
     var ctx = process_ctx[IMG_CTX_SLOT]()
-    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[0]), n_in, n_in)
-    var nc = rank * npts
-    var cb = transfer_upload_ptr[DType.float32](ctx, f32_ptr(a[1]), nc, max(nc, 1))
+    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(x_at), n_in, n_in)
     var y = _stage_device(ctx, x, st, cb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), -1)
-    _download(ctx, y, npts, a[2])
+    _download(ctx, y, npts, dst_at)
     _ = y^
-    _ = cb^
     _ = x^
 
 

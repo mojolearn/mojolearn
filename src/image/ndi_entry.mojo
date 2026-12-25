@@ -7,7 +7,8 @@
 rank and grey morphology filters are formed here into a program of passes (image/ndi_program.mojo) that both columns
 run; the other functions have an entry file each: the Fourier filters, shift and rotate (ndi_move_entry.mojo), the
 binary morphology (ndi_binary_entry.mojo), the distance transforms (ndi_distance_entry.mojo), the measurements
-(ndi_measure_entry.mojo), find_objects, value_indices and watershed_ift (ndi_objects_entry.mojo). zoom, map_coordinates
+(ndi_measure_entry.mojo), find_objects, value_indices and watershed_ift (ndi_objects_entry.mojo), the functions of a
+caller's function (ndi_program_entry.mojo). zoom, map_coordinates
 and the spline filters are image/fn_entry.mojo's; affine_transform, label and binary_fill_holes medimg/fn_entry.mojo's.
 
 THE REQUEST (descriptor; every word borrowed until return; image/ndi_admit.mojo names them):
@@ -37,8 +38,8 @@ from image.image_plan import IMG_GAUSS_MAX_RADIUS
 from checks.numerics import identical_mul64
 from image.ndi_admit import (
     NDI_A_OUTPUT, NDI_FORM_NONE, NDI_F_OPTION, NDI_F_SCALAR,
-    NDI_LIST_FIRST, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_LIST_RADIUS, NDI_Q_OPTION, NdiRequest, ndi_all_kept,
-    ndi_check_origins, ndi_fmode, ndi_fmodes, ndi_input, ndi_kept, ndi_mirrored_origins, ndi_one_fmode, ndi_spread,
+    NDI_LIST_FIRST, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_LIST_RADIUS, NDI_Q_OPTION, NDI_SIZE_IGNORED, NdiRequest, ndi_all_kept,
+    ndi_check_origins, ndi_fmode, ndi_fmodes, ndi_footprint, ndi_input, ndi_kept, ndi_mirrored_origins, ndi_one_fmode, ndi_spread,
     ndi_window,
 )
 from image.ndi_binary_entry import (
@@ -60,6 +61,7 @@ from image.ndi_pairs import (
     NP_ADD, NP_LESS, NP_ROOT, NP_SQUARES, NdiOwnRequest, NdiParts, ndi_is_complex, ndi_parts, ndi_weave, ndi_weights, np_run,
 )
 from image.ndi_program import NdiProgram, NdiWindow
+from image.ndi_program_entry import ndi_program_call
 
 comptime NDIMAGE_FN_ABI = "mojolearn.ndimage.functions.v1"
 comptime NDIMAGE_FN_CORRELATE1D = 0
@@ -112,9 +114,9 @@ comptime NDIMAGE_FN_MEASURE = 46  # 46 + NDI_MEASURE_SUM .. NDI_MEASURE_HISTOGRA
 comptime NDIMAGE_FN_FIND_OBJECTS = 58
 comptime NDIMAGE_FN_VALUE_INDICES = 59
 comptime NDIMAGE_FN_WATERSHED_IFT = 60
-comptime NDIMAGE_FN_CALLABLE = 61  # the functions that take a callable alone: refused before the entry, and by it
-comptime NDIMAGE_FN_OPERATION_COUNT = 62
-comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -;35 binary_erosion -;36 binary_dilation -;37 binary_opening -;38 binary_closing -;39 binary_hit_or_miss -;40 binary_propagation -;41 generate_binary_structure -;42 iterate_structure -;43 distance_transform_edt -;44 distance_transform_cdt -;45 distance_transform_bf -;46 sum_labels -;47 mean -;48 variance -;49 standard_deviation -;50 minimum -;51 maximum -;52 extrema -;53 minimum_position -;54 maximum_position -;55 median -;56 center_of_mass -;57 histogram -;58 find_objects -;59 value_indices -;60 watershed_ift -;61 a callable's functions -"
+comptime NDIMAGE_FN_PROGRAM = 61  # 61 + NDI_PROGRAM_FILTER .. NDI_PROGRAM_COMPREHENSION (image/ndi_program_entry.mojo)
+comptime NDIMAGE_FN_OPERATION_COUNT = 67
+comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -;35 binary_erosion -;36 binary_dilation -;37 binary_opening -;38 binary_closing -;39 binary_hit_or_miss -;40 binary_propagation -;41 generate_binary_structure -;42 iterate_structure -;43 distance_transform_edt -;44 distance_transform_cdt -;45 distance_transform_bf -;46 sum_labels -;47 mean -;48 variance -;49 standard_deviation -;50 minimum -;51 maximum -;52 extrema -;53 minimum_position -;54 maximum_position -;55 median -;56 center_of_mass -;57 histogram -;58 find_objects -;59 value_indices -;60 watershed_ift -;61 generic_filter -;62 generic_filter1d -;63 vectorized_filter -;64 generic_laplace -;65 geometric_transform -;66 labeled_comprehension -"
 comptime NDIMAGE_FN_ADDRESSES = 12
 comptime NDIMAGE_FN_INTS = 84
 comptime _A_OUTPUT = NDI_A_OUTPUT
@@ -127,7 +129,6 @@ comptime NDIMAGE_FN_FLOATS = 4
 comptime _SIGMA_NONE = Float64(1e-15)
 #: scipy drops weights of this size or less from a correlation (DBL_EPSILON).
 comptime _WEIGHT_NONE = Float64(2.220446049250313e-16)
-comptime _SIZE_IGNORED = "ignoring size because footprint is set"
 
 
 def _where(name: String) -> String:
@@ -380,7 +381,7 @@ struct _Flat(Copyable, Movable):
         var sized = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
         if footprint.given():
             if sized:
-                result.notice(MEMBER_NOTICE_CATEGORY_USER, _SIZE_IGNORED)
+                result.notice(MEMBER_NOTICE_CATEGORY_USER, String(NDI_SIZE_IGNORED))
             if footprint.rank() != n:
                 raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
                             + String(n) + ")")
@@ -480,27 +481,9 @@ def _rank(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
     var axes = r.axes(rank)
     var n = len(axes)
     var origins = r.ints(NDI_LIST_ORIGIN, n)
-    var footprint = r.array(1)
-    var sized = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
-    var lengths: List[Int]
-    var kept: List[Bool]
-    if footprint.given():
-        if sized:
-            result.notice(MEMBER_NOTICE_CATEGORY_USER, _SIZE_IGNORED)
-        if footprint.rank() != n:
-            raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
-                        + String(n) + ")")
-        lengths = footprint.dims.copy()
-        var held = fn_as_f32(footprint)
-        kept = ndi_kept(FnArray(held.address, FN_F32, footprint.dims.copy()))
-        _ = len(held.held)
-    elif sized:
-        lengths = r.ints(NDI_LIST_FIRST, n)
-        kept = ndi_all_kept(lengths)
-    else:
-        raise Error("RuntimeError: no footprint or filter size provided")
-    ndi_check_origins(lengths, origins, "invalid origin")
-    var w = ndi_window(lengths, kept, 0, Float32(1), axes, rank, False)
+    var element = ndi_footprint(r, n, result, "RuntimeError: no footprint or filter size provided")
+    ndi_check_origins(element.lengths, origins, "invalid origin")
+    var w = ndi_window(element.lengths, element.kept, 0, Float32(1), axes, rank, False)
     var m = len(w.kept)
     var pick = r.option(0)
     if operation == NDIMAGE_FN_MEDIAN_FILTER:
@@ -518,8 +501,8 @@ def _rank(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
         raise Error("RuntimeError: rank not within filter footprint size")
     var least = pick == 0
     var most = pick == m - 1
-    if (least or most) and m == len(kept):  # a full box: one pass an axis, as minimum_filter's and maximum_filter's
-        _flat_lines(r, p, NDI_LINE_MIN if least else NDI_LINE_MAX, axes, lengths, origins, 0, 1, 0)
+    if (least or most) and m == len(element.kept):  # a full box: one pass an axis, as minimum_filter's and maximum_filter's
+        _flat_lines(r, p, NDI_LINE_MIN if least else NDI_LINE_MAX, axes, element.lengths, origins, 0, 1, 0)
         return
     var fmode = ndi_one_fmode(r.mode_text(), "A sequence of modes is not supported " + (
         "for non-separable footprints" if least or most else "by non-separable rank filters"))
@@ -767,7 +750,7 @@ def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         elif operation == NDIMAGE_FN_WATERSHED_IFT:
             minted = ndi_watershed_call[DEVICE](r, _where("watershed_ift"))
         else:
-            raise Error("TypeError: mojolearn.ndimage: a function of yours is never called; use a named filter")
+            minted = ndi_program_call[DEVICE](r, operation - NDIMAGE_FN_PROGRAM)
         if r.a[_A_OUTPUT] != 0 or r.a[_A_INDICES] != 0:
             var output = fn_array(r.a, r.q, _A_OUTPUT, _Q_OUTPUT, _Q_OUTPUT + 9)
             var indices = fn_array(r.a, r.q, _A_INDICES, _Q_INDICES, _Q_INDICES + 9)

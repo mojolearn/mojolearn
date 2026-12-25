@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(73334518761926670LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(173446659001278345LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -27091,34 +27091,34 @@ namespace ndimage {
 
 /// The parameters of generic_filter (Python's names); a field left unset is not sent: the core's default applies.
 struct generic_filter_params {
-    std::optional<Value> function;  ///< str, required: The function scipy calls on each window; refused.
-    std::optional<Value> size;  ///< int or tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> footprint;  ///< array or None, default None: As scipy's; not read.
-    std::optional<Value> output;  ///< None or array, default None: As scipy's; not read.
-    std::optional<Value> mode;  ///< str or None, default None: As scipy's; not read.
-    std::optional<Value> cval;  ///< int or float or None, default None: As scipy's; not read.
-    std::optional<Value> origin;  ///< int or tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> extra_arguments;  ///< tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> extra_keywords;  ///< dict or None, default None: As scipy's; not read.
-    std::optional<Value> axes;  ///< int or tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation would run: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<generic_filter_params>(*this, false, {{"function", &generic_filter_params::function}, {"size", &generic_filter_params::size}, {"footprint", &generic_filter_params::footprint}, {"output", &generic_filter_params::output}, {"mode", &generic_filter_params::mode}, {"cval", &generic_filter_params::cval}, {"origin", &generic_filter_params::origin}, {"extra_arguments", &generic_filter_params::extra_arguments}, {"extra_keywords", &generic_filter_params::extra_keywords}, {"axes", &generic_filter_params::axes}, {"device", &generic_filter_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> function;  ///< estimator or None, default None: A UserObjective whose program takes a window's elements in row-major order, then extra_arguments' numbers, and answers one value.
+    std::optional<Value> size;  ///< int or tuple of numbers or list of numbers or None, default None: The window's length on every filtered axis, or one length for each of them.
+    std::optional<Value> mode;  ///< str, default 'reflect': How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d).
+    std::optional<Value> cval;  ///< int or float, default 0.0: The value past the edges for mode 'constant'.
+    std::optional<Value> origin;  ///< int or tuple of numbers or list of numbers, default 0: The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
+    std::optional<Value> extra_keywords;  ///< dict or None, default None: None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
+    std::optional<Value> axes;  ///< int or tuple of numbers or list of numbers or None, default None: The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<generic_filter_params>(*this, false, {{"function", &generic_filter_params::function}, {"size", &generic_filter_params::size}, {"mode", &generic_filter_params::mode}, {"cval", &generic_filter_params::cval}, {"origin", &generic_filter_params::origin}, {"extra_keywords", &generic_filter_params::extra_keywords}, {"axes", &generic_filter_params::axes}, {"device", &generic_filter_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// scipy.ndimage.generic_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
-/// Python: generic_filter(input, function, size=None, footprint=None, output=None, mode=None, cval=None, origin=None, extra_arguments=None, extra_keywords=None, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// Filter an array by a function of each window's elements (scipy.ndimage.generic_filter). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the window's elements, those the footprint keeps, in row-major order, then extra_arguments' numbers, and answers one value; a Python function is never called. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums the squares of three values, generic_filter([1, 2, 3], function, size=3) is [6, 14, 22].
+/// Python: generic_filter(input, function=None, size=None, footprint=None, output=None, mode='reflect', cval=0.0, origin=0, extra_arguments=None, extra_keywords=None, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
-/// - input: The input array.
+/// - input: The input array, 1 to 8 dimensions, of real numbers.
+/// - footprint: The elements of the window that the program takes (a value that is not 0), one dimension for each filtered axis. Give size or footprint.
+/// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+/// - extra_arguments: Numbers for the program's inputs after the function's own, in their order.
 /// Outputs:
-/// - out: None is made: every call is refused.
-inline AnyArray generic_filter(const Input &input, const generic_filter_params &params = generic_filter_params(), const Keywords &keywords = Keywords()) {
+/// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32.
+inline Outputs generic_filter(const Input &input, const Input &footprint = Input(), const Input &extra_arguments = Input(), const generic_filter_params &params = generic_filter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.generic_filter");  // found once per process
-    static const char *const names[] = {"input"};
-    const Input arrays[] = {input};
+    static const char *const names[] = {"input", "footprint", "extra_arguments"};
+    const Input arrays[] = {input, footprint, extra_arguments};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    Outputs answer = table.call(names, arrays, 3, values);
+    return answer;
 }
 
 } // namespace ndimage
@@ -27127,33 +27127,33 @@ namespace ndimage {
 
 /// The parameters of generic_filter1d (Python's names); a field left unset is not sent: the core's default applies.
 struct generic_filter1d_params {
-    std::optional<Value> function;  ///< str, required: The function scipy calls on each line; refused.
-    std::optional<Value> filter_size;  ///< int, required: As scipy's; not read.
-    std::optional<Value> axis;  ///< int or None, default None: As scipy's; not read.
-    std::optional<Value> output;  ///< None or array, default None: As scipy's; not read.
-    std::optional<Value> mode;  ///< str or None, default None: As scipy's; not read.
-    std::optional<Value> cval;  ///< int or float or None, default None: As scipy's; not read.
-    std::optional<Value> origin;  ///< int or tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> extra_arguments;  ///< tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> extra_keywords;  ///< dict or None, default None: As scipy's; not read.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation would run: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<generic_filter1d_params>(*this, false, {{"function", &generic_filter1d_params::function}, {"filter_size", &generic_filter1d_params::filter_size}, {"axis", &generic_filter1d_params::axis}, {"output", &generic_filter1d_params::output}, {"mode", &generic_filter1d_params::mode}, {"cval", &generic_filter1d_params::cval}, {"origin", &generic_filter1d_params::origin}, {"extra_arguments", &generic_filter1d_params::extra_arguments}, {"extra_keywords", &generic_filter1d_params::extra_keywords}, {"device", &generic_filter1d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> function;  ///< estimator or None, default None: A UserObjective whose program takes a line continued by filter_size - 1 elements, then extra_arguments' numbers, and answers one value for each element of the line.
+    std::optional<Value> filter_size;  ///< int, required: The filter's length: a line is continued by filter_size // 2 + origin elements before its first and by the rest of filter_size - 1 after its last.
+    std::optional<Value> axis;  ///< int, default -1: The axis to filter along.
+    std::optional<Value> mode;  ///< str, default 'reflect': How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a) or 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d).
+    std::optional<Value> cval;  ///< int or float, default 0.0: The value past the edges for mode 'constant'.
+    std::optional<Value> origin;  ///< int or tuple of numbers or list of numbers, default 0: The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
+    std::optional<Value> extra_keywords;  ///< dict or None, default None: None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<generic_filter1d_params>(*this, false, {{"function", &generic_filter1d_params::function}, {"filter_size", &generic_filter1d_params::filter_size}, {"axis", &generic_filter1d_params::axis}, {"mode", &generic_filter1d_params::mode}, {"cval", &generic_filter1d_params::cval}, {"origin", &generic_filter1d_params::origin}, {"extra_keywords", &generic_filter1d_params::extra_keywords}, {"device", &generic_filter1d_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// scipy.ndimage.generic_filter1d by name: every call is refused, since a function of yours is never called. correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d and gaussian_filter1d are the filters along an axis.
-/// Python: generic_filter1d(input, function, filter_size, axis=None, output=None, mode=None, cval=None, origin=None, extra_arguments=None, extra_keywords=None, *, device=None). Returns the array out (F32 [...]).
+/// Filter each line of an array along one axis by a function of the whole line (scipy.ndimage.generic_filter1d). function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a line continued past its ends, n + filter_size - 1 elements for a line of n, then extra_arguments' numbers, and answers the filtered line, n values, which scipy's function writes into its second argument; a Python function is never called. The program is captured for one length of line. Each of its operations runs over every element of every line side by side, in 64-bit arithmetic. Example: a program that multiplies the continued line by a matrix is a linear filter whose weights change along the line.
+/// Python: generic_filter1d(input, function=None, filter_size, axis=-1, output=None, mode='reflect', cval=0.0, origin=0, extra_arguments=None, extra_keywords=None, *, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
-/// - input: The input array.
+/// - input: The input array, 1 to 8 dimensions, of real numbers.
+/// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+/// - extra_arguments: Numbers for the program's inputs after the function's own, in their order.
 /// Outputs:
-/// - out: None is made: every call is refused.
-inline AnyArray generic_filter1d(const Input &input, const generic_filter1d_params &params = generic_filter1d_params(), const Keywords &keywords = Keywords()) {
+/// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32.
+inline Outputs generic_filter1d(const Input &input, const Input &extra_arguments = Input(), const generic_filter1d_params &params = generic_filter1d_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.generic_filter1d");  // found once per process
-    static const char *const names[] = {"input"};
-    const Input arrays[] = {input};
+    static const char *const names[] = {"input", "extra_arguments"};
+    const Input arrays[] = {input, extra_arguments};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
 }
 
 } // namespace ndimage
@@ -27162,33 +27162,33 @@ namespace ndimage {
 
 /// The parameters of vectorized_filter (Python's names); a field left unset is not sent: the core's default applies.
 struct vectorized_filter_params {
-    std::optional<Value> function;  ///< str, required: The function scipy calls on the windows; refused.
-    std::optional<Value> size;  ///< int or tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> footprint;  ///< array or None, default None: As scipy's; not read.
-    std::optional<Value> output;  ///< None or array, default None: As scipy's; not read.
-    std::optional<Value> mode;  ///< str or None, default None: As scipy's; not read.
-    std::optional<Value> cval;  ///< int or float or None, default None: As scipy's; not read.
-    std::optional<Value> origin;  ///< int or tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> axes;  ///< int or tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> batch_memory;  ///< int or None, default None: As scipy's; not read.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation would run: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<vectorized_filter_params>(*this, false, {{"function", &vectorized_filter_params::function}, {"size", &vectorized_filter_params::size}, {"footprint", &vectorized_filter_params::footprint}, {"output", &vectorized_filter_params::output}, {"mode", &vectorized_filter_params::mode}, {"cval", &vectorized_filter_params::cval}, {"origin", &vectorized_filter_params::origin}, {"axes", &vectorized_filter_params::axes}, {"batch_memory", &vectorized_filter_params::batch_memory}, {"device", &vectorized_filter_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> function;  ///< estimator or None, default None: A UserObjective whose program takes one window's elements in row-major order and answers one value or several.
+    std::optional<Value> size;  ///< int or tuple of numbers or list of numbers or None, default None: The window's length on every filtered axis, or one length for each of them.
+    std::optional<Value> mode;  ///< str, default 'reflect': How the array continues past its edges: 'reflect' (or 'grid-mirror': d c b a | a b c d | d c b a), 'constant' (or 'grid-constant': cval), 'nearest' (a a a | a b c d | d d d), 'mirror' (d c b | a b c d | c b a), 'wrap' (or 'grid-wrap': a b c d | a b c d | a b c d), or 'valid': it does not, and the answer is window - 1 shorter on each filtered axis.
+    std::optional<Value> cval;  ///< int or float or None, default None: The value past the edges for mode 'constant' (None: 0); given with another mode it is refused, as scipy refuses it.
+    std::optional<Value> origin;  ///< int or tuple of numbers or list of numbers, default 0: The window's placement: 0 centres it on each element, a positive value shifts it to the left, a negative one to the right. One value, or one for each filtered axis.
+    std::optional<Value> axes;  ///< int or tuple of numbers or list of numbers or None, default None: The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
+    std::optional<Value> batch_memory;  ///< int or float, default 1073741824: The most bytes of windows (eight an element) that one launch evaluates; the answer is the same whatever it is.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<vectorized_filter_params>(*this, false, {{"function", &vectorized_filter_params::function}, {"size", &vectorized_filter_params::size}, {"mode", &vectorized_filter_params::mode}, {"cval", &vectorized_filter_params::cval}, {"origin", &vectorized_filter_params::origin}, {"axes", &vectorized_filter_params::axes}, {"batch_memory", &vectorized_filter_params::batch_memory}, {"device", &vectorized_filter_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// scipy.ndimage.vectorized_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.
-/// Python: vectorized_filter(input, function, *, size=None, footprint=None, output=None, mode=None, cval=None, origin=None, axes=None, batch_memory=None, device=None). Returns the array out (F32 [...]).
+/// Filter an array by a function of each window (scipy.ndimage.vectorized_filter), with its mode 'valid', which keeps the windows that lie on the array and answers a smaller one. function is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one window's elements in row-major order and answers one value or several; it stands for SciPy's function of all the windows with axis=, and a Python function is never called. Several values are the answer's last axis. The windows are evaluated side by side, on the GPU one thread each, in 64-bit arithmetic. Example: with the program that sums two values, vectorized_filter([1, 2, 4], function, size=2, mode='valid') is [3, 6].
+/// Python: vectorized_filter(input, function=None, *, size=None, footprint=None, output=None, mode='reflect', cval=None, origin=0, axes=None, batch_memory=1073741824, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
-/// - input: The input array.
+/// - input: The input array, 1 to 8 dimensions, of real numbers.
+/// - footprint: The elements of the window that the program takes (a value that is not 0), one dimension for each filtered axis. Give size or footprint.
+/// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
 /// Outputs:
-/// - out: None is made: every call is refused.
-inline AnyArray vectorized_filter(const Input &input, const vectorized_filter_params &params = vectorized_filter_params(), const Keywords &keywords = Keywords()) {
+/// - out: The filtered array, of the input's shape (smaller for mode 'valid'), with a last axis for a program of several values: float64 for a float64 input, else float32.
+inline Outputs vectorized_filter(const Input &input, const Input &footprint = Input(), const vectorized_filter_params &params = vectorized_filter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.vectorized_filter");  // found once per process
-    static const char *const names[] = {"input"};
-    const Input arrays[] = {input};
+    static const char *const names[] = {"input", "footprint"};
+    const Input arrays[] = {input, footprint};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
 }
 
 } // namespace ndimage
@@ -27197,31 +27197,31 @@ namespace ndimage {
 
 /// The parameters of generic_laplace (Python's names); a field left unset is not sent: the core's default applies.
 struct generic_laplace_params {
-    std::optional<Value> derivative2;  ///< str, required: The second derivative scipy calls along each axis; refused.
-    std::optional<Value> output;  ///< None or array, default None: As scipy's; not read.
-    std::optional<Value> mode;  ///< str or None, default None: As scipy's; not read.
-    std::optional<Value> cval;  ///< int or float or None, default None: As scipy's; not read.
-    std::optional<Value> extra_arguments;  ///< tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> extra_keywords;  ///< dict or None, default None: As scipy's; not read.
-    std::optional<Value> axes;  ///< int or tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation would run: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<generic_laplace_params>(*this, false, {{"derivative2", &generic_laplace_params::derivative2}, {"output", &generic_laplace_params::output}, {"mode", &generic_laplace_params::mode}, {"cval", &generic_laplace_params::cval}, {"extra_arguments", &generic_laplace_params::extra_arguments}, {"extra_keywords", &generic_laplace_params::extra_keywords}, {"axes", &generic_laplace_params::axes}, {"device", &generic_laplace_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> derivative2;  ///< estimator or None, default None: A UserObjective whose program takes the array, the axis's number, if it has two inputs for them the mode's number and cval, then extra_arguments' numbers, and answers one value for each element.
+    std::optional<Value> mode;  ///< str or tuple of numbers or list of numbers, default 'reflect': The boundary mode a program that takes one is given: one name, or a sequence with one for each axis.
+    std::optional<Value> cval;  ///< int or float, default 0.0: The value past the edges for mode 'constant'.
+    std::optional<Value> extra_keywords;  ///< dict or None, default None: None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
+    std::optional<Value> axes;  ///< int or tuple of numbers or list of numbers or None, default None: The axes to filter over: None for all of them, an int or a tuple of ints. A sequence given for another argument then has one value for each of these axes.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<generic_laplace_params>(*this, false, {{"derivative2", &generic_laplace_params::derivative2}, {"mode", &generic_laplace_params::mode}, {"cval", &generic_laplace_params::cval}, {"extra_keywords", &generic_laplace_params::extra_keywords}, {"axes", &generic_laplace_params::axes}, {"device", &generic_laplace_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// scipy.ndimage.generic_laplace by name: every call is refused, since a function of yours is never called. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
-/// Python: generic_laplace(input, derivative2, output=None, mode=None, cval=None, extra_arguments=None, extra_keywords=None, *, axes=None, device=None). Returns the array out (F32 [...]).
+/// The sum over the axes of a second derivative you give (scipy.ndimage.generic_laplace). derivative2 is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the whole array in row-major order, the axis's number, then extra_arguments' numbers, and answers the derivative along that axis, one value for each element; a Python function is never called. A program that continues the array itself needs no more; one with two inputs after the axis is given the boundary mode's number there (nearest 0, wrap 1, reflect 2, mirror 3, constant 4, grid-wrap 5, grid-constant 6) and cval, and mode or cval may be given only to such a program. The program is captured for one shape of input. Each of its operations runs over every element side by side, in 64-bit arithmetic. laplace takes second differences and gaussian_laplace Gaussian second derivatives.
+/// Python: generic_laplace(input, derivative2=None, output=None, mode='reflect', cval=0.0, extra_arguments=None, extra_keywords=None, *, axes=None, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
-/// - input: The input array.
+/// - input: The input array, 1 to 8 dimensions, of real numbers.
+/// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+/// - extra_arguments: Numbers for the program's inputs after the function's own, in their order.
 /// Outputs:
-/// - out: None is made: every call is refused.
-inline AnyArray generic_laplace(const Input &input, const generic_laplace_params &params = generic_laplace_params(), const Keywords &keywords = Keywords()) {
+/// - out: The filtered array, of the input's shape: float64 for a float64 input, else float32.
+inline Outputs generic_laplace(const Input &input, const Input &extra_arguments = Input(), const generic_laplace_params &params = generic_laplace_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.generic_laplace");  // found once per process
-    static const char *const names[] = {"input"};
-    const Input arrays[] = {input};
+    static const char *const names[] = {"input", "extra_arguments"};
+    const Input arrays[] = {input, extra_arguments};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
 }
 
 } // namespace ndimage
@@ -27230,33 +27230,33 @@ namespace ndimage {
 
 /// The parameters of geometric_transform (Python's names); a field left unset is not sent: the core's default applies.
 struct geometric_transform_params {
-    std::optional<Value> mapping;  ///< str, required: The function scipy calls for each output element's coordinates; refused.
-    std::optional<Value> output_shape;  ///< tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> output;  ///< None or array, default None: As scipy's; not read.
-    std::optional<Value> order;  ///< int or None, default None: As scipy's; not read.
-    std::optional<Value> mode;  ///< str or None, default None: As scipy's; not read.
-    std::optional<Value> cval;  ///< int or float or None, default None: As scipy's; not read.
-    std::optional<Value> prefilter;  ///< bool or None, default None: As scipy's; not read.
-    std::optional<Value> extra_arguments;  ///< tuple of numbers or list of numbers or None, default None: As scipy's; not read.
-    std::optional<Value> extra_keywords;  ///< dict or None, default None: As scipy's; not read.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation would run: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<geometric_transform_params>(*this, false, {{"mapping", &geometric_transform_params::mapping}, {"output_shape", &geometric_transform_params::output_shape}, {"output", &geometric_transform_params::output}, {"order", &geometric_transform_params::order}, {"mode", &geometric_transform_params::mode}, {"cval", &geometric_transform_params::cval}, {"prefilter", &geometric_transform_params::prefilter}, {"extra_arguments", &geometric_transform_params::extra_arguments}, {"extra_keywords", &geometric_transform_params::extra_keywords}, {"device", &geometric_transform_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> mapping;  ///< estimator or None, default None: A UserObjective whose program takes an output element's coordinates, then extra_arguments' numbers, and answers the coordinates to read.
+    std::optional<Value> output_shape;  ///< tuple of numbers or list of numbers or None, default None: The answer's shape (None: the input's).
+    std::optional<Value> order;  ///< int, default 3: The spline's order, 0 to 5.
+    std::optional<Value> mode;  ///< str, default 'constant': What a place outside the input reads: map_coordinates' modes, 'constant', 'grid-constant', 'nearest', 'reflect' (or 'grid-mirror'), 'mirror', 'wrap' and 'grid-wrap'.
+    std::optional<Value> cval;  ///< int or float, default 0.0: The value past the edges for mode 'constant'.
+    std::optional<Value> prefilter;  ///< bool, default True: Apply the spline prefilter first (orders above 1).
+    std::optional<Value> extra_keywords;  ///< dict or None, default None: None only: a program has no keywords. Its further inputs' numbers are extra_arguments.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<geometric_transform_params>(*this, false, {{"mapping", &geometric_transform_params::mapping}, {"output_shape", &geometric_transform_params::output_shape}, {"order", &geometric_transform_params::order}, {"mode", &geometric_transform_params::mode}, {"cval", &geometric_transform_params::cval}, {"prefilter", &geometric_transform_params::prefilter}, {"extra_keywords", &geometric_transform_params::extra_keywords}, {"device", &geometric_transform_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// scipy.ndimage.geometric_transform by name: every call is refused, since a function of yours is never called. map_coordinates reads the input at any coordinates you give and affine_transform at those of a matrix.
-/// Python: geometric_transform(input, mapping, output_shape=None, output=None, order=None, mode=None, cval=None, prefilter=None, extra_arguments=None, extra_keywords=None, *, device=None). Returns the array out (F32 [...]).
+/// Read an array at the places a mapping gives, by spline interpolation (scipy.ndimage.geometric_transform). mapping is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes an output element's coordinates, one for each axis of the answer, then extra_arguments' numbers, and answers the coordinates to read, one for each axis of input; a Python function is never called. The program is evaluated in 64-bit arithmetic for every output element side by side; the interpolation is map_coordinates' own, whose arithmetic is float32 on every device. A complex input's real and imaginary parts are read alike. Example: with the program that takes 3 from its one value, geometric_transform([1, 2, 3, 4, 5], mapping, order=1, mode='nearest') is [1, 1, 1, 1, 2].
+/// Python: geometric_transform(input, mapping=None, output_shape=None, output=None, order=3, mode='constant', cval=0.0, prefilter=True, extra_arguments=None, extra_keywords=None, *, device=None). Returns the outputs by name: out (data, when given).
 /// Arrays:
-/// - input: The input array.
+/// - input: The input array, 1 to 5 dimensions.
+/// - output: An array of the answer's shape that the answer is written into, in its dtype (toward zero for an integer one), and which the call then returns. None: a new array. A dtype in its place is not taken: give an array of that dtype.
+/// - extra_arguments: Numbers for the program's inputs after the function's own, in their order.
 /// Outputs:
-/// - out: None is made: every call is refused.
-inline AnyArray geometric_transform(const Input &input, const geometric_transform_params &params = geometric_transform_params(), const Keywords &keywords = Keywords()) {
+/// - out: The transformed array, of output_shape: float64 for a float64 input, complex128 or complex64 for a complex one, else float32.
+inline Outputs geometric_transform(const Input &input, const Input &extra_arguments = Input(), const geometric_transform_params &params = geometric_transform_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.geometric_transform");  // found once per process
-    static const char *const names[] = {"input"};
-    const Input arrays[] = {input};
+    static const char *const names[] = {"input", "extra_arguments"};
+    const Input arrays[] = {input, extra_arguments};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
-    return answer.take(0);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
 }
 
 } // namespace ndimage
@@ -27265,29 +27265,29 @@ namespace ndimage {
 
 /// The parameters of labeled_comprehension (Python's names); a field left unset is not sent: the core's default applies.
 struct labeled_comprehension_params {
-    std::optional<Value> labels;  ///< array or None, required: As scipy's; not read.
-    std::optional<Value> index;  ///< int or list of numbers or tuple of numbers or array or None, required: As scipy's; not read.
-    std::optional<Value> func;  ///< str, required: The function scipy calls on each label's elements; refused.
-    std::optional<Value> out_dtype;  ///< str or None, required: As scipy's; not read.
-    std::optional<Value> default_;  ///< int or float or None, required: As scipy's; not read.
-    std::optional<Value> pass_positions;  ///< bool or None, default None: As scipy's; not read.
-    std::optional<Value> device;  ///< str or None, default None: Where the computation would run: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<labeled_comprehension_params>(*this, false, {{"labels", &labeled_comprehension_params::labels}, {"index", &labeled_comprehension_params::index}, {"func", &labeled_comprehension_params::func}, {"out_dtype", &labeled_comprehension_params::out_dtype}, {"default", &labeled_comprehension_params::default_}, {"pass_positions", &labeled_comprehension_params::pass_positions}, {"device", &labeled_comprehension_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> index;  ///< int or float or list of numbers or tuple of numbers or array or None, default None: The label or labels to answer (None: the elements whose label is above 0, as one group).
+    std::optional<Value> func;  ///< estimator or None, default None: A UserObjective whose program takes a label's elements as a vector (with pass_positions their positions as a second one) and answers one value.
+    std::optional<Value> out_dtype;  ///< str or None, default None: The answer's type (None: float64); a value becomes an integer toward zero.
+    std::optional<Value> default_;  ///< int or float or None, default None: The answer for a label that no element has (None: nan, for a float out_dtype only).
+    std::optional<Value> pass_positions;  ///< bool, default False: Give the program the elements' positions in the flattened input as its second input.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<labeled_comprehension_params>(*this, false, {{"index", &labeled_comprehension_params::index}, {"func", &labeled_comprehension_params::func}, {"out_dtype", &labeled_comprehension_params::out_dtype}, {"default", &labeled_comprehension_params::default_}, {"pass_positions", &labeled_comprehension_params::pass_positions}, {"device", &labeled_comprehension_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// scipy.ndimage.labeled_comprehension by name: every call is refused, since a function of yours is never called. sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass and histogram measure each label.
-/// Python: labeled_comprehension(input, labels, index, func, out_dtype, default, pass_positions=None, *, device=None). Returns the array out (F32 [...]).
+/// A function of the elements of each label (scipy.ndimage.labeled_comprehension). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a label's elements as one vector, in the order of their positions, and answers one value; a Python function is never called. A label has as many elements as it has: the program is captured on a vector of any length, and its input takes each label's own length, the sums and the means with it. A program that names a length itself (a reshape, a constant vector, a tensor of data) serves the labels of that length only. With pass_positions=True it takes a second vector, the elements' positions in the flattened input. The labels are evaluated side by side, on the GPU one thread each, or one thread for each element of a label of many elements, in 64-bit arithmetic. Without labels, or without index (the elements whose label is above 0), the answer is func of that one group, in out_dtype too, also when the group is empty. Example: with the program sum(x), labeled_comprehension([1, 2, 3], [1, 1, 2], [1, 2, 3], func, float, -1) is [3, 3, -1].
+/// Python: labeled_comprehension(input, labels=None, index=None, func=None, out_dtype=None, default=None, pass_positions=False, *, device=None). Returns the array out (entry [...]).
 /// Arrays:
-/// - input: The input array.
+/// - input: The array whose elements are taken by label, 1 to 8 dimensions.
+/// - labels: Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group).
 /// Outputs:
-/// - out: None is made: every call is refused.
-inline AnyArray labeled_comprehension(const Input &input, const labeled_comprehension_params &params = labeled_comprehension_params(), const Keywords &keywords = Keywords()) {
+/// - out: A number without an index or for one label, else an array of the index's shape, in out_dtype.
+inline AnyArray labeled_comprehension(const Input &input, const Input &labels = Input(), const labeled_comprehension_params &params = labeled_comprehension_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("ndimage.labeled_comprehension");  // found once per process
-    static const char *const names[] = {"input"};
-    const Input arrays[] = {input};
+    static const char *const names[] = {"input", "labels"};
+    const Input arrays[] = {input, labels};
     detail::Pack values = params.pack();
     values.add_all(keywords);
-    Outputs answer = table.call(names, arrays, 1, values);
+    Outputs answer = table.call(names, arrays, 2, values);
     return answer.take(0);
 }
 

@@ -109,6 +109,12 @@ comptime SEAM_SOBOL_POINTS = 615
 #: rows x outputs values), the caller's Int (assigned the program's outputs)]; ints after the id [the UserObjective's handle,
 #: rows, d]; no answer word.
 comptime SEAM_PROGRAM_VALUES = 616
+#: (lane w864) the same program over an array's windows, places, lines, whole arrays or groups (optimize/program_over.mojo), asked
+#: by scipy.ndimage's functions of a caller's function (image/ndi_program_entry.mojo) once a call; answered by the optimize unit
+#: on every column. Addresses [the caller's ProgramRequest (its `values`, or the words of its `device` buffer, and `outputs`
+#: assigned); the asker's device buffers are read and written on the context they were made on, and are the asker's to free]; no
+#: ints after the id; no answer word.
+comptime SEAM_PROGRAM_OVER = 618
 
 # ---- decomposition/seam_sparse_product.mojo: the product of two sparse matrices (decomposition/sparse_product_run.mojo),
 # asked by utils.extmath.safe_sparse_dot (x_prep/utils_fn_entry.mojo) once a call; answered by the decomposition unit on

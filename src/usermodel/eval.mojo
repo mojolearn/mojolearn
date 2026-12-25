@@ -250,6 +250,51 @@ def um_forward_span[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAny
 
 
 @always_inline
+def um_forward_element[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                                 scr: MutPointer[Scalar[W], MutAnyOrigin], s: Int, e: Int):
+    """Element e of the UI_R x UI_C words instruction s writes (row-major), from values every earlier instruction has
+    written (lane w864: a program whose input is a whole line or array is run a thread an element, where `um_forward` would
+    walk it all in one thread; optimize/lsq_whole.mojo, a launch an instruction). The words of `um_forward_span`: the same
+    cells, each sum in the same order."""
+    var w = plan + um_header[W](plan, UH_INST) + s * UI_WORDS
+    var op = word_int(w[UI_OP])
+    var dst = um_ref[W](plan, scr, word_int(w[UI_DST]))
+    if not um_is_binary(op) and not um_is_unary(op):  # UO_REDUCE, UO_MATMUL
+        dst[e] = um_sum_terms[W](plan, scr, s, e, 0, word_int(w[UI_K]))
+        return
+    var a = um_ref[W](plan, scr, word_int(w[UI_A]))
+    var cols = word_int(w[UI_C])
+    var i = e // cols
+    var j = e - i * cols
+    var x = a[i * word_int(w[UI_SAR]) + j * word_int(w[UI_SAC])]
+    if um_is_binary(op):
+        var b = um_ref[W](plan, scr, word_int(w[UI_B]))
+        dst[e] = um_binary(op, x, b[i * word_int(w[UI_SBR]) + j * word_int(w[UI_SBC])])
+    else:
+        dst[e] = um_unary(op, x, w[UI_F])
+
+
+@always_inline
+def um_sum_terms[W: DType = DType.float32](plan: MutPointer[Scalar[W], MutAnyOrigin],
+                                           scr: MutPointer[Scalar[W], MutAnyOrigin], s: Int, e: Int, first: Int,
+                                           count: Int) -> Scalar[W]:
+    """Terms first .. first + count - 1 of the sum that is element e of instruction s, a UO_REDUCE or a UO_MATMUL, in the
+    fold order of a sum of its own (lane w865: a long sum is cut in runs, a thread a run: optimize/program_cells.mojo)."""
+    var w = plan + um_header[W](plan, UH_INST) + s * UI_WORDS
+    var a = um_ref[W](plan, scr, word_int(w[UI_A]))
+    var sar = word_int(w[UI_SAR])
+    var sac = word_int(w[UI_SAC])
+    if word_int(w[UI_OP]) == UO_REDUCE:  # (its result is UI_R x 1)
+        return _reduce_one[W](a, e * sar + first * sac, sac, count)
+    var b = um_ref[W](plan, scr, word_int(w[UI_B]))
+    var cols = word_int(w[UI_C])
+    var i = e // cols
+    var j = e - i * cols
+    var sbr = word_int(w[UI_SBR])
+    return _dot_one[W](a, i * sar + first * sac, sac, b, j * word_int(w[UI_SBC]) + first * sbr, sbr, count)
+
+
+@always_inline
 def _adj(plan: UF32P, scr: UF32P, r: Int) -> UF32P:
     """The adjoint of scratch reference r (r >= 0; a constant, r < 0, has none and its callers test r first).
     Pointer arithmetic on the scratch pointer, never an Int address (um_ref's rule)."""
