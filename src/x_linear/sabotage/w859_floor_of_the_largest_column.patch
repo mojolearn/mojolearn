@@ -1,0 +1,12 @@
+diff --git a/x_linear/ridge_positive.mojo b/x_linear/ridge_positive.mojo
+--- a/x_linear/ridge_positive.mojo
++++ b/x_linear/ridge_positive.mojo
+@@ -224,7 +224,7 @@
+                 if j == k:
+                     var lift = alpha
+                     if floored:
+-                        lift = fm(v.hi, NN_FF_FLOOR) if v.hi > Float32(0) else Float32(1)
++                        lift = fm(ld(st_h, gofs), NN_FF_FLOOR)  # SABOTAGE w859-floor-of-the-largest-column: every column takes the first (largest) one's penalty
+                     v = ff_add_f(v, lift)
+             ff_st(fh, fl, c, v)
+         factored = ff_cholesky(fh, fl, d)
