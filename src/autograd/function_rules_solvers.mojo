@@ -192,7 +192,7 @@ from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from autograd.program import program_from_words
 from autograd.function_node import FnRecord
 from autograd.function_rule_kit import (
-    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_LT, RULE_GT, RULE_EPS,
+    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_GT, RULE_EPS,
 )
 
 #: the rules of this module (autograd/function_rules.mojo's numbers continue: the statistics' end at 8879)

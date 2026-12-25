@@ -687,7 +687,7 @@
 
   {"lane": "identity.w896.gradient-curve-fit-bound-moves", "profile": "identity",
    "note": "A fit differentiated against the bound that holds it: the fit of identity.w883.gradient-curve-fit-bounds (the line a u + b on u = (0, 1, 2), y = (1, 3, 4), a at most 1, b at most 10), with bounds_upper a tensor that requires a gradient. loss = sum(popt * (0, 1)) = b; the gradient of the bounds is read back: a's bound holds a and moves b with it, b's bound holds nothing. The tamper moves u[0].",
-   "expect": {"values": [-1.0, 0.0], "atol": 2e-4},
+   "expect": {"values": [-1.0, 0.0], "atol": 1e-5},
    "expect_source": "With a at its bound h, b = mean(y - h u) = 8/3 - h, so db / dh = -mean(u) = -1; b = 5/3 is far below 10, whose change changes nothing: (-1, 0). By the rule: dx / dh = (1, -H_ba / H_bb) = (1, -3/3). Fault arm w896-bound-moves-alone: the free variables do not follow the bound, (0, 0), WRONG.",
    "estimator": "Session", "construct": {"record": true}, "fit": false, "make": [{"estimator": "Session", "construct": {"record": false}}],
    "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$mu"},
