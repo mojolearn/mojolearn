@@ -103,7 +103,7 @@
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w829-toms748-k3.prog"}], "as": "$uo"},
              {"function": "optimize.toms748", "digest": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "a", "kind": "float", "number": 0.0}, {"key": "b", "kind": "float", "number": 2.0}, {"key": "k", "kind": "int", "integer": 3}, {"key": "full_output", "kind": "bool", "integer": 1}]}]},
   {"lane": "identity.fn-optimize-newton.unread", "old_case": "lane w829: newton, x1 with fprime", "profile": "identity",
-   "note": "x - 3 from 1 with fprime=True and x1 = 5: Newton's method runs and does not read x1, as SciPy's: the first step is the root, 3, and the second evaluation ends there. Before it, fprime2 without fprime: the secant method, which does not read it",
+   "note": "x - 3 from 1 with fprime=True and x1 = 5: Newton's method runs and does not read x1, as SciPy's: the first step is the root, 3, and the second evaluation ends there (lane w876: the secant call that ran before it here, whose answer took this test's expectations and has no method word, is the test below)",
    "expect": [{"name": "root", "values": [3.0], "atol": 1e-6}, {"name": "method", "text": "newton"}],
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
@@ -113,7 +113,18 @@
              {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
              {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w829-newton.prog"}]},
              {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w829-newton.prog"}], "as": "$uo"},
-             {"function": "optimize.newton", "digest": true, "values": [{"key": "func", "ref": "$uo"}, {"key": "fprime2", "ref": "$uo"}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [1], "data": [1.0]}]},
-             {"function": "optimize.newton", "digest": true, "values": [{"key": "func", "ref": "$uo"}, {"key": "fprime", "kind": "bool", "integer": 1}, {"key": "x1", "kind": "float", "number": 5.0}, {"key": "full_output", "kind": "bool", "integer": 1}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [1], "data": [1.0]}]}]}
+             {"function": "optimize.newton", "digest": true, "values": [{"key": "func", "ref": "$uo"}, {"key": "fprime", "kind": "bool", "integer": 1}, {"key": "x1", "kind": "float", "number": 5.0}, {"key": "full_output", "kind": "bool", "integer": 1}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [1], "data": [1.0]}]}]},
+  {"lane": "identity.fn-optimize-newton.unread-secant", "old_case": "lane w829: newton, fprime2 without fprime", "profile": "identity",
+   "note": "x - 3 from 1 with fprime2 and no fprime: the secant method, which does not read it, as SciPy's. A secant of a line meets its root, 3, whatever its two points",
+   "expect": [{"name": "root", "values": [3.0], "atol": 1e-6}, {"name": "method", "text": "secant"}],
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [3.0]}], "as": "$c"},
+             {"method": "sub", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$c"}], "as": "$d"},
+             {"method": "sum", "values": [{"key": "x", "ref": "$d"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w829-newton-secant.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w829-newton-secant.prog"}], "as": "$uo"},
+             {"function": "optimize.newton", "digest": true, "values": [{"key": "func", "ref": "$uo"}, {"key": "fprime2", "ref": "$uo"}, {"key": "full_output", "kind": "bool", "integer": 1}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [1], "data": [1.0]}]}]}
  ]
 }
