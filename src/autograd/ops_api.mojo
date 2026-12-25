@@ -6171,8 +6171,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             swap(plan, self.fnn.plans[pi])
         return h
 
-    def _function_run(mut self, plan: FnPlan, hs: List[Int], x: List[Tensor]) raises -> Int:
-        """The call of one function node and its record; the handle of its primary output."""
+    def _function_run(mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor]) raises -> Int:
+        """The call of one function node and its record; the handle of its primary output (`FnPlan.primary`: chosen
+        at the node's first call in this session)."""
         if len(hs) != plan.n_inputs:
             raise Error("ValueError: Session.function: " + plan.name + " was given " + String(len(hs))
                         + " inputs; its arguments name " + String(plan.n_inputs))
@@ -6239,6 +6240,12 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 ref f = result_at(o.result)[].arrays[o.field]
                 rec.out_dtypes.append(f.dtype)
                 rec.out_texts.append(fn_text_of(f))
+                if plan.primary < 0 and fn_tensor_form(f.dtype) != FN_T_NONE and f.count() >= 1:
+                    plan.primary = k
+            if plan.primary < 0:
+                raise Error("ValueError: Session.function: " + plan.name + " answered no array of numbers in this "
+                            + "call (every output is absent, empty, text or an object); a function node answers a "
+                            + "tensor")
             h = self._function_tensor(rec, plan.primary)
         except error:
             for j in range(len(rec.held)):  # small-loop(the RESULTs of a call whose output is refused: one or two)

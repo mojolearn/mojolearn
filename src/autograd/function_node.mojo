@@ -190,7 +190,10 @@ struct FnPlan(Copyable, Movable):
     var out_names: List[String]
     var out_kinds: List[Int]
     var n_scalars: Int
-    #: the visible output a function node itself answers: the first that can be a tensor (not a state, not text)
+    #: the visible output a function node itself answers: the first that is an array of numbers in the node's FIRST
+    #: call in this session (-1 until then). Which outputs a call answers follows from its arguments (butter's
+    #: output='sos' answers `sos` alone), so it is the same at every later call; a call in which that output is absent
+    #: or empty is refused in words (the node's tensor is a fixed value of a program)
     var primary: Int
     #: the derivative rule (autograd/function_rules.mojo `fn_rule_find`), -1 none
     var rule: Int
@@ -244,15 +247,16 @@ def fn_plan_build(ints: List[Int]) raises -> FnPlan:
     var devices = 0
     var n_out = verify_c_function_describe(plan.function, devices)
     plan.devices = devices
+    var numeric = 0
     for k in range(n_out):  # small-loop(the function's visible outputs, once per node per session)
         var kind = 0
         plan.out_names.append(verify_c_function_output(plan.function, k, kind))
         plan.out_kinds.append(kind)
         if kind == FN_KIND_SCALAR:
             plan.n_scalars += 1
-        if plan.primary < 0 and kind != FN_KIND_STATE:
-            plan.primary = k
-    if plan.primary < 0:
+        if kind != FN_KIND_STATE:
+            numeric += 1
+    if numeric == 0:
         raise Error("TypeError: Session.function: " + plan.name + " answers no array or number; a function node "
             + "answers tensors (call the function itself for a fitted object)")
     var doc = JsonDoc()
