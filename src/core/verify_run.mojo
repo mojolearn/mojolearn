@@ -3408,6 +3408,17 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
                     raise Error("AttributeError: '" + cls + "' attribute " + attribute + " presents no item '" + item
                         + "'")
                 continue
+            if (lane.expect_forms[e] & VERIFY_EXPECT_ABSENT) != 0:
+                # lane w876: AN ATTRIBUTE THIS FIT DOES NOT HAVE (scikit-learn's coef_path_ of Lars(fit_path=False)):
+                # its read answers an AttributeError, so no field of its name, which `_absent_check` wants; one it
+                # answers is a field. One shape read per such entry, after the fit
+                try:
+                    _ = len(verify_c_attribute_shape(cls, handle, lane.expect_names[e]))
+                    fields.append(result_shaped(lane.expect_names[e].copy(), -1, List[Int](), List[UInt8]()))
+                except refused:
+                    if String(refused).find("AttributeError") < 0:
+                        raise Error(String(refused))
+                continue
             var elements = False
             var worded = False
             for k in range(e, len(lane.expect_names)):  # small-loop(the lane's expectations: a few)

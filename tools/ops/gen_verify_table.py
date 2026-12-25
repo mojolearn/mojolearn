@@ -1731,7 +1731,11 @@ def _attribute_expects(lane, src, e, fixtures, by_class=None):
     dims = _fit_dims(e, src, _plain_fixture(src, fixtures))
     out, undecided = [], []
     member_role = _member_role(src, by_class)
+    # lane w876: an attribute the lane states absent (coef_path_ of Lars(fit_path=False)) has no shape to judge
+    without = {x["of"] for x in src.get("expect_attributes") or [] if x.get("absent")}
     for a in e.get("attributes") or []:
+        if a.get("name") in without:
+            continue
         if any(a.get(k) for k in _ATTRIBUTE_UNJUDGED):
             undecided.append("attribute form")
             continue
