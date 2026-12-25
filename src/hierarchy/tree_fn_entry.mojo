@@ -11,7 +11,8 @@ the CPU in every library (hierarchy/tree_fn.mojo says why); a GPU library report
   ints       0 rows and 1 columns of array 0; 2 rows and 3 columns of array 1; 4 the palette's count, 5 its bytes; 6 the
              rank and 7 .. 14 the extents of an array of any rank; 15 depth / i / throw / p; 16 criterion / warning /
              truncate_mode; 17 metric; 18 method / count_sort; 19 distance_sort; 20 the bytes of text 4; 21
-             color_threshold's form (1 a number); 22 show_leaf_counts; 23 get_leaves; 24 the labels' count, 25 their bytes
+             color_threshold's form (1 a number); 22 show_leaf_counts; 23 get_leaves; 24 the labels' count, 25 their bytes;
+             26 to_tree's rd
   floats     0 t / color_threshold
   result     the RESULT handle this entry mints ("entry_result")
 
@@ -215,7 +216,7 @@ def _mlab[O: ClusterOps](mut ops: O, a: _IntP, q: _IntP, mut fields: List[Result
 
 
 def _to_tree[O: ClusterOps](
-    mut ops: O, tree: LinkageTree, z: List[Float64], m: Int, mut fields: List[ResultArray]
+    mut ops: O, tree: LinkageTree, z: List[Float64], m: Int, every: Bool, mut fields: List[ResultArray]
 ) raises:
     """to_tree's nodes 0 .. 2n - 2 (n leaves, then one per merge; the last is the root) as four columns."""
     var n = m + 1
@@ -238,6 +239,15 @@ def _to_tree[O: ClusterOps](
     fields.append(result_words(String("dist"), dist))
     fields.append(result_words(String("count"), count))
     fields.append(result_words(String("pre_order"), leaves))
+    if every:  # rd=True (lane w844): SciPy's list of the nodes, node i its row i
+        var rows = List[Float64](capacity=5 * (2 * n - 1))
+        for i in range(2 * n - 1):  # small-loop(one row per node, once per call)
+            rows.append(Float64(i))
+            rows.append(Float64(left[i]))
+            rows.append(Float64(right[i]))
+            rows.append(dist[i])
+            rows.append(Float64(count[i]))
+        fields.append(result_words(String("nodes"), rows, 2, 5))
 
 
 def _dendrogram(a: _IntP, q: _IntP, t: Float64, z: List[Float64], m: Int, mut fields: List[ResultArray]) raises:
@@ -327,7 +337,7 @@ def _run[O: ClusterOps](
     elif operation == TREE_FN_TO_MLAB:
         fields.append(result_words(String("ZM"), to_mlab(z, m), 2, 3))
     elif operation == TREE_FN_TO_TREE:
-        _to_tree(ops, tree, z, m, fields)
+        _to_tree(ops, tree, z, m, q[26] != 0, fields)
     else:
         _dendrogram(a, q, t, z, m, fields)
 

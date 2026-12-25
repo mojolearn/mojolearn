@@ -212,6 +212,10 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # (scikit-learn's inplace_row_scale; a CSC matrix is the CSR of its transpose). Every other language
                  # lends a sparse matrix read-only, so it returns the changed one, as the function's doc says
                  "python_in_place",
+                 # lane w844 (manifest only): {"output": <an entry_omits output of rows>, "fields": [a name per column],
+                 # "whole": [the fields that are integers]}: when the call answers it, Python returns the pair (the
+                 # result_class record, the rows as a list of records): to_tree's rd=True
+                 "python_second",
                  # lane w818 (manifest only): {"columns", "dtypes", "words": [dtype params]}: a language with a data frame
                  # type takes one in the place of the column names, and reads its names and dtypes (Python, R, MATLAB,
                  # Julia: compose.column_selection)
@@ -1281,6 +1285,14 @@ def check_function(gen, f):
         if rp.get("type") not in ("estimator", "estimator_list") or any(
                 isinstance(o, dict) and not o.get("hidden") for o in f["outputs"]):
             gen.problem(where, "returns_param names an estimator param, on a function with no visible output")
+    if "python_second" in f:
+        ps = f["python_second"]
+        if (not isinstance(ps, dict) or set(ps) != {"output", "fields", "whole"} or "result_class" not in f
+                or not isinstance(ps["fields"], list) or not set(ps["whole"]) <= set(ps["fields"])
+                or not any(isinstance(o, dict) and o.get("name") == ps["output"] and o.get("entry_omits") is True
+                           for o in f["outputs"])):
+            gen.problem(where, "python_second is {\"output\": <an entry_omits output>, \"fields\": [..], \"whole\": [some of "
+                               "them]}, on a function with a result_class")
     if "python_in_place" in f:
         ip = f["python_in_place"]
         shown = [o for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
@@ -2913,6 +2925,7 @@ def manifest_function(gen, f):
                 "python_dict_data", "python_bunch", "python_class", "python_record_class",
                 "python_kept", "python_unpack",  # (lane owed-py: these two)
                 "python_in_place", "python_frame",  # (lane w818)
+                "python_second",  # (lane w844)
                 "python_given", "python_object_field"):  # (lane w813)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)

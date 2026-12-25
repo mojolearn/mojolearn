@@ -553,6 +553,16 @@ def test_function_result_class_only_when_an_output_is_answered():
     assert "result_class=('Bunch', ('X', 'info'), (), (), 'info')" in text
 
 
+def test_a_record_and_its_rows_as_a_pair():
+    # lane w844: to_tree's rd=True, SciPy's (root, nodes)
+    second = {"output": "nodes", "fields": ["id", "dist"], "whole": ["id"]}
+    f = function("to_tree", outputs=[{"name": "id", "kind": "data"}, {"name": "nodes", "kind": "data"}],
+                 result_class={"name": "ClusterNode", "fields": ["id"]}, python_second=second)
+    text = pt.functions_py(manifest(estimator(), functions=[f]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "'python_second': {'output': 'nodes'" in text
+
+
 def test_none_positional_and_required_function_arrays():
     f = function("idwt", arrays=[{"name": "cA", "optional": True, "none_positional": True},
                                  {"name": "cD", "optional": True}])

@@ -139,7 +139,8 @@ from gemm.stack_axes import STACK_AXIS_WORDS, stack_axes_collapsed, stack_axes_w
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS, XD_PIVOT_ORDER
+from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS
+from x_decomp.lstsq_pivoted_run import linalg_order_row, linalg_pivot_order
 from gemm.contract import (
     GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION, OP_NN, OP_NT,
     OP_TN,
@@ -1827,27 +1828,6 @@ def _qr_nest(a: _IntP, path: String, count: Int) raises:
     var reserved = nesting.fields()
     for i in range(len(reserved)):  # small-loop(the three reserved nesting fields)
         _results(a)[].append(reserved[i].copy())
-
-
-def linalg_pivot_order(mut kit: LinKit, x: Int, rows: Int, cols: Int, pairs: Bool) raises -> List[Int32]:
-    """LAPACK geqp3's column order of the rows x cols matrix at address x (pairs: complex64), by the column's own table
-    (x_decomp/pivot_order.mojo)."""
-    var order = List[Int32](length=max(cols, 1), fill=Int32(0))
-    if rows > 0 and cols > 0:
-        _ = kit.hcall(XD_PIVOT_ORDER, [x, Int(order.unsafe_ptr())], [rows, cols, 2 if pairs else 1])
-    return order^
-
-
-def linalg_order_row(mut kit: LinKit, order: List[Int32], cols: Int) raises -> Int:
-    """The order as the kit's index row."""
-    if cols >= F32_INDEX_MAX:
-        raise Error("ValueError: mojolearn.linalg: pivoting=True takes a matrix of fewer than 16777216 columns")
-    var words = List[Float32](capacity=cols)
-    for c in range(cols):  # driver-loop: over the matrix's columns, one index each
-        words.append(Float32(order[c]))
-    var row = kit.zeros(1, cols)
-    swap(kit.stores[kit.matrices[row].store].words, words)
-    return row
 
 
 def linalg_order_bytes(order: List[Int32], cols: Int, mut data: List[UInt8]):

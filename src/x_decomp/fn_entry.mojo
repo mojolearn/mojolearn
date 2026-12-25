@@ -90,7 +90,11 @@ from core.result_store import (
 )
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
-from x_decomp.descriptor_schema import RSVD_RANGE, XD_DEV_FREE
+from x_decomp.descriptor_schema import RSVD_RANGE, XD_CAPABILITIES, XD_DEV_FREE
+from core.fn_entry_kit import fn_lent
+from core.fn_words import fn_word_int
+from x_decomp.linalg_ops_kit_run import LinKit
+from x_decomp.lstsq_pivoted_run import lstsq_pivoted
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided
 from x_decomp.decomp_native_impl import decomp_piv_valid
@@ -931,8 +935,8 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`linalg.lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None, *,
     numeric_mode, device)` (scipy.linalg._basic.lstsq, SciPy 1.18; lane w641, T3: was numpy's lstsq(a, b, rcond)).
     int 17 cond's form word (a float64 word: 0.0 None, 1.0 a number; the value at float 0), 18 check_finite, 19
-    lapack_driver (0: None, 'gelsd' and 'gelss', two LAPACK routines for the solution by the SVD of a; not read, and the
-    row refuses 'gelsy', whose rank comes from a column-pivoted QR this function does not run); a's shape block at ints
+    lapack_driver (0: None, 'gelsd' and 'gelss', two LAPACK routines for the solution by the SVD of a; 1: 'gelsy',
+    x_decomp/lstsq_pivoted_run.mojo, which answers no residues and no s, as SciPy's); a's shape block at ints
     24 .., b's at 8 ... SciPy's order: the driver's word, a of fewer
     than two dimensions, the finite scans, atleast_1d(b), an empty a answered (x zeros, residues |b|^2 by column when
     N is 0), b's rows, the broadcast of the stacks, then `ld_lstsq_run` per matrix with cond's cut (None: float32's
@@ -982,7 +986,8 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
             fields.append(_shaped(String("residuals"), MEMBER_F32, no_residues, List[UInt8](length=8, fill=UInt8(0))))
         fields.append(_int_field(String("rank"), 0))
         var no_values: List[Int] = [0]
-        fields.append(_shaped(String("s"), MEMBER_F32, no_values, List[UInt8](length=8, fill=UInt8(0))))
+        if fn_word_int(q, _I_P2) != 1:
+            fields.append(_shaped(String("s"), MEMBER_F32, no_values, List[UInt8](length=8, fill=UInt8(0))))
         return result_mint(-1, fields^)
     var b1 = bshape.copy()
     if b_vec:
@@ -1009,7 +1014,22 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var r_at = _F32P(unsafe_from_address=Int(r_words.unsafe_ptr()))
     var rank_at = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(rank_words.unsafe_ptr()))
     var s_at = Int(s_words.unsafe_ptr())
-    for item in range(items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
+    var pivoted = fn_word_int(q, _I_P2) == 1  # 'gelsy'
+    for item in range(items if pivoted else 0):  # driver-loop: over the broadcast stack's matrices
+        var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[_A_TABLE])[0]
+        var xd = EntryRef(table, q[_I_WORD])
+        var kit = LinKit(xd, entry_ref_call(xd, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]()))
+        try:
+            var rank = 0
+            var x = lstsq_pivoted(kit, a[_A_IN0] + _item_index(item, out_batch, a_batch) * m * nn * 4,
+                                  a[_A_IN1] + _item_index(item, out_batch, b_batch) * m * nrhs * 4, m, nn, nrhs,
+                                  Float32(rcond), rank)
+            fn_lent[DType.float32](x_at + item * nn * nrhs * 4, nn * nrhs).copy_from(
+                fn_lent[DType.float32](kit.addr(x), nn * nrhs))
+            rank_at[item] = Int64(rank)
+        finally:
+            kit.close()
+    for item in range(0 if pivoted else items):  # driver-loop: over the broadcast stack's matrices (each solve is parallel in its table)
         var kit = _kit(a, q)
         try:
             var am = kit.borrow(a[_A_IN0] + _item_index(item, out_batch, a_batch) * m * nn * 4, m, nn)
@@ -1032,7 +1052,7 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     if not b_vec:
         x_core.append(nrhs)
     fields.append(_shaped(String("x"), MEMBER_F32, _joined(out_batch, x_core), x_words^))
-    if with_resid:
+    if with_resid and not pivoted:  # (SciPy answers no residues for 'gelsy')
         var r_core = List[Int]()
         if not b_vec:
             r_core.append(nrhs)
@@ -1048,7 +1068,8 @@ def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     else:
         fields.append(_shaped(String("rank"), MEMBER_I64, out_batch, rank_words^))
     var s_core: List[Int] = [k]
-    fields.append(_shaped(String("s"), MEMBER_F32, _joined(out_batch, s_core), s_words^))
+    if not pivoted:
+        fields.append(_shaped(String("s"), MEMBER_F32, _joined(out_batch, s_core), s_words^))
     return result_mint(-1, fields^)
 
 

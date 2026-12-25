@@ -626,6 +626,8 @@ PYTHON_ONLY_KEYS = {
     "returns_param": "Python returns the estimator it was given (the C call fits it in place; others hold it)",
     "python_in_place": "Python writes the answer back into the SciPy matrix or NumPy array given and returns nothing, as "
                        "scikit-learn does; every other language lends a sparse matrix read-only and returns the changed one",
+    "python_second": "Python's (record, list of records) pair of a record and an output of rows (to_tree's rd=True); every "
+                     "other language reads the rows as the output they are",
     "python_frame": "a data frame in the place of the column names and dtypes, which are read from it: Python, R, MATLAB "
                     "and Julia, whose users hold tables; the others give the names and dtypes",
     "python_result": "Python's dict / SimpleNamespace of the RESULT's fields",

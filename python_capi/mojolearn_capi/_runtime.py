@@ -9511,6 +9511,18 @@ def _function_call_body(f, arrays, values, outs=()):
     if f.result_class is not None and (len(f.result_class) < 5 or any(
             names[k] == f.result_class[4] and outputs[k] is not None for k in range(no))):
         # (audit w743a: a fifth word names the output whose presence asks for the class: make_classification's Bunch)
+        second = f.fn_forms.get("python_second")
+        if second is not None:
+            # lane w844 (the manifest's "python_second": to_tree's rd=True, SciPy's (root, nodes)): the rows of the output
+            # it names as records of the same class, the second item of a pair; without them the record alone. Layout only
+            by_name = dict(zip(names, outputs))
+            rows = by_name.pop(second["output"], None)
+            record = _make_record(f.result_class, by_name)
+            if rows is None:
+                return record
+            cls, whole = _record_class(f.result_class[0]), second["whole"]
+            return record, [cls((n, int(v) if n in whole else v) for n, v in zip(second["fields"], row))
+                            for row in rows.tolist()]
         return _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
     if f.result_type is not None:
         if len(names) != len(f.out_names):

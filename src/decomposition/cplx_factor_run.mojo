@@ -28,7 +28,8 @@ from decomposition.planar_kit import (
 from decomposition.structured_run import StWords, st_wait
 from decomposition.tri_wave_run import Planar
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from gemm.linalg_fn_entry import _kit, linalg_order_row, linalg_pivot_order
+from gemm.linalg_fn_entry import _kit
+from x_decomp.lstsq_pivoted_run import linalg_order_row, linalg_pivot_order
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_tridiag_cells import tf_div, tf_mul
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
