@@ -5,7 +5,8 @@
   "source": "lane w550-a4 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A4): scikit-learn 1.9.1 sklearn/linear_model/_coordinate_descent.py MultiTaskElasticNet.__init__(alpha=1.0, *, l1_ratio=0.5, fit_intercept=True, copy_X=True, max_iter=1000, tol=1e-4, warm_start=False, random_state=None, selection='cyclic'), MultiTaskLasso (the same with l1_ratio 1), MultiTaskElasticNetCV.__init__(*, l1_ratio=0.5, eps=1e-3, alphas=100, fit_intercept=True, max_iter=1000, tol=1e-4, cv=None, copy_X=True, verbose=0, n_jobs=None, random_state=None, selection='cyclic') and MultiTaskLassoCV (no l1_ratio), their _parameter_constraints (ElasticNet's and LinearModelCV's) and fit (sample_weight since 1.9). NEW words x_linear/linext_words.mojo (LX_MT_WORDS, LX_MTCV_WORDS: the CV forms' l1_ratio and alpha lists are count_tail tails read by x_linear/linext_member.mojo `_new`); the fits x_linear/linext_run.mojo mt_fit_on / mt_cv_on over solver/impl/cd_gram_rows.mojo.",
   "estimators": [
     {
-      "name": "MultiTaskElasticNet", "sklearn_tags": {"target_tags.multi_output": true, "target_tags.single_output": false},
+      "name": "MultiTaskElasticNet", "sklearn_tags": {"input_tags.sparse": true, "target_tags.multi_output": true, "target_tags.single_output": false},
+      "sparse": {"rule": "densify"},
       "conformance_fit": {"form": "y_pairs"},
       "kind": 2,
       "role": "regressor",
@@ -78,7 +79,8 @@
       ]
     },
     {
-      "name": "MultiTaskLasso", "sklearn_tags": {"target_tags.multi_output": true, "target_tags.single_output": false},
+      "name": "MultiTaskLasso", "sklearn_tags": {"input_tags.sparse": true, "target_tags.multi_output": true, "target_tags.single_output": false},
+      "sparse": {"rule": "densify"},
       "conformance_fit": {"form": "y_pairs"},
       "kind": 3,
       "role": "regressor",
@@ -146,7 +148,8 @@
       ]
     },
     {
-      "name": "MultiTaskElasticNetCV", "sklearn_tags": {"target_tags.multi_output": true, "target_tags.single_output": false},
+      "name": "MultiTaskElasticNetCV", "sklearn_tags": {"input_tags.sparse": true, "target_tags.multi_output": true, "target_tags.single_output": false},
+      "sparse": {"rule": "densify"},
       "conformance_fit": {"form": "y_pairs"},
       "kind": 4,
       "role": "regressor",
@@ -240,7 +243,8 @@
       ]
     },
     {
-      "name": "MultiTaskLassoCV", "sklearn_tags": {"target_tags.multi_output": true, "target_tags.single_output": false},
+      "name": "MultiTaskLassoCV", "sklearn_tags": {"input_tags.sparse": true, "target_tags.multi_output": true, "target_tags.single_output": false},
+      "sparse": {"rule": "densify"},
       "conformance_fit": {"form": "y_pairs"},
       "kind": 5,
       "role": "regressor",

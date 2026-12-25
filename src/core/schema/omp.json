@@ -42,9 +42,9 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]"], "output": "self", "python_positional": ["X", "y"],
          "doc": "Fit the model: X has shape (n_samples, n_features), y shape (n_samples,) or (n_samples, n_targets). Each target is pursued on its own over the same Gram matrix. Raises ValueError when n_nonzero_coefs is larger than the number of features. Returns the estimator."},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]", "squeeze_single_output": true,
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n,t]", "squeeze_single_output": true, "sparse": {"rule": "densify"},
          "doc": "Predict X @ coef_.T + intercept_: shape (n_samples,) for one target, else (n_samples, n_targets)."},
-        {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64",
+        {"name": "score", "op": "SCORE", "score": "r2_weighted", "sparse": {"rule": "densify"}, "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "F64",
          "doc": "The coefficient of determination R^2 of predict(X) against y (the mean over targets for several)."}
       ],
       "attributes": [
@@ -98,9 +98,9 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n]"], "output": "self", "python_positional": ["X", "y"],
          "doc": "Fit the model: X has shape (n_samples, n_features) with at least two features, y shape (n_samples,). Returns the estimator."},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]", "sparse": {"rule": "densify"},
          "doc": "Predict X @ coef_ + intercept_."},
-        {"name": "score", "op": "SCORE", "score": "r2_weighted", "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64",
+        {"name": "score", "op": "SCORE", "score": "r2_weighted", "sparse": {"rule": "densify"}, "inputs": ["X:F32[n,d]", "y:F32[n]", "sample_weight:F32[n]?"], "output": "F64",
          "doc": "The coefficient of determination R^2 of predict(X) against y."}
       ],
       "attributes": [
