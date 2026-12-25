@@ -58,13 +58,25 @@
      {"method": "transform", "on": "$h", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [3.0, -1.0]}], "expect": [{"values": [2.0, 0.0], "tolerance": 1e-6}]}
    ]},
   {"name": "w849_linear_regression_positive",
-   "fixture": "LinearRegression(positive=True, fit_intercept=False) of the rows (1, 0), (0, 1), (1, 1) and y = (2, -3, 0): the least squares are (7/3, -8/3); with the second coefficient held at 0 the first is 2 / 2 = 1 and the gradient of the second is 1 + 3, so (1, 0) is the answer (the first clipped would be 7/3). Two equal columns with y twice them: every split of 2 fits, and the shortest is (1, 1).",
+   "fixture": "LinearRegression(positive=True, fit_intercept=False) of the rows (1, 0), (0, 1), (1, 1) and y = (2, -3, 0): the least squares are (7/3, -8/3); with the second coefficient held at 0 the first is 2 / 2 = 1 and the gradient of the second is 1 + 3, so (1, 0) is the answer (the first clipped would be 7/3). Two equal columns with y twice them: every split of 2 fits, and the shortest is (1, 1). The split is known to about 6e-5: the singular Gram [[5, 5], [5, 5]] is solved with 2^-30 of its diagonal added, so its second pivot, 10 * 2^-30, carries the rounding of about four float-float operations on 5, 20 * 2^-45; the sum, 2 at the row (1, 1), is known to float32's rounding.",
    "estimator": "LinearRegression", "construct": [{"param": "positive", "kind": "bool", "value": true}, {"param": "fit_intercept", "kind": "bool", "value": false}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [2.0, -3.0, 0.0]}]},
      {"attribute": "coef_", "expect": [{"values": [1.0, 0.0], "tolerance": 1e-6}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 1.0, 2.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [2.0, 4.0]}]},
-     {"attribute": "coef_", "expect": [{"values": [1.0, 1.0], "tolerance": 1e-5}]}
+     {"attribute": "coef_", "expect": [{"values": [1.0, 1.0], "tolerance": 1e-4}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 1.0]}], "expect": [{"values": [2.0], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w849_agglomerative_compute_full_tree",
+   "fixture": "AgglomerativeClustering(n_clusters=2) of 0, 1, 10, 12 with the pairs 0-1, 0-2 and 1-3 connected, by Ward: 0 and 1 merge into node 4, then 2 joins it (9.5 from its mean, 12 is 11.5 away) as node 5, and 3 last. compute_full_tree=False stops at two clusters, after two merges: the roots 3 and 5 number the labels 0 and 1. True builds all three merges.",
+   "estimator": "AgglomerativeClustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "connectivity", "kind": "array", "value": [[0, 1, 1, 0], [1, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0]], "cols": 4}, {"param": "compute_full_tree", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 12.0]}]},
+     {"attribute": "children_", "expect": [{"values": [0, 1, 2, 4]}]},
+     {"attribute": "labels_", "expect": [{"values": [1, 1, 1, 0]}]},
+     {"set_params": [{"key": "compute_full_tree", "kind": "bool", "integer": 1}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 12.0]}]},
+     {"attribute": "children_", "expect": [{"values": [0, 1, 2, 4, 3, 5]}]}
    ]},
   {"name": "w849_linear_svr_penalized_intercept",
    "fixture": "LinearSVR(penalty='l2', loss='squared_epsilon_insensitive', C=1) of x = 1, -1 and y = 2, 4: w is -4/5, and the intercept b minimizes b^2 / (2 s^2) + (2 - b)^2 + (4 - b)^2 over the centred x, so b = 12 / (4 + 1 / s^2): 2.4 for penalized_intercept=True (s = 1), 12 / 4.25 for intercept_scaling=2, 3 without a penalty.",
@@ -110,11 +122,11 @@
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0]}], "refusal": {"contains": "The 'n_iter_without_progress' parameter of TSNE must be an int in the range [-1, inf)"}}
    ]},
   {"name": "w849_tsne_exact",
-   "fixture": "TSNE(method='exact', perplexity=1, n_components=1, early_exaggeration=1, learning_rate=10, max_iter=1) of six unit vectors, all equally far apart, started at -1/2 three times and 1/2 three times: every p is 1/30; the kernel is 1 within a group and 1/2 across, Z = 12 + 18 / 2 = 21, so the gradient at 1/2 is 4 * 3 * (1/30 - 1/42) * 1/2 = 2/35 and the step 10 * 0.8 * 2/35: 0.0428571 is left. The neighbour affinities take 4 of the 5 rows, the lowest numbers, and move the groups unevenly.",
-   "estimator": "TSNE", "construct": [{"param": "method", "kind": "str", "value": "exact"}, {"param": "perplexity", "kind": "float", "value": 1.0}, {"param": "n_components", "kind": "int", "value": 1}, {"param": "early_exaggeration", "kind": "float", "value": 1.0}, {"param": "learning_rate", "kind": "float", "value": 10.0}, {"param": "max_iter", "kind": "int", "value": 1}, {"param": "init", "kind": "array", "value": [[-0.5], [-0.5], [-0.5], [0.5], [0.5], [0.5]], "cols": 1}],
+   "fixture": "TSNE(method='exact', n_components=1, early_exaggeration=1, learning_rate=10, max_iter=1) of four unit vectors, each given twice: a row's twin is at 0 and its six other rows at the squared distance 2. The perplexity 1.655758 is that of 9/10 on the twin and 1/60 on each other row, (10/9)^0.9 * 60^0.1, so the joint p of two rows that are not twins is 1/480. Started at -1/2 (two pairs) and 1/2 (two pairs): the kernel is 1 within a group and 1/2 across, Z = 24 + 32 / 2 = 40, a q across is 1/80, and the gradient at 1/2 is 4 * 4 * (1/480 - 1/80) * 1/2 = -1/12; the first step's gain is 0.8, so 1/2 goes to 1/2 + 8/12 = 7/6. The neighbour affinities take 5 of the 7 rows, the lowest numbers, and move the groups unevenly. (Rows all equally far apart have the perplexity of their count alone: asked for another, the search for the bandwidth runs to where exp underflows and its last bit decides the answer.)",
+   "estimator": "TSNE", "construct": [{"param": "method", "kind": "str", "value": "exact"}, {"param": "perplexity", "kind": "float", "value": 1.655758}, {"param": "n_components", "kind": "int", "value": 1}, {"param": "early_exaggeration", "kind": "float", "value": 1.0}, {"param": "learning_rate", "kind": "float", "value": 10.0}, {"param": "max_iter", "kind": "int", "value": 1}, {"param": "init", "kind": "array", "value": [[-0.5], [-0.5], [-0.5], [-0.5], [0.5], [0.5], [0.5], [0.5]], "cols": 1}],
    "calls": [
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 6, "data": [1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1]}]},
-     {"attribute": "embedding_", "expect": [{"values": [-0.0428571, -0.0428571, -0.0428571, 0.0428571, 0.0428571, 0.0428571], "tolerance": 1e-4}]}
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 4, "data": [1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1]}]},
+     {"attribute": "embedding_", "expect": [{"values": [-1.1666667, -1.1666667, -1.1666667, -1.1666667, 1.1666667, 1.1666667, 1.1666667, 1.1666667], "tolerance": 1e-4}]}
    ]},
   {"name": "w849_gpc_one_vs_one",
    "fixture": "GaussianProcessClassifier(multi_class='one_vs_one') of four classes, one row each, too far apart for the default kernel to join them: K is the identity in every binary fit. One row's Laplace likelihood is then -f^2/2 + log s(f) - log(1 + s (1 - s))/2 at f = 1 - s(f) = 0.4010581, or -0.7006547. A class pair's fit has two rows, so the mean is -1.4013094; one-vs-rest gives every fit all four, -2.8026188. Each row wins its class's three pairs; one-vs-one has no probabilities, scikit-learn's words. The model file answers the same.",
