@@ -16,7 +16,8 @@ every digest of an output is the library's own (`mojolearn.digest`). This file m
 over a power of two, exact in float32), hashes files, and says whether the digests are the same.
 
     model_portability_once.py stage --stage save|load|tamper --device D --commit C --out DIR [--from SAVE_DIR]
-            --package wheels|installed|checkout [--package-files F] [--rehearsal] [--workers N] [--timeout S]
+            --package wheels|installed|checkout [--package-files F] [--imported ONNX] [--rehearsal] [--workers N]
+            [--timeout S]
         one machine's stage; writes DIR/<stage>.json, DIR/files/ (save: the model files), DIR/outputs/, DIR/logs/
           save    every model made, trained and saved with its public save; the trained model's inference
           load    every carried file's sha256 checked, the file loaded in a process that never trained, the same
@@ -24,6 +25,10 @@ over a power of two, exact in float32), hashes files, and says whether the diges
                   on this device, the same inference
           tamper  THE FAULT ARM: one byte of one weight of a COPY of each carried file flipped, the copy loaded, the
                   same inference (a refusal by the library is the expected answer and is recorded)
+        One model, resnet18_imported, is not trained but imported with its published weights from an ONNX file
+        (--imported; default IMPORTED), whose sha256 is pinned here: "trained from scratch" is, for it, imported again.
+        A unit whose model did not run on the device's vendor in `identical` mode, as the model itself reports it, is an
+        error and the stage fails: a GPU request served on the CPU never passes as the GPU's
     model_portability_once.py compare --commit C --source D --target D --save DIR --load DIR [--tampered DIR]
             [--tamper-digest] [--rehearsal] --out FILE
         the rules (`judge`) over the stages' documents; exit 0 PASS, 1 FAIL. --load may be a tamper stage's directory:
@@ -32,7 +37,8 @@ over a power of two, exact in float32), hashes files, and says whether the diges
         copies a PASSING NVIDIA -> Apple verdict to docs/verification/model-portability.json (refused otherwise)
 
 PARALLEL PLAN: a stage's units (one model of one part) are independent processes, run side by side, as many at once as
-there are units, limited by the cores this process may use and by MB_PER_WORKER of the machine's memory; the library
+there are units, limited by the cores this process may use and by the machine's memory over the memory of one unit
+(MB_PER_WORKER, or the largest peak the carried save stage measured when that is more); the library
 spreads each unit's own work over the cores and the GPU. One probe process runs before them, alone: it refuses a wrong
 device at once and leaves a packed GPU library unpacked. Each unit's peak memory and seconds, and the stage's busy
 cores of the allocation, are in its document. The compare is a few string compares."""
@@ -61,10 +67,16 @@ DEVICES = {"cpu": "cpu", "nvidia": "cuda", "amd": "hip", "apple": "metal"}
 CLAIM = ("nvidia", "apple")
 #: a stage's parts, each run once per model
 PARTS = {"save": ("save",), "load": ("load", "scratch"), "tamper": ("tamper",)}
-#: host memory planned for one unit: an estimate (ResNet-18 with its optimizer state, its model file and the library),
-#: never measured; every stage records each unit's peak, so the first run gives the number to put here
+#: host memory planned for one unit before any was measured: an estimate, about twice the 1,800 MB the import of this
+#: ResNet-18 was planned at (tests/custom_models/cases.json before 827410d518). Every stage records each unit's peak, and
+#: the load and tamper stages plan with the save stage's largest when it is more (`mb_per_worker`)
 MB_PER_WORKER = 4096
 TIMEOUT = 1800
+#: the pretrained network of the 2026-10-20 run: torchvision's ResNet-18 with its published ImageNet weights, as the
+#: dataset store's prepared ONNX file (key models/custom_models/resnet18.onnx, put here and on a box by
+#: tools/dataset_store.sh) and that file's pinned sha256 (bench/results/dataset_store/manifest.tsv)
+IMPORTED = Path.home() / ".cache" / "mojolearn-evidence" / "custom_models" / "resnet18.onnx"
+IMPORTED_SHA256 = "782a314d100c49b9edf797c72d334d35e249a9b014bb6fd227d079d00147e264"
 
 
 def die(text):
@@ -101,8 +113,9 @@ def _count(what, got, want):
 
 def resnet18_make(ml, np):
     """ResNet-18 (He et al. 2015) as torchvision's resnet18(num_classes=10), layer for layer, for 3 x 32 x 32 images.
-    Its stem's MaxPool2d(3, stride=2, padding=1) is a zero padding of 1 and a pool without padding: the same values,
-    because the pool reads a ReLU's output, which is never below zero."""
+    Its stem's MaxPool2d(3, stride=2, padding=1), which pads with minus infinity, is a zero padding of 1 and a pool
+    without padding (`Sequential.max_pool2d` has no padding): the same values, because what is padded is the output of
+    the stem's ReLU, which is never below zero, and every window holds at least one of its values."""
     model = (ml.Sequential(input_shape=(3, 32, 32))
              .conv2d(64, 7, stride=2, padding=3, bias=False).batch_norm2d(64).relu()
              .zero_pad2d(1).max_pool2d(3, stride=2))
@@ -161,9 +174,40 @@ def transformer_infer(ml, np, model):
     return {"logits": model.logits(_ints(np, (2, 8), 11, 32).astype(np.int32))}
 
 
-#: name -> its class, the carried file's name, what was trained, and its public calls. `weights`: values of the loaded
-#: model that the file holds as weights (the fault arm finds their bytes in the file). `report`: the library writes
-#: <file>.verify.json at the save, and mojolearn.verification.model judges the carried file against it
+#: the sessions of loaded programs, open for the life of the unit's process (a program runs in its session)
+_SESSIONS = []
+
+
+def imported_make(ml, np, onnx):
+    return ml.import_model(str(onnx))
+
+
+def imported_load(ml, path):
+    session = ml.ops.Session()
+    _SESSIONS.append(session)
+    return session.load_program(path)
+
+
+def imported_infer(ml, np, model):
+    logits = model.run(_values(np, (1, 3, 224, 224), 11))
+    if tuple(np.shape(logits)) != (1, 1000):
+        raise RuntimeError("the imported ResNet-18 answers %s, not (1, 1000): it is not the model the record names"
+                           % (tuple(np.shape(logits)),))
+    return {"logits": logits}
+
+
+def imported_weights(ml, np, onnx):
+    """The convolution and matrix weights of the ONNX file, one flat float32 array each, read by the library's own
+    reader (a loaded program has no public weights; its file holds these)."""
+    graph = ml.importers.onnx.read(str(onnx))
+    at = [t["data"] for t in graph.initializers.values() if t["dtype"] == "float32" and len(t["shape"]) >= 2]
+    return [np.frombuffer(bytes(graph.data_bytes(d["buffer"], d["start"], d["stop"])), dtype="<f4") for d in at]
+
+
+#: name -> its class, the carried file's name, what was trained, and its public calls. `weights`: arrays of values that
+#: the file holds as weights (the fault arm finds their bytes in the file). `report`: the library writes
+#: <file>.verify.json at the save, and mojolearn.verification.model judges the carried file against it. `imported`: made
+#: from the ONNX file (which `make` and `weights` then take), not trained
 MODELS = {
     "resnet18": {
         "class": "Sequential", "file": "resnet18.ckpt", "report": True,
@@ -173,7 +217,15 @@ MODELS = {
         "make": resnet18_make, "infer": resnet18_infer,
         "save": lambda model, path: model.save(path, optimizer=False),
         "load": lambda ml, path: ml.Sequential.load(path),
-        "weights": lambda np, model: np.asarray(model.params_)[-5130:-10]},   # (the last linear layer's 512 x 10)
+        "weights": lambda ml, np, model, onnx: [np.asarray(model.params_)[-5130:-10]]},   # (the last linear layer)
+    "resnet18_imported": {
+        "class": "Program", "file": "resnet18_imported.program", "report": True, "imported": True,
+        "trained": "ResNet-18 with torchvision's published ImageNet weights (IMAGENET1K_V1), the network of the "
+                   "2026-10-20 run: imported from its ONNX file (sha256 " + IMPORTED_SHA256 + ") with import_model, not "
+                   "trained here; saved with save(path)",
+        "make": imported_make, "infer": imported_infer,
+        "save": lambda model, path: model.save(path),
+        "load": imported_load, "weights": lambda ml, np, model, onnx: imported_weights(ml, np, onnx)},
     "logistic_regression": {
         "class": "LogisticRegression", "file": "logistic_regression.model", "report": False,
         "trained": "logistic regression on 200 rows of 8 features: C 1.0, at most 20 L-BFGS iterations; saved with "
@@ -181,7 +233,7 @@ MODELS = {
         "make": logistic_make, "infer": logistic_infer,
         "save": lambda model, path: model.save(path),
         "load": lambda ml, path: ml.LogisticRegression.load(path),
-        "weights": lambda np, model: np.asarray(model.coef_).ravel()},
+        "weights": lambda ml, np, model, onnx: [np.asarray(model.coef_).ravel()]},
     "causal_transformer": {
         "class": "LanguageModelTrainer", "file": "causal_transformer.json", "report": False,
         "trained": "causal transformer language model (2 blocks, width 16, 4 heads over 2 key/value heads, vocabulary "
@@ -190,7 +242,7 @@ MODELS = {
         "make": transformer_make, "infer": transformer_infer,
         "save": lambda model, path: model.save(path),
         "load": lambda ml, path: ml.LanguageModelTrainer.load(path),
-        "weights": lambda np, model: np.asarray(model.parameters_)[-512:]},   # (the output head's 32 x 16)
+        "weights": lambda ml, np, model, onnx: [np.asarray(model.parameters_)[-512:]]},   # (the output head)
 }
 
 
@@ -223,38 +275,51 @@ def _described(ml, np, outputs, stem):
     return rows
 
 
-def flip_weight_byte(np, data, weights):
+def flip_weight_byte(np, data, arrays):
     """(a copy of the file's bytes with one bit of one weight's most significant byte flipped, where). The weight is
-    found by the bytes of 8 neighbouring weight values, float32 or float64, raw or as hex text: the file's format is
-    not read. The flipped bit is an exponent bit, so the weight changes by a power of two."""
-    span = min(8, weights.size)
-    at = int(np.argmax(np.abs(weights[:weights.size - span + 1])))
-    window = weights[at:at + span]
-    for dtype in ("<f4", "<f8"):
-        raw = window.astype(dtype).tobytes()
-        size = len(raw) // span
-        found = data.find(raw)
-        if found >= 0:
-            place, out = found + size - 1, bytearray(data)
-            out[place] ^= 1
-            return bytes(out), "byte %d (a raw %s weight)" % (place, dtype)
-        found = data.find(raw.hex().encode())
-        if found >= 0:
-            place, out = found + 2 * (size - 1), bytearray(data)
-            out[place:place + 2] = b"%02x" % (int(data[place:place + 2], 16) ^ 1)
-            return bytes(out), "byte %d (a %s weight as hex text)" % (place, dtype)
+    found by the bytes of 8 neighbouring values of the first of `arrays` (flat weight arrays) that the file holds,
+    float32 or float64, raw or as hex text: the file's format is not read. The flipped bit is an exponent bit, so the
+    weight changes by a power of two."""
+    for weights in arrays:
+        span = min(8, weights.size)
+        at = int(np.argmax(np.abs(weights[:weights.size - span + 1])))
+        window = weights[at:at + span]
+        for dtype in ("<f4", "<f8"):
+            raw = window.astype(dtype).tobytes()
+            size = len(raw) // span
+            found = data.find(raw)
+            if found >= 0:
+                place, out = found + size - 1, bytearray(data)
+                out[place] ^= 1
+                return bytes(out), "byte %d (a raw %s weight)" % (place, dtype)
+            found = data.find(raw.hex().encode())
+            if found >= 0:
+                place, out = found + 2 * (size - 1), bytearray(data)
+                out[place:place + 2] = b"%02x" % (int(data[place:place + 2], 16) ^ 1)
+                return bytes(out), "byte %d (a %s weight as hex text)" % (place, dtype)
     raise RuntimeError("the file does not hold the loaded model's weights as float32 or float64 bytes or hex text: "
                        "the fault arm cannot flip one")
 
 
-def run_unit(part, name, out, source, expect, checkout):
+def ran_on(model, device):
+    """The vendor the model ran on, read from the model itself; refused when it is not the stage's device's, or when
+    the model did not run in `identical` mode (a GPU request served on the CPU is an error, never the GPU's answer)."""
+    vendor, mode = model.vendor_used(), model.numeric_mode_used()
+    if vendor != DEVICES[device] or mode != "identical":
+        raise RuntimeError("the model ran on %s in %s mode, not on %s (%s) in identical mode"
+                           % (vendor, mode, device, DEVICES[device]))
+    return vendor
+
+
+def run_unit(part, name, out, source, expect, checkout, device, onnx):
     """One model of one part; the row the stage's document holds."""
     spec = MODELS[name]
     ml, np = _package(checkout)
     row = {}
     stem = str(out / "outputs" / ("%s-%s" % (part, name)))
     if part in ("save", "scratch"):
-        model = spec["make"](ml, np)
+        model = spec["make"](ml, np, onnx) if spec.get("imported") else spec["make"](ml, np)
+        row["ran_on"] = ran_on(model, device)
         if part == "save":
             path = out / "files" / spec["file"]
             spec["save"](model, str(path))
@@ -268,8 +333,9 @@ def run_unit(part, name, out, source, expect, checkout):
         if got != expect:
             raise RuntimeError("the carried file's sha256 is %s, the source machine's is %s: not loaded" % (got, expect))
         model = spec["load"](ml, str(path))
+        row["ran_on"] = ran_on(model, device)
         if part == "tamper":
-            data, where = flip_weight_byte(np, path.read_bytes(), spec["weights"](np, model).ravel())
+            data, where = flip_weight_byte(np, path.read_bytes(), spec["weights"](ml, np, model, onnx))
             path = out / "files" / spec["file"]
             path.write_bytes(data)
             row.update(file_sha256=sha256_of(path), flipped=where)
@@ -282,7 +348,6 @@ def run_unit(part, name, out, source, expect, checkout):
             # the library's own judgement of the carried file: its report of the save, run again here
             judged = ml.verification.model(str(path))
             row["report"] = {"verdict": judged["comparison"]["verdict"], "notes": judged["comparison"]["notes"]}
-    row["ran_on"] = model.vendor_used()
     row["outputs"] = _described(ml, np, spec["infer"](ml, np, model), stem)
     return row
 
@@ -297,7 +362,8 @@ def unit_main(a):
             row["library"] = {k: v for k, v in ml.runtime_report().items()
                               if k in ("version", "vendor", "numeric_mode", "gpu_arch", "library", "schema_hash")}
         else:
-            row = run_unit(a.part, a.model, Path(a.out), Path(a.source) if a.source else None, a.expect, a.checkout)
+            row = run_unit(a.part, a.model, Path(a.out), Path(a.source) if a.source else None, a.expect, a.checkout,
+                           a.device, Path(a.imported))
     except Exception as e:
         traceback.print_exc()
         row["error"] = "%s: %s" % (type(e).__name__, " ".join(str(e).split())[:1200])
@@ -371,6 +437,13 @@ def schema_of_tree():
     return found.group(1)
 
 
+def mb_per_worker(save):
+    """The host memory planned for one unit: MB_PER_WORKER, or the largest peak the save stage's document measured when
+    that is more (`save` {}: this is the save stage)."""
+    measured = [r.get("peak_mb") or 0 for r in (save.get("parts") or {}).get("save", {}).values()]
+    return max([MB_PER_WORKER] + measured)
+
+
 def read_doc(directory, stages):
     """The one stage document of a stage's directory, of one of `stages`."""
     found = [Path(directory) / (s + ".json") for s in stages if (Path(directory) / (s + ".json")).is_file()]
@@ -385,7 +458,7 @@ def read_doc(directory, stages):
 
 def stage_main(a):
     out = Path(a.out).resolve()
-    carried = {}
+    carried, save = {}, {}
     if a.stage != "save":
         if not a.source:
             die("the %s stage takes --from, the save stage's directory as it was carried here" % a.stage)
@@ -395,6 +468,12 @@ def stage_main(a):
         carried = {n: r.get("file_sha256") for n, r in save["parts"]["save"].items()}
         if Path(a.source).resolve() == out:
             die("--out is the save stage's own directory: give the %s stage its own" % a.stage)
+    onnx = Path(a.imported).resolve()
+    if not onnx.is_file():
+        die("no %s: the ONNX file of resnet18_imported (tools/dataset_store.sh, key models/custom_models/resnet18.onnx; "
+            "--imported names another place)" % onnx)
+    if sha256_of(onnx) != IMPORTED_SHA256:
+        die("%s is not the pinned file (its sha256 is not %s)" % (onnx, IMPORTED_SHA256))
     for d in ("files", "outputs", "logs", "units"):
         (out / d).mkdir(parents=True, exist_ok=True)
         for old in (out / d).iterdir():   # (nothing of an earlier attempt is read as this one's)
@@ -410,7 +489,8 @@ def stage_main(a):
     elif a.package == "checkout" and os.environ.get("MOJOLEARN_LIB_NAME"):
         env["MOJOLEARN_LIB_NAME"] = os.environ["MOJOLEARN_LIB_NAME"]   # (a build directory without the selector)
     base = [sys.executable] + (["-I"] if a.package != "checkout" else []) + [str(Path(__file__).resolve()), "unit",
-                                                                            "--out", str(out)]
+                                                                            "--out", str(out), "--device", a.device,
+                                                                            "--imported", str(onnx)]
     if a.package == "checkout":
         base.append("--checkout")
 
@@ -449,7 +529,8 @@ def stage_main(a):
         die("the package's schema hash is %s, this commit's is %s: the package is another commit's"
             % (library.get("schema_hash"), schema_of_tree()))
     units = [(part, name) for part in PARTS[a.stage] for name in MODELS]
-    workers = a.workers or max(1, min(len(units), cores(), memory_mb() // MB_PER_WORKER))
+    per_worker = mb_per_worker(save)
+    workers = a.workers or max(1, min(len(units), cores(), memory_mb() // per_worker))
     began, cpu = time.time(), os.times()
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(run, units))
@@ -460,7 +541,8 @@ def stage_main(a):
            "library": library, "machine": machine(a.device),
            "package": {"from": a.package,
                        "files": Path(a.package_files).read_text().split("\n")[:-1] if a.package_files else []},
-           "seconds": round(took, 1), "workers": workers, "busy_cores": round(busy, 1), "cores": cores(), "parts": {}}
+           "seconds": round(took, 1), "workers": workers, "mb_per_worker": per_worker, "busy_cores": round(busy, 1),
+           "cores": cores(), "parts": {}}
     for (part, name), row in zip(units, rows):
         doc["parts"].setdefault(part, {})[name] = row
     (out / (a.stage + ".json")).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
@@ -494,11 +576,12 @@ def _compare_outputs(saved, other, what):
 def judge_model(name, save, load, source, target):
     """One model's row of the verdict: its findings, [] when the claim holds for it."""
     tampered = load["stage"] == "tamper"
-    s = save["parts"]["save"].get(name)
-    t = load["parts"]["tamper" if tampered else "load"].get(name)
+    s = save["parts"].get("save", {}).get(name)
+    t = load["parts"].get("tamper" if tampered else "load", {}).get(name)
     parts = [("the save on the source", s, source), ("the load on the target", t, target)]
     if not tampered:
-        parts.append(("the training from scratch on the target", load["parts"]["scratch"].get(name), target))
+        again = "the import on the target" if MODELS[name].get("imported") else "the training from scratch on the target"
+        parts.append((again, load["parts"].get("scratch", {}).get(name), target))
     found = []
     for what, row, device in parts:
         if row is None:
@@ -541,8 +624,8 @@ def judge(save, load, tampered, commit, source, target, rehearsal):
       3. every model is there and ran in every part, on the device's vendor as the model itself reports it;
       4. the file loaded is the file saved, byte for byte (sha256 and length);
       5. every output of the loaded model equals the source machine's: dtype, shape, the library's digest, the bytes;
-      6. and so does every output of the model trained from scratch on the target;
-      7. the library's own report of the carried file (Sequential) says MATCH;
+      6. and so does every output of the model trained from scratch (the imported one: imported again) on the target;
+      7. the library's own report of the carried file (both ResNet-18 rows) says MATCH;
       8. with a tamper stage: the same rules over it FAIL for every model, by the library's refusal or by an output
          that differs, never by the file's sha256 alone."""
     found = []
@@ -653,6 +736,7 @@ def main(argv=None):
     s.add_argument("--from", dest="source")
     s.add_argument("--package", choices=("wheels", "installed", "checkout"), required=True)
     s.add_argument("--package-files")
+    s.add_argument("--imported", default=str(IMPORTED))
     s.add_argument("--rehearsal", action="store_true")
     s.add_argument("--workers", type=int, default=0)
     s.add_argument("--timeout", type=int, default=TIMEOUT)
@@ -664,6 +748,8 @@ def main(argv=None):
     u.add_argument("--from", dest="source")
     u.add_argument("--expect")
     u.add_argument("--checkout", action="store_true")
+    u.add_argument("--device", choices=sorted(DEVICES), required=True)
+    u.add_argument("--imported", required=True)
     c = sub.add_parser("compare")
     c.add_argument("--commit", required=True)
     c.add_argument("--source", choices=sorted(DEVICES), required=True)
