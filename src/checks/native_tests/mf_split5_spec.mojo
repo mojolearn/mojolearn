@@ -609,7 +609,7 @@ def check_calibrated_predefined() raises:
 
 def _lasso_plan(folds_word: Float64) raises -> MemberPlan:
     """LassoCV(cv=..., n_alphas=5) as the x_linear provider admits it: [11, fit_intercept, max_iter, eps, tol,
-    positive, folds, G, explicit, L, l1_ratio 1.0]."""
+    positive, folds, G, explicit, L, l1_ratio 1.0, selection 'cyclic' (0), random_state 0 (70460be4fa)]."""
     var mode = Int(GLOBAL_NUMERIC_MODE)
     var plan = MemberPlan()
     var route = DeviceRoute(DEVICE_CPU)
@@ -619,7 +619,7 @@ def _lasso_plan(folds_word: Float64) raises -> MemberPlan:
     plan.family = MEMBER_FAMILY_XLINEAR
     plan.member = MemberRef(EntryRef(xlinear_member_v2, 0), 0)
     plan.kind = 11
-    plan.params = [11.0, 1.0, 1000.0, 1e-3, 1e-4, 0.0, folds_word, 5.0, 0.0, 1.0, 1.0]
+    plan.params = [11.0, 1.0, 1000.0, 1e-3, 1e-4, 0.0, folds_word, 5.0, 0.0, 1.0, 1.0, 0.0, 0.0]
     plan.route = route
     var probe = MemberCall(route)
     plan.member.capabilities = member_call(plan.member, MEMBER_OP_CAPABILITIES, probe)

@@ -14,8 +14,8 @@ and the digests tools/mf_member8_digests.py.
     test_nn_metric_input_checked   NearestNeighbors with jensenshannon (code 15) refuses negative X at FIT (the
                                    fit's `_check_metric_input`); kind 2 with word [2] -1 (no metric input check;
                                    RadiusNeighbors' kind 3 until its merge, w520-s2) fits it
-    test_neighbors_unknown_kind    NEW of a kind the member does not define (7: kinds 0..6 exist since
-                                   RadiusNeighbors took 4 and 5 and IVF 6) is refused ("unknown k-NN member kind")
+    test_neighbors_unknown_kind    NEW of a kind the member does not define (13, the first above the transformers'
+                                   11 and 12; 3, merged into 2) is refused ("unknown k-NN member kind")
     test_optics_words_and_sizes    OPTICS (x_cluster kind 3): 13 words refused; no `route.third` refused; a count
                                    min_samples 5 on 4 rows refused in `_optics_size`'s words before the entry is
                                    called; kind mask FIT | EXPORT | IMPORT | IGNORES_Y; PREDICT in scikit-learn's
@@ -183,12 +183,13 @@ def test_neighbors_unknown_kind() raises:
     # Kind 4 was the first unknown kind when this check was written; lane L4f (4365211122) made 4 and 5 the
     # RadiusNeighbors kinds and lane IVF 6 the IVF kind; 2bbf7cfd11 (IVFPQIndex, IVFSQIndex, IVFRaBitQIndex, CagraIndex
     # as the member's index kinds, on purpose) made 7 .. 10 the ANN kinds (core/neighbors_member.mojo NB_KIND_ANN_PQ ..
-    # NB_KIND_ANN_CAGRA), so 11 is the first kind the member does not define (lane native-fix, 2026-12-08).
-    var words: List[Float64] = [11.0, 5.0, 1.0, 2.0, 0.0, 0.0]
+    # NB_KIND_ANN_CAGRA); 7b0a9b4171 made 11 and 12 KNeighborsTransformer and RadiusNeighborsTransformer, so 13 is the
+    # first kind the member does not define.
+    var words: List[Float64] = [13.0, 5.0, 1.0, 2.0, 0.0, 0.0]
     var call = MemberCall(DeviceRoute(DEVICE_CPU))
     call.params = Int(words.unsafe_ptr())
     call.param_count = len(words)
-    require(_raises(0, MEMBER_OP_NEW, call, "unknown k-NN member kind"), "neighbors kind 11 was not refused")
+    require(_raises(0, MEMBER_OP_NEW, call, "unknown k-NN member kind"), "neighbors kind 13 was not refused")
     _ = len(words)
     # w520-s2: kind 3 (RadiusNeighbors, merged into NearestNeighbors, plan P10) is unknown now
     var merged: List[Float64] = [3.0, 0.0, 5.0, 2.0, 0.0, 0.0]

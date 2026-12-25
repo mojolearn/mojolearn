@@ -51,7 +51,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_EXPORT,
     MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_COEF, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_TRANSFORM,
-    MEMBER_CAN_WEIGHTED_SCORE, MEMBER_CAN_DEVICE_VIEWS, MEMBER_CAN_CLASSIFIER,
+    MEMBER_CAN_WEIGHTED_SCORE, MEMBER_CAN_DEVICE_VIEWS, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_COEF, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_F32, MEMBER_F64, MEMBER_HOME_DEVICE, MEMBER_I32, MEMBER_CAN_TEST_ROWS, MEMBER_CAN_DECISION,
 )
@@ -472,8 +472,10 @@ def _fixture(unit: Int) raises:
         var call = MemberCall(DeviceRoute(0))
         var mask = member_call(_member(), MEMBER_OP_CAPABILITIES, call)
         # asked with no state, the family's union: Ridge's kind takes a 2-D y (MEMBER_CAN_MULTI_OUTPUT, lane w3f3-k)
+        # and warns of a positive=True fit cut at max_iter (MEMBER_CAN_NOTICES, 03657065e6)
         require(mask == (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_SCORE | MEMBER_CAN_EXPORT
-            | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE | MEMBER_CAN_MULTI_OUTPUT),
+            | MEMBER_CAN_IMPORT | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_COEF | MEMBER_GIL_FREE | MEMBER_CAN_MULTI_OUTPUT
+            | MEMBER_CAN_NOTICES),
             "member ABI: linear capability mask")
         require((mask & (MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_TRANSFORM | MEMBER_CAN_WEIGHTED_SCORE
             | MEMBER_CAN_DEVICE_VIEWS | MEMBER_CAN_CLASSIFIER)) == 0,
@@ -547,7 +549,8 @@ def _fixture(unit: Int) raises:
         _ = member_call(_member(), MEMBER_OP_EXPORT, call)
         require(call.block == MEMBER_BLOCK_FAMILY and call.dst.cols == 3, "member ABI: block 2 is the column means")
         call.block = 3
-        _refused(MEMBER_OP_EXPORT, call, "three fitted blocks")
+        # (a state of the eigen solve holds three; one of another named solver four or five, 03657065e6, 08e80e09d4)
+        _refused(MEMBER_OP_EXPORT, call, "has 3 fitted blocks")
         call.flags = 0
         call.block = 999
         _refused(MEMBER_OP_IMPORT, call, "no fitted block")
