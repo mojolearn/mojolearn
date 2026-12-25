@@ -57,5 +57,20 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "spatial.minkowski_distance"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}, \"y\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$w"}, {"key": "inputs", "ref": "$r"}], "also": {"$d": "field:outputs#0"}},
              {"method": "square", "values": [{"key": "x", "ref": "$d"}], "as": "$sq"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$sq"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$sq"}], "digest": true}]},
+
+  {"lane": "identity.w891.sparse-chain", "profile": "identity",
+   "note": "A CSR matrix whose stored values are a session's tensor: utils.sparsefuncs.inplace_column_scale by (1, 3), utils.extmath.row_norms of the matrix it answers (the values where the node before left them, the structure on the host), and median of the norms, its axis kept. The tamper moves the first stored value.",
+   "expect": {"values": [3.0, 4.0, 3.0, 3.0, 5.0, 4.0], "atol": 1e-5},
+   "expect_source": "A = ((3, 0), (4, 1)) by rows: data (3, 4, 1), indices (0, 0, 1), indptr (0, 1, 3). Its columns times 1 and 3: data (3, 4, 3). The rows (3, 0) and (4, 3) have the norms 3 and 5 (the 3-4-5 triangle), whose median is 4. Fault arm w891-sparse-values: the program reads the column numbers' words in the place of the lent values, whose bits are zero and the smallest subnormal: WRONG on a GPU library. Fault arm w891-kept-answer: WRONG on a GPU library.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [3.0, 4.0, 1.0]}], "as": "$data"},
+             {"method": "ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [3], "data": [0, 0, 1]}], "as": "$indices"},
+             {"method": "ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [3], "data": [0, 1, 3]}], "as": "$indptr"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}], "as": "$by"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "utils.sparsefuncs.inplace_column_scale"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@sparse\": \"csr\", \"data\": {\"@input\": 0}, \"indices\": {\"@input\": 1}, \"indptr\": {\"@input\": 2}, \"shape\": [2, 2]}, \"scale\": {\"@input\": 3}}"}, {"key": "inputs", "ref": "$data"}, {"key": "inputs", "ref": "$indices"}, {"key": "inputs", "ref": "$indptr"}, {"key": "inputs", "ref": "$by"}], "also": {"$sd": "field:outputs#0", "$si": "field:outputs#1", "$sp": "field:outputs#2"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "utils.extmath.row_norms"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@sparse\": \"csr\", \"data\": {\"@input\": 0}, \"indices\": {\"@input\": 1}, \"indptr\": {\"@input\": 2}, \"shape\": [2, 2]}}"}, {"key": "inputs", "ref": "$sd"}, {"key": "inputs", "ref": "$si"}, {"key": "inputs", "ref": "$sp"}], "also": {"$n": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "median"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"keepdims\": true}"}, {"key": "inputs", "ref": "$n"}], "also": {"$m": "field:outputs#0"}},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$sd"}, {"key": "tensors", "ref": "$n"}, {"key": "tensors", "ref": "$m"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]}
  ]}

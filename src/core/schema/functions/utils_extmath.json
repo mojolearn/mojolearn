@@ -21,7 +21,7 @@
       "doc": "The Euclidean norm of each row of X, or its square, as sklearn.utils.extmath.row_norms. X may be sparse. Example: row_norms([[3, 4], [0, 2]]) is [5, 2]; with squared=True [25, 4].",
       "signature": ["X", "squared", "*", "device"],
       "entry": {"operation": 5}, "dims": {"n": null, "d": null},
-      "arrays": [{"like": "X", "shape": "[n,d]", "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "doc": "The matrix, (n_samples, n_features), dense or sparse."}],
+      "arrays": [{"like": "X", "shape": "[n,d]", "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "doc": "The matrix, (n_samples, n_features), dense or sparse."}],
       "params": [
         {"name": "squared", "type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return the squares."},
         "device"
@@ -34,7 +34,7 @@
       "doc": "The square of the Euclidean norm of an array taken as one vector (the Frobenius norm of a matrix), as sklearn.utils.extmath.squared_norm. Example: squared_norm([[1, 2], [3, 4]]) is 30.",
       "signature": ["x", "*", "device"],
       "entry": {"operation": 6}, "dims": {},
-      "arrays": [{"like": "X", "name": "x"}],
+      "arrays": [{"like": "X", "name": "x", "device_read": ["F32"], "dtype_pack": {"int": 0}}],
       "params": ["device"],
       "outputs": [{"name": "norm", "kind": "data", "entry": true, "dtype": "F32", "shape": "[]", "doc": "The squared norm, a number."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -44,7 +44,7 @@
       "doc": "The share of the entries of w that are not zero, as sklearn.utils.extmath.density: a number between 0 and 1. For a sparse matrix, its stored entries over its size. Example: density([[1, 0], [0, 0]]) is 0.25.",
       "signature": ["w", "*", "device"],
       "entry": {"operation": 7}, "dims": {},
-      "arrays": [{"like": "X", "name": "w", "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "doc": "The array, of any shape, or a sparse matrix."}],
+      "arrays": [{"like": "X", "name": "w", "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "doc": "The array, of any shape, or a sparse matrix."}],
       "params": ["device"],
       "outputs": [{"name": "density", "kind": "data", "entry": true, "dtype": "F64", "shape": "[]", "doc": "The density, a number."}],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -54,7 +54,7 @@
       "doc": "Shift an array so that its least value is min_value, as sklearn.utils.extmath.make_nonnegative; an array whose least value is min_value or more is returned as it is. Example: make_nonnegative([-1, 0, 2]) is [0, 1, 3].",
       "signature": ["X", "min_value", "*", "device"],
       "entry": {"operation": 8}, "dims": {},
-      "arrays": ["X"],
+      "arrays": [{"like": "X", "device_read": ["F32"], "dtype_pack": {"int": 0}}],
       "params": [
         {"name": "min_value", "type": "number", "default": 0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: make_nonnegative: min_value must be a number, got {repr}", "TypeError: make_nonnegative: min_value must be a number, got {repr}", "TypeError: make_nonnegative: min_value must be a number, got None"], "stage": "construct", "value": "float", "doc": "The least value wanted."},
         "device"
@@ -68,8 +68,8 @@
       "signature": ["u", "v", "u_based_decision", "*", "device"],
       "entry": {"operation": 9}, "dims": {"m": {"int": 2}, "k": {"int": 3}, "l": {"int": 12}, "n": {"int": 13}},
       "arrays": [
-        {"name": "u", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m,k]", "optional": true, "none_positional": true, "pack": {"address": 0}, "doc": "The left singular vectors in columns, (M, K); None only with u_based_decision=False."},
-        {"name": "v", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[l,n]", "optional": true, "none_positional": true, "pack": {"address": 1}, "doc": "The right singular vectors in rows, (K, N) (vt); None only with u_based_decision=True."}
+        {"name": "u", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 0}, "shape": "[m,k]", "optional": true, "none_positional": true, "pack": {"address": 0}, "doc": "The left singular vectors in columns, (M, K); None only with u_based_decision=False."},
+        {"name": "v", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 10}, "shape": "[l,n]", "optional": true, "none_positional": true, "pack": {"address": 1}, "doc": "The right singular vectors in rows, (K, N) (vt); None only with u_based_decision=True."}
       ],
       "params": [
         {"name": "u_based_decision", "type": "truthy", "default": true, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Let u's columns decide the signs, else v's rows."},
@@ -87,8 +87,8 @@
       "signature": ["a", "w", "*", "axis", "device"],
       "entry": {"operation": 10}, "dims": {},
       "arrays": [
-        {"like": "X", "name": "a", "doc": "The values, of any shape."},
-        {"name": "w", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "pack": {"address": 1}, "doc": "The weight of each value: a's shape, or one that broadcasts to it."}
+        {"like": "X", "name": "a", "device_read": ["F32"], "dtype_pack": {"int": 0}, "doc": "The values, of any shape."},
+        {"name": "w", "role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 10}, "shape": "[...]", "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "pack": {"address": 1}, "doc": "The weight of each value: a's shape, or one that broadcasts to it."}
       ],
       "params": [
         {"name": "axis", "type": "number", "default": 0, "none": 0, "none_flag_word": 24, "integral_only": true, "pack": {"int": 23}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: weighted_mode: axis must be an int or None, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", ""], "stage": "construct", "value": "int|None", "doc": "The axis reduced; None takes both arrays as one line."},

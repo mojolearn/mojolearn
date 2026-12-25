@@ -26,6 +26,12 @@ A SPARSE FIRST ARRAY is the C library's descriptor, admitted once to CSR (core/m
 function works on its stored values and answers a CSR matrix; a reduction lays it out as a dense block in the program's own
 device words first (`csr_dense_unit`, the count models' stage), so a line's answer is the dense matrix's, word for word.
 
+AN ARRAY LENT ON THE DEVICE (lane w891; the schema's "device_read": its dtype word, or the descriptor's word of a sparse
+matrix's values, carries core/device_write.mojo DEVICE_ARRAY_BIT) is read there by the program and the float32 answers are
+device fields (x_prep/fn_prog_lent.mojo). A sparse matrix's index parts are checked on the host, its values are not read
+there; the values of a CSC or COO matrix come to the host to be grouped by row, which the function says. One number and
+whole counts are host values.
+
 CARE: once per call: the request's checks, one program of a few stages, the answer's copy. The host loops here are over
 axes, classes, outputs and batches; labels are encoded on the host as every estimator's are. No state."""
 from std.math import isfinite, isinf
@@ -33,6 +39,8 @@ from std.memory import bitcast
 from checks.numerics import identical_mul64
 from core.class_weight_plan import class_weight_absent_values, class_weight_absent_words
 from core.csr_structure_check import csr_structure_code_of, csr_structure_words, CSR_STRUCTURE_OK
+from core.device_lent import lent_home
+from core.device_write import on_device
 from core.env_switches import xprep_r3
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import (
@@ -40,16 +48,19 @@ from core.fn_entry_kit import (
 )
 from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MemberMatrix
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.member_labels import MEMBER_LABELS_TEXT
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.sparse_admit import SPARSE_COO, sparse_admit_csr32, sparse_desc_read
+from core.sparse_admit import SPARSE_COO, SPARSE_COUNTED, SPARSE_CSR, sparse_admit_csr32, sparse_desc_read
 from decomposition.seam_sparse_product import seam_sparse_product  # the decomposition unit's product of two sparse matrices
 from x_prep.blocked import XB
-from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
+from x_prep.fn_prog_lent import FnProgLent
+from x_prep.fn_prog_run import FnProgRun, fn_prog_run_kept, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_fn_entry import _Labels, _copy_f32, _encode, _offsets_i32
 from x_prep.prep_scprep_run import sp_rank_pairs_stages
@@ -141,18 +152,50 @@ struct _Program(Movable):
     """One call's program and the addresses of the caller's arrays it reads (owner k is `owners[k]`)."""
     var prog: EncProgram
     var owners: List[Int]
+    #: lane w891: the arrays a caller lent on the device and the answers that stay there (x_prep/fn_prog_lent.mojo)
+    var lent: FnProgLent
+    #: a lent CSC or COO matrix whose values came to the host to be grouped by row: the function says so
+    var grouped: Bool
 
     def __init__(out self):
         self.prog = EncProgram(xprep_r3("work"))
         self.owners = List[Int]()
+        self.lent = FnProgLent()
+        self.grouped = False
 
     def given(mut self, address: Int, words: Int) -> Int:
         """`words` 4-byte words of the caller's (or a list the entry holds past the run)."""
         self.owners.append(address)
         return enc_input(self.prog, words, len(self.owners) - 1)
 
+    def there(mut self, address: Int, words: Int) raises -> Int:
+        """`given`, of words lent at device `address`."""
+        if words > 0:
+            self.lent.source(len(self.owners), address, words)
+        return self.given(address, words)
+
     def run(mut self) raises -> FnProgRun:
-        return fn_prog_run(fn_select_plan().route, self.prog, self.owners)
+        """The run of a program whose answer is read on the host (a count, a class's weight)."""
+        return fn_prog_run_kept(fn_select_plan().route, self.prog, self.owners, self.lent.sources, self.lent.kept)
+
+    def answer(mut self, mut fields: FnResult, which: Int, shape: List[Int], at: Int) raises -> Int:
+        """Field `which` (4-byte elements), the program's words at `at`: its address, for `land` after the run."""
+        return self.lent.answer(fields, which, shape, at)
+
+    def say(self, mut fields: FnResult):
+        """The notice of a lent matrix grouped on the host."""
+        comptime if HOST_RAN_REPORTS:
+            if self.grouped:
+                fields.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text("utils", "the grouping by row of a CSC or COO matrix",
+                              "its repeated entries are summed by the CPU's admission; give the matrix as CSR"))
+
+    def run_into(mut self, mut fields: FnResult) raises -> FnProgRun:
+        """The run, whose answers were named by `answer`."""
+        self.say(fields)
+        return self.lent.run(fn_select_plan().route, self.prog, self.owners, fields)
+
+    def land(self, ran: FnProgRun, at: Int, to: Int, words: Int):
+        self.lent.land(ran, at, to, words)
 
 
 @fieldwise_init
@@ -209,10 +252,16 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
         x.count = 1
         for k in range(q[at + _Q_RANK]):  # small-loop(the axes: at most 8)
             x.count *= q[at + _Q_N + k]
-        x.values = p.given(a[which], x.count)
+        x.values = p.there(a[which], x.count) if on_device(q[at + _Q_DTYPE]) else p.given(a[which], x.count)
         return x^
     x.csr = True
-    x.held = member_csr_admit(MemberMatrix(a[which], x.n, x.d, q[at + _Q_DTYPE]), who)
+    # (lane w891) the values may be lent on the device: the structure is checked here, the values are never read here
+    var lent = a[which] != 0 and on_device(Int(fn_lent[DType.int64](a[which], 6)[5]))
+    if lent and Int(fn_lent[DType.int64](a[which], 1)[0]) != SPARSE_CSR:
+        _grouped(p, x, a[which], q[at + _Q_DTYPE], who)
+        lent = False
+    else:
+        x.held = member_csr_admit(MemberMatrix(a[which], x.n, x.d, q[at + _Q_DTYPE]), who)
     member_csr_offsets_check(x.held, who)
     x.count = x.held.nnz
     var structure = csr_structure_code_of[DType.int64, DType.int32](x.held.words[0], x.held.words[1], x.n, x.d, x.count)
@@ -221,8 +270,25 @@ def _matrix(mut p: _Program, a: FnIntPtr, q: FnIntPtr, who: String, which: Int =
     x.offsets = _offsets_i32(x.held, x.n)
     x.indptr = p.given(Int(x.offsets.unsafe_ptr()), x.n + 1)
     x.indices = p.given(x.held.words[1], x.count)
-    x.values = p.given(x.held.words[2], x.count)
+    x.values = p.there(x.held.words[2], x.count) if lent else p.given(x.held.words[2], x.count)
     return x^
+
+
+def _grouped(mut p: _Program, mut x: _Matrix, address: Int, dtype: Int, who: String) raises:
+    """A CSC or COO matrix whose float32 values are lent on the device: they come to the host, where the core's one
+    admission groups the matrix by row and sums its repeated entries. `run_into` says so."""
+    var given = fn_lent[DType.int64](address, 12)
+    var count = 15 if (Int(given[10]) & SPARSE_COUNTED) != 0 else 12  # (the parts' three counts follow a counted form)
+    var words = List[Int64](capacity=count)
+    for k in range(count):  # small-loop(the descriptor's words)
+        words.append(fn_lent[DType.int64](address, count)[k])
+    var values = lent_home(Int(given[4]), Int(given[3]))
+    words[4] = Int64(Int(values.unsafe_ptr()))
+    words[5] = Int64(FN_F32)
+    x.held = member_csr_admit(MemberMatrix(Int(words.unsafe_ptr()), x.n, x.d, dtype), who)
+    _ = len(words)  # read through their addresses above
+    _ = len(values)
+    p.grouped = True
 
 
 def _dense(mut p: _Program, x: _Matrix) -> Int:
@@ -287,13 +353,13 @@ def _scaled(mut p: _Program, x: Int, count: Int, factor: Int, div: Int, mod: Int
     return to
 
 
-def _field(mut fields: FnResult, which: Int, shape: List[Int], ran: FnProgRun, at: Int) raises:
-    """Field `which` (4-byte elements) from the program's words at `at`."""
-    var count = 1
-    for k in range(len(shape)):  # small-loop(the axes)
-        count *= shape[k]
-    var to = fields.alloc(which, shape)
-    _copy_f32(ran.address() + 4 * at, to, count)
+def _answered(mut p: _Program, var fields: FnResult, shape: List[Int], at: Int) raises -> Int:
+    """The program run and `fields` minted, field 0 of `shape` the program's words at `at`."""
+    var to = p.answer(fields, 0, shape, at)
+    var ran = p.run_into(fields)
+    p.land(ran, at, to, _product(shape))
+    _ = ran^  # read above
+    return fields.mint()
 
 
 def _named(var names: List[String], var dtypes: List[Int]) -> FnResult:
@@ -314,21 +380,23 @@ def _product(dims: List[Int]) -> Int:
     return count
 
 
-def _elementwise_answer(name: String, x: _Matrix, dims: List[Int], ran: FnProgRun, at: Int) raises -> FnResult:
-    """An elementwise function's answer: an array of the input's shape, or the CSR matrix of the input's structure."""
+def _elementwise_answer(mut p: _Program, name: String, x: _Matrix, dims: List[Int], at: Int) raises -> Int:
+    """The run of an elementwise function and its answer, minted: an array of the input's shape, or the CSR matrix of the
+    input's structure."""
     if not x.csr:
-        var one = _named([name], [FN_F32])
-        _field(one, 0, dims, ran, at)
-        return one^
+        return _answered(p, _named([name], [FN_F32]), dims, at)
     var fields = _named([name + ".indptr", name + ".indices", name + ".data", name + ".shape"],
                         [FN_I64, FN_I32, FN_F32, FN_I64])
     var offsets = fn_lent[DType.int64](fields.alloc(0, [x.n + 1]), x.n + 1)
     for i in range(x.n + 1):  # driver-loop: over the CSR row offsets (structure)
         offsets[i] = Int64(x.offsets[i])
     _copy_f32(x.held.words[1], fields.alloc(1, [x.count]), x.count)  # int32 words, moved as their bytes
-    _copy_f32(ran.address() + 4 * at, fields.alloc(2, [x.count]), x.count)
+    var values = p.answer(fields, 2, [x.count], at)
+    var ran = p.run_into(fields)
+    p.land(ran, at, values, x.count)
+    _ = ran^  # read above
     fields.alloc_ints(3, [2], [x.n, x.d])
-    return fields^
+    return fields.mint()
 
 
 # ---------------------------------------------------------------- gen_batches, gen_even_slices
@@ -648,11 +716,9 @@ def _compute_sample_weight(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         codes.append(held.codes.copy())
         var at = p.given(Int(codes[k].unsafe_ptr()), n)
         weight = _scaled(p, weight, n, table, 1, 1, -1, at)
-    var ran = p.run()
+    var word = _answered(p, _named([String("sample_weight")], [FN_F32]), [n], weight)
     _ = len(codes)  # read through the owners' addresses above
-    var fields = _named([String("sample_weight")], [FN_F32])
-    _field(fields, 0, [n], ran, weight)
-    return fields.mint()
+    return word
 
 
 # ---------------------------------------------------------------- extmath
@@ -712,10 +778,9 @@ def _elementwise(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
         # nothing to compute: the empty answer (an empty program is not run)
         to = p.prog.alloc(1)
         prep_program_stage(p.prog.program, SP_ZERO, 1, to, 0)
-    var ran = p.run()
-    var fields = _elementwise_answer(name, x, dims, ran, to)
+    var word = _elementwise_answer(p, name, x, dims, to)
     _ = x^  # its words were the program's owners
-    return fields.mint()
+    return word
 
 
 def _row_norms(a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -729,10 +794,9 @@ def _row_norms(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var dense = _dense(p, x)
     var part = _squares(p, dense, g, -1, -1)
     var at = _fold(p, part, g, UT_FORM_SUM if q[_Q_FLAG] != 0 else UT_FORM_ROOT)
-    var ran = p.run()
-    _field(fields, 0, [x.n], ran, at)
+    var word = _answered(p, fields^, [x.n], at)
     _ = x^  # its words were the program's owners
-    return fields.mint()
+    return word
 
 
 def _squared_norm(a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -741,11 +805,9 @@ def _squared_norm(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var g = _Lines(1, 0, x.count, 1)
     var part = _squares(p, x.values, g, -1, -1)
     var at = _fold(p, part, g, UT_FORM_SUM)
-    var ran = p.run()
-    var fields = _named([String("norm")], [FN_F32])
-    _field(fields, 0, List[Int](), ran, at)
+    var word = _answered(p, _named([String("norm")], [FN_F32]), List[Int](), at)
     _ = x^  # its words were the program's owners
-    return fields.mint()
+    return word
 
 
 def _density(a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -765,6 +827,7 @@ def _density(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         _ = ran^  # read above
     _ = x^  # its words were the program's owners
     var fields = _named([String("density")], [FN_F64])
+    p.say(fields)
     var to = fn_lent[DType.float64](fields.alloc(0, List[Int]()), 1)
     to[0] = Float64(held) / Float64(size)
     return fields.mint()
@@ -789,8 +852,12 @@ def _svd_flip(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if g.m == 0 or k == 0:
         raise Error("ValueError: attempt to get argmax of an empty sequence")
     var p = _Program()
-    var u = p.given(a[0], m * k) if has_u else -1
-    var v = p.given(a[1], k * n) if has_v else -1
+    var u = -1
+    if has_u:
+        u = p.there(a[0], m * k) if on_device(q[_Q_DTYPE]) else p.given(a[0], m * k)
+    var v = -1
+    if has_v:
+        v = p.there(a[1], k * n) if on_device(q[_Q_DTYPE2]) else p.given(a[1], k * n)
     var nb = g.blocks()
     var part = p.prog.work(nb * k)
     var signs = p.prog.work(k)
@@ -798,12 +865,15 @@ def _svd_flip(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     prep_program_stage(p.prog.program, SP_UT_BASE + UT_SIGN_FOLD, k, part, nb, k, signs)
     var to_u = _scaled(p, u, m * k, signs, 1, k) if has_u else -1
     var to_v = _scaled(p, v, k * n, signs, max(n, 1), k) if has_v else -1
-    var ran = p.run()
     var fields = _named([String("u_adjusted"), String("v_adjusted")], [FN_F32, FN_F32])
+    var u_at = p.answer(fields, 0, [m, k], to_u) if has_u else 0
+    var v_at = p.answer(fields, 1, [k, n], to_v) if has_v else 0
+    var ran = p.run_into(fields)
     if has_u:
-        _field(fields, 0, [m, k], ran, to_u)
+        p.land(ran, to_u, u_at, m * k)
     if has_v:
-        _field(fields, 1, [k, n], ran, to_v)
+        p.land(ran, to_v, v_at, k * n)
+    _ = ran^  # read above
     return fields.mint()
 
 
@@ -865,8 +935,8 @@ def _weighted_mode(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var line = total if flat else shape[axis]
     var lines = total // line
     var p = _Program()
-    var x = p.given(a[0], total)
-    var w = p.given(a[1], _product(own))
+    var x = p.there(a[0], total) if on_device(q[_Q_DTYPE]) else p.given(a[0], total)
+    var w = p.there(a[1], _product(own)) if on_device(q[_Q_DTYPE2]) else p.given(a[1], _product(own))
     var key = _planned(p, x, shape, _strides_over(shape, shape, "a"), order, total) if rank > 0 else x
     var weights = _planned(p, w, shape, _strides_over(own, shape, "w"), order, total) if rank > 0 else w
     var ranks = p.prog.work(total)
@@ -885,15 +955,18 @@ def _weighted_mode(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var vals = p.prog.alloc(lines)
     var score = p.prog.alloc(lines)
     prep_program_stage(p.prog.program, SP_UT_BASE + UT_MODE_FOLD, lines, seg, line, lines, start, part, nb, vals, score)
-    var ran = p.run()
     var kept = shape.copy()
     if flat:
         kept = [1]
     else:
         kept[axis] = 1
     var fields = _named([String("vals"), String("score")], [FN_F32, FN_F32])
-    _field(fields, 0, kept, ran, vals)
-    _field(fields, 1, kept, ran, score)
+    var vals_at = p.answer(fields, 0, kept, vals)
+    var score_at = p.answer(fields, 1, kept, score)
+    var ran = p.run_into(fields)
+    p.land(ran, vals, vals_at, lines)
+    p.land(ran, score, score_at, lines)
+    _ = ran^  # read above
     return fields.mint()
 
 
@@ -1016,11 +1089,10 @@ def _safe_sparse_dot(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var v = _dense(p, y)
     var to = p.prog.alloc(m * n)
     prep_program_stage(p.prog.program, _OP_MATMUL, m * n, u, k, 1, v, n, 1, to, n, k, -1, -1)
-    var ran = p.run()
-    _field(fields, 0, shape, ran, to)
+    var word = _answered(p, fields^, shape, to)
     _ = x^  # their words were the program's owners
     _ = y^
-    return fields.mint()
+    return word
 
 
 # ---------------------------------------------------------------- sparsefuncs
@@ -1087,12 +1159,17 @@ def _mean_variance_axis(incremental: Bool, a: FnIntPtr, q: FnIntPtr) raises -> I
         mean = om
         variance = ov
         weight = on
-    var ran = p.run()
+    var weighs = incremental or q[_Q_FLAG] != 0
+    var mean_at = p.answer(fields, 0, [g.lines], mean)
+    var variance_at = p.answer(fields, 1, [g.lines], variance)
+    var weight_at = p.answer(fields, 2, [g.lines], weight) if weighs else 0
+    var ran = p.run_into(fields)
     _ = len(filled)
-    _field(fields, 0, [g.lines], ran, mean)
-    _field(fields, 1, [g.lines], ran, variance)
-    if incremental or q[_Q_FLAG] != 0:
-        _field(fields, 2, [g.lines], ran, weight)
+    p.land(ran, mean, mean_at, g.lines)
+    p.land(ran, variance, variance_at, g.lines)
+    if weighs:
+        p.land(ran, weight, weight_at, g.lines)
+    _ = ran^  # read above
     _ = x^  # its words were the program's owners
     return fields.mint()
 
@@ -1111,9 +1188,12 @@ def _min_max_axis(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         return fields.mint()
     var dense = _dense(p, x)
     var ends = _minmax(p, dense, g, q[_Q_FLAG] != 0)
-    var ran = p.run()
-    _field(fields, 0, [g.lines], ran, ends[0])
-    _field(fields, 1, [g.lines], ran, ends[1])
+    var least = p.answer(fields, 0, [g.lines], ends[0])
+    var most = p.answer(fields, 1, [g.lines], ends[1])
+    var ran = p.run_into(fields)
+    p.land(ran, ends[0], least, g.lines)
+    p.land(ran, ends[1], most, g.lines)
+    _ = ran^  # read above
     _ = x^  # its words were the program's owners
     return fields.mint()
 
@@ -1159,14 +1239,16 @@ def _count_nonzero(a: FnIntPtr, q: FnIntPtr) raises -> Int:
                 g = _Lines(1, 0, g.lines, 1)
                 var part = _sums(p, at, g, -1, UT_TAKE_VALUES)
                 at = _fold(p, part, g, UT_FORM_SUM)
-    var ran = p.run()
     if weighted:
-        _field(fields, 0, shape, ran, at)
-    else:
-        var found = fn_lent[DType.int32](ran.address() + 4 * at, g.lines)
-        var to = fn_lent[DType.int64](fields.alloc(0, shape), g.lines)
-        for i in range(g.lines):  # driver-loop: over the counts answered (int32 words as int64)
-            to[i] = Int64(found[i])
+        var word = _answered(p, fields^, shape, at)
+        _ = x^  # its words were the program's owners
+        return word
+    # whole counts, int32 words answered as int64: a host field (they are widened here)
+    var ran = p.run_into(fields)
+    var found = fn_lent[DType.int32](ran.address() + 4 * at, g.lines)
+    var to = fn_lent[DType.int64](fields.alloc(0, shape), g.lines)
+    for i in range(g.lines):  # driver-loop: over the counts answered (int32 words as int64)
+        to[i] = Int64(found[i])
     _ = ran^  # read above
     _ = x^  # its words were the program's owners
     return fields.mint()
@@ -1199,10 +1281,9 @@ def _median_columns(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var no_q = p.prog.put_ints(List[Int]())
     var to = p.prog.alloc(x.d)
     prep_program_stage(p.prog.program, SP_ORDER_QUANTILE, x.d, seg, x.n, start, x.d, no_q, ORDER_MEDIAN, to)
-    var ran = p.run()
-    _field(fields, 0, [x.d], ran, to)
+    var word = _answered(p, fields^, [x.d], to)
     _ = x^  # its words were the program's owners
-    return fields.mint()
+    return word
 
 
 def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -1235,7 +1316,6 @@ def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
                         [FN_I64, FN_I32, d.data_dtype, FN_I64])
     var offsets = fn_lent[DType.int64](fields.alloc(0, [rows + 1]), rows + 1)
     var minor = fields.alloc(1, [d.nnz])
-    var values = fields.alloc(2, [d.nnz])
     # the two rows' entries, the earlier row first; all 0 where no row moves
     var runs: List[Int] = [0, 0, 0, 0]
     var lo = min(one, two)
@@ -1248,7 +1328,9 @@ def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     if d.nnz > 0:
         var p = _Program()
         var numbers = p.given(held.block[1], d.nnz)
-        var stored = p.given(d.data, words * d.nnz)
+        # (lane w891: float32 values may be lent on the device; the admission above reads the structure alone)
+        var lent = on_device(Int(fn_lent[DType.int64](a[0], 6)[5]))
+        var stored = p.there(d.data, words * d.nnz) if lent else p.given(d.data, words * d.nnz)
         var places = p.given(Int(held.pos.unsafe_ptr()), d.nnz) if len(held.pos) > 0 else -1
         var minor_at = p.prog.alloc(d.nnz)
         var values_at = p.prog.alloc(words * d.nnz)
@@ -1256,9 +1338,13 @@ def _swap(columns: Bool, a: FnIntPtr, q: FnIntPtr) raises -> Int:
                            one if columns else -1, two if columns else -1, minor_at)
         prep_program_stage(p.prog.program, SP_UT_BASE + UT_SWAP, words * d.nnz, stored, words, runs[0], runs[1], runs[2],
                            runs[3], places, -1, -1, values_at)
-        var ran = p.run()
+        var values = p.answer(fields, 2, [d.nnz], values_at)
+        var ran = p.run_into(fields)
         _copy_f32(ran.address() + 4 * minor_at, minor, d.nnz)
-        _copy_f32(ran.address() + 4 * values_at, values, words * d.nnz)
+        p.land(ran, values_at, values, words * d.nnz)
+        _ = ran^  # read above
+    else:
+        _ = fields.alloc(2, [0])
     _ = held^  # its words were the program's owners
     fields.alloc_ints(3, [2], [rows, cols])
     return fields.mint()

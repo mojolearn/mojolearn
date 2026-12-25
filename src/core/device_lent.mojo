@@ -28,6 +28,7 @@ from core.fn_entry_kit import FnResult, fn_item_bytes
 from core.fold_x_device import FOLD_X_STORE
 from core.fold_x_word import fold_x_word
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_F32, MEMBER_F64
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nan_canon import NAN_CANON_ON
 from core.session_context import sequence_ctx
 
@@ -132,6 +133,19 @@ struct LentAnswers(Movable):
         self.made.clear()
 
 
+def lent_home(address: Int, count: Int) raises -> List[Float32]:
+    """The `count` float32 words lent at device `address`, brought to the host: for a step the library runs on the CPU, whose
+    caller says so in a notice (core/host_ran.mojo). Waits."""
+    var home = List[Float32](length=max(count, 1), fill=Float32(0.0))
+    if count > 0:
+        var ctx = sequence_ctx()
+        var there = lent_words[DType.float32](ctx, address, count, True)
+        ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=there)
+        ctx.synchronize()
+        _ = there^  # read by the copy: named after the wait
+    return home^
+
+
 @always_inline
 def _marks_of(above: Bool, infinite: Bool, negative: Bool) -> Int:
     if above:
@@ -206,9 +220,12 @@ struct LentSlots(Movable):
 
     def slot(mut self, address: Int, words: Int) raises -> Int:
         """The slot of `words` 4-byte words lent at device `address`."""
-        var id = FOLD_X_STORE.get_or_create_ptr()[].lend(sequence_ctx(), address, words)
-        self.ids.append(id)
-        return id
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+        else:
+            var id = FOLD_X_STORE.get_or_create_ptr()[].lend(sequence_ctx(), address, words)
+            self.ids.append(id)
+            return id
 
     def word(mut self, address: Int, words: Int, lent: Bool) raises -> Int:
         """The address word of an input for a run that takes a hand-off X: the lent array's slot, or the host address."""
@@ -219,8 +236,9 @@ struct LentSlots(Movable):
         pass
 
     def __deinit__(deinit self):
-        for k in range(len(self.ids)):  # small-loop(the call's lent arrays: one to three)
-            try:
-                FOLD_X_STORE.get_or_create_ptr()[].lent_back(sequence_ctx(), self.ids[k])
-            except:
-                pass  # (a slot already freed: nothing of the caller's is touched)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            for k in range(len(self.ids)):  # small-loop(the call's lent arrays: one to three)
+                try:
+                    FOLD_X_STORE.get_or_create_ptr()[].lent_back(sequence_ctx(), self.ids[k])
+                except:
+                    pass  # (a slot already freed: nothing of the caller's is touched)

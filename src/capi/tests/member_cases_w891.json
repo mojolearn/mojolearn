@@ -46,6 +46,24 @@
      {"method": "log", "as": "$l", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
      {"method": "function", "values": [{"key": "function", "kind": "str", "text": "metrics.euclidean_distances"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$l.result", "kind": "tensors"}],
       "refusal": {"contains": "Input X contains infinity or a value too large for dtype('float32')."}}
+   ]},
+  {"name": "w891_sparse_values_lent",
+   "fixture": "The CSR matrix ((3, 0), (4, 1)) of session tensors, its columns scaled by (1, 3), then the row norms of the answer: 3 and 5. The norms' node is lent the values where the scaling left them and the structure from the RESULT: nothing is converted, uploaded or downloaded on any library. The scaling's own index parts and factors are session tensors, which a GPU library brings to the host: three downloads there, none on the CPU library.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$data", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [3.0, 4.0, 1.0]}]},
+     {"method": "ids", "as": "$indices", "arrays": [{"key": "x", "dtype": "I32", "shape": [3], "data": [0, 0, 1]}]},
+     {"method": "ids", "as": "$indptr", "arrays": [{"key": "x", "dtype": "I32", "shape": [3], "data": [0, 1, 3]}]},
+     {"method": "tensor", "as": "$by", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}]},
+     {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "utils.sparsefuncs.inplace_column_scale"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@sparse\": \"csr\", \"data\": {\"@input\": 0}, \"indices\": {\"@input\": 1}, \"indptr\": {\"@input\": 2}, \"shape\": [2, 2]}, \"scale\": {\"@input\": 3}}"}, {"key": "inputs", "from": "$data.result", "kind": "tensors"}, {"key": "inputs", "from": "$indices.result", "kind": "tensors"}, {"key": "inputs", "from": "$indptr.result", "kind": "tensors"}, {"key": "inputs", "from": "$by.result", "kind": "tensors"}]},
+     {"method": "function", "as": "$n", "values": [{"key": "function", "kind": "str", "text": "utils.extmath.row_norms"}, {"key": "arguments", "kind": "str", "text": "{\"X\": {\"@sparse\": \"csr\", \"data\": {\"@input\": 0}, \"indices\": {\"@input\": 1}, \"indptr\": {\"@input\": 2}, \"shape\": {\"@input\": 3}}}"}, {"key": "inputs", "from": "$s.outputs", "kind": "tensors"}]},
+     {"method": "numpy", "values": [{"key": "h", "from": "$n.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "dtype": "F32", "shape": [2]}, {"of": "array", "values": [3.0, 5.0], "tolerance": 1e-6}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "copies", "uploads", "downloads"]}],
+      "expect": [{"of": "report", "contains": "\"function\": \"utils.extmath.row_norms\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0"},
+                 {"of": "report", "contains": "\"function\": \"utils.sparsefuncs.inplace_column_scale\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 3", "column": "gpu"},
+                 {"of": "report", "contains": "\"function\": \"utils.sparsefuncs.inplace_column_scale\",\n    \"copies\": 0,\n    \"uploads\": 0,\n    \"downloads\": 0", "column": "cpu"}]}
    ]}
  ]
 }

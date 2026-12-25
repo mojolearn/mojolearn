@@ -81,6 +81,22 @@ def fn_prog_run(route: DeviceRoute, mut prog: EncProgram, owners: List[Int]) rai
     """Run `prog` once on `route`'s x_prep transport (module note). `owners[k]` is the address of the native words
     of owner k (the owner index a builder recorded with `enc_input`, as the door's `EncProg.own` returned it: 0, 1,
     ... in the order the caller owned them); owner -1 is the program's own words. Returns the run's storage."""
+    return fn_prog_run_kept(route, prog, owners, List[Int](), List[Int]())
+
+
+def _kept_place(inputs: List[XprepRunInput], offset: Int) -> Int:
+    # Where a record at arena `offset` stands among the ascending records.
+    var at = len(inputs)
+    while at > 0 and inputs[at - 1].offset > offset:  # small-loop(the program's records: a handful)
+        at -= 1
+    return at
+
+
+def fn_prog_run_kept(route: DeviceRoute, mut prog: EncProgram, owners: List[Int], sources: List[Int],
+                     kept: List[Int]) raises -> FnProgRun:
+    """`fn_prog_run` with words that stay on the device (lane w891, x_prep/fn_prog_lent.mojo; both lists empty: the ordinary
+    run). `sources[k]`: the resident slot that holds owner k's words, -1 (or no entry) for the host words of `owners[k]`.
+    `kept`: three words an answer that is copied into a slot and never downloaded: its arena offset, its words, the slot."""
     prog.check_bound()
     var flags = route.flags
     var has_out_or_scratch = (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
@@ -95,10 +111,16 @@ def fn_prog_run(route: DeviceRoute, mut prog: EncProgram, owners: List[Int]) rai
         if record.owner >= len(owners):
             raise Error("RuntimeError: mojolearn core: a function program names owner " + String(record.owner)
                 + " of " + String(len(owners)))
+        if record.owner < len(sources) and sources[record.owner] >= 0:
+            inputs.append(XprepRunInput(record.offset, record.words, 0, sources[record.owner], False, 0, False, 0, 0, 0))
+            continue
         var put = (ranges and dev_put and record.words >= _PUT_WORDS
                    and not _in_out(prog, record.offset, record.words))
         inputs.append(XprepRunInput(record.offset, record.words, owners[record.owner], -1, put,
                                     record.words if put else 0, False, 0, 0, 0))
+    for k in range(len(kept) // 3):  # small-loop(the answers that stay: none in an ordinary run)
+        inputs.insert(_kept_place(inputs, kept[3 * k]),
+                      XprepRunInput(kept[3 * k], kept[3 * k + 1], 0, -kept[3 * k + 2] - 2, False, 0, False, 0, 0, 0))
     var arena = HostZeroArena(max(_enc_arena_words(prog, flags), 1))
     var store = HostZeroArena(unallocated=True)
     var output = 0

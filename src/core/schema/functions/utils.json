@@ -90,7 +90,7 @@
       "entry": {"operation": 4}, "entry_result": true,
       "dims": {},
       "arrays": [
-        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "dtype_pack": {"int": 0}, "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The array, of any rank, or a sparse matrix."}
+        {"name": "X", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "sparse": {"rule": "kernel"}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "shape": "[...]", "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "pack": {"address": 0}, "doc": "The array, of any rank, or a sparse matrix."}
       ],
       "params": [
         {"name": "copy", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.utils.safe_sqr: copy=False is not taken: the answer is a new array and X is not changed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True only: X is never changed."},

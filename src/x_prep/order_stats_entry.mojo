@@ -25,7 +25,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
   ints (ORDER_FN_INTS): 0 a's rank, 1 .. 8 its extents, 9 q's rank, 10 .. 17 its extents, 18 axis's form (0 None, 1 a
     sequence, 2 one int: the union forms' word), 19 axis's int, 20 the sequence's element count, 21 keepdims, 22 method
     (x_prep/order_quantile.mojo ORDER_*: numpy's order), 23 overwrite_input (read by nothing: the caller's array is
-    never written, which numpy's `overwrite_input=True` permits)
+    never written, which numpy's `overwrite_input=True` permits), 24 a's dtype word (float32; core/device_write.mojo
+    DEVICE_ARRAY_BIT: lent on the device, and an answer that is an array stays there, lane w891)
   floats (ORDER_FN_FLOATS): none read
 THE RESULT: a RESULT this entry mints (core/fn_entry_kit.mojo FnResult), one float32 field "result" of numpy's shape:
 q's shape followed by a's shape without the reduced axes (with them, of length one, when keepdims); a scalar q and
@@ -46,7 +47,7 @@ library's x_prep transport, one copy of the answer into the field); the work is 
 host's cores or the device's threads. The gather stage exists only when the reduced axes are not already the trailing
 ones. No state: a second binary compiling this file holds nothing.
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnResult, fn_array, fn_numbers, FN_F32, FnIntPtr, FnF64Ptr
@@ -60,13 +61,15 @@ from x_prep.sc_prep import SP_GROUP_START, SP_ZERO, SP_SCATTER, SP_ORDER_GATHER,
 from x_prep.order_quantile import (
     ORDER_METHODS, ORDER_OMIT_NAN, ORDER_MEDIAN, ORDER_PICKED, ORDER_PICK_WORDS, order_pick,
 )
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from core.device_write import on_device
+from x_prep.fn_prog_lent import FnProgLent
+from x_prep.fn_prog_run import fn_select_plan
 
 comptime ORDER_FN_ABI = "mojolearn.array.order_stats.v1"
 comptime ORDER_FN_OPERATION_COUNT = 6
 comptime ORDER_FN_OPERATIONS = "0 quantile -;1 percentile -;2 median -;3 nanquantile -;4 nanpercentile -;5 nanmedian -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime ORDER_FN_ADDRESSES = 3
-comptime ORDER_FN_INTS = 24
+comptime ORDER_FN_INTS = 25
 comptime ORDER_FN_FLOATS = 1
 
 comptime ORDER_OP_QUANTILE = 0
@@ -86,6 +89,7 @@ comptime _Q_AXIS_INT = 19
 comptime _Q_AXIS_COUNT = 20
 comptime _Q_KEEPDIMS = 21
 comptime _Q_METHOD = 22
+comptime _Q_X_DTYPE = 24
 
 #: the function names, for the refusals' words
 comptime _NAMES = "quantile percentile median nanquantile nanpercentile nanmedian"
@@ -260,9 +264,10 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if len(out_shape) > 8:
         raise Error("ValueError: mojolearn." + name + ": the result would have " + String(len(out_shape))
             + " dimensions; at most 8 are supported")
-    var dst = fields.alloc(0, out_shape)
     var answers = nq * lines
-    if answers > 0:
+    if answers == 0:
+        _ = fields.alloc(0, out_shape)
+    else:
         var gather = False
         for i in range(len(red_axes)):  # small-loop(the reduced axes)
             if red_axes[i] != rank - len(red_axes) + i:
@@ -274,6 +279,9 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             mode |= ORDER_MEDIAN
         var prog = EncProgram(xprep_r3("work"))
         var owners: List[Int] = [a[_A_X]]
+        var lent = FnProgLent()  # lane w891: a float32 array lent on the device (x_prep/fn_prog_lent.mojo)
+        if on_device(q[_Q_X_DTYPE]):
+            lent.source(0, a[_A_X], total)
         var xo = enc_input(prog, total, 0)
         var key = xo
         if gather:
@@ -315,9 +323,9 @@ def _run(op: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var qw = prog.put_ints(qwords)
         var out = prog.alloc(answers)
         prep_program_stage(prog.program, SP_ORDER_QUANTILE, answers, seg, line, start, lines, qw, mode, out)
-        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=ran.address() + 4 * out),
-                      count=answers)
+        var dst = lent.answer(fields, 0, out_shape, out)
+        var ran = lent.run(fn_select_plan().route, prog, owners, fields)
+        lent.land(ran, out, dst, answers)
         _ = ran^  # read above
         _ = len(owners)  # the caller's words, alive past the run
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
