@@ -412,7 +412,8 @@ struct _Cost(Copyable, Movable):
     """What a bounded solution's active set is judged by, a value a variable, (n,) (module note BOUNDS)."""
     var gradient: Int   # the cost's gradient
     var curve: Int      # the diagonal of its Hessian (of J^T W J for a fit)
-    var floor: Int      # the size up to which a gradient is 0: for a fit DEGENERATE |J_i| |r|; -1: `_unpressed`'s own
+    var floor: Int      # the size up to which a gradient is 0: for a fit DEGENERATE |J_i| |r|, (n,); for minimize
+                        # DEGENERATE (1 + the largest), (1,)
 
     def __init__(out self):
         self.gradient = -1
@@ -450,6 +451,11 @@ def _minimum_cost(mut p: RuleProgram, asked: Int, hess: Int, n: Int, k: Int, ask
     var each = p.sum(only, [1])
     var line = p.reshape(each, [n + k])
     c.curve = p.narrow(line, 0, 0, n)
+    var steep = p.abs(c.gradient)
+    var largest = p.largest(steep, [0])
+    var one = p.number(largest, Float32(1))
+    var size = p.add(largest, one)
+    c.floor = p.scale(size, DEGENERATE)
     return c^
 
 
@@ -469,18 +475,24 @@ struct _Box(Copyable, Movable):
         self.missed = -1
 
 
-def _one_side(mut p: RuleProgram, room: Int, push: Int, curve: Int, near: Int, mut missed: Int) raises -> Int:
+def _one_side(mut p: RuleProgram, room: Int, push: Int, twice_curve: Int, slack: Int, near: Int,
+              mut missed: Int) raises -> Int:
     """1.0 where one bound holds a variable: it is within `near` of it (`room`: the distance) and, where `push` >= 0 (the
     cost's push toward the bound: its gradient for a lower bound, minus it for an upper), a Newton step of the variable
-    alone would use half the room or more. The step past a bound that is not near is added to `missed`."""
+    alone would use half the room or more (`twice_curve`: twice the cost's second derivative, 0 for a negative one, so
+    that a cost that pushes away crosses no bound, however it is curved). A variable ON the bound has no room: it is held
+    unless the cost pulls it off by more than a multiplier's 0 (`slack`: minus that size), and the guard judges the
+    multiplier. An infinite room is never crossed (0 times it is not a number, and no comparison holds). The step past a
+    bound that is not near is added to `missed`."""
     var at = p.compare(RULE_LE, room, near)
     if push < 0:
         return at
-    var reach = p.mul(curve, room)
-    var half = p.scale(reach, Float32(0.5))
-    var inside = p.compare(RULE_LT, push, half)
-    var one = p.number(at, Float32(1))
-    var crosses = p.sub(one, inside)
+    var reach = p.mul(twice_curve, room)
+    var half = p.scale(reach, Float32(0.25))
+    var none = p.number(at, Float32(0))
+    var touching = p.compare(RULE_LE, room, none)
+    var least = p.pick(touching, slack, half)
+    var crosses = p.compare(RULE_GE, push, least)
     var held = p.mul(at, crosses)
     var past = p.sub(crosses, held)
     missed = past if missed < 0 else p.add(missed, past)
@@ -490,22 +502,29 @@ def _one_side(mut p: RuleProgram, room: Int, push: Int, curve: Int, near: Int, m
 def _on_bound(mut p: RuleProgram, x: Int, lo: Int, hi: Int, cost: _Cost, alone: Bool) raises -> _Box:
     """The bounds `lo` and `hi` (each a vector of n or of 1, -1: not given) of the solution `x` (n,). `alone`: no
     constraint stands beside them, so the cost's own gradient says which bound holds a variable; else a variable near a
-    bound is taken as held, and the guard judges its multiplier. An infinite bound is never met."""
+    bound is taken as held, which is what the constraints' multipliers are first formed with (`_rejudged` then asks again
+    with the Lagrangian's gradient). An infinite bound is never met."""
     var box = _Box()
     var n = p.dim(x, 0)
     var size = p.abs(x)
     var ones = p.full([n], Float32(1))
     var scale = p.add(size, ones)
     var near = p.scale(scale, ACTIVE)
+    var twice_curve = -1
+    var slack = -1
+    if alone:
+        var bend = p.abs(cost.curve)
+        twice_curve = p.add(cost.curve, bend)
+        slack = p.scale(cost.floor, Float32(-1.0))
     if lo >= 0:
         var above = p.sub(x, lo)
-        box.low = _one_side(p, above, cost.gradient if alone else -1, cost.curve, near, box.missed)
+        box.low = _one_side(p, above, cost.gradient if alone else -1, twice_curve, slack, near, box.missed)
     if hi >= 0:
         var below = p.sub(hi, x)
         var push = -1
         if alone:
             push = p.scale(cost.gradient, Float32(-1.0))
-        box.high = _one_side(p, below, push, cost.curve, near, box.missed)
+        box.high = _one_side(p, below, push, twice_curve, slack, near, box.missed)
     if lo >= 0 and hi >= 0:
         var same = p.compare(RULE_EQ, lo, hi)
         box.fixed = p.mul(same, ones)
