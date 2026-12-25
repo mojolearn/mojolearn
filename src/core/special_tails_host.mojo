@@ -10,6 +10,8 @@ THE REQUEST (a `NativeDescriptorCall`, borrowed until return): operation the tab
 caller lent them (float64 or float32 words; 0 for an absent operand), 7 the result's words (n float64 or float32
 elements); ints 0 n, 1 the dtype word of the caller's `out` (0: none given; with core/device_write.mojo
 DEVICE_ARRAY_BIT, address 7 is device memory: a GPU column only); no floats. The result word: n.
+Operation TAILS_WHERE_OPERATION (lane w844): the landing of a finished result through a ufunc's `where`: address 0 the plan of
+core/ufunc_where.mojo, 1 the result, 2 the mask, 7 where it lands.
 
 PARALLEL. The elements are independent: fixed chunks of TAILS_HOST_CHUNK elements, one task each, across the host's
 cores (`host_parallelize`), each element through the kernel's element step (`tails_element[OP]`, or
@@ -29,7 +31,8 @@ from core.law_ranges import law_range_begin, LAW_RANGE_FIRST
 from core.special_tails_eval import (
     tails_element, method_family, TP_N, ST_SPECIAL_COUNT, ST_DIST_BASE, TF_COUNT, tails_op_known,
 )
-from core.tails_request import request_words
+from core.tails_request import request_words, TAILS_WHERE_OPERATION
+from core.ufunc_where import where_run
 
 comptime SPECIAL_TAILS_RUN_ADDRESSES = 8
 comptime SPECIAL_TAILS_RUN_INTS = 2
@@ -72,6 +75,10 @@ def _host_method[RANGE: Int](dist: Int, method: Int, aa: Int) -> Bool:
 def _host_dispatch[RANGE: Int](operation: Int, aa: Int) raises:
     """The instantiated body of `operation` (one compare per special function or family, once per call)."""
     comptime if RANGE == LAW_RANGE_FIRST:
+        if operation == TAILS_WHERE_OPERATION:
+            where_run[False](Int(request_words(aa, 0)), Int(request_words(aa, 1)), Int(request_words(aa, 2)),
+                             Int(request_words(aa, 7)), 0)
+            return
         comptime for k in range(ST_SPECIAL_COUNT):
             if operation == k:
                 _host_special[k](aa)

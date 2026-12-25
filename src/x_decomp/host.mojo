@@ -87,6 +87,7 @@ from x_decomp.cells import (
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from x_decomp.exec_trait import Exec
+from x_decomp.pivot_order import pivot_order_host
 # TOMBSTONE: MOJOLEARN_IDN_LU_DELAYED_UPDATE (loser: noise, lu-factor NV 1.02x / AMD 1.01x, bits changed) deleted 2026-10-11 by aaf94d8a9; code recoverable at aaf94d8a9^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_LU_DELAYED_UPDATE.patch
 # TOMBSTONE: MOJOLEARN_IDN_OLS_R_TRISOLVE (loser: noise, ols taxi/istella avg ~0.98x, bits changed) deleted 2026-10-11 by c14beeda5; code recoverable at c14beeda5^.
@@ -434,6 +435,10 @@ struct HostExec(Exec):
     def norm_reduce(x: F32Ptr, dst: F32Ptr, outer: Int, length: Int, inner: Int, kind: Int, p: Float32) raises:
         # lane w530-t13: XD_NORM (linalg.norm, linalg.cond), x_decomp/norm_cell.mojo's cells
         norm_reduce_host_run(x, dst, outer, length, inner, kind, p)
+
+    @staticmethod
+    def pivot_order(x: F32Ptr, order: I32Ptr, m: Int, n: Int, parts: Int) raises:
+        pivot_order_host(x, order, m, n, parts)  # lane w844: XD_PIVOT_ORDER
 
     @staticmethod
     def sqdist(a: F32Ptr, b: F32Ptr, dst: F32Ptr, na: Int, nb: Int, d: Int, kind: Int = 0, pw: Float32 = Float32(2)) raises:

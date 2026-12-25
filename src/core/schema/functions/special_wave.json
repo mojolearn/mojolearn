@@ -5,15 +5,17 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 62, "floats": 0},
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 72, "floats": 0},
       "dims": {}, "entry_result": true,
-      "params": ["where", "casting", "device"],
+      "params": ["casting", "device"], "more_arrays": ["where"],
       "outputs": [
         {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The value of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64. May hold NaN."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
+      "where": {"role": "mask", "dtypes": ["BOOL", "F64"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 62}, "extents_pack": {"int": 63}, "dtype_pack": {"int": 71}, "dtype_text": "TypeError: mojolearn.special.{fn}: where is a boolean array; got dtype {dtype_name}", "doc": "NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element."},
+      "outs": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "list": true, "any_rank": true, "optional": true, "inplace": true, "device_write": true, "min_items": 1, "pack": {"address": 3}, "none_item_text": "TypeError: mojolearn.special: out is a tuple of an array for each result; pass out=None to have them all returned", "doc": "Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it."},
       "m": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers, an array of any rank or a number."},
       "q": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The parameter, real, broadcast with m."},
       "n": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The degree, whole numbers from m to 1000, broadcast with m."},
@@ -24,9 +26,7 @@
     },
     "params": {
       "exact": {"type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "If True, count in whole numbers: the result is int64, for whole arguments, and a result above 2**63 - 1 is refused, where SciPy's Python integers have no bound. If False, a floating-point result."},
-      "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
       "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
-      "out": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.special: out= is refused for a function of several results; the call returns the arrays", "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "SciPy's tuple of output arrays: only None (the results are returned)."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
     }
   },
@@ -59,7 +59,7 @@
       "doc": "The even Mathieu function ce_m(x, q) and its derivative in x (in radians), of an x in degrees, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_cem). Normalized so that the integral of its square over a period is pi, and positive at 0. NaN for an m that is no whole number >= 0. Example: mathieu_cem(2, 0.0, 30.0) is (0.5, -1.7320508).",
       "signature": ["m", "q", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 183},
       "arrays": ["m", "q", {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The angle in degrees, broadcast with m."}],
-      "params": ["out", "where", "casting", "device"],
+      "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "y", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
         {"name": "yp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as y."}
@@ -70,7 +70,7 @@
       "doc": "The odd Mathieu function se_m(x, q) and its derivative in x (in radians), of an x in degrees, element by element over the broadcast arguments, two arrays (scipy.special.mathieu_sem); its slope at 0 is positive. NaN for an m that is no whole number >= 1. As mathieu_cem.",
       "signature": ["m", "q", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 184},
       "arrays": ["m", "q", {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The angle in degrees, broadcast with m."}],
-      "params": ["out", "where", "casting", "device"],
+      "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "y", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
         {"name": "yp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as y."}
@@ -89,7 +89,7 @@
     {
       "name": "pro_ang1",
       "doc": "The prolate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_ang1), in Flammer's normalization: at 0 the function (or its slope, for an odd n - m) is the associated Legendre function's, without the phase (-1)^m. m, n and c as pro_cv. Example: pro_ang1(0, 2, 0.0, 0.5) is (-0.125, 1.5).",
-      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 187}, "arrays": ["m", "n", "c", "x"], "params": ["out", "where", "casting", "device"],
+      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 187}, "arrays": ["m", "n", "c", "x"], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
         {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
@@ -98,7 +98,7 @@
     {
       "name": "obl_ang1",
       "doc": "The oblate spheroidal angular function of the first kind and its derivative, of -1 < x < 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.obl_ang1). As pro_ang1; for a large c the function is small at 0, where it is normalized, and digits fall with its size there.",
-      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 188}, "arrays": ["m", "n", "c", "x"], "params": ["out", "where", "casting", "device"],
+      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 188}, "arrays": ["m", "n", "c", "x"], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
         {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
@@ -107,7 +107,7 @@
     {
       "name": "pro_rad1",
       "doc": "The prolate spheroidal radial function of the first kind and its derivative, of x > 1 (NaN elsewhere), element by element over the broadcast arguments, two arrays (scipy.special.pro_rad1). m, n and c as pro_cv. Example: pro_rad1(0, 0, 1.0, 2.0)[0] is 0.5322604.",
-      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 189}, "arrays": ["m", "n", "c", "x"], "params": ["out", "where", "casting", "device"],
+      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 189}, "arrays": ["m", "n", "c", "x"], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
         {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
@@ -116,7 +116,7 @@
     {
       "name": "obl_rad1",
       "doc": "The oblate spheroidal radial function of the first kind and its derivative, of x >= 0 (NaN below), element by element over the broadcast arguments, two arrays (scipy.special.obl_rad1). m, n and c as pro_cv. Example: obl_rad1(0, 0, 1.0, 0.0) is (0.895646985, 0.0).",
-      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 190}, "arrays": ["m", "n", "c", "x"], "params": ["out", "where", "casting", "device"],
+      "signature": ["m", "n", "c", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 190}, "arrays": ["m", "n", "c", "x"], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "s", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
         {"name": "sp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as s."}
@@ -127,7 +127,7 @@
       "doc": "The parabolic cylinder function D_v(x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbdv). About 1e-13 relative away from its zeros for moderate v. Example: pbdv(1.0, 1.0) is (exp(-1/4), exp(-1/4) / 2).",
       "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 191},
       "arrays": ["v", {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with v."}],
-      "params": ["out", "where", "casting", "device"],
+      "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "d", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
         {"name": "dp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as d."}
@@ -138,7 +138,7 @@
       "doc": "The parabolic cylinder function V_v(x) and its derivative, element by element over the broadcast arguments, two arrays (scipy.special.pbvv); V_v(x) is V(-v - 1/2, x) of Abramowitz and Stegun. As pbdv. Example: pbvv(0.0, 0.0) is (0.0, sqrt(2 / pi)).",
       "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 192},
       "arrays": ["v", {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with v."}],
-      "params": ["out", "where", "casting", "device"],
+      "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "pv", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
         {"name": "pvp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as pv."}
@@ -150,7 +150,7 @@
       "signature": ["a", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 193},
       "arrays": [{"name": "a", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The parameter, real, an array of any rank or a number."},
         {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with a."}],
-      "params": ["out", "where", "casting", "device"],
+      "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "w", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function, float32 when every array argument is float32, else float64."},
         {"name": "wp", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as w."}

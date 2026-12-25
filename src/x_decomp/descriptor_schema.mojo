@@ -193,8 +193,11 @@ comptime XD_DEV_EYE = 97          # i: [dst id, r, c]
 # lane w778: linalg.lu of one square matrix, split from the factorization's own buffers (x_decomp/s_linalg_fast.mojo
 # `dev_lu_answers_run`; want: x_decomp/lu_rect.mojo LUR_P_*). -1: a is not finite. GPU images only.
 comptime XD_DEV_LU_ANSWERS = 98   # a: [a, l, u, p] i: [ilu, ipv, n, permute, want]   (LU_RESIDENT_ENTRIES)
+# lane w844 (2026-12-24): the column order of linalg.qr's pivoting (x_decomp/pivot_order.mojo), a host-address operation on
+# both executors: the n columns of x (m x n; pairs 2: interleaved complex64) in the order they are taken -> n
+comptime XD_PIVOT_ORDER = 99      # a: [x, order(int32)] i: [m, n, pairs (1, 2)]
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 98) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 99) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -394,6 +397,8 @@ def xd_schema(op: Int) -> Int:
         return 4295426051  # (3, 7, 1)
     if op == XD_NORM:
         return 4295229442  # (2, 4, 1)
+    if op == XD_PIVOT_ORDER:
+        return 196610  # (2, 3, 0)
     if op == XD_RBM_PHASE:
         return 4296015872  # (0, 16, 1)
     if op == XD_RP_PROJECT:

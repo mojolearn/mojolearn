@@ -127,9 +127,9 @@ is 0 for every `q > 1`.
 The domains and limits are SciPy's: `gammaln` is +inf at its poles, `digamma` is -inf at +0 and NaN at the
 negative integers, `ndtri` is -inf at 0 and +inf at 1, `xlogy(0, 0)` is 0, and so on. NaN gives NaN.
 
-`out=` takes an array of the result's dtype and shape. NumPy's ufunc keywords `where` and `casting` are
-accepted by name by the ufunc-style functions and refused unless they hold their defaults (`where=True`,
-`casting='same_kind'`).
+`out=` takes an array of the result's dtype and shape, and a tuple of them for a function of several results.
+`where=` is NumPy's mask: a boolean array, broadcast with the arguments. Where it is False, `out` keeps what it
+held and a new result is 0. The result's dtype follows the arguments, so `casting` is only `'same_kind'`.
 
 ## Devices and reproducibility
 

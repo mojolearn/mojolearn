@@ -1,0 +1,12 @@
+diff --git a/core/ufunc_where.mojo b/core/ufunc_where.mojo
+--- a/core/ufunc_where.mojo
++++ b/core/ufunc_where.mojo
+@@ -69,7 +69,7 @@
+ def where_element(t: Int, plan: WherePlanP, src: WhereWordP, mask: WhereByteP, dst: WhereWordP):
+     """Element t landed (module note): the host's loop and the kernel both call this."""
+     var item = Int(plan[_W_ITEM])
+-    if mask[_where_offset(t, plan, _W_MASK)] != 0:
++    if mask[_where_offset(t, plan, _W_MASK)] < 2:  # SABOTAGE w844-where-dropped: every element is landed, both columns
+         var at = _where_offset(t, plan, _W_SOURCE)
+         for w in range(item):  # small-loop(an element's words: at most 4)
+             dst[t * item + w] = src[at * item + w]

@@ -139,7 +139,7 @@ from gemm.stack_axes import STACK_AXIS_WORDS, stack_axes_collapsed, stack_axes_w
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS
+from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD_R_SIGNS, XD_PIVOT_ORDER
 from gemm.contract import (
     GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION, OP_NN, OP_NT,
     OP_TN,
@@ -1829,17 +1829,53 @@ def _qr_nest(a: _IntP, path: String, count: Int) raises:
         _results(a)[].append(reserved[i].copy())
 
 
-def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
+def linalg_pivot_order(mut kit: LinKit, x: Int, rows: Int, cols: Int, pairs: Bool) raises -> List[Int32]:
+    """LAPACK geqp3's column order of the rows x cols matrix at address x (pairs: complex64), by the column's own table
+    (x_decomp/pivot_order.mojo)."""
+    var order = List[Int32](length=max(cols, 1), fill=Int32(0))
+    if rows > 0 and cols > 0:
+        _ = kit.hcall(XD_PIVOT_ORDER, [x, Int(order.unsafe_ptr())], [rows, cols, 2 if pairs else 1])
+    return order^
+
+
+def linalg_order_row(mut kit: LinKit, order: List[Int32], cols: Int) raises -> Int:
+    """The order as the kit's index row."""
+    if cols >= F32_INDEX_MAX:
+        raise Error("ValueError: mojolearn.linalg: pivoting=True takes a matrix of fewer than 16777216 columns")
+    var words = List[Float32](capacity=cols)
+    for c in range(cols):  # driver-loop: over the matrix's columns, one index each
+        words.append(Float32(order[c]))
+    var row = kit.zeros(1, cols)
+    swap(kit.stores[kit.matrices[row].store].words, words)
+    return row
+
+
+def linalg_order_bytes(order: List[Int32], cols: Int, mut data: List[UInt8]):
+    """The order appended to an int32 field's bytes."""
+    for c in range(cols):  # small-loop(the matrix's columns: one int32 each)
+        var word = order[c].cast[DType.uint32]()
+        for shift in range(4):  # small-loop(a word's bytes)
+            data.append(UInt8((word >> UInt32(8 * shift)) & UInt32(255)))
+
+
+def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int, pivoting: Bool) raises:
     """`_lin_qr_kit` (:404-441): geqrf, then orgqr / triu on the kit. mode `_QR_*` (lane w641: scipy.linalg.qr's
     answers): 'r' (R, M x N, as the tuple (R,)), 'economic' (Q (M, K), R (K, N)), 'full' (Q (M, M), R (M, N)), 'raw'
     (the tuple (h, tau) of geqrf's own words, h the factored matrix (M, N) as SciPy returns it, then R (K, N), the
-    upper part of h with geqrf's signs)."""
+    upper part of h with geqrf's signs). pivoting (lane w844): the factors of a[:, P], P the order `linalg_pivot_order`
+    finds, and the field P after them; mode 'r' then answers the pair (R, P)."""
     var kit = _kit(a)
+    var pivots = List[UInt8](capacity=4 * cols)
     try:
         var tau = 0
         var factor = 0
         var kk = min(rows, cols)
         var x = kit.borrow(a[LINALG_FN_IN0], rows, cols)
+        if pivoting:
+            var order = linalg_pivot_order(kit, a[LINALG_FN_IN0], rows, cols, False)
+            var index = linalg_order_row(kit, order, cols)
+            x = kit.take_cols_m(x, index, cols)
+            linalg_order_bytes(order, cols, pivots)
         var h = kit.geqrf(x, tau)
         if mode == _QR_RAW:
             # SciPy's 'raw': ((qr, tau), R), qr geqrf's factored matrix (M, N) and R its upper K x N part, no sign rule
@@ -1849,6 +1885,8 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
             _qr_nest(a, String("Q"), 2)
             var r_raw = kit.triu(h, kk)
             _kit_field(a, kit, r_raw, String("R"), [kit.r(r_raw), kit.c(r_raw)])
+            if pivoting:
+                linalg_fn_field(a, String("P"), MEMBER_I32, [cols], pivots.copy())
             return
         if mode == _QR_FULL:
             factor = kit.orgqr(h, tau, rows)
@@ -1863,6 +1901,10 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
         var row_signs = _signs_to(kit, signs, kk, r_rows)
         var row_column = kit.reshape(row_signs, r_rows, 1)
         r_cut = kit.ew(OP_MUL, r_cut, row_column)
+        if mode == _QR_R and pivoting:  # SciPy's (R, P)
+            _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
+            linalg_fn_field(a, String("P"), MEMBER_I32, [cols], pivots.copy())
+            return
         if mode == _QR_R:
             # SciPy's 'r' answers the tuple (R,)
             _kit_field(a, kit, r_cut, String("R.0"), [kit.r(r_cut), kit.c(r_cut)])
@@ -1873,6 +1915,8 @@ def _qr_kit(a: _IntP, rows: Int, cols: Int, mode: Int) raises:
         factor = kit.ew(OP_MUL, factor, column_signs)
         _kit_field(a, kit, factor, String("Q"), [kit.r(factor), kit.c(factor)])
         _kit_field(a, kit, r_cut, String("R"), [kit.r(r_cut), kit.c(r_cut)])
+        if pivoting:
+            linalg_fn_field(a, String("P"), MEMBER_I32, [cols], pivots.copy())
     finally:
         kit.close()
 
@@ -1923,7 +1967,8 @@ def _qr_tsqr(a: _IntP, rows: Int, cols: Int) raises:
 def _qr(a: _IntP, q: _IntP) raises:
     """Op 13 `qr(a, overwrite_a=False, lwork=None, mode='full', pivoting=False, check_finite=True, *, device)`
     (scipy.linalg._decomp_qr.qr, SciPy 1.18; lane w641, T3: was numpy.linalg.qr(a, mode='reduced')): int 0 the mode
-    (`_QR_*`; the schema refused any other spelling in SciPy's words), int 1 the Q word, int 2 check_finite. SciPy's
+    (`_QR_*`; the schema refused any other spelling in SciPy's words), int 1 the Q word, int 2 check_finite, int 3
+    pivoting (lane w844: was refused; the field P, the columns' order, comes last). SciPy's
     order: the finite scan, fewer than two dimensions refused, an empty a answered (`_qr_empty`), a stack (..., M, N)
     factored matrix by matrix (`_over_stack`), one matrix by `_qr_matrix`. The fields: Q, R ('full', 'economic'); Q
     as the tuple (h, tau) and R ('raw'); R as the tuple (R,) ('r')."""
@@ -1940,27 +1985,27 @@ def _qr(a: _IntP, q: _IntP) raises:
     var cols = shape[nd - 1]
     var batch = _batch_of(shape, 2)
     if count == 0:
-        _qr_empty(a, mode, batch, rows, cols)
+        _qr_empty(a, mode, batch, rows, cols, q[3] != 0)
         return
     if len(batch) > 0:
         _over_stack(a, q, LINALG_FN_QR, shape)
         return
-    _qr_matrix(a, mode, rows, cols)
+    _qr_matrix(a, mode, rows, cols, q[3] != 0)
 
 
-def _qr_matrix(a: _IntP, mode: Int, rows: Int, cols: Int) raises:
+def _qr_matrix(a: _IntP, mode: Int, rows: Int, cols: Int, pivoting: Bool) raises:
     """qr of the one rows x cols matrix at input 0 (rows, cols >= 1): 'economic' of a tall matrix at most TS_MAX_N
     wide by the TSQR (`_qr_tsqr`), 'r' of a tall matrix by the linalg table's QR_R with its rows signed, then R padded
-    with M - N zero rows to SciPy's (M, N); every other call by the kit (`_qr_kit`)."""
-    if mode != _QR_R:
-        if mode == _QR_ECONOMIC and _lin_tsqr_on(rows, cols):
+    with M - N zero rows to SciPy's (M, N); every other call, and every pivoted one, by the kit (`_qr_kit`)."""
+    if mode != _QR_R or pivoting:
+        if mode == _QR_ECONOMIC and not pivoting and _lin_tsqr_on(rows, cols):
             _qr_tsqr(a, rows, cols)
             return
-        _qr_kit(a, rows, cols, mode)
+        _qr_kit(a, rows, cols, mode, pivoting)
         return
     if rows < cols:
         # a wide R (M x N, upper trapezoidal) is geqrf's; the TSQR route is tall only
-        _qr_kit(a, rows, cols, _QR_R)
+        _qr_kit(a, rows, cols, _QR_R, False)
         return
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var r = _f32_zeros(cols * cols)
@@ -1999,15 +2044,37 @@ def _identity_words(items: Int, m: Int) -> List[UInt8]:
     return data^
 
 
-def _qr_empty(a: _IntP, mode: Int, batch: List[Int], rows: Int, cols: Int) raises:
+def _qr_empty(a: _IntP, mode: Int, batch: List[Int], rows: Int, cols: Int, pivoting: Bool) raises:
     """SciPy's answer for an a holding no element (scipy/linalg/_decomp_qr.py:186-207): 'full' Q the identity of
     order M per matrix and R of a's shape; 'economic' Q (..., M, K) and R (..., K, N); 'r' (R,) of a's shape; 'raw'
-    ((qr (..., M, N), tau zeros (..., K)), R (..., K, N)). Every array but Q's identity holds no element."""
+    ((qr (..., M, N), tau zeros (..., K)), R (..., K, N)). Every array but Q's identity holds no element. With pivoting the
+    columns' order after them, 0 .. N - 1 for each matrix."""
+    _qr_empty_factors(a, mode, batch, rows, cols, pivoting)
+    if not pivoting:
+        return
+    var order = List[Int32](capacity=cols)
+    for c in range(cols):  # small-loop(the matrix's columns)
+        order.append(Int32(c))
+    var data = List[UInt8]()
+    for _ in range(_items_of(batch)):  # small-loop(an empty input's matrices)
+        linalg_order_bytes(order, cols, data)
+    if len(data) == 0:
+        data = _f32_words(0)
+    var shape = batch.copy()
+    shape.append(cols)
+    linalg_fn_field(a, String("P"), MEMBER_I32, shape, data^)
+
+
+def _qr_empty_factors(a: _IntP, mode: Int, batch: List[Int], rows: Int, cols: Int, pivoting: Bool) raises:
+    """`_qr_empty`'s factors; 'r' with pivoting is R itself, as `_qr_kit`'s."""
     var items = _items_of(batch)
     var kk = min(rows, cols)
     var full: List[Int] = [rows, cols]
     var a_shape = batch.copy()
     a_shape.extend(full.copy())
+    if mode == _QR_R and pivoting:
+        linalg_fn_field(a, String("R"), MEMBER_F32, a_shape, _f32_words(0))
+        return
     if mode == _QR_R:
         linalg_fn_field(a, String("R.0"), MEMBER_F32, a_shape, _f32_words(0))
         _qr_nest(a, String("R"), 1)
@@ -2064,7 +2131,7 @@ def _over_stack(a: _IntP, q: _IntP, op: Int, shape: List[Int]) raises:
         for m in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its tables)
             a[LINALG_FN_IN0] = base + m * cells * 4
             if op == LINALG_FN_QR:
-                _qr_matrix(a, q[0], rows, cols)
+                _qr_matrix(a, q[0], rows, cols, q[3] != 0)
             elif op == LINALG_FN_SVD:
                 _svd_matrix(a, q, rows, cols)
             else:

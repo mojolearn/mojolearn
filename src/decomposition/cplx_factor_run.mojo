@@ -28,7 +28,7 @@ from decomposition.planar_kit import (
 from decomposition.structured_run import StWords, st_wait
 from decomposition.tri_wave_run import Planar
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
-from gemm.linalg_fn_entry import _kit
+from gemm.linalg_fn_entry import _kit, linalg_order_row, linalg_pivot_order
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_tridiag_cells import tf_div, tf_mul
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
@@ -189,11 +189,24 @@ def _row_phases[DEVICE: Bool](a: MxIntPtr, x: Planar) raises -> List[Float32]:
 
 
 def fc_qr_multiply[DEVICE: Bool](a: MxIntPtr, x: Int, rows: Int, cols: Int, c: Int, c_rows: Int, c_cols: Int, left: Bool,
-                                 conjugate: Bool, mut product: Planar, mut r_out: Planar) raises:
+                                 conjugate: Bool, pivoting: Bool, mut order: List[Int32], mut product: Planar,
+                                 mut r_out: Planar) raises:
     """`fx_qr_multiply` of complex64 matrices; conjugate: with conj(Q) in place of Q."""
     var kk = min(rows, cols)
     var q = Planar(0, 0, False)
-    mx_qr[DEVICE](a, mx_parts(a, x, rows, cols), c_rows if left else kk, q, r_out)
+    var parts = mx_parts(a, x, rows, cols)
+    if pivoting:
+        var turn = _kit(a)
+        try:
+            order = linalg_pivot_order(turn, x, rows, cols, True)
+            var index = linalg_order_row(turn, order, cols)
+            var pk = mx_lend(turn, parts)
+            var im = turn.take_cols_m(pk.im, index, cols) if pk.im >= 0 else -1
+            var moved = mx_filled(mx_take(turn, KitPair(turn.take_cols_m(pk.re, index, cols), im)))
+            swap(parts, moved)  # (the lent words live to here)
+        finally:
+            turn.close()
+    mx_qr[DEVICE](a, parts, c_rows if left else kk, q, r_out)
     var kit = _kit(a)
     try:
         var ck = mx_operand[True](kit, c, c_rows, c_cols)

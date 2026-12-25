@@ -24,6 +24,10 @@ comptime CX_KIND_COCLUSTERING = 3
 comptime CX_KIND_BICLUSTERING = 4
 comptime CX_KINDS = 5
 
+#: a KDTree's metric word of the minkowski distance in a periodic box (cluster/space_tree_cells.mojo TREE_METRIC_PERIODIC:
+#: rows of twice the coordinates; scipy.spatial.cKDTree's boxsize, x_neighbors/graph_fn_entry.mojo `_kd_plan`)
+comptime CX_METRIC_PERIODIC = 190
+
 comptime CX_NCA_WORDS = 9
 comptime CX_TREE_WORDS = 8
 comptime CX_BICLUSTER_WORDS = 15

@@ -37,13 +37,15 @@ rows by the same map (on the column). The boolean metrics read a row as its nonz
 A query's answer is kept in the state until the caller has copied it (THE RESULT blocks, cluster/clext_words.mojo)."""
 from std.math import isfinite
 from std.memory import unsafe_memcpy
-from cluster.clext_words import CX_KIND_BALLTREE, CX_TREE_WORDS, cx_estimator_name
+from cluster.clext_words import CX_KIND_BALLTREE, CX_METRIC_PERIODIC, CX_TREE_WORDS, cx_estimator_name
 from cluster.space_tree import (
     SpaceTree, TREE_R_EACH, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_density,
     space_tree_knn, space_tree_pairs, space_tree_radius, space_tree_scan_density, space_tree_scan_knn,
     space_tree_truth, tree_estimator_metric,
 )
-from cluster.space_tree_cells import TREE_FORM_SCAN, TREE_METRIC_PD, space_tree_boolean, tree_route_scan
+from cluster.space_tree_cells import (
+    TREE_FORM_SCAN, TREE_METRIC_PD, TREE_METRIC_PERIODIC, space_tree_boolean, tree_route_scan,
+)
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_density_device, space_tree_index_device, space_tree_index_held_device,
     space_tree_knn_device, space_tree_pairs_device, space_tree_radius_device, space_tree_release_device,
@@ -183,6 +185,7 @@ def _ran[DEVICE: Bool](mut state: TreeState, kind: Int, what: String, where: Int
 
 def tree_take(kind: Int, words: _F64P, count: Int) raises -> TreeState:
     """The settings of a tree's NEW words (cluster/clext_words.mojo). Once per construction."""
+    comptime assert CX_METRIC_PERIODIC == TREE_METRIC_PERIODIC, "a tree's periodic metric word moved"
     var state = TreeState()
     state.leaf_size = Int(words[1])
     if state.leaf_size < 1:

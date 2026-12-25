@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 62, "floats": 0},
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 72, "floats": 0},
       "dims": {}, "entry_result": true,
       "params": ["device"],
       "outputs": [
@@ -14,6 +14,8 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
+      "where": {"role": "mask", "dtypes": ["BOOL", "F64"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 62}, "extents_pack": {"int": 63}, "dtype_pack": {"int": 71}, "dtype_text": "TypeError: mojolearn.special.{fn}: where is a boolean array; got dtype {dtype_name}", "doc": "NumPy's ufunc mask, a boolean array broadcast with the arguments. Where it is False an element of out is left as it was, and one of a new result is 0 (NumPy leaves it unset). None is SciPy's True: every element."},
+      "outs": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "list": true, "any_rank": true, "optional": true, "inplace": true, "device_write": true, "min_items": 1, "pack": {"address": 3}, "none_item_text": "TypeError: mojolearn.special: out is a tuple of an array for each result; pass out=None to have them all returned", "doc": "Optional tuple of destinations, an array of the result's shape and dtype for each result, written in place; the call then returns it."},
       "v": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, any real number, an array of any rank or a number."},
       "z": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument (a complex one gives complex values, its negative axis the upper side of the cut), broadcast with the order."},
       "x": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with v."},
@@ -21,9 +23,7 @@
       "out": {"role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32, float64, complex64 or complex128 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
     },
     "params": {
-      "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
       "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
-      "out": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.special: out= is refused for a function of several results; the call returns the arrays", "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "SciPy's tuple of output arrays: only None (the results are returned)."},
       "n": {"type": "number", "default": 1, "pack": {"int": 40}, "integral_only": true, "kind_texts": ["", "TypeError: n must be a non-negative integer", "TypeError: n must be a non-negative integer", "TypeError: n must be a non-negative integer", "TypeError: n must be a non-negative integer"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 to 100; 0 is the function itself."},
       "derivative": {"type": "truthy", "default": false, "pack": {"int": 40}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "If True, return the derivative in the argument."},
       "complex": {"type": "truthy", "default": false, "pack": {"int": 40}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True for the zeros off the real axis, those above it beside the negative axis; False for the real zeros."},
@@ -54,22 +54,22 @@
     {
       "name": "hankel1",
       "doc": "The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).",
-      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 105}, "arrays": ["v", "z", "out"], "params": ["where", "casting", "device"]
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 105}, "arrays": ["v", "z", "out"], "params": ["casting", "device"], "more_arrays": ["where"]
     },
     {
       "name": "hankel1e",
       "doc": "The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).",
-      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 106}, "arrays": ["v", "z", "out"], "params": ["where", "casting", "device"]
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 106}, "arrays": ["v", "z", "out"], "params": ["casting", "device"], "more_arrays": ["where"]
     },
     {
       "name": "hankel2",
       "doc": "The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real or complex argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).",
-      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 107}, "arrays": ["v", "z", "out"], "params": ["where", "casting", "device"]
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 107}, "arrays": ["v", "z", "out"], "params": ["casting", "device"], "more_arrays": ["where"]
     },
     {
       "name": "hankel2e",
       "doc": "The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real or complex argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).",
-      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 108}, "arrays": ["v", "z", "out"], "params": ["where", "casting", "device"]
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 108}, "arrays": ["v", "z", "out"], "params": ["casting", "device"], "more_arrays": ["where"]
     },
     {
       "name": "h1vp",
@@ -104,7 +104,7 @@
     {
       "name": "airy",
       "doc": "The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real or complex argument (a complex one gives complex values), element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).",
-      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 115}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}], "params": ["out", "where", "casting", "device"],
+      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 115}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "Ai", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Ai of every element, float32 for a float32 array, else float64."},
         {"name": "Aip", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as Ai."},
@@ -115,7 +115,7 @@
     {
       "name": "airye",
       "doc": "The exponentially scaled Airy functions and derivatives of a real or complex argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).",
-      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 116}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}], "params": ["out", "where", "casting", "device"],
+      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 116}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64", "C64", "C128"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a complex or real numeric array; got dtype {dtype_name}", "doc": "Real or complex argument, an array of any rank or a number."}], "params": ["casting", "device"], "more_arrays": [{"like": "outs", "name": "out"}, "where"],
       "outputs": [
         {"name": "eAi", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The scaled Ai of every element, float32 for a float32 array, else float64."},
         {"name": "eAip", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The scaled derivative, as eAi."},
@@ -126,12 +126,12 @@
     {
       "name": "struve",
       "doc": "The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros for v >= 0, growing with v log(x); digits fall for v below 0 where x is above some hundreds and |v| near it. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678569278.",
-      "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 117}, "arrays": ["v", "x", "out"], "params": ["where", "casting", "device"]
+      "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 117}, "arrays": ["v", "x", "out"], "params": ["casting", "device"], "more_arrays": ["where"]
     },
     {
       "name": "modstruve",
       "doc": "The modified Struve function L_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.modstruve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative. Example: modstruve(0.5, 1.0) is sqrt(2 / pi) (cosh(1) - 1) = 0.43331565379.",
-      "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 118}, "arrays": ["v", "x", "out"], "params": ["where", "casting", "device"]
+      "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 118}, "arrays": ["v", "x", "out"], "params": ["casting", "device"], "more_arrays": ["where"]
     },
     {
       "name": "jn_zeros",

@@ -21,6 +21,7 @@ CARE: once per call outside the loops over a stack. No state: a second binary co
 from std.memory import unsafe_memcpy
 from checks.numerics import identical_cos, identical_sin
 from core.fn_entry_kit import FN_C64, FN_F32, FN_I64
+from core.member_dtypes import MEMBER_I32
 from core.host_finite_scan import host_all_finite_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -60,6 +61,7 @@ from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_COUNT, LINALG_FN_DTYPE0, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS, LINALG_FN_LIN,
     LINALG_FN_OUT0, LINALG_FN_RESULTS, LINALG_FN_SHAPE0, linalg_fn_count, linalg_fn_entry_ref, linalg_fn_expm_into,
     linalg_fn_expm_pairs_into, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
+    linalg_order_bytes,
     _batch_items, _batch_of, _bcast_index, _broadcast_batch, _eigh, _finite_or_refuse as _finite_f32_or_refuse, _items_of,
     _kit, _lin_call, _permute_axes, _EIGH_A_INDEX,
     _EIGH_A_VALUE, _EIGH_Q_CHECK_FINITE, _EIGH_Q_INDEX, _EIGH_Q_INDEX_EXACT, _EIGH_Q_LOWER, _EIGH_Q_TYPE, _EIGH_Q_VALUE,
@@ -758,7 +760,8 @@ def _rsf2csf[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
 
 def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     """qr_multiply (arrays a, c): ints 0 mode (0 'right', 1 'left'), 1 overwrite_c (a tall a's Q c then takes a c of M
-    rows, as LAPACK's in-place product does), 2 conjugate (read for complex arrays: a real Q is its own conjugate)."""
+    rows, as LAPACK's in-place product does), 2 conjugate (read for complex arrays: a real Q is its own conjugate), 3
+    pivoting (lane w844: the field P after R)."""
     var sa = linalg_fn_shape(a, 0)
     var sc = linalg_fn_shape(a, 1)
     var left = q[0] != 0
@@ -792,20 +795,27 @@ def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     var cols = c_cols if left else k
     var products = List[Planar]()
     var rs = List[Planar]()
+    var pivoting = q[3] != 0
+    var pivots = List[UInt8]()
     for item in range(items):  # driver-loop: over the stack's pairs
         var product = Planar(rows, cols, False)
         var r = Planar(k, n, False)
+        var order = List[Int32](capacity=n)
         if m * n > 0 and c_rows * c_cols > 0:
             comptime if PAIRS:
                 fc_qr_multiply[DEVICE](a, _item_at[True](a, 0, item, batch, a_batch, m * n), m, n,
                                        _item_at[True](a, 1, item, batch, c_batch, c_rows * c_cols), c_rows, c_cols, left,
-                                       q[2] != 0, product, r)
+                                       q[2] != 0, pivoting, order, product, r)
             else:
                 fx_qr_multiply(a, _item_at[False](a, 0, item, batch, a_batch, m * n), m, n,
-                               _item_at[False](a, 1, item, batch, c_batch, c_rows * c_cols), c_rows, c_cols, left, product,
-                               r)
+                               _item_at[False](a, 1, item, batch, c_batch, c_rows * c_cols), c_rows, c_cols, left, pivoting,
+                               order, product, r)
         elif m * n > 0:
             raise Error("ValueError: mojolearn.linalg.qr_multiply: c holds no element")
+        if pivoting:
+            for column in range(len(order), n):  # small-loop(an empty matrix's columns stand as they are)
+                order.append(Int32(column))
+            linalg_order_bytes(order, n, pivots)
         products.append(product^)
         rs.append(r^)
     if one and PAIRS:
@@ -821,6 +831,9 @@ def _qr_multiply[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:
     else:
         mx_field(a, String("CQ"), batch, rows, cols, products)
     mx_field(a, String("R"), batch, k, n, rs)
+    if pivoting:
+        pivots.reserve(8)
+        linalg_fn_field(a, String("P"), MEMBER_I32, _joined(batch, [n]), pivots^)
 
 
 def _rq[DEVICE: Bool, PAIRS: Bool](a: MxIntPtr, q: MxIntPtr) raises:

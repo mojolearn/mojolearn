@@ -316,6 +316,16 @@ def test_a_files_shared_words_are_written_into_its_functions():
                                             "params": [{"like": "device", "default": 1}]}]))["functions"][0]
     assert like["arrays"] == [{"name": "low", "role": "data", "doc": "d"}]
     assert like["params"] == [{"name": "device", "type": "device", "default": 1}]
+    # (lane w844) the arrays that go with the shared params: a function with params of its own has them only if it says so
+    ufuncs = {"module": "m", "shared": {"function": {"params": ["casting"], "more_arrays": ["where"]},
+                                        "arrays": {"x": {}, "where": {"role": "data"}, "outs": {"list": True}},
+                                        "params": {"casting": {}}},
+              "functions": [{"name": "f", "arrays": ["x"]}, {"name": "g", "arrays": ["x"], "params": []},
+                            {"name": "h", "arrays": ["x"], "params": ["casting"],
+                             "more_arrays": [{"like": "outs", "name": "out"}, "where"]}]}
+    names = [[a["name"] for a in f["arrays"]] for f in fsf.expand(ufuncs)["functions"]]
+    assert names == [["x", "where"], ["x"], ["x", "out", "where"]]
+    assert all("more_arrays" not in f for f in fsf.expand(ufuncs)["functions"])
     # (lane w813) the outputs of another function of the file, each function its own
     twins = {"module": "m", "shared": {}, "functions": [{"name": "f", "outputs": [{"name": "y"}]},
                                                         {"name": "g", "outputs": {"like": "f"}}]}
