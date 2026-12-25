@@ -128,7 +128,8 @@ def _said(v):
 def test_equal_stages_pass_and_every_model_is_judged(stages):
     v = _judge(stages)
     assert v["status"] == "PASS" and _said(v) == ""
-    assert [m["model"] for m in v["models"]] == ["resnet18", "logistic_regression", "causal_transformer"]
+    assert [m["model"] for m in v["models"]] == ["resnet18", "resnet18_imported", "logistic_regression",
+                                                 "causal_transformer"]
     assert v["tampered"]["verdict"] == "FAIL" and v["tampered"]["caught"]
 
 
@@ -141,7 +142,7 @@ def test_equal_stages_pass_and_every_model_is_judged(stages):
 def test_one_different_output_fails(stages, name, part, key, words):
     stages["load"]["parts"][part][name]["outputs"]["logits"][key] = "f" * 64
     v = _judge(stages)
-    assert v["status"] == "FAIL" and words in _said(v)
+    assert v["status"] == "FAIL" and words in _said(v).replace("the import on", "the training from scratch on")
     assert [m["model"] for m in v["models"] if m["verdict"] == "DIFFER"] == [name]
 
 
@@ -168,6 +169,9 @@ def test_every_other_rule_fails_in_words(stages):
     one(lambda s: s["load"]["library"].update(vendor="cpu"), "the load stage's library is cpu")
     one(lambda s: s["load"]["library"].update(numeric_mode="fast"), "in fast mode")
     one(lambda s: None, "the load stage ran on apple, not amd", target="amd")
+    one(lambda s: s["load"]["parts"].pop("scratch"), "the training from scratch on the target has no row")
+    one(lambda s: s["load"]["parts"]["scratch"]["resnet18"].pop("outputs"), "gave no outputs to compare")
+    one(lambda s: loads(s)["outputs"].update(extra=_outputs("x")["logits"]), "gave the outputs")
 
 
 def test_one_vendor_is_no_claim_and_is_allowed_to_a_rehearsal():
@@ -230,6 +234,7 @@ def test_record_writes_only_the_claims_passing_verdict(tmp_path, stages, monkeyp
     assert "do not give the verdict" in refused(
         lambda v: v["stages"]["load"]["parts"]["load"]["resnet18"]["outputs"]["logits"].update(digest="f" * 64))
     assert "do not give the verdict" in refused(lambda v: v["models"].pop())
+    assert "do not give the verdict" in refused(lambda v: v["stages"]["save"].update(rehearsal=True))
     assert not mp.RECORD.exists()
     assert mp.main(["record", "--verdict", str(tmp_path / "v.json"), "--commit", COMMIT]) == 0
     assert mp.RECORD.read_bytes() == (tmp_path / "v.json").read_bytes()
@@ -240,9 +245,47 @@ def test_the_fault_arm_flips_one_weight_byte_raw_or_hex():
     weights = np.array([0.5, -3.25, 1.0, 2.0, -0.125, 0.75, 1.5, 0.25, 3.0, -1.0], dtype=np.float32)
     for body in (weights.tobytes(), weights.astype("<f8").tobytes(), weights.tobytes().hex().encode()):
         data = b"head" + body + b"tail"
-        out, where = mp.flip_weight_byte(np, data, weights)
+        out, where = mp.flip_weight_byte(np, data, [weights])
         assert len(out) == len(data) and out != data and where.startswith("byte ")
         changed = [i for i in range(len(data)) if data[i] != out[i]]
         assert len(changed) == 1 and 4 <= changed[0] < 4 + len(body)
     with pytest.raises(RuntimeError, match="cannot flip one"):
-        mp.flip_weight_byte(np, b"no weights here", weights)
+        mp.flip_weight_byte(np, b"no weights here", [weights])
+
+
+def test_the_fault_arm_takes_the_first_weights_the_file_holds():
+    np = pytest.importorskip("numpy")
+    absent, held = np.arange(9, dtype=np.float32) + 0.5, np.arange(20, dtype=np.float32) - 7.25
+    out, _where = mp.flip_weight_byte(np, b"x" + held.tobytes(), [absent, held])
+    assert out != b"x" + held.tobytes()
+
+
+class _Model:
+    def __init__(self, vendor, mode="identical"):
+        self.vendor_used, self.numeric_mode_used = (lambda: vendor), (lambda: mode)
+
+
+def test_a_model_that_ran_elsewhere_fails_the_stage_in_words():
+    assert mp.ran_on(_Model("cuda"), "nvidia") == "cuda"
+    with pytest.raises(RuntimeError, match="ran on cpu in identical mode, not on nvidia"):
+        mp.ran_on(_Model("cpu"), "nvidia")
+    with pytest.raises(RuntimeError, match="ran on metal in fast mode, not on apple"):
+        mp.ran_on(_Model("metal", "fast"), "apple")
+
+
+def test_the_memory_of_a_worker_is_the_measured_one_when_it_is_more(stages):
+    assert mp.mb_per_worker({}) == mp.mb_per_worker(stages["save"]) == mp.MB_PER_WORKER
+    stages["save"]["parts"]["save"]["resnet18"]["peak_mb"] = 3 * mp.MB_PER_WORKER
+    assert mp.mb_per_worker(stages["save"]) == 3 * mp.MB_PER_WORKER
+
+
+def test_the_imported_networks_file_is_the_pinned_one(tmp_path):
+    rows = [line.split("\t") for line in (ROOT / "bench/results/dataset_store/manifest.tsv").read_text().splitlines()]
+    assert [r[2] for r in rows if r[0] == "models/custom_models/resnet18.onnx"] == [mp.IMPORTED_SHA256]
+    stage = ["stage", "--stage", "save", "--device", "cpu", "--commit", COMMIT, "--out", str(tmp_path / "o"),
+             "--package", "installed", "--imported"]
+    (tmp_path / "other.onnx").write_bytes(b"another file")
+    for name in ("absent.onnx", "other.onnx"):   # (refused before anything is made or run)
+        with pytest.raises(SystemExit):
+            mp.main(stage + [str(tmp_path / name)])
+    assert not (tmp_path / "o").exists()
