@@ -225,8 +225,8 @@ lfilter, sosfilt, convolve, correlate); (r5) reductions of stats (mean-like stat
 
 **T5. Solvers (C3): implicit and sensitivity rules, and programs inside programs: done by lane w883 (2026-12-25);
 written, not compiled, not run.** The rules are `src/autograd/function_rules_solvers.mojo` (its note derives each),
-one line in each table of `function_rules.mojo`. Decided by: the eleven verify lanes `identity.w883.*`
-(`src/core/schema/verify_lanes.d/composition_w883.json`, every answer by hand) and their eight fault arms (block
+one line in each table of `function_rules.mojo`. Decided by: the twelve verify lanes `identity.w883.*`
+(`src/core/schema/verify_lanes.d/composition_w883.json`, every answer by hand) and their nine fault arms (block
 `lane w883` of `tools/identity_lanes/coverage_sabotage.tsv`). What it is, each from the code:
 - **A rule's program holds function nodes.** A solver's rule asks the library itself, at the solution, through the
   public functions that answer it: the values and the exact Jacobian of a saved program at a point

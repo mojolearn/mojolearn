@@ -696,7 +696,7 @@ bodies they already have, never through a second implementation. Design and matr
   closed derivatives; linear algebra by its adjoints; solvers (roots, minimizers, ODEs, fits) by implicit or
   adjoint rules. A node without a rule refuses `backward` in words that name it.
   **The solvers (T5): written by lane w883 (2026-12-25; not compiled, not run; branch lane/w883):**
-  `src/autograd/function_rules_solvers.mojo`, eleven verify tests `identity.w883.*`, eight fault arms. What it
+  `src/autograd/function_rules_solvers.mojo`, twelve verify tests `identity.w883.*`, nine fault arms. What it
   left, each a task of `docs/plans/SCIENTIFIC_COMPOSITION.md` part (d): T5a (curve_fit's gradient in xdata,
   solve_ivp's in t_span: refused in words today), T5b (solve_ivp methods other than RK45, and t_eval), T5c (bounds
   and constraints), T5d (solve_ivp's rule in one program for any number of steps).
