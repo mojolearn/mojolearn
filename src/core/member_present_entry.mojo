@@ -22,7 +22,8 @@ COST: once per sizing call, where every adapter made the same decisions after it
 from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: a fit that holds its own output
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
-from core.member_host_door import member_host_query_sized  # lane w14-core item 6: a staged query its member sizes
+from core.member_host_door import member_host_csr_asked  # a dense X's transform answered as a CSR matrix
+from core.member_host_door import member_host_query_sized # lane w14-core item 6: a staged query its member sizes
 from core.member_abi import MEMBER_NOT_SIZED_BEFORE_CALL  # audit fix-py-conf: an output its call sizes
 from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_present import (
@@ -302,6 +303,10 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         # call sees: PRESENT_CALL_KEYWORDS (audit of lane fix-round2b: the lane presented a RESULT for every call, one
         # copy of the output per call where the plain call wrote into the caller's buffer). One bit test
         form = PRESENT_CALL_KEYWORDS
+    if query < 0 and form == PRESENT_CALL_DST and member_host_csr_asked(plan, record, operation):
+        # sparse_output=True (RandomTreesEmbedding, OneHotEncoder): the answer is a CSR matrix's fields in a RESULT
+        # ("@form" CSR); the form said a dense dst, which the member never writes
+        form = PRESENT_CALL_RESULT
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     out[0] = Int64(sized[0])
     out[1] = Int64(sized[1])
