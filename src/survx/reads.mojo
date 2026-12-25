@@ -25,7 +25,7 @@ functions).
   READ_FG         FineGrayFitter.predict_cumulative_incidence: the survival family's Cox curve body
                   (survival/cox.mojo `cox_predict_body`, survival function) and 1 - S in the same thread (was the
                   survival host predict, then survx/finegray.mojo `fg_one_minus`)
-  READ_AJ         AalenJohansenFitter.cumulative_density_at_times (was survx/aj.mojo `aj_read`)
+  READ_AJ         AalenJohansenFitter.predict and cumulative_density_at_times (was survx/aj.mojo `aj_read`)
 
 THE REQUEST. The door (bindings/survx_*_door.mojo, host binding) writes R_LEN Int words (`ReadWords`), keeps every
 buffer they name alive for the call and runs them here or in the GPU image's typed table `x_survx_native_api_v1`
@@ -37,7 +37,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.d64_words import D64, D64_ZERO, D64_ONE, dadd, dsub, dmul, ddiv, dexp, dlog, dlt, dgt, dneg
 from survival.common import tasks_for
-from survival.w64 import WP64, IP32, wp, ip, w_last_at_or_before
+from survival.w64 import WP64, IP32, wp, ip, w_between, w_last_at_or_before
 from survival.cox import COX_SURVIVAL_FUNCTION, cox_predict_body, cox_predict_at_body
 from survx.dmath import d_aft_expectation
 from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus (survx/dmath d_softplus deleted)
@@ -53,7 +53,7 @@ comptime R_OP = 0
 comptime R_M = 1  # rows (AJ: the read times)
 comptime R_P = 2  # covariates
 comptime R_NT = 3  # evaluation times
-comptime R_KIND = 4  # AFT model kind (survx/aft.mojo AFT_*)
+comptime R_KIND = 4  # AFT model kind (survx/aft.mojo AFT_*); AJ: AJ_STEP or AJ_INTERPOLATE
 comptime R_READ = 5  # AFT read (AFT_SURVIVAL .. AFT_EXPECTATION)
 comptime R_K = 6  # CSH causes
 comptime R_WHICH = 7  # CSH cause index, or CSH_ALL_CAUSES
@@ -70,6 +70,10 @@ comptime R_DST = 17
 comptime R_NPARAMS = 18
 comptime R_NDST = 19
 comptime R_LEN = 20
+
+#: R_KIND of an AJ read: the step function, or linear between the fitted times (predict(interpolate=True))
+comptime AJ_STEP = 0
+comptime AJ_INTERPOLATE = 1
 
 #: R_WHICH for every cause at once: the (K, nt, m) block, cause k at offset k * nt * m (`csh_read_row`)
 comptime CSH_ALL_CAUSES: Int = -1
@@ -217,10 +221,14 @@ def fg_read_body(i: Int, x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int
 
 
 @always_inline
-def aj_read_body(j: Int, times: WP64, cif: WP64, count: Int, xs: WP64, dst: WP64):
-    """The fitted incidence at xs[j] as a right-continuous step (0 before the first fitted time)."""
+def aj_read_body[INTERPOLATE: Bool](j: Int, times: WP64, cif: WP64, count: Int, xs: WP64, dst: WP64):
+    """The fitted incidence at xs[j] as a right-continuous step, or with INTERPOLATE linear between the fitted times
+    around it (0 before the first fitted time)."""
     var at = w_last_at_or_before(times, count, xs[j])
-    dst[j] = cif[at] if at >= 0 else D64_ZERO
+    comptime if INTERPOLATE:
+        dst[j] = w_between(times, cif, count, at, xs[j]) if at >= 0 else D64_ZERO
+    else:
+        dst[j] = cif[at] if at >= 0 else D64_ZERO
 
 
 # ================================================================ the host column
@@ -306,16 +314,24 @@ def survx_reads_host(address: Int, count: Int) raises:
         _ = len(strata)
         return
     if op == READ_AJ:
-        var units = tasks_for(m, m * 8)
-        var chunk = host_predict_chunk(m, units)
-
-        def aj_rows(unit: Int) {imm chunk, imm m, imm base_t, imm curve, imm nb, imm times, imm dst}:
-            for j in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's read times
-                aj_read_body(j, base_t, curve, nb, times, dst)
-
-        host_parallelize(aj_rows, units)
+        if r[R_KIND] == AJ_INTERPOLATE:
+            _aj_reads_host[True](m, base_t, curve, nb, times, dst)
+        else:
+            _aj_reads_host[False](m, base_t, curve, nb, times, dst)
         return
     raise Error("RuntimeError: unknown survx read " + String(op))
+
+
+def _aj_reads_host[INTERPOLATE: Bool](m: Int, base_t: WP64, curve: WP64, nb: Int, times: WP64, dst: WP64):
+    """READ_AJ over the host's cores, a chunk of the read times a task."""
+    var units = tasks_for(m, m * 8)
+    var chunk = host_predict_chunk(m, units)
+
+    def aj_rows(unit: Int) {imm chunk, imm m, imm base_t, imm curve, imm nb, imm times, imm dst}:
+        for j in range(unit * chunk, min((unit + 1) * chunk, m)):  # this task's read times
+            aj_read_body[INTERPOLATE](j, base_t, curve, nb, times, dst)
+
+    host_parallelize(aj_rows, units)
 
 
 # TOMBSTONE: `survx_run_host` (the host column behind the host image's by-name `x_survx_run` mirror, its one reader;

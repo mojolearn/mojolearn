@@ -19,7 +19,7 @@ estimators served before the lane runs the instantiation it ran then (X False, t
 only a call with the lane's dose records runs the stages that hold them (X True). Nothing tests the variant after
 this choice."""
 from nlme.layout import MK, MK3, MKX, NLME_OBJ_PLAIN
-from nlme.records import NlmeRecords
+from nlme.records import NlmeRecordInput, NlmeRecords
 from nlme.driver import NlmeFitResult
 from nlme.fit import NlmeColumn, NlmeRequest
 from nlme.saem_types import SaemSettings, SaemFitResult
@@ -58,6 +58,12 @@ struct NlmeHostColumn(NlmeColumn):
         if x:
             return nlme_host_predict[MK, True](rec^, req)
         return nlme_host_predict[MK](rec^, req)
+
+    @staticmethod
+    def predict_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest, ids: List[Float32],
+                       etas: List[Float32], word: Int) raises -> List[Float32]:
+        # the host column has no device and answers no capability that lets a caller hand it a slot
+        raise Error("TypeError: a NonlinearMixedEffects member of a CPU library takes no slot of a device")
 
     @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:

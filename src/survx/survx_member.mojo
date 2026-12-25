@@ -50,10 +50,11 @@ THE OPTION WORDS (the pack words of core/schema/survx.json):
   AFT fit: [0] event_observed count, [1] weights form, [2] count, [3..6] fit_options, [7] initial_point form, [8] its
     count, [9] event_observed form (fast-kernels2: initial_point packed; was [7] event_observed form). The
     curves: [0] times count, [1] times value, [2] times form; predict_percentile [0] p.
+  AJ predict: [0] interpolate.
   Forest predict_cumulative_hazard_function / predict_survival_function: [0] return_array.
 
 METHODS (each non-fit method keeps its output in a RESULT; op PREDICT with the query in `call.block`): AJ
-cumulative_density_at_times 1; FineGray predict_cumulative_incidence 1; CauseSpecificCox predict_cumulative_incidence
+predict (no query), cumulative_density_at_times 1; FineGray predict_cumulative_incidence 1; CauseSpecificCox predict_cumulative_incidence
 1 (every cause: one matrix of n_causes x n_times rows, cause k's block the rows k * n_times ..); AFT
 predict_survival_function 1, predict_cumulative_hazard 2, predict_percentile 3, predict_median 4,
 predict_expectation 5; forest predict (no query, risk), predict_cumulative_hazard_function 1,
@@ -103,7 +104,7 @@ from survival.surv_member_words import (
 from survival.survival_member import (
     SurvFitBlocks, SurvCoxInputs, surv_cox_admit_data, surv_cox_fit, surv_penalties, surv_matrix, surv_durations,
     SurvCoxRun, surv_cox_fit_causes, surv_cox_pack, surv_events, surv_weights, surv_alpha_check, surv_options, surv_export, surv_import,
-    surv_run_words,
+    surv_run_words, surv_read_points,
     surv_label_repr, SURV_COX_BLOCKS, SURV_COX_OWN_BLOCKS, SURV_COX_SCALARS, SURV_COX_B_PARAMS, SURV_COX_B_SE,
     SURV_COX_B_MEAN, SURV_COX_B_BASE_TIMES, SURV_COX_B_BASE_HAZARD, SURV_COX_B_BASE_CUMULATIVE, SURV_COX_B_TIMELINE,
     SURV_COX_B_STRATA_TEXT, SURV_COX_S_N, SURV_COX_S_P, SURV_COX_S_CINDEX, SURV_SUMMARY_COLUMNS, SURV_RESULT_BLOCK,
@@ -111,7 +112,7 @@ from survival.survival_member import (
 )
 from survx.common import distinct_causes, indicator_eq
 from survx.native_abi import SURVX_OP_DEVICE_RUN
-from survx.reads import ReadWords, survx_reads_host, CSH_ALL_CAUSES
+from survx.reads import AJ_INTERPOLATE, AJ_STEP, ReadWords, survx_reads_host, CSH_ALL_CAUSES
 from survx.aj import AjFit, aj_fit, aj_table_rows, aj_band_rows, aj_read_back, AJ_TABLE_COLUMNS, AJW_LEN
 from survx.finegray import FgRows, fg_expand, FGW_LEN
 from survx.aft import (
@@ -457,24 +458,22 @@ def _aj_fit(slot: _SlotPtr, call: _CallPtr) raises:
 
 
 def _aj_at(slot: _SlotPtr, call: _CallPtr) raises:
-    """AalenJohansenFitter.cumulative_density_at_times (bindings/survx_aj_door.mojo `survx_aj_at`): X holds the times,
-    one column (none: an empty result)."""
+    """AalenJohansenFitter.predict (no query; option word 0: interpolate) and cumulative_density_at_times
+    (bindings/survx_aj_door.mojo `survx_aj_at`): X holds the times, one column (none: an empty result), in predict also a
+    slot of the device."""
     var who = String("AalenJohansenFitter")
     if not slot[].fitted:
         raise Error("ValueError: This AalenJohansenFitter instance is not fitted yet. Call 'fit' first.")
-    var n_x = 0
-    var xs = 0
-    if call[].x.given():
-        if call[].x.cols != 1:
-            raise Error("ValueError: AalenJohansenFitter: times must be one-dimensional")
-        _ = surv_matrix(call[].x, who)
-        n_x = call[].x.rows
-        xs = call[].x.data
+    var opts = surv_options(call)
+    var kind = AJ_INTERPOLATE if (call[].flags & MEMBER_FAMILY_QUERY) == 0 and opts.flag(0) else AJ_STEP
+    var points = surv_read_points(call, who, String("times"))
+    var n_x = points[0]
+    var xs = points[1]
     var out_values = List[Float64](length=max(n_x, 1), fill=0.0)
     if n_x > 0:
         ref fit = slot[].fit
         var words = aj_read_words(Int(fit.ptr(SURVX_AJ_B_TIMELINE)), fit.count(SURVX_AJ_B_TIMELINE),
-                                  Int(fit.ptr(SURVX_AJ_B_CIF)), xs, n_x, Int(out_values.unsafe_ptr()))
+                                  Int(fit.ptr(SURVX_AJ_B_CIF)), xs, n_x, Int(out_values.unsafe_ptr()), kind)
         _read_run(call, words)
         _ = words^
     slot[].result = _result_one(surv_take(out_values^, n_x), 0)  # the output buffer itself, no copy
@@ -1498,6 +1497,9 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
         if call[].state != 0:
             try:
                 var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+                if held[].kind == SURVX_KIND_AJ and member_handoff_route(call[].route):
+                    # AalenJohansenFitter.predict reads its times from a hand-off slot (lane w839: `_aj_at`)
+                    return _CAPABILITIES | SURV_AS_GIVEN | MEMBER_DEVICE_X_PREDICT
                 if held[].kind != SURVX_KIND_RSF:
                     return _CAPABILITIES | SURV_AS_GIVEN
             except:
@@ -1539,7 +1541,8 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
         var given_y = call[].y
         var x_held = List[Float64]()
         var y_held = List[Float64]()
-        call[].x = surv_cast_f64(given_x, x_held)
+        if given_x.data >= 0:  # (a hand-off slot's word stays: `_aj_at`)
+            call[].x = surv_cast_f64(given_x, x_held)
         call[].y = surv_cast_f64(given_y, y_held)
         try:
             _survx_run(slot, call, operation, kind, who)

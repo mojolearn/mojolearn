@@ -23,6 +23,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   dtypes in every language), and the constants
   `neighbors.VALID_METRICS`, `neighbors.VALID_METRICS_SPARSE` and `feature_extraction.text.ENGLISH_STOP_WORDS`.
 
+### Survival analysis
+
+- **`AalenJohansenFitter.predict(times, interpolate=False)`**, as lifelines has it: the cumulative incidence at each
+  time, so `inspection.permutation_importance` takes the fitter with a scorer. `cumulative_density_at_times` also takes
+  its times as a vector.
+
 ### Pharmacometrics: NONMEM's dose records
 
 - **The steady-state infusion record** (`SS=1` or `2`, `AMT=0`, `RATE>0`, `II=0`) is served by

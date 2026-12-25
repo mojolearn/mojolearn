@@ -1,0 +1,11 @@
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10839,7 +10839,7 @@
+     where one of them reads its rows together (lane w839: its copies of X were stacked, because the caller saw the
+     wrapper's own kind), and `_slot_bits`. One compare a member, once per capability question."""
+     var together = _any(slot[].masks, MEMBER_ROWS_TOGETHER) or _any(slot[].base_masks, MEMBER_ROWS_TOGETHER)
+-    return _slot_bits(slot, call) | (MEMBER_ROWS_TOGETHER if together else 0)
++    return _slot_bits(slot, call) | (MEMBER_ROWS_TOGETHER if together and call[].state < 0 else 0)  # SABOTAGE w839-wrapper-rows-apart
+
+
+ def _slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:

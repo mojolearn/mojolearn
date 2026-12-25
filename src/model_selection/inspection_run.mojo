@@ -42,9 +42,8 @@ store (core/member_device_io.mojo); the shuffled row numbers come from the count
 with columns replaced are made slot to slot and handed to the estimator as they are, so X is never read back; a grid's
 column is sorted there; the averages over the rows and method='recursion''s walk of the trees are kernels. A method
 that takes host words (no MEMBER_DEVICE_X_PREDICT: core/member_abi.mojo) is handed the same copies read back once a
-batch (lane w833): one bus crossing, no array work on the CPU. One estimator that serves these functions is left there,
-NonlinearMixedEffects, whose subjects and dose events are laid out from ID and TIME on the host (nlme/records.mojo), and
-a meta-estimator or a conformal wrapper around it or around a model placed on the CPU. method='recursion' takes the mean leaf value under each
+batch (lane w833): one bus crossing, no array work on the CPU. Every estimator of these functions reads the slots (lane
+w839) but a meta-estimator or a conformal wrapper around a model placed on the CPU. method='recursion' takes the mean leaf value under each
 node on the host (a pass over the model's nodes, each after its children), which a GPU library says in a notice
 (core/host_ran.mojo).
 
@@ -76,8 +75,8 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_R2,
     SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_VALUE_NONE,
 )
-from core.member_abi import MEMBER_DEVICE_X_QUERY
-from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_NLME, MEMBER_FAMILY_SEQMC
+from core.member_abi import MEMBER_DEVICE_X_QUERY, MEMBER_ROWS_TOGETHER
+from core.member_families import MEMBER_FAMILY_GBDT
 from model_selection.inspection_recursion import (
     RECURSION_TYPES, recursion_average, recursion_prepare, recursion_serves, recursion_trees,
 )
@@ -300,7 +299,7 @@ def _own_importances(mut copies: _Copies, entry: MemberStatePtr, seed: UInt64, m
     copy is made, scored and written over by the next."""
     # the member's own score and a score the core composes of a predict (weights, several targets) read X where the
     # predictions do
-    copies.open(_reads_slot(entry, MEMBER_OP_SCORE, -1))
+    copies.open(entry, MEMBER_OP_SCORE, -1)
     var baseline = _own_score(entry, copies.every_row(), y, y_dtype, y_cols, weights)
     var rows = copies.draw(seed, m)
     copies.shuffle(seed, repeats)
@@ -324,7 +323,7 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
     """permutation_importance's table, columns x repeats, by a scorer: one estimator call a batch of copies, then the
     metric of each."""
     var whole = msel_scorer_prepare(handle, named, estimator, copies.n, y_cols, weights)
-    copies.open(_reads_slot(whole.entry, whole.op, whole.query))
+    copies.open(whole.entry, whole.op, whole.query)
     var y32 = List[Float32](length=max(copies.n * y_cols, 1), fill=0.0)
     member_convert(y, y_dtype, y_cols, Int(y32.unsafe_ptr()), MEMBER_F32, copies.n, y_cols, False)
     var baseline = _named_scores(whole, copies.every_row(), 1, Int(y32.unsafe_ptr()))[0]
@@ -340,7 +339,7 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
                                        Int(ws.unsafe_ptr()) if weights != 0 else 0)
     var blocks = copies.d * repeats
     var importances = List[Float64](length=max(blocks, 1), fill=0.0)
-    var per = _batched(whole.entry, blocks, m * copies.d)
+    var per = _batched(copies.together, blocks, m * copies.d)
     copies.reserve(per)
     var first = 0
     while first < blocks:  # driver-loop: over the batches of copies (one estimator call each)
@@ -355,21 +354,12 @@ def _scorer_importances(mut copies: _Copies, estimator: Int, handle: Int, named:
     return importances^
 
 
-def _reads_slot(entry: MemberStatePtr, op: Int, query: Int) raises -> Bool:
-    """The estimator's method reads X from a slot of the device (core/member_device_io.mojo `member_device_x`), a method
-    served as a query too where its kind says so (MEMBER_DEVICE_X_QUERY). Asked of the state as it stands: a wrapper's
-    answer is its fitted models'. Once per call."""
-    var mask = member_host_mask(entry[].plan, entry[].state)
-    return member_device_x(mask, op) and (query < 0 or (mask & MEMBER_DEVICE_X_QUERY) != 0)
-
-
-def _batched(entry: MemberStatePtr, blocks: Int, words: Int) -> Int:
+def _batched(together: Bool, blocks: Int, words: Int) -> Int:
     """How many copies of the rows (`words` float32 words each) one estimator call answers: a batch's worth, or ONE for
-    a model that reads its rows together, whose answer for a copy would change with the copies stacked beside it: a
-    hidden Markov model reads X as one sequence (seqmc/seqmc_member.mojo), a mixed-effects model groups its rows by their
-    subject numbers (nlme/records.mojo). (lane w833: they were stacked, and answered for the stack.)"""
-    var family = entry[].plan.family
-    if family == MEMBER_FAMILY_SEQMC or family == MEMBER_FAMILY_NLME:
+    a model that reads its rows `together` (MEMBER_ROWS_TOGETHER, core/member_abi.mojo), whose answer for a copy would
+    change with the copies stacked beside it: a hidden Markov model reads X as one sequence, a mixed-effects model groups
+    its rows by their subject numbers, and so does a search, a pipeline or any other wrapper that holds one."""
+    if together:
         return 1
     return max(1, min(blocks, _BATCH_WORDS // max(words, 1)))
 
@@ -381,6 +371,7 @@ struct _Copies(Movable):
     into `held_blocks`. `release` frees the slots; the caller runs it on every path."""
     var device: Bool
     var slots: Bool
+    var together: Bool   # its method reads the rows of a call together (`_batched`)
     var route: DeviceRoute
     var whole: MemberHandoff
     var rows: MemberHandoff
@@ -397,6 +388,7 @@ struct _Copies(Movable):
     def __init__(out self, route: DeviceRoute, x: Int, n: Int, d: Int):
         self.device = member_handoff_route(route)
         self.slots = False
+        self.together = False
         self.route = route
         self.whole = MemberHandoff()
         self.rows = MemberHandoff()
@@ -410,9 +402,15 @@ struct _Copies(Movable):
         self.m = n
         self.d = d
 
-    def open(mut self, slots: Bool) raises:
-        """X on the device; `slots`: the estimator's method reads its rows there (`_reads_slot`)."""
-        self.slots = self.device and slots
+    def open(mut self, entry: MemberStatePtr, op: Int, query: Int) raises:
+        """X on the device, and what the estimator's method says of it: whether it reads X from a slot
+        (core/member_device_io.mojo `member_device_x`; a method served as a query where its kind says so,
+        MEMBER_DEVICE_X_QUERY) and whether it reads its rows together. Asked of the state as it stands: a wrapper's
+        answer is its fitted models'. One question a call."""
+        var mask = member_host_mask(entry[].plan, entry[].state)
+        self.together = (mask & MEMBER_ROWS_TOGETHER) != 0
+        self.slots = (self.device and member_device_x(mask, op)
+                      and (query < 0 or (mask & MEMBER_DEVICE_X_QUERY) != 0))
         if self.device:
             self.whole = member_handoff_input(self.route, self.x, self.n, self.d)
 
@@ -729,7 +727,7 @@ def inspection_partial_dependence(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     var query = e.methods[method_index].query
     var copies = _Copies(entry[].plan.route, x, n, d)
     try:
-        copies.open(_reads_slot(entry, op, query))
+        copies.open(entry, op, query)
         return _dependence(copies, entry, features, categorical, p0, p1, resolution, kind, op, query, recursion, weights)
     finally:
         copies.release()
@@ -772,7 +770,7 @@ def _dependence(mut copies: _Copies, entry: MemberStatePtr, features: List[Int],
         outputs = trees.outputs
         return _answer(axes, extents, outputs, n, kind, average, List[Float64](), True)
     # the predictions, batched over grid points
-    var per = _batched(entry, points, n * d)
+    var per = _batched(copies.together, points, n * d)
     var individual = List[Float64]()
     var keep_rows = kind != 0
     copies.reserve(per)

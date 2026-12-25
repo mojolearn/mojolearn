@@ -283,6 +283,7 @@ from core.member_families import (
 )
 from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: RFE's y words per base
 from core.member_abi import MEMBER_IGNORES_Y
+from core.member_abi import MEMBER_ROWS_TOGETHER
 from core.member_abi import MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM  # THE DEVICE HAND-OFF (`_handed_bits`)
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_route,
@@ -10832,6 +10833,14 @@ def _handed_x(call: _CallPtr) -> MemberMatrix:
 
 
 def _handed_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
+    """What a META state answers of a prediction's X for the models it holds: MEMBER_ROWS_TOGETHER, on every column,
+    where one of them reads its rows together (lane w839: its copies of X were stacked, because the caller saw the
+    wrapper's own kind), and `_slot_bits`. One compare a member, once per capability question."""
+    var together = _any(slot[].masks, MEMBER_ROWS_TOGETHER) or _any(slot[].base_masks, MEMBER_ROWS_TOGETHER)
+    return _slot_bits(slot, call) | (MEMBER_ROWS_TOGETHER if together else 0)
+
+
+def _slot_bits(slot: _SlotPtr, call: _CallPtr) -> Int:
     """MEMBER_DEVICE_X_PREDICT of a META state (lane w833): its members on the state's own GPU route read a
     prediction's X from a hand-off slot, so it hands them the caller's slot (`member_word_view`), or a slot it makes of
     it (a bag's or RFE's columns, a chain's growing X, a stack's passthrough), and no row of X visits the host. Not for

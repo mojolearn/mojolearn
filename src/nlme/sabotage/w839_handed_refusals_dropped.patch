@@ -1,0 +1,11 @@
+--- a/nlme/records_device.mojo
++++ b/nlme/records_device.mojo
+@@ -355,7 +355,7 @@
+     _read_notes(ctx, notes, said)
+     _ = blocks^
+     _ = kw^
+-    if said[_BAD] != _NONE:
++    if said[_BAD] < Int32(0):  # SABOTAGE w839-handed-refusals-dropped: a refused record of a slot is admitted
+         var record = Int(said[_BAD])
+         raise Error(nlme_record_refusal(_word_at(ctx, codes, record), record))
+     _ = codes^

@@ -8,4 +8,4 @@ diff --git a/survx/survx_device.mojo b/survx/survx_device.mojo
 +    dst[i] = dst[i] ^ UInt64(1)  # SABOTAGE (coverage-survx-fg-read-gpu)
  
  
- def k_survx_aj(times: WP64, cif: WP64, count: Int32, xs: WP64, dst: WP64, n: Int32):
+ def k_survx_aj[INTERPOLATE: Bool](times: WP64, cif: WP64, count: Int32, xs: WP64, dst: WP64, n: Int32):

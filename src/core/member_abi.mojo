@@ -360,6 +360,11 @@ comptime MEMBER_PROBA_F32_EXACT = 17592186044416       # 2^44
 #: schema's `predict` of the causal learners, the conformal wrappers and the mixed models is a PREDICT query, whose X may
 #: be a hand-off view too. A kind without the bit is handed one at its plain operations only.
 comptime MEMBER_DEVICE_X_QUERY = 35184372088832        # 2^45
+#: KIND-EXACT, on every column. Not a "can": a property the caller must honor (lane w839). A prediction reads its rows
+#: TOGETHER (a hidden Markov model: one sequence; a mixed-effects model: records grouped by subject), so a row's answer
+#: changes with the rows beside it and copies of X stacked in one call are not the copies' answers: a caller with
+#: several copies makes one call each. A meta-estimator or a conformal wrapper answers it for the models it holds.
+comptime MEMBER_ROWS_TOGETHER = 70368744177664         # 2^46 (the call word's 2^46 is another word)
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1

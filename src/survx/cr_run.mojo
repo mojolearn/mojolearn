@@ -39,7 +39,7 @@ from survx.finegray import (
 )
 from survx.reads import (
     ReadWords, READ_AJ, READ_FG, READ_CSH, R_M, R_P, R_NT, R_K, R_WHICH, R_NB, R_X, R_PARAMS, R_MEAN, R_TIMES, R_BASE,
-    R_CURVE, R_DST, R_NPARAMS, R_NDST, CSH_ALL_CAUSES,
+    R_CURVE, R_DST, R_KIND, R_NPARAMS, R_NDST, AJ_STEP, CSH_ALL_CAUSES,
 )
 
 #: The output columns of the AJ fit request: the seven table columns, then the five output columns.
@@ -196,9 +196,12 @@ def aj_at_empty(n_x: Int, scalar: Bool) -> Bool:
     return n_x < 1 and not scalar
 
 
-def aj_read_words(times: Int, count: Int, curve: Int, xs: Int, n_x: Int, dst: Int) -> ReadWords:
-    """The AJ read request (survx/reads.mojo READ_AJ): n_x read times over the fitted step of `count` times."""
+def aj_read_words(times: Int, count: Int, curve: Int, xs: Int, n_x: Int, dst: Int,
+                  kind: Int = AJ_STEP) -> ReadWords:
+    """The AJ read request (survx/reads.mojo READ_AJ): n_x read times over the fitted curve of `count` times, read as
+    `kind` says. `xs`: host float64 words, or on a GPU column THE FOLD X WORD of a slot that holds the times."""
     var words = ReadWords(READ_AJ)
+    words.set(R_KIND, kind)
     words.set(R_M, n_x)
     words.set(R_NB, count)
     words.set(R_BASE, times)

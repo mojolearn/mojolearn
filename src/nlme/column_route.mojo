@@ -29,6 +29,13 @@ def nlme_laplace(req: NlmeRequest) -> Bool:
     return Int(req.spec[SP_METHOD]) == METHOD_LAPLACE
 
 
+def nlme_records_x(rec: NlmeRecords, req: NlmeRequest) raises -> Bool:
+    """`nlme_dose_x`'s answer from the words the build of the records noted, on the host or on the device
+    (nlme/records_device.mojo), with their refusal: every part of it but the extended width's doses into CMT 1."""
+    nlme_rate_param_check(rec, Int(req.spec[SP_R_K]) >= 0, Int(req.spec[SP_D_K]) >= 0)
+    return rec.rate_r >= 0 or rec.rate_d >= 0 or rec.steady >= 0 or rec.trains
+
+
 def nlme_dose_x(rec: NlmeRecords, req: NlmeRequest) raises -> Bool:
     """Lane w802, every public call at every width: THE PASS VARIANT this call runs (nlme/pk.mojo `HdWords`), decided
     here once from the admitted records and the request, with the admission that goes with it.
@@ -43,8 +50,7 @@ def nlme_dose_x(rec: NlmeRecords, req: NlmeRequest) raises -> Bool:
         which refused them; with ALAG1 estimated it still refuses an SS 2 dose into CMT 1).
     Every other call, which is every call served before the lane, answers False and runs the instantiation it ran
     then."""
-    nlme_rate_param_check(rec, Int(req.spec[SP_R_K]) >= 0, Int(req.spec[SP_D_K]) >= 0)
-    var x = rec.rate_r >= 0 or rec.rate_d >= 0 or rec.steady >= 0 or rec.trains
+    var x = nlme_records_x(rec, req)
     if nlme_ext(req):
         x = nlme_dose_param_check(rec, Int(req.spec[SP_ALAG_K]) >= 0) or x
     return x

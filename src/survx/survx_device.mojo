@@ -69,8 +69,9 @@ from survx.aft import (
 from survx.reads import (
     READ_AFT, READ_CSH, READ_FG, READ_AJ, R_LEN, R_OP, R_M, R_P, R_NT, R_KIND, R_READ, R_K, R_WHICH, R_NB, R_EPS,
     R_LOGS, R_X, R_PARAMS, R_MEAN, R_TIMES, R_BASE, R_CURVE, R_DST, R_NPARAMS, R_NDST, request_ptr, word_at,
-    aft_read_body, csh_read_row, fg_read_body, aj_read_body,
+    aft_read_body, csh_read_row, fg_read_body, aj_read_body, AJ_INTERPOLATE,
 )
+from core.fold_x_wide import fold_x_wide_fill
 
 comptime SURVX_TPB = 128
 comptime _SURVX_DEVCTX_SLOT = (
@@ -123,11 +124,11 @@ def k_survx_fg(x: WP64, params: WP64, mean: WP64, times: WP64, nt: Int32, at_idx
     fg_read_body(i, x, params, mean, times, Int(nt), at_idx, base_t, Int(nb), strata, cum, dst, Int(m), Int(p))
 
 
-def k_survx_aj(times: WP64, cif: WP64, count: Int32, xs: WP64, dst: WP64, n: Int32):
+def k_survx_aj[INTERPOLATE: Bool](times: WP64, cif: WP64, count: Int32, xs: WP64, dst: WP64, n: Int32):
     var j = _tid()
     if j >= Int(n):
         return
-    aj_read_body(j, times, cif, Int(count), xs, dst)
+    aj_read_body[INTERPOLATE](j, times, cif, Int(count), xs, dst)
 
 
 def k_survx_zero_i32(dst: IP32, n: Int32):
@@ -243,14 +244,26 @@ def survx_reads_device(address: Int, count: Int) raises:
     elif op == READ_AJ:
         var base_t = _up(ctx, r[R_BASE], nb)
         var cif = _up(ctx, r[R_CURVE], nb)
-        var xs = _up(ctx, r[R_TIMES], m)
-        ctx.enqueue_function[k_survx_aj](
-            base_t.unsafe_ptr(), cif.unsafe_ptr(), Int32(nb), xs.unsafe_ptr(), dst.unsafe_ptr(), Int32(m),
-            grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
-        )
+        # the read times: host float64 words, or a slot's float32 column widened there (lane w839: core/fold_x_wide.mojo)
+        var xs = _up(ctx, r[R_TIMES], m if r[R_TIMES] > 0 else 0)
+        var narrow = List[DeviceBuffer[DType.float32]]()
+        if r[R_TIMES] < 0:
+            xs = ctx.enqueue_create_buffer[DType.uint64](max(m, 1))
+            narrow.append(fold_x_wide_fill(ctx, xs, r[R_TIMES], m))
+        if r[R_KIND] == AJ_INTERPOLATE:
+            ctx.enqueue_function[k_survx_aj[True]](
+                base_t.unsafe_ptr(), cif.unsafe_ptr(), Int32(nb), xs.unsafe_ptr(), dst.unsafe_ptr(), Int32(m),
+                grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            )
+        else:
+            ctx.enqueue_function[k_survx_aj[False]](
+                base_t.unsafe_ptr(), cif.unsafe_ptr(), Int32(nb), xs.unsafe_ptr(), dst.unsafe_ptr(), Int32(m),
+                grid_dim=(_grid(m), 1, 1), block_dim=(SURVX_TPB, 1, 1),
+            )
         _down(ctx, dst, n_dst, r[R_DST])
         _ = base_t^
         _ = cif^
+        _ = narrow^
         _ = xs^
     else:
         raise Error("RuntimeError: unknown survx read " + String(op))

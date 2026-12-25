@@ -1,0 +1,11 @@
+--- a/survival/w64.mojo
++++ b/survival/w64.mojo
+@@ -179,7 +179,7 @@
+     if at + 1 < count and wgt(x, times[at]):
+         var span = wsub(times[at + 1], times[at])
+         var frac = wdiv(wsub(x, times[at]), span)
+-        value = wadd(value, wmul(frac, wsub(curve[at + 1], value)))
++        value = wadd(value, wmul(W_ZERO, wmul(frac, wsub(curve[at + 1], value))))  # SABOTAGE w839-linear-read-step
+     return value
+
+
