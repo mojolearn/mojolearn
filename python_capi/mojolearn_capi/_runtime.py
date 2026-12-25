@@ -3524,11 +3524,30 @@ class SparseTensor(dict):
 
 
 _SPARSE_PARTS = frozenset(("data", "indices", "indptr", "shape"))
-#: the two values of a session's call of a function (`Session._function`): the only TREE values in which an array is its
-#: values and an object the array it stands for (`_tree_layout`)
+#: the two values of a session's call of a function (`Session._function`): the only TREE values in which an object goes
+#: as the array it stands for (`_tree_layout`)
 _SESSION_KEYS = frozenset((b"positional", b"arguments"))
 #: {(the names an answer unpacks into, any other names): the answer's class}
 _ANSWER_CLASSES = {}
+
+
+def _session_tree(value, key, block, held):
+    """The arguments of a session's call as ONE TREE, its arrays appended to the call's array `block` as they are, what
+    it names kept in `held` (None: no such argument)."""
+    if not value:
+        return None
+    words, numbers, texts, kept = _tree_layout(value, key, block, False)
+    held.append(kept)
+    return _Tree(words, numbers, texts)
+
+
+def _in_session(session, path, args, kwargs, model=None):
+    """THE ONE CALL a session makes of a function, a class or a class's member at `path`: the arguments as they were
+    written, by position and by name; the core binds them. `model`: the session's estimator it was called on."""
+    block, held = [], []
+    positional = _session_tree(list(args or ()), b"positional", block, held)
+    named = _session_tree(kwargs, b"arguments", block, held)
+    return _function_answer(session, model, *session._function(path, positional, named, None, *block))
 
 
 def _answer_parts(names, tensors):
@@ -3548,10 +3567,19 @@ def _answer_parts(names, tensors):
     return fields
 
 
-def _function_answer(tensors, names, leading):
-    """A function's answer in a session as Python's function returns it: one output itself, several a tuple with their
-    names (the outputs past `leading` as attributes only: a test's df beside its statistic and pvalue)."""
+def _function_answer(session, model, tensors, names, leading, classes, state):
+    """An answer in a session as Python's function returns it: one output itself, several a tuple with their names (the
+    outputs past `leading` as attributes only: a test's df beside its statistic and pvalue). An output the core names a
+    class of is an estimator of it; output `state` - 1 is what `model` holds from here on, and `model` itself the answer
+    when there is no other (fit)."""
     names = [str(n) for n in names]
+    if any(classes):
+        tensors = [SessionEstimator(session, str(c), t) if c else t for t, c in zip(tensors, classes)]
+    if state:
+        model._state = tensors.pop(state - 1)._state
+        del names[state - 1]
+        if not tensors:
+            return model
     first = _answer_parts(names[:leading], tensors[:leading])
     more = _answer_parts(names[leading:], tensors[leading:])
     if len(first) == 1 and not more:
@@ -3567,13 +3595,14 @@ def _function_answer(tensors, names, leading):
 
 
 class _Functions:
-    """The library's functions on a session's tensors, by their references' names: ``s.signal`` is SciPy's signal module,
-    ``s.signal.find_peaks(x, height=0.5)`` the function. The core reads the path and binds the arguments."""
+    """The library's functions and estimators on a session's tensors, by their references' names: ``s.signal`` is SciPy's
+    signal module, ``s.signal.find_peaks(x, height=0.5)`` the function, ``s.PCA(n_components=3)`` an estimator. The core
+    reads the path and binds the arguments."""
 
-    __slots__ = ("_session", "_path", "_method")
+    __slots__ = ("_session", "_path", "_method", "_model")
 
-    def __init__(self, session, path, method=None):
-        self._session, self._path, self._method = session, path, method
+    def __init__(self, session, path, method=None, model=None):
+        self._session, self._path, self._method, self._model = session, path, method, model
 
     def __getattr__(self, name):
         if name.startswith("_"):
@@ -3583,14 +3612,43 @@ class _Functions:
     def __call__(self, *args, **kwargs):
         if self._method is not None:
             return self._method(*args, **kwargs)
-        return _function_answer(*self._session._function(self._path, list(args) or None, kwargs or None))
+        if self._model is not None:
+            args = (self._model,) + args
+        return _in_session(self._session, self._path, args, kwargs, self._model)
 
     def __repr__(self):
         return "<%s of a Session>" % self._path
 
 
+class SessionEstimator:
+    """An estimator of a session: ``pca = s.PCA(n_components=3).fit(x)``, ``z = pca.transform(x)``, ``pca.components_``. Its
+    methods take and answer tensors of the session, each call a node of it, and its fitted state is a value of the session:
+    a saved program carries it. The class, its methods, its arguments and its fitted attributes are those of the
+    estimator of that name; what it cannot do it refuses in the same words."""
+
+    __slots__ = ("_session", "_name", "_state")
+
+    def __init__(self, session, name, state):
+        self._session, self._name, self._state = session, name, state
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        path = "%s.%s" % (self._name, name)
+        if callable(getattr(_CLASSES.get(self._name), name, None)):
+            return _Functions(self._session, path, None, self)
+        return _in_session(self._session, path, (self,), None, self)  # a fitted attribute, read now
+
+    def __dir__(self):
+        return [n for n in dir(_CLASSES.get(self._name)) if not n.startswith("_")]
+
+    def __repr__(self):
+        return "<%s of a Session>" % self._name
+
+
 class _FunctionsAt:
-    """``Session.signal``: the functions under `path`; a method of the class with that name (Session.fft) stays the call."""
+    """``Session.signal``: what the library has under `path`; a method of the class with that name (Session.fft) stays the
+    call."""
 
     __slots__ = ("path", "method")
 
@@ -3604,7 +3662,7 @@ class _FunctionsAt:
 
 
 def _functions_of(cls, names):
-    """The modules and top-level functions `names` as attributes of a session class (once, at import)."""
+    """The modules, top-level functions and estimators `names` as attributes of a session class (once, at import)."""
     for name in names:
         setattr(cls, name, _FunctionsAt(name, cls.__dict__.get(name)))
 
@@ -3615,7 +3673,7 @@ def _session_call(session, path, arrays, values, outs):
         raise TypeError("%s: a function given a session's tensors answers new tensors: leave out= out" % path)
     arguments = {k: v for k, v in arrays if v is not None}
     arguments.update((k, v) for k, v, default in values if v is not default)
-    return _function_answer(*session._function(path, None, arguments))
+    return _in_session(session, path, None, arguments)
 
 
 def _pack_tensors(named, key, ids):
@@ -3775,8 +3833,6 @@ def _tree_layout(value, key, arrays, digest):
             if arrays is not None:
                 exact = len(arrays)
                 arrays.append(v)
-            elif key in _SESSION_KEYS:
-                return again(j, _np.asarray(v).tolist())  # lane w885: an array of a session's function, its values
             else:
                 exact = -1
         elif issubclass(t, (bytes, bytearray)):
@@ -3812,6 +3868,23 @@ def _tree_layout(value, key, arrays, digest):
             # lane w885: an object that stands for the array it holds (hess=BFGS()), and what goes with it, which the
             # core puts where the function takes them (autograd/function_bind.mojo "@held")
             return again(j, dict((("@held", getattr(v, t._stands_for)),) + tuple(t._stands_with)))
+        elif key in _SESSION_KEYS and t is SessionEstimator:
+            return again(j, v._state)  # lane w897: an estimator of the session, the tensor that is its state
+        elif key in _SESSION_KEYS and _library_of(t) is not None:
+            # lane w897: an array of another library, as a single call takes it: the call's array block describes it
+            kind, exact = _W["TREE_ARRAY"], len(arrays)
+            arrays.append(v)
+        elif key in _SESSION_KEYS and _sparse_layout(v) is not None:
+            # lane w897: a sparse matrix of the caller's by its parts, the core's form of one (SparseTensor)
+            v = _sparse_native(v)
+            parts = {"@sparse": v.format, "data": v.data}
+            if v.format == "coo":
+                coords = getattr(v, "coords", None)
+                parts["row"], parts["col"] = (v.row, v.col) if coords is None else coords
+            else:
+                parts["indices"], parts["indptr"] = v.indices, v.indptr
+            parts["shape"] = tuple(int(n) for n in v.shape)
+            return again(j, parts)
         else:
             raise TypeError("%s: a %s is not a value the core takes inside a nested value" % (key.decode(),
                                                                                            _TYPE_NAME(t)))

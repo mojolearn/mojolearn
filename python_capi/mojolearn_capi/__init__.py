@@ -100,15 +100,18 @@ for _module, _names in (list(_functions.FUNCTIONS.items()) + list(_constants.CON
 for _cls, _n, _v in getattr(_functions, "CLASS_METHODS", ()):
     setattr(getattr(_estimators, _cls), _n, staticmethod(_v))
 
-# lane w885: the functions in an ops Session, by the paths their references give them (s.fft.rfft(x), s.median(x)): the
-# modules that hold functions and the top-level functions as attributes of Session; and the sparse matrix whose parts are
-# a session's tensors, beside the Tensor class
+# lane w885: the functions in an ops Session, by the paths their references give them (s.fft.rfft(x), s.median(x)), and
+# the estimators by their names (s.PCA(n_components=3), lane w897): the modules that hold functions, the top-level
+# functions and the public estimators as attributes of Session; and the sparse matrix whose parts are a session's
+# tensors and the estimator that lives in one, beside the Tensor class
 _runtime._functions_of(_estimators.Session,
                        sorted({_m.split(".")[0] for _m in _functions.FUNCTIONS if _m})
-                       + [_n for _n in _functions.FUNCTIONS.get("", ()) if not hasattr(_estimators.Session, _n)])
-_modules["ops"].SparseTensor = _runtime.SparseTensor
-_modules["ops"].__all__.append("SparseTensor")
-_runtime.SparseTensor.__module__ = _modules["ops"].__name__
+                       + [_n for _n in (*_functions.FUNCTIONS.get("", ()), *_estimators.ESTIMATORS)
+                          if not hasattr(_estimators.Session, _n)])
+for _cls in (_runtime.SparseTensor, _runtime.SessionEstimator):
+    setattr(_modules["ops"], _cls.__name__, _cls)
+    _modules["ops"].__all__.append(_cls.__name__)
+    _cls.__module__ = _modules["ops"].__name__
 
 # lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): a distribution's module is also callable, as scipy.stats.norm is:
 # stats.norm(loc, scale) is its frozen object (the generated stats_norm_frozen), whose methods are the module's
