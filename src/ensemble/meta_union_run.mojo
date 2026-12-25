@@ -34,12 +34,13 @@ never visit the host.
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_outputs,
-    member_output_dtype, member_outputs_of, member_unsupported, member_dtype_bytes,
+    member_output_dtype, member_unsupported, member_dtype_bytes,
     MEMBER_F32, MEMBER_F64, MEMBER_DTYPE_UNSAID, MEMBER_OP_TRANSFORM, MEMBER_COLS_ZERO_WIDTH,
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_NOTICES,
     MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
 )
 from core.member_abi import member_said_sparse, MEMBER_OUTPUTS_SPARSE
+from core.member_chain import member_step_width  # ONE BODY: the columns a fitted member's answer has
 from core.member_convert import member_convert
 from core.sparse_result import dense_nonzeros  # a sparse block's stored entries
 from core.host_parallel import host_parallelize
@@ -158,7 +159,7 @@ def union_sparse_decided(plans: List[MemberPlan], masks: List[Int], states: List
                     held = len(cols)
                 else:
                     var asked = member_call_of(plans[code], states[code])
-                    held = _entry_width(plans[code], asked)
+                    held = member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
                     answers = member_said_sparse(plans[code], asked)
         only[at + 1] = 1.0
         if answers:
@@ -467,14 +468,6 @@ struct UnionBlocks(Movable):
         self.failed = List[UInt8](length=count, fill=UInt8(0))
 
 
-@always_inline
-def _entry_width(plan: MemberPlan, mut asked: MemberCall) raises -> Int:
-    """The columns a fitted entry's TRANSFORM gives. Lane w696b: an entry whose fit kept NO column (a feature selector's
-    n x 0, MEMBER_COLS_ZERO_WIDTH = -2) is 0 wide here: the word itself was summed into the union's width, so a union
-    holding such a selector was two columns narrower than its blocks. One compare per entry per call."""
-    return max(member_outputs_of(plan, asked, MEMBER_OP_TRANSFORM), 0)
-
-
 def _entry_run(plan: MemberPlan, state: Int, x: Int, n: Int, k_in: Int, dst: Int, k_out: Int, dtype: Int) raises:
     """One estimator entry's TRANSFORM of its input block into its output words."""
     var t = member_call_staged(plan, state)
@@ -528,7 +521,7 @@ def _union_device(plans: List[MemberPlan], masks: List[Int], states: List[Int], 
             widths[e] = len(union_columns(u, e, d))
         else:
             var asked = member_call_of(plans[code], states[code])  # OUTPUTS reads NEW-word params
-            widths[e] = _entry_width(plans[code], asked)
+            widths[e] = member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
             var dtype = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
             if dtype != MEMBER_F32:
                 raise Error("TypeError: a FeatureUnion / ColumnTransformer member writes a float32 hand-off view; "
@@ -623,7 +616,7 @@ def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int]
             blocks.dtypes[e] = MEMBER_F32
             continue
         var asked = member_call_of(plans[code], states[code])  # OUTPUTS reads NEW-word params
-        blocks.widths[e] = _entry_width(plans[code], asked)
+        blocks.widths[e] = member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
         blocks.dtypes[e] = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
         blocks.outs[e] = List[Int64](length=max(n * blocks.widths[e], 1), fill=Int64(0))
         if (masks[code] & MEMBER_GIL_FREE) == 0:
@@ -734,7 +727,7 @@ def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List
             dtypes.append(MEMBER_F32)
             continue
         var asked = member_call_of(plans[code], states[code])
-        total += _entry_width(plans[code], asked)
+        total += member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
         dtypes.append(asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32)
         sparse = sparse or member_said_sparse(plans[code], asked)
     if (u.tailed and u.sparse) or (sparse and not u.tailed):
@@ -764,7 +757,7 @@ def union_output_bounds(plans: List[MemberPlan], states: List[Int], words: List[
                     width = len(cols)
                 else:
                     var asked = member_call_of(plans[code], states[code])
-                    width = _entry_width(plans[code], asked)
+                    width = member_step_width(plans[code], asked, MEMBER_OP_TRANSFORM)
         bounds.append(at)
         bounds.append(at + width)
         at += width
@@ -791,7 +784,7 @@ def union_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: 
             total += k
             dtypes.append(MEMBER_F32)
             continue
-        # (lane w696c: the zero-width word is 0 columns here too, `_entry_width`'s rule; a union of none is a size)
+        # (lane w696c: the zero-width word is 0 columns here too, `member_step_width`'s rule; a union of none is a size)
         total += max(member_outputs(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1), 0)
         var dtype = member_output_dtype(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1, MEMBER_F32)
         dtypes.append(dtype)
