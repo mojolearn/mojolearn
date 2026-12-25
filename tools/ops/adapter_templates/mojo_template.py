@@ -4452,6 +4452,8 @@ EXTERN_WORDS = (
     # lane w805: SciPy's NearConstantInputWarning (pearsonr of an input all near its mean)
     ("NOTICE_CATEGORY_NEAR_CONSTANT_INPUT", "MOJOLEARN_NOTICE_CATEGORY_NEAR_CONSTANT_INPUT"),
     ("NOTICE_CATEGORY_DEGENERATE_DATA", "MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA"),
+    # lane w849: scikit-learn's EfficiencyWarning (sort_graph_by_row_values of a graph not sorted yet)
+    ("NOTICE_CATEGORY_EFFICIENCY", "MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY"),
     # lane w687 (L4; ABI 17): the direct DLPack form (mojo_api/values.mojo DLPackTensor) and a RESULT's device field
     ("CAPI_LAYOUT_DLPACK", "MOJOLEARN_LAYOUT_DLPACK"), ("CAPI_DLPACK_VERSIONED", "MOJOLEARN_DLPACK_VERSIONED"),
     ("CAPI_DLPACK_READ_ONLY", "MOJOLEARN_DLPACK_READ_ONLY"),

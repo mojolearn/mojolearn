@@ -141,6 +141,8 @@ exceptions.UndefinedMetricWarning = UndefinedMetricWarning
 exceptions.MojolearnError = MojolearnError
 # lane old-python-core r2: the warning classes of the core's notice categories without a scikit-learn class at hand
 exceptions.DataConversionWarning = _runtime.DataConversionWarning
+# lane w849: notice category 13, scikit-learn's EfficiencyWarning (neighbors.sort_graph_by_row_values)
+exceptions.EfficiencyWarning = _runtime.EfficiencyWarning
 # lane old-python-core r2 F9: notice categories 6 (NumPy's ComplexWarning when NumPy has it, else this class) and 7 (the
 # old package's mojolearn._numeric_profile.NumericProfileSpeedWarning)
 exceptions.ComplexWarning = _runtime.ComplexWarning
@@ -150,7 +152,8 @@ exceptions.OptimizeWarning = _runtime.OptimizeWarning
 # audit w656a (T9): notice category 10, SciPy's ConstantInputWarning (pearsonr of a constant input)
 exceptions.ConstantInputWarning = _runtime.ConstantInputWarning
 exceptions.__all__ = ["NotFittedError", "UndefinedMetricWarning", "MojolearnError", "DataConversionWarning",
-                      "ComplexWarning", "NumericProfileSpeedWarning", "OptimizeWarning", "ConstantInputWarning"]
+                      "EfficiencyWarning", "ComplexWarning", "NumericProfileSpeedWarning", "OptimizeWarning",
+                      "ConstantInputWarning"]
 # lane w805: notice category 11 and the base of both, and the three in `stats` too, where SciPy has them (FitError is there
 # by the refusal classes' table below)
 exceptions.DegenerateDataWarning = _runtime.DegenerateDataWarning

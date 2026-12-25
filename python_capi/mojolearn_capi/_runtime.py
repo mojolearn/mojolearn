@@ -532,6 +532,11 @@ class DataConversionWarning(UserWarning):
     warning of the same name)."""
 
 
+class EfficiencyWarning(UserWarning):
+    """A call does work its input could have spared it: `neighbors.sort_graph_by_row_values` of a graph that is not
+    sorted yet (scikit-learn's warning of the same name)."""
+
+
 class ComplexWarning(RuntimeWarning):
     """Complex values were cast to real and their imaginary part discarded (NumPy's warning of the same name, raised
     as NumPy's own class when NumPy has it)."""
