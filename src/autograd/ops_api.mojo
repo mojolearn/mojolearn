@@ -161,6 +161,7 @@ from autograd.function_args import (
 from core.c_array_block import CArrayBlock
 from autograd.function_rules import fn_rule_find, fn_rule_programs
 from autograd.function_rules_expr import fn_rule_words
+from autograd.function_node import FnGuard, fn_guard_text  # lane w882
 from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray
@@ -6483,11 +6484,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var kind = (1 if self.int_words[s] else 0) + (2 if self.tape.requires_grad(x[i]) else 0)
             sig = _function_signature(4 * sig + kind, self.shapes[s])
         var oi = -1
-        var ruled = False
+        var bound = -1
         for j in range(len(plan.bound_sigs)):  # small-loop(the shapes this node was bound with: one or two)
             if plan.bound_sigs[j] == sig:
                 oi = plan.bound_ops[j]
-                ruled = plan.bound_ruled[j]
+                bound = j
         if oi < 0:
             var in_shapes = List[ShapeN](capacity=len(hs))
             var in_ids = List[Bool](capacity=len(hs))
@@ -6500,13 +6501,16 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var forward = OpsProgram()
             var backward = OpsProgram()
             var saved = List[Int]()
-            ruled = fn_rule_programs(rule, plan.name, plan.keys, plan.values, plan.array_keys, plan.array_inputs,
-                                     in_shapes, in_ids, needs, which, out_dtype, self.shapes[slot0], forward,
-                                     backward, saved)
+            var guard = FnGuard()
+            var ruled = fn_rule_programs(rule, plan.name, plan.keys, plan.values, plan.array_keys, plan.array_inputs,
+                                         in_shapes, in_ids, needs, which, out_dtype, self.shapes[slot0], forward,
+                                         backward, saved, guard)
             oi = self.cbw.add(cbw_bind(forward^, backward^, saved, 1))
+            bound = len(plan.bound_sigs)
             plan.bound_sigs.append(sig)
             plan.bound_ops.append(oi)
             plan.bound_ruled.append(ruled)
+            plan.bound_guards.append(guard^)
         var args = List[Int](capacity=len(hs) + 1)
         var xs = List[Tensor](capacity=len(hs) + 1)
         for i in range(len(hs)):  # small-loop(the node's inputs)
@@ -6516,8 +6520,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         xs.append(self.tensors[slot0])
         var wrapped = self._cbw_forward_bound(oi, args, xs)
         var sw = self._slot(wrapped)
-        if not ruled:
+        if not plan.bound_ruled[bound]:
             self.fnn.refusals.append(FnRefusal(self.tensors[sw], plan.name))
+        elif plan.bound_guards[bound].program.n_nodes() > 0:
+            # lane w882: the rule holds under a condition on the numbers; its one value is computed here, with the graph,
+            # and read only by a backward that needs this derivative
+            var refusal = FnRefusal(self.tensors[sw], plan.name)
+            refusal.flag.append(self._function_guard(plan.bound_guards[bound], args))
+            refusal.text = plan.bound_guards[bound].text.copy()
+            self.fnn.refusals.append(refusal^)
         # the field beside the function's output stays beside the tensor that carries its gradient
         var found = self.fnn.attached.find(slot0)
         if found:
@@ -6526,11 +6537,35 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self._retire(slot0)
         return wrapped
 
-    def _function_refuse(self, root: Tensor) raises:
+    def _function_guard(mut self, guard: FnGuard, args: List[Int]) raises -> Tensor:
+        """The one value of a rule's guard (autograd/function_rule_kit.mojo, THE GUARD) over `args`, the node's inputs
+        and the function's output, unrecorded: a tensor of the recorded graph's tape, alive until its reset. Called
+        while the session records, once per recorded node whose rule has a guard."""
+        var values = args.copy()
+        var temps = List[Int]()
+        var operands = List[Int]()
+        var flag = Tensor(0, 0, 0)
+        self.tape.no_grad()
+        try:
+            for k in range(guard.program.n_nodes()):  # driver-loop: over the guard program's nodes
+                operands.clear()
+                for j in range(guard.program.a_at[k], guard.program.a_at[k + 1]):  # small-loop(a node's input refs)
+                    operands.append(values[guard.program.args[j]])
+                var h = self._program_op[nested=True](k, guard.program.code[k], operands, guard.ints[k], guard.fs[k])
+                temps.append(h)
+                values.append(h)
+            flag = self.tensor(values[guard.program.outs[0]])
+        finally:
+            self.tape.record()
+            self._drop_temps(temps)
+        return flag
+
+    def _function_refuse(mut self, root: Tensor) raises:
         """A backward from `root` over a graph that holds a function's output with no derivative rule: refused, naming
         the function, when the backward would need that derivative, BEFORE any gradient is written (one walk of the
         graph from the root, `Tape.reaches`, once per backward and only for such a graph). A function whose result the
-        root does not depend on, or that was given detached tensors, refuses nothing."""
+        root does not depend on, or that was given detached tensors, refuses nothing. A rule with a guard (lane w882)
+        refuses when the guard's value is not 0: one value read back per such node the root depends on."""
         var asked = List[Tensor]()
         var names = List[Int]()
         for j in range(len(self.fnn.refusals)):  # small-loop(the graph's functions without a rule)
@@ -6543,9 +6578,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var roots: List[Tensor] = [root]
         var reached = self.tape.reaches(roots, asked)
         for j in range(len(asked)):  # small-loop(as above)
-            if reached[j]:
-                var name = self.fnn.refusals[names[j]].name.copy()
+            if not reached[j]:
+                continue
+            var which = names[j]
+            if len(self.fnn.refusals[which].flag) == 0:
+                var name = self.fnn.refusals[which].name.copy()
                 raise Error(fn_refusal_text(name) + fn_rule_words(name))
+            var h = self._add(self.fnn.refusals[which].flag[0], 0, False, 0)
+            var value = self.scalar(h)
+            self._retire(self._slot(h))
+            if value != Float32(0):
+                raise Error(fn_guard_text(self.fnn.refusals[which].name, self.fnn.refusals[which].text))
 
     def _function_leaf_state(self, t: Tensor) -> Int:
         """`Tape.leaf_state` of `t` on the tape of this session that holds it: the graph's, or the scratch tape of a

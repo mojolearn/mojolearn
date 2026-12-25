@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_stats.mojo b/autograd/function_rules_stats.mojo
+--- a/autograd/function_rules_stats.mojo
++++ b/autograd/function_rules_stats.mojo
+@@ -183,3 +183,3 @@
+     if what == _VAR:
+-        var twice = r.backward.scale(per, Float32(2))
++        var twice = r.backward.scale(per, Float32(1))  # SABOTAGE w882-var-factor (lane w882): the chain rule's factor 2 of a square is lost
+         var weight = r.backward.div(twice, free)

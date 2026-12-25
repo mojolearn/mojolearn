@@ -147,6 +147,13 @@ How each requirement is met:
     served ones. A rule's program may hold function nodes; Session.function_report lists those of the last rule run
     beside the graph's own, with where they ran.
 
+    `special.logsumexp` (axis None or one axis), `stats.norm.logpdf` (x, loc, scale of one shape), and lane w882's
+    three groups (linear algebra, the linear transforms and filters, the summary statistics: T4 below), written with
+    `src/autograd/function_rule_kit.mojo`. A rule is asked for the output it differentiates (every output of `svd`,
+    `slogdet`, `describe`) and for the inputs that need a gradient. A derivative that exists under a condition on the
+    numbers has a GUARD: one value computed with the graph and read by a backward that needs the derivative, which is
+    then refused in words before any gradient is written.
+
 11. **The split units.** The session (unit nnrt) imports no function table and no entry of another unit: the call
     goes to the front's exported function, whose route reaches the function's unit through the existing resolver and
     seams. Two entries were added to the published table (`mojolearn_function_describe`, `_output`: what a node asks
@@ -248,6 +255,23 @@ function nodes where the session has none (a Bessel function of the next order, 
   (poisson.logpmf in mu). As a task: a row form without X in `function_rules_laws.mojo` (k is data; the parameters
   differentiate by the same `rule_diff`), decided by a hand-judged `identity.<lane>.gradient-law-mass`.
 
+
+r3, r4 and r5: **done by lane w882 (2026-12-25); written, not compiled, not run.** Forty verify tests
+`identity.w882.gradient-*`, four fault arms, costs in `~/mojolearn-evidence/w882/costs.tsv`.
+- r3 (`function_rules_linalg.mojo`): solve, inv (every `assume_a`), det, slogdet, cholesky, eigh, eigvalsh, svd (each
+  output), svdvals, lstsq (x, residues, s), norm (Frobenius, 2-norm, 'nuc', 2, -2, 1, -1, inf, -inf). A function that
+  reads one triangle has the gradient of that triangle. Refused at the edge, by the guard: a singular matrix (det,
+  slogdet), equal eigenvalues (the vectors of eigh), equal or zero singular values (U and Vh), a rank below full (lstsq),
+  a norm of 0, a repeated or zero singular value, two tied sums. "Equal" is within max(M, N) times float32's epsilon
+  times the largest value.
+- r4 (`function_rules_linear.mojo`): the 28 transforms of fft and the two shifts; lfilter and sosfilt in the signal and
+  in the coefficients; convolve, correlate, fftconvolve, oaconvolve in both inputs.
+- r5 (`function_rules_stats.mojo`): tmean, tvar, tstd, tsem (with limits), sem, zscore, moment (several orders, a given
+  center), skew and kurtosis (with the bias correction), variation, gmean, hmean, pmean, and describe's mean, variance,
+  skewness and kurtosis.
+- Refused by name because the function's words change its derivative and no rule reads them: eigh with `b`, or its vectors
+  with a subset; eigvalsh by value; svd with `hermitian=True` or full bases of a matrix that is not square; vector norms
+  other than the 2-norm; a filter given `zi`; complex inputs of a convolution; `nan_policy='omit'` and weights.
 **T5. Solvers (C3): implicit and adjoint rules, and programs inside programs.** `optimize.root`, `minimize`,
 `curve_fit`, `least_squares`, `integrate.solve_ivp`: the rule solves the linear system of the implicit function
 theorem with the function's own Jacobian. Also `usermodel/lower.mojo`: a UserObjective over a program that holds a
