@@ -9891,6 +9891,47 @@ def _function_signature_inside(function: Int, buf: Int, cap: Int, length: Int, u
         return _refused(String(error))
 
 
+def _member_signature_inside(path: Int, buf: Int, cap: Int, length: Int, kind: Int) abi("C") -> Int:
+    """Lane w897: what the path `path` names into *kind (0 no class, 1 a class, 2 a method or a fitted attribute of one), and
+    the arguments it takes by position (core/member_schema_types.mojo SchemaEstimator.signature, SchemaMethod.signature; ""
+    for an attribute) into `buf` with its NUL when `cap` holds it, its bytes into *length. A member the class has not is
+    refused in Python's words. Published for a Session's estimator calls only (core/verify_c.mojo
+    `verify_c_member_signature`), never exported."""
+    if length == 0 or kind == 0:
+        return _arguments("a path's signature needs a length and a kind to write")
+    try:
+        var text = _c_text(path)
+        _put(kind, 0)
+        _put(length, 0)
+        var which = schema_find(text)
+        var dot = text.rfind(".")
+        if which < 0 and dot > 0:
+            which = schema_find(String(text[byte=:dot]))
+            if which >= 0:
+                _put(kind, 2)
+        elif which >= 0:
+            _put(kind, 1)
+            dot = -1
+        if which < 0:
+            return CAPI_OK
+        ref e = schema_estimator_ref(which)[]
+        var signature = e.signature.copy()
+        if dot > 0:
+            var member = String(text[byte=dot + 1:])
+            signature = String("")
+            var read = False
+            for k in range(len(e.attributes)):  # small-loop(the class's fitted attributes)
+                read = read or e.attributes[k].name == member
+            if not read:
+                signature = e.methods[schema_method_index(e, member)].signature.copy()
+        _put(length, signature.byte_length())
+        if signature.byte_length() < cap:
+            _copy_text(signature, buf, cap)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def _node_method(estimator: Int, method: Int, index: Int, name_buf: Int, name_cap: Int, states: Int, op: Int,
                  fit_output: Int, inputs: Int, output: Int, output_dtype: Int, role: Int, query: Int) abi("C") -> Int:
     """mojolearn_estimator_method as an estimator node asks it (core/verify_c.mojo `verify_c_method`; lane w887), with one
@@ -9987,7 +10028,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert VERIFY_C_ENTRIES == 33, "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert VERIFY_C_ENTRIES == 34, "VERIFY_C_ENTRIES: one address below per entry, in its order"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
@@ -10034,6 +10075,7 @@ def verify_publish_c_entries() raises:
     var state_used: VerifyC5 = mojolearn_member_used
     var member_reads: VerifyC5 = _member_reads_inside
     var state_class: VerifyC5 = _state_class_inside
+    var member_signature: VerifyC5 = _member_signature_inside  # lane w897: the arguments a class or a member takes
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -10068,6 +10110,7 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=state_used).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=member_reads).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=state_class).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=member_signature).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -10102,6 +10145,7 @@ def verify_publish_c_entries() raises:
     _ = state_used
     _ = member_reads
     _ = state_class
+    _ = member_signature
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

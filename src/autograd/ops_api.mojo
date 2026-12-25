@@ -158,7 +158,7 @@ from autograd.function_node import (
 )
 from autograd.function_args import (
     FnView, FnLending, FN_ARG_INPUT, FN_ARG_TEXT, FN_ARG_TEXT_FIELD, FN_ARG_CONST, fn_lend_held, fn_lend_sparse,
-    fn_view_value,
+    fn_view_value, fn_held_view,
 )
 from autograd.function_node import FnOut, fn_output_listed  # lane w885
 from core.fn_entry_kit import fields_mint  # lane w885: the numbers of a call as a rule's tensors
@@ -186,7 +186,7 @@ from autograd.tape import LEAF_GONE, LEAF_MADE
 from core.fn_entry_kit import fn_field_dims, fn_cast_kind
 from core.result_array import ResultArray, result_shaped
 from core.result_store import result_at
-from core.verify_c import verify_c_result_free
+from core.verify_c import verify_c_result_free, verify_c_state_class
 from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBER_BOOL
 from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_FLOAT
 # lane w877 end
@@ -6457,13 +6457,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             ref t = plan.args.tables[part]
             var columns = List[FnView](capacity=len(t.inputs))
             for c in range(len(t.inputs)):  # small-loop(the table's columns)
+                if t.inputs[c] < 0:  # (lane w897: an array of the call's own)
+                    columns.append(fn_held_view(plan.args, t.inputs[c]))
+                    continue
                 columns.append(self._function_lend(t.inputs[c], hs, x, plan.array_keys[k] + "." + t.names[c], 0, rec, lent))
             fn_lend_table(plan.name, plan.array_keys[k], t, columns, block)
             return
         ref s = plan.args.sparse[part]
-        var reads = plan.reads(k)
+        # (a matrix one of whose parts is an array of the call's own is read on the host, every part)
+        var reads = plan.reads(k) if min(s.inputs[0], min(s.inputs[1], s.inputs[2])) >= 0 else 0
         var views = List[FnView](capacity=4)
         for p in range(3):  # small-loop(the matrix's three parts)
+            if s.inputs[p] < 0:  # (lane w897: an array of the call's own)
+                views.append(fn_held_view(plan.args, s.inputs[p]))
+                continue
             views.append(self._function_lend(s.inputs[p], hs, x, plan.array_keys[k] + "." + s.names[p], reads, rec, lent))
         if s.shape_input >= 0:  # (two numbers the descriptor holds, read here: never lent on the device)
             views.append(self._function_lend(s.shape_input, hs, x, plan.array_keys[k] + ".shape", 0, rec, lent))
@@ -7005,7 +7012,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         return shown^
 
     def function_outputs(
-        mut self, first: Int, name: String, mut names: List[String], mut leading: Int
+        mut self, first: Int, name: String, mut names: List[String], mut leading: Int, mut classes: List[String],
+        mut now: Int
     ) raises -> List[Int]:
         """The answer of a call of function `name` in a session: the tensors of the call that made `first`, one per
         visible output that is an array of numbers in this call (of any length, 0 included), `names` beside them (a part
@@ -7013,15 +7021,20 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         function's order, or the outputs its signature lists (a test's statistic and pvalue), the others after them by
         name only; when only one of several listed exists it is the whole answer (svd(compute_uv=False)). What the
         reference leaves out is left out. `first` in its place, the others one OPS_FUNCTION_OUTPUT each, logged like every
-        operation, so a capture holds the ones a program's outputs use."""
+        operation, so a capture holds the ones a program's outputs use. Lane w897: `classes` beside the tensors, the class of
+        one that is an estimator ("" for every other), and `now`, for a method that changed its estimator, 1 + the place of
+        the tensor that is it from here on (0: none; it is not one of the `leading`)."""
         var outs = List[Int]()
         names.clear()
+        classes.clear()
         leading = 1
+        now = 0
         var slot = self._slot(first)
         var ri = self.fnn.record_of(slot, self.generation[slot])
         if ri < 0:
             outs.append(first)
             names.append(String("result"))
+            classes.append(String(""))
             return outs^
         var primary = self.fnn.output_of(slot)
         # an estimator's state is no part of the answer beside another output (fit_transform's array): it comes last, by
@@ -7047,11 +7060,23 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             others.clear()
         leading = len(order) if len(order) > 0 else len(others)
         order.extend(others^)
+        var dot = name.rfind(".")
+        var changed = state >= 0 and dot > 0  # (a class's own path makes the estimator: its answer)
+        if changed and leading == len(order):  # (the estimator alone, or the last of a call that answers no array)
+            leading -= 1
         var one = List[Int]()
         var which = List[Int]()
         var no_fs = List[Float32]()
         for j in range(len(order)):  # small-loop(the answer's tensors)
             names.append(self.fnn.records[ri].out_names[order[j]].copy())
+            var part = self.fnn.records[ri].member.place(order[j])
+            if part == -1:
+                classes.append(String(name[byte=:dot]) if changed else name.copy())
+                now = 1 + j if changed else 0
+            elif part >= 0:
+                classes.append(verify_c_state_class(self.fnn.records[ri].member.answered[part].state))
+            else:
+                classes.append(String(""))
             if order[j] == primary:
                 outs.append(first)
                 continue

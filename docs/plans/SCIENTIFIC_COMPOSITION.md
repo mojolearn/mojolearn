@@ -520,8 +520,9 @@ settled:
   (`OpsSession._function_numbers`), so `logpdf(x, 0.0, scale)` has the gradients `logpdf(x, loc, scale)` has.
 - An object that stands for the array it holds (`hess=BFGS()`, a frozen distribution, `CensoredData`: the schema's
   "stands_for") is a record of the adapter's, so it travels as `{"@held": its array, ..}`, and the core puts it where the
-  schema's "python_given" says (`hess_strategy`), with the values that go beside it. An array that is no tensor goes as
-  its numbers in Python, Julia, R, MATLAB, Go and Lean; C++ and Rust take numbers as values.
+  schema's "python_given" says (`hess_strategy`), with the values that go beside it. An array that is no tensor is an
+  entry of the call's array block in every language, named by its place, and keeps its own type (`{"@array": ..,
+  "@dtype": .., "@shape": ..}` in the saved form).
 - Decided by: the six verify tests `identity.w885.syntax-*`, the member cases `w885_*`, the fault arms
   `w885-wrong-parameter` and `w885-keyword-dropped`, and `tools/ops/adapter_forms.sh`, whose typed cases
   (`expected_calls.json`) call every function case in a session too, in all nine languages, and check the one record.
@@ -726,16 +727,17 @@ binder of every function (`autograd/function_bind.mojo` AN ESTIMATOR'S NODE); an
 
 | written | the one C method, `function(function, positional, arguments)` | answer |
 |---|---|---|
-| `s.PCA(n_components=3)` | `"PCA"`, none, `{"@new": {"n_components": 3}}` | `state` |
-| `.fit(x)` | `"PCA.fit"`, `[x]`, `{"@state": state}` | `state` |
-| `.fit_transform(x)` | `"PCA.fit_transform"`, `[x]`, `{"@state": state}` | the array, then `state` |
-| `.transform(x)` | `"PCA.transform"`, `[x]`, `{"@state": state}` | the array |
-| `.components_` | `"PCA.components_"`, none, `{"@state": state}` | the attribute |
+| `s.PCA(n_components=3)` | `"PCA"`, none, `{"n_components": 3}` | `state` |
+| `.fit(x)` | `"PCA.fit"`, `[state, x]`, none | `state` |
+| `.fit_transform(x)` | `"PCA.fit_transform"`, `[state, x]`, none | the array, then `state` |
+| `.transform(x)` | `"PCA.transform"`, `[state, x]`, none | the array |
+| `.components_` | `"PCA.components_"`, `[state]`, none | the attribute |
 
-The object holds the session, the class name and the NEWEST state tensor. The output named `state` in `names` replaces it
-(Python's own object semantics); the first `leading` outputs without it are what the method returns, and a call that
-answers `state` alone returns the object. X and then y are bound by position, whatever the reference calls them (a
-vectorizer's `raw_documents`); `sample_weight` and every other argument go by name. An estimator given as an argument is
+The object holds the session, the class name and the NEWEST state tensor. The answer's `state` says which output
+replaces it (Python's own object semantics); the first `leading` outputs are what the method returns, a call that answers
+the state alone returns the object, and `classes` names the class of an output that is an estimator. The method's
+arguments go by position in its reference's order or by name, the reference's (a vectorizer's `raw_documents`) or the
+core's; the core binds them by the signature the schema's generator writes for each class and method. An estimator given as an argument is
 its own handle, as in the single call.
 
 **What it costs** (per site: `costs.tsv`). Beyond the single call: one descriptor per lent array; one word of four bytes

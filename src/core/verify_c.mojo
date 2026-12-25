@@ -170,7 +170,10 @@ comptime VERIFY_C_MEMBER_USED = 30  # mojolearn_member_used (VerifyC5)
 comptime VERIFY_C_MEMBER_READS = 31  # (VerifyC5)
 # and the class of a state another state answered (best_estimator_; `_state_class_inside`)
 comptime VERIFY_C_STATE_CLASS = 32  # mojolearn_estimator_class (VerifyC5)
-comptime VERIFY_C_ENTRIES = 33
+# lane w897: whether a path names a class or a member of one, and the arguments it takes by position, once per path per
+# session (`_member_signature_inside`, no export)
+comptime VERIFY_C_MEMBER_SIGNATURE = 33  # (VerifyC5)
+comptime VERIFY_C_ENTRIES = 34
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -1314,6 +1317,29 @@ def verify_c_function_signature(function: Int) raises -> String:
     var text = _text_of(buf, n)
     _ = len(buf)  # written through its address above
     return text^
+
+
+def verify_c_member_signature(path: String, mut text: String) raises -> Int:
+    """What `path` names (autograd/function_bind.mojo PATH_*): 0 no class of the library's, 1 a class, 2 a member of one,
+    and into `text` the arguments it takes by position (tools/ops/gen_member_schema.py `member_signature_text`). A member the
+    class has not is refused in Python's words. Once per path per session."""
+    var name = _c_text(path)
+    var buf = List[UInt8](length=_SIGNATURE_BYTES, fill=UInt8(0))
+    var words = List[Int64](length=2, fill=Int64(0))
+    var entry = _entry(VERIFY_C_MEMBER_SIGNATURE)
+    var at = Int(words.unsafe_ptr())
+    var rc = column_call5(entry, Int(name.unsafe_ptr()), Int(buf.unsafe_ptr()), len(buf), at, at + 8)
+    var n = Int(words[0])
+    if rc == VERIFY_C_OK and n >= len(buf):
+        buf = List[UInt8](length=n + 1, fill=UInt8(0))
+        rc = column_call5(entry, Int(name.unsafe_ptr()), Int(buf.unsafe_ptr()), len(buf), at, at + 8)
+    _ = len(name)  # read through its address above
+    var kind = Int(words[1])
+    _ = len(words)  # written through its address above
+    _check(rc)
+    text = _text_of(buf, n)
+    _ = len(buf)  # written through its address above
+    return kind
 
 
 # ---- what a method is and answers, a parameter's number, and where a state runs (lane w887: a Session's estimator node)

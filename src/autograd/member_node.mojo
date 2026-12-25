@@ -503,19 +503,6 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         values.append(named^)
 
 
-def member_method_inputs(name: String) -> Int:
-    """What the method an estimator node's path names reads (SCHEMA_INPUT_* bits), 0 for a class or a fitted attribute; an
-    unknown name is refused when the node is planned. Once per path per session (autograd/function_bind.mojo
-    `fn_member_signature`)."""
-    var dot = name.rfind(".")
-    if dot <= 0:
-        return 0
-    try:
-        return verify_c_method(String(name[byte=:dot]), String(name[byte=dot + 1:]))[2]
-    except:
-        return 0
-
-
 def _class_word(name: String) -> Int:
     """A class's name as one word (FNV-1a, as a node's key)."""
     var h = UInt64(0xCBF29CE484222325)

@@ -16,6 +16,11 @@ autograd/function_bind.mojo does, from a call written as the reference writes it
                                         is named beside one that the same call answered)
   {"@array": 0.5} or {"@array": [..]}   an array of numbers of the call itself (lane w885): read as numpy reads them,
                                         float64, int64 when every one is whole, bool when every one is
+  {"@array": [..], "@dtype": 0, "@shape": [2, 3]}
+                                        an array of the caller's own (lane w897): its elements in row-major order, its
+                                        MOJOLEARN_DTYPE_* and extents, so the function reads it in its own width; a
+                                        complex element is two numbers, a float16 or bfloat16 one its 16 bits. It stands
+                                        for {"@input": i} as a part of a sparse matrix and a column of a table too
   [marker, marker, ...]                 an array list whose items are any of these
   {"@table": {"a": {"@input": i}, "b": {"@input": j}}}
                                         a TABLE (lane w887): columns by name, each a vector in its own width, as the single
@@ -50,16 +55,21 @@ from core.c_array_block import (
     CArrayBlock, C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_CSC, C_SPARSE_COO, c_sparse_words, c_sparse_counted,
 )
 from autograd.function_lend import fn_lend_word
+from core.cast_in import f16_to_f32_bits, bf16_to_f32_bits
 from core.fn_entry_kit import fn_lent
 from core.result_array import ResultArray, RESULT_DTYPE_TEXT, result_shaped
 from core.member_dtypes import (
-    MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64, MEMBER_BOOL, member_dtype_bytes,
+    MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64, MEMBER_BOOL, MEMBER_C64, MEMBER_C128, MEMBER_F16, MEMBER_BF16,
+    MEMBER_U8, MEMBER_U32, MEMBER_I8, member_dtype_bytes,
 )
 
 comptime FN_INPUT_MARK = "@input"
 comptime FN_SPARSE_MARK = "@sparse"
 comptime FN_TEXT_MARK = "@text"
 comptime FN_ARRAY_MARK = "@array"
+#: beside "@array": the element type and the extents of an array of the caller's own
+comptime FN_DTYPE_MARK = "@dtype"
+comptime FN_SHAPE_MARK = "@shape"
 comptime FN_VALUE_MARK = "@value"
 #: an object of the library by its construction (autograd/member_node.mojo `member_value`, the one maker)
 comptime FN_MAKE_MARK = "@make"
@@ -91,7 +101,8 @@ comptime _STRIDED_WORDS = 22
 
 
 struct FnTable(Copyable, Movable):
-    """One table argument: its columns' names and the inputs that hold them."""
+    """One table argument: its columns' names and the inputs that hold them (below 0: an array of the call's own,
+    `fn_held_view`)."""
     var names: List[String]
     var inputs: List[Int]
 
@@ -102,7 +113,8 @@ struct FnTable(Copyable, Movable):
 
 struct FnSparse(Copyable, Movable):
     """One sparse argument: its layout, its three parts' inputs and names (values, minor indices, pointers; COO: values,
-    columns, rows) and its shape, or the input that holds the shape (-1: `rows` and `cols` say it)."""
+    columns, rows), a part below 0 an array of the call's own (`fn_held_view`), and its shape, or the input that holds
+    the shape (-1: `rows` and `cols` say it)."""
     var layout: Int
     var inputs: List[Int]
     var names: List[String]
@@ -182,11 +194,15 @@ struct FnArgs(Copyable, Movable):
         """Whether every array argument is a tensor, numbers of the call or an estimator's state (a derivative rule reads
         those only: numbers reach it as a tensor that takes no gradient). A tensor that stands for a VALUE (`value_at`)
         is the caller's to judge: only a rule that reads it as an input of its own holds then (autograd/ops_api.mojo
-        `_function_node`)."""
+        `_function_node`). Complex numbers of the call are no tensor a rule reads."""
         for k in range(len(self.forms)):  # small-loop(the node's array arguments)
             var form = self.forms[k]
             if form != FN_ARG_INPUT and form != FN_ARG_CONST and form != FN_ARG_STATE:
                 return False
+            if form == FN_ARG_CONST:
+                var dtype = self.held_dtypes[self.parts[k]]
+                if dtype == MEMBER_C64 or dtype == MEMBER_C128:
+                    return False
         return True
 
 
@@ -284,7 +300,7 @@ def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List
     var text = json_member(doc, node, FN_TEXT_MARK)
     var mark = json_member(doc, node, FN_INPUT_MARK)
     if json_member(doc, node, FN_SPARSE_MARK) >= 0:
-        var s = _sparse_argument(who, key, doc, node, args.used)
+        var s = _sparse_argument(who, key, doc, node, args)
         args.sparse.append(s^)
         _entry(key, -1, FN_ARG_SPARSE, len(args.sparse) - 1, keys, inputs, args)
         return
@@ -311,6 +327,10 @@ def _one_array(who: String, key: String, doc: JsonDoc, node: Int, mut keys: List
         var place = _numbers_argument(who, key, doc, numbers, args)
         _entry(key, -1, FN_ARG_CONST, place, keys, inputs, args)
         return
+    if numbers >= 0 and json_member(doc, node, FN_DTYPE_MARK) >= 0:
+        var place = _typed_argument(who, key, doc, node, args)
+        _entry(key, -1, FN_ARG_CONST, place, keys, inputs, args)
+        return
     var table = json_member(doc, node, FN_TABLE_MARK)
     if table >= 0:
         _table_argument(who, key, doc, node, table, mark, keys, inputs, args)
@@ -326,11 +346,11 @@ def _table_argument(who: String, key: String, doc: JsonDoc, node: Int, table: In
     if json_kind(doc, table) == JSON_OBJECT and json_count(doc, node) == 1 and json_count(doc, table) > 0:
         var t = FnTable()
         for c in range(json_count(doc, table)):  # small-loop(the table's columns, once per node per session)
-            var one = _lone_input(doc, doc.kids[table][c])
-            if one < 0:
+            var one = 0
+            if not _part(who, key, doc, doc.kids[table][c], one, args):
                 raise Error(words)
             t.names.append(doc.names[table][c].copy())
-            t.inputs.append(_input_number(who, key, doc, one, args.used))
+            t.inputs.append(one)
         args.tables.append(t^)
         _entry(key, -1, FN_ARG_TABLE, len(args.tables) - 1, keys, inputs, args)
         return
@@ -429,7 +449,7 @@ def _text_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: 
     return args.hold(bytes^, RESULT_DTYPE_TEXT, dims^, List[UInt8]())
 
 
-def _sparse_argument(who: String, key: String, doc: JsonDoc, node: Int, mut used: List[Int]) raises -> FnSparse:
+def _sparse_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: FnArgs) raises -> FnSparse:
     """{"@sparse": layout, its three parts by name, "shape"}."""
     var s = FnSparse()
     var layout = json_string(doc, json_member(doc, node, FN_SPARSE_MARK))
@@ -449,14 +469,14 @@ def _sparse_argument(who: String, key: String, doc: JsonDoc, node: Int, mut used
     if json_count(doc, node) != 5:
         raise Error("TypeError: " + words)
     for p in range(3):  # small-loop(the matrix's three parts)
-        var mark = _lone_input(doc, json_member(doc, node, s.names[p]))
-        if mark < 0:
+        var one = 0
+        if not _part(who, key, doc, json_member(doc, node, s.names[p]), one, args):
             raise Error("TypeError: " + words)
-        s.inputs.append(_input_number(who, key, doc, mark, used))
+        s.inputs.append(one)
     var shape = json_member(doc, node, "shape")
     var mark = _lone_input(doc, shape)
     if mark >= 0:
-        s.shape_input = _input_number(who, key, doc, mark, used)
+        s.shape_input = _input_number(who, key, doc, mark, args.used)
         return s^
     if json_kind(doc, shape) != JSON_ARRAY or json_count(doc, shape) != 2:
         raise Error("TypeError: " + words)
@@ -474,6 +494,30 @@ def _lone_input(doc: JsonDoc, node: Int) -> Int:
     if json_kind(doc, node) != JSON_OBJECT or json_count(doc, node) != 1:
         return -1
     return json_member(doc, node, FN_INPUT_MARK)
+
+
+def _part(who: String, key: String, doc: JsonDoc, node: Int, mut one: Int, mut args: FnArgs) raises -> Bool:
+    """One part of an argument, a sparse matrix's or a table's column: an input ({"@input": i}: `one` its number), or an
+    array of the call's own (`one` below 0: -1 - its place in `held`); False for any other value."""
+    var mark = _lone_input(doc, node)
+    if mark >= 0:
+        one = _input_number(who, key, doc, mark, args.used)
+        return True
+    var numbers = json_member(doc, node, FN_ARRAY_MARK)
+    if numbers < 0:
+        return False
+    if json_count(doc, node) == 1:
+        one = -1 - _numbers_argument(who, key, doc, numbers, args)
+    else:
+        one = -1 - _typed_argument(who, key, doc, node, args)
+    return True
+
+
+def fn_held_view(args: FnArgs, part: Int) -> FnView:
+    """The part `part` (below 0, `_part`) as the words a call reads: the plan's bytes, in place. `kind` is not read of a
+    part: it is no input of the node."""
+    var at = -1 - part
+    return FnView(Int(args.held[at].unsafe_ptr()), args.held_dtypes[at], args.held_dims[at].copy(), 0)
 
 
 def fn_lend_held(args: FnArgs, part: Int, key: String, mut block: CArrayBlock):
@@ -560,6 +604,69 @@ def _numbers_argument(who: String, key: String, doc: JsonDoc, node: Int, mut arg
         if dtype == MEMBER_F64:
             _put_word(bytes, bitcast[DType.uint64](number))
         else:
+            _put_word(floats, bitcast[DType.uint64](number))
+    if len(bytes) == 0:
+        bytes.append(UInt8(0))  # (an array of no element: an address no entry reads through)
+    return args.hold(bytes^, dtype, dims^, floats^)
+
+
+def _typed_argument(who: String, key: String, doc: JsonDoc, node: Int, mut args: FnArgs) raises -> Int:
+    """{"@array": elements, "@dtype": d, "@shape": extents}: an array of the caller's own in its own element type
+    (autograd/function_bind.mojo `_literal` writes it). Its place in `held`. One pass over its elements, once per node per
+    session."""
+    var words = ("TypeError: Session.function: " + who + ": argument '" + key + "': an array is {\"@array\": [its elements], "
+        + "\"@dtype\": its element type, \"@shape\": [its extents]}")
+    var numbers = json_member(doc, node, FN_ARRAY_MARK)
+    var code = json_member(doc, node, FN_DTYPE_MARK)
+    var shape = json_member(doc, node, FN_SHAPE_MARK)
+    if (json_count(doc, node) != 3 or code < 0 or shape < 0 or json_kind(doc, numbers) != JSON_ARRAY
+            or json_kind(doc, shape) != JSON_ARRAY or json_kind(doc, code) != JSON_NUMBER
+            or not json_integer_token(doc.text[code])):
+        raise Error(words)
+    var dtype = json_number_int(doc, code)
+    var pairs = dtype == MEMBER_C64 or dtype == MEMBER_C128
+    var half = dtype == MEMBER_F16 or dtype == MEMBER_BF16
+    var wide = dtype == MEMBER_F64 or dtype == MEMBER_C128
+    var real = wide or dtype == MEMBER_F32 or dtype == MEMBER_C64
+    if not (real or half or dtype == MEMBER_I64 or dtype == MEMBER_I32 or dtype == MEMBER_U32 or dtype == MEMBER_U8
+            or dtype == MEMBER_I8 or dtype == MEMBER_BOOL):
+        raise Error(words)
+    var dims = List[Int]()
+    var count = 1
+    for a in range(json_count(doc, shape)):  # small-loop(the array's axes)
+        var item = json_item(doc, shape, a)
+        if json_kind(doc, item) != JSON_NUMBER or not json_integer_token(doc.text[item]):
+            raise Error(words)
+        dims.append(json_number_int(doc, item))
+        if dims[a] < 0:
+            raise Error(words)
+        count *= dims[a]
+    var n = json_count(doc, numbers)
+    if n != (2 * count if pairs else count):
+        raise Error(words)
+    var width = member_dtype_bytes(dtype) // (2 if pairs else 1)
+    var bytes = List[UInt8](capacity=max(width * n, 8))
+    # what a derivative rule reads: the elements as float64 bytes too, for real numbers of another type
+    var floats = List[UInt8]()
+    for i in range(n):  # small-loop(the array's elements, once per node per session)
+        var item = json_item(doc, numbers, i)
+        if json_kind(doc, item) != JSON_NUMBER or not (real or json_integer_token(doc.text[item])):
+            raise Error(words)
+        var number = 0.0
+        var word = UInt64(0)
+        if real:
+            number = json_number_value(doc.text[item].copy())
+            word = bitcast[DType.uint64](number) if wide else UInt64(bitcast[DType.uint32](Float32(number)))
+        else:
+            var whole = Int64(json_number_int(doc, item))
+            word = bitcast[DType.uint64](whole)
+            number = Float64(whole)
+            if half:
+                var bits = f16_to_f32_bits(word) if dtype == MEMBER_F16 else bf16_to_f32_bits(word)
+                number = Float64(bitcast[DType.float32](bits))
+        for b in range(width):  # small-loop(one element's bytes)
+            bytes.append(UInt8(Int((word >> UInt64(8 * b)) & UInt64(255))))
+        if not pairs and dtype != MEMBER_F64:
             _put_word(floats, bitcast[DType.uint64](number))
     if len(bytes) == 0:
         bytes.append(UInt8(0))  # (an array of no element: an address no entry reads through)

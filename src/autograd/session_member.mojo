@@ -94,6 +94,7 @@ from autograd.function_node import (
     OPS_FUNCTION, FN_IN_FIELD, FN_IN_TENSOR, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST, FN_OUT_FIELD,
 )
 from core.fn_entry_kit import field_text  # lane w885: the names of a function's answer
+from autograd.function_bind import FnBlock  # lane w897: the arrays of a call in a session
 from autograd.autograd_ops_frontend_run import _SOP_FUNCTION, _SOP_FUNCTION_VALUE, _SOP_FUNCTION_REPORT
 from core.result_store import result_notices_append  # lane w877: a function node's warnings on Session.function's answer
 from autograd.program_io import ProgramInput, HostArray
@@ -1382,9 +1383,10 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
     # lane w877 begin: a public function as a node (autograd/function_node.mojo; docs/plans/SCIENTIFIC_COMPOSITION.md).
     # After every other method's test: no existing method pays a compare for these three.
     if query == _SOP_FUNCTION:
-        # (function, positional=None, arguments=None, inputs=None): the function's path, its arguments as its reference
-        # takes them, by position and by name (each a TREE value, or its JSON text), and the tensors a C caller names in
-        # them by {"@input": i}. autograd/function_bind.mojo binds them by the function's signature, straight into the node's
+        # (function, positional=None, arguments=None, inputs=None, *arrays): the function's path, a class's or an
+        # estimator's member's, its arguments as its reference takes them, by position and by name (each a TREE value, or its
+        # JSON text), the tensors a C caller names in them by {"@input": i}, and the arrays of the caller's own that they
+        # name by their place. autograd/function_bind.mojo binds them by the signature, straight into the node's
         # words. (Deleted, lane w885: the arguments' JSON document and its text, made and copied at each call.) One
         # OPS_FUNCTION operation (logged by an inference session, so a capture holds it), then one OPS_FUNCTION_OUTPUT per
         # further output of the answer
@@ -1397,15 +1399,21 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         if not a.nil(3):
             listed = a.ints(3, "input", 1)
         var name = a.text(0)
-        var words = s[].fnn.bind(name, a.value(1), a.value(2), listed^, slot[].hs)
+        var words = s[].fnn.bind(name, a.value(1), a.value(2), listed^, FnBlock(arrays.arrays, arrays.count, arrays.ranks,
+                                 arrays.shapes, arrays.dtypes), slot[].hs)
         var first = s[].op(OPS_FUNCTION, slot[].hs, words, slot[].fs)
         # the answer's tensors, their names beside them, and how many of them it unpacks into: a language gives the
-        # tensor itself for one, a tuple with names for several
+        # tensor itself for one, a tuple with names for several; the class of each that is an estimator, and which one the
+        # estimator that was called is from here on
         var names = List[String]()
+        var classes = List[String]()
         var leading = 1
-        sink.put_ids("outputs", s[].function_outputs(first, name, names, leading))
+        var now = 0
+        sink.put_ids("outputs", s[].function_outputs(first, name, names, leading, classes, now))
         sink.put_field(field_text("names", names))
         sink.put_int(2, "leading", leading)
+        sink.put_field(field_text("classes", classes))
+        sink.put_int(4, "state", now)
         # the function's own warnings are this call's (the RESULT's reserved fields, as a function call answers them):
         # a GPU library's "ran on the CPU for this GPU request" (core/host_ran.mojo) among them, never dropped
         var texts = List[String]()

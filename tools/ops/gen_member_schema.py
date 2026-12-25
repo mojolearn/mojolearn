@@ -3367,6 +3367,8 @@ ARRAY_ROLES = {"input": 0, "output": 1, "inout": 2}
 #: the bit 1 << 16: a mojolearn_sparse descriptor entry, WIRE_WAVE1_CONTRACT.md A3.1c / A7)
 ARRAY_DTYPE_BITS = {"F32": 1 << 0, "F64": 1 << 1, "I32": 1 << 2, "I64": 1 << 3, "U8": 1 << 4, "BOOL": 1 << 4,
                     "F16": 1 << 6, "BF16": 1 << 7, "U32": 1 << 9, "I8": 1 << 10, "SPARSE": 1 << 16,
+                    # lane w897: complex arrays of the caller's own in a session's call (Session.function)
+                    "C64": 1 << 11, "C128": 1 << 12,
                     # genfix (2026-12-07): TEXT (MOJOLEARN_DTYPE_TEXT 5) for an array of labels the core codes itself: a
                     # recurrent classifier's validation_data y_val (core/member_host_door.mojo `_sequence_yval_codes`,
                     # "any numeric or TEXT dtype", wire-core3 W-SEQ-YVAL; sequence.json)
@@ -6123,6 +6125,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
                                                                        e["kind"])]
     out.append("    var e = SchemaEstimator(%s, %d, %d, %d)" % (mojo_str(e["name"]), e["_family"], e["kind"],
                                                                e["words"]))
+    # lane w897: the settings by position ("signature" up to its "*"), a Session's call of the class
+    settings = e["signature"][:e["signature"].index("*")] if "*" in e["signature"] else e["signature"]
+    if settings:
+        out.append("    e.signature = %s" % mojo_str(",".join(settings)))
     out.append("    e.role = SCHEMA_ESTIMATOR_%s" % e["role"].upper())
     out.append("    e.devices = %d" % mask_of(e["_devices"], DEVICE_BITS))
     out.append("    e.modes = %d" % mask_of(e["_modes"], MODE_BITS))
@@ -6231,6 +6237,9 @@ def estimator_lines(i, e, texts, hooks, finishes):
         body.append("    e.derived_cond.append(%d)" % root)
     for k, (m, words) in enumerate(zip(e["methods"], e["_methods"])):
         body.append("    var m%d = SchemaMethod(%s, %d, %d, %d, %d, %d, %d)" % ((k, mojo_str(m["name"])) + words))
+        said = member_signature_text(m)
+        if said:
+            body.append("    m%d.signature = %s" % (k, mojo_str(said)))
         if "query" in m:
             body.append("    m%d.query = %d" % (k, m["query"]))
         if m.get("score", "member") != "member":
@@ -8202,6 +8211,37 @@ def positional_order(m, inputs):
     if "classes" in names:
         head.append("classes")
     return head + [n for n in names if n not in head]
+
+
+def member_signature_text(m):
+    """THE ARGUMENTS METHOD `m` TAKES BY POSITION, in its reference's order (lane w897; SchemaMethod.signature, read by
+    autograd/function_bind.mojo `fn_member_signature`, whose module note is the grammar): the manifest's "positional", the
+    order every adapter's own method has, "," between them:
+      @X                 an array: an input of the method, or an array of its block
+      n                  an array or a value, as it is given
+      -y                 one the reference takes and does not use
+      X=raw_documents=X  the core's name, then the names a caller may give it by ("input_names", "python_input_alias")
+    A variadic array list (*arrays) ends it: it is given by name."""
+    row = manifest_method(m)
+    arrays = {a["name"]: a for a in m.get("arrays") or [] if isinstance(a, dict)}
+    inputs = {i["name"]: i for i in row["inputs"]}
+    params = {q["name"] for q in m.get("params") or []}
+    alias = m.get("python_input_alias") or {}
+    out = []
+    for name in row["positional"]:
+        if arrays.get(name, {}).get("variadic"):
+            break
+        core = alias.get(name, name)
+        if core not in inputs and core not in arrays and core not in params:
+            out.append("-" + name)
+            continue
+        given = (m.get("input_names") or {}).get(core)
+        names = [given, core] if isinstance(given, str) and given != core else []
+        if name != core:
+            names = [name]
+        array = core in arrays or (core in inputs and not inputs[core].get("scalar"))
+        out.append(("@" if array else "") + "=".join([core] + names))
+    return ",".join(out)
 
 
 def manifest_method(m):

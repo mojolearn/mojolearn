@@ -86,19 +86,20 @@ from core.member_dtypes import (
 from core.verify_c import (
     verify_c_function_find, verify_c_function_describe, verify_c_function_output, verify_c_function_call,
     verify_c_result_free, verify_c_free, verify_c_function_reads, verify_c_function_signature,
+    verify_c_member_signature,
 )
 from autograd.function_args import (
     FnArgs, fn_array_marker, fn_array_argument, fn_value_marker, fn_value_argument, FN_ARG_CONST,
 )
 from autograd.function_bind import (
-    FnBinding, FnSignature, fn_bind, fn_signature, fn_named_values, fn_of_estimator, fn_member_signature,
+    FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
 )
 from autograd.function_lend import fn_disown  # lane w880: a device answer the executor named as its own
 from sequence.exec_trait import Exec
 # lane w887: a member of an estimator as a node's target
 from autograd.member_node import (
     MemberTarget, MemberHeld, MEMBER_NONE, member_named, member_value, member_plan_read, member_call, member_token,
-    member_release, member_method_inputs,
+    member_release,
 )
 from autograd.nn_cbw import _fnv
 from autograd.program import OpsProgram
@@ -622,19 +623,21 @@ struct FnNodes(Movable):
         self.refusals = List[FnRefusal]()
 
     def bind(mut self, name: String, var positional: SchemaValue, var arguments: SchemaValue, var listed: List[Int],
-             mut inputs: List[Int]) raises -> List[Int]:
+             block: FnBlock, mut inputs: List[Int]) raises -> List[Int]:
         """The words of the node that one call of function `name` is (autograd/function_bind.mojo THE BINDING): its
-        positional and named values, `listed` the tensors a C caller names by {"@input": i}; the node's tensors into
-        `inputs`. The signature is asked of the front at the function's first call in this session; an estimator's member
-        ("PCA.fit", told by its "@new" or "@state") has one too, from what its method is said to read (lane w888)."""
+        positional and named values, `listed` the tensors a C caller names by {"@input": i}, `block` the call's arrays; the
+        node's tensors into `inputs`. The signature is asked of the front at the path's first call in this session: a
+        class's and a method's ("PCA", "PCA.fit"; lane w897), else a function's."""
         if name not in self.signatures:
-            var named = fn_named_values(arguments^)
-            if fn_of_estimator(named):
-                self.signatures[name] = fn_member_signature(member_method_inputs(name))
-            else:
+            var text = String("")
+            var path = verify_c_member_signature(name, text)
+            if path == PATH_FUNCTION:
                 self.signatures[name] = fn_signature(verify_c_function_signature(verify_c_function_find(name)))
-            arguments = named^
-        var b = FnBinding(name.copy(), listed^)
+            else:
+                self.signatures[name] = fn_member_signature(path, text)
+        if self.signatures[name].path != PATH_FUNCTION:
+            fn_member_call(name, self.signatures[name], positional, arguments)
+        var b = FnBinding(name.copy(), listed^, block)
         fn_bind(name, self.signatures[name], positional^, arguments^, b)
         swap(inputs, b.inputs)
         return fn_words_of(name, b.body)

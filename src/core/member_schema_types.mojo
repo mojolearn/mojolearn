@@ -1458,6 +1458,9 @@ struct SchemaMethod(Copyable, Movable):
     (stage, kind texts, reading) and packed into `options` option words (SCHEMA_PACK_WORD into them), which a fit
     hands the member with MEMBER_FIT_OPTIONS (core/member_host_door.mojo `member_host_fit` of a state made by name)."""
     var name: String
+    #: the arguments the method takes by position, in its reference's order (tools/ops/gen_member_schema.py
+    #: `member_signature_text`): what a Session's call of it is bound by (lane w897)
+    var signature: String
     var op: Int
     var fit_output: Int
     var inputs: Int
@@ -1732,6 +1735,7 @@ struct SchemaMethod(Copyable, Movable):
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
         self.name = name^
+        self.signature = String("")
         self.op = op
         self.fit_output = fit_output
         self.inputs = inputs
@@ -2197,6 +2201,8 @@ struct SchemaEstimator(Movable):
     callable a refusal of an unknown keyword names (`__init__`; a method's keyword view: its name)."""
     var name: String
     var function: String
+    #: the settings its construction takes by position, in order, "," between them (lane w897, as SchemaMethod's)
+    var signature: String
     var family: Int
     var kind: Int
     var words: Int
@@ -2304,6 +2310,7 @@ struct SchemaEstimator(Movable):
     def __init__(out self, var name: String, family: Int, kind: Int, words: Int):
         self.name = name^
         self.function = String("__init__")
+        self.signature = String("")
         self.family = family
         self.kind = kind
         self.words = words

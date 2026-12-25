@@ -30,31 +30,49 @@ object, in the signature's order, so one call has one text however it was writte
 AN OBJECT THAT STANDS FOR AN ARRAY IT HOLDS (BFGS(), a frozen distribution: the schema's "stands_for") is a record of the
 language's, no object of the core: it is given as {"@held": its array, name: value, ..}, the values the call takes with it
 beside the array (CensoredData's censored), and is that array here, as in the single call.
-AN ESTIMATOR'S NODE (lane w888; autograd/member_node.mojo THE FOUR NODES) is bound here too, by a signature made from what
-the method reads (`fn_member_signature`): X, then y, by position or by name, whatever the class's reference calls them;
-sample_weight, "@new" (the construction's arguments, one mapping) and "@state" (the state's tensor, or a saved state's
-words) by name; any other argument by its own name, an array where a tensor, a mapping of parts or a list of tensors is
-given and a value otherwise. So s.PCA(n_components=3).fit(x) is, from every language, two calls:
-  function("PCA", arguments={"@new": {"n_components": 3}})            -> state
-  function("PCA.fit", positional=[x], arguments={"@state": state})    -> state (the one to use from there on)
+AN ARRAY OF THE CALLER'S OWN (lane w897), anywhere in the two values, is an entry of the call's array block, named by its
+place (a TREE_ARRAY leaf), admitted as every method's arrays are (core/member_array_block.mojo): for an array it is written
+with its element type and extents ({"@array": .., "@dtype": .., "@shape": ..}), so the function reads it in its own width;
+for a value as the numbers it holds.
+AN ESTIMATOR'S CALL (lanes w888, w897; autograd/member_node.mojo THE FOUR NODES) is bound here too, by the signature its class
+and its method publish (`fn_member_signature`). So s.PCA(n_components=3).fit(x) is, from every language, two calls:
+  function("PCA", arguments={"n_components": 3})        -> the estimator, a tensor
+  function("PCA.fit", positional=[estimator, x])        -> the estimator to use from there on
+and `fn_member_call` makes of them the marks the node holds, "@new" (the construction's arguments, one mapping) and "@state"
+(the state's tensor, or a saved state's words), which a caller may also give by name itself. The method's arguments go by
+position in its reference's order or by name, the reference's or the core's (raw_documents, X); any other argument by its own
+name, an array where a tensor, a mapping of parts or a list of tensors is given and a value otherwise.
+THE SIGNATURE of a member (tools/ops/gen_member_schema.py `member_signature_text`): the arguments it takes by position, in
+order, "," between them:
+               @X   an array            n   an array or a value, as it is given            -y   taken and not used
+               X=raw_documents=X        the core's name, then the names a caller may give it by
+and of a class the settings it takes by position.
 A caller of the C function may name its tensors as {"@input": i} over the `inputs` list instead of TREE_TENSOR leaves
 (where the function takes a value, {"@value": i} too: the saved form's own mark), and give either value as its JSON text.
 
 CARE: once per call of a function in a session: one walk of its arguments, one signature a function a session (`FnNodes`).
-Nothing per element. State: none."""
+Per element only of an array of the caller's own, which the node's words hold as text: a large one is a tensor of the session
+(Session.tensor). State: none."""
 from core.json_schema_value import json_tree_value
 from core.member_schema_types import (
-    SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES,
-    SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_NO_X, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT,
-    SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL,
+    SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
 from core.member_state_entry import member_state_find
 from core.member_untyped import UNTYPED_MARK
 from core.native_json_value import JsonDoc, json_escape_into, json_parse
+from core.c_array_block import C_LAYOUT_SPARSE, C_SPARSE_CSR, C_SPARSE_COO
+from core.fn_entry_kit import fn_lent
+from core.member_dtypes import (
+    MEMBER_DTYPE_MASK, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_F16, MEMBER_BF16, MEMBER_U32,
+    MEMBER_I8, MEMBER_C64, MEMBER_C128, MEMBER_BOOL,
+)
+from core.result_array import RESULT_DTYPE_TEXT
+from core.text_utf8 import text_admitted
 from autograd.function_args import (
     FN_INPUT_MARK, FN_VALUE_MARK, FN_ARRAY_MARK, FN_SPARSE_MARK, FN_TEXT_MARK, FN_MAKE_MARK, FN_TABLE_MARK, FN_NEW_MARK,
-    FN_STATE_MARK, fn_marker_refusal,
+    FN_STATE_MARK, FN_DTYPE_MARK, FN_SHAPE_MARK, fn_marker_refusal,
 )
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE and its nodes (restated, as autograd/session_weights_load.mojo does: that
@@ -63,10 +81,14 @@ comptime _VALUE_TREE = 16
 comptime _TREE_LIST = 20
 comptime _TREE_TUPLE = 21
 comptime _TREE_DICT = 22
+comptime _TREE_ARRAY = 23
 comptime _TREE_BIGINT = 25
 comptime _TREE_TENSOR = 28
+#: an array's layout bit in its dtype word (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR; restated as above)
+comptime _COLUMN_MAJOR = 256
 #: an object given as the array it holds (module note); never in a node's words
 comptime _HELD_MARK = "@held"
+comptime _BY_PLACE = "positional must be a list of the function's positional arguments, or None"
 comptime _BY_NAME = "arguments must be a mapping of the function's argument names to their values, or None"
 #: the deepest nesting of one argument (core/native_json_value.mojo's own bound)
 comptime _DEPTH = 64
@@ -77,6 +99,8 @@ comptime SIG_ARRAY = 1
 comptime SIG_LIST = 2
 comptime SIG_LIST_OR_ONE = 3
 comptime SIG_NAMED = 4
+#: a member's argument, an array or a value as it is given (`_put_open`)
+comptime SIG_OPEN = 5
 #: how one argument of the signature is given (FnTaken.how)
 comptime TAKE_ONE = 0
 comptime TAKE_REST = 1
@@ -88,24 +112,42 @@ comptime TAKE_DST = 6
 comptime TAKE_C_NAME = 7
 #: an estimator node's "@state": a tensor, or a saved state's words
 comptime TAKE_STATE = 8
+#: an argument a member's reference takes and does not use (PCA.fit's y)
+comptime TAKE_UNUSED = 9
 #: what stands for an argument (FnSignature.given_by): an object of the library, a text, an object for the array it holds
 comptime GIVEN_OBJECT = 0
 comptime GIVEN_TEXT = 1
 comptime GIVEN_HELD = 2
+#: what a path names (core/verify_c.mojo `verify_c_member_signature`): a function, a class, a member of one
+comptime PATH_FUNCTION = 0
+comptime PATH_CLASS = 1
+comptime PATH_MEMBER = 2
 
 
 struct FnTaken(Copyable, Movable):
     """One argument of a signature: its name, how it is given, and the C names it stands for with what each takes."""
     var name: String
+    #: the other names it may be given by (a member's argument: the core's X, its reference's raw_documents)
+    var also: List[String]
     var how: Int
     var names: List[String]
     var forms: List[Int]
 
     def __init__(out self, var name: String, how: Int):
         self.name = name^
+        self.also = List[String]()
         self.how = how
         self.names = List[String]()
         self.forms = List[Int]()
+
+    def takes(self, name: String) -> Bool:
+        """Whether `name` is this argument's."""
+        if self.name == name:
+            return True
+        for k in range(len(self.also)):  # small-loop(the argument's other names: none for a function's)
+            if self.also[k] == name:
+                return True
+        return False
 
 
 struct FnSignature(Copyable, Movable):
@@ -124,9 +166,14 @@ struct FnSignature(Copyable, Movable):
     var given_as: List[String]
     #: an estimator's member: an argument of any other name is taken as it is given (`_put_open`)
     var open: Bool
+    #: what the path names (PATH_*), and a class's settings that go by position, in order
+    var path: Int
+    var settings: List[String]
 
     def __init__(out self):
         self.open = False
+        self.path = PATH_FUNCTION
+        self.settings = List[String]()
         self.taken = List[FnTaken]()
         self.positional = -1
         self.kwds_param = String("")
@@ -141,7 +188,7 @@ struct FnSignature(Copyable, Movable):
         """The arguments a refusal lists: every one the reference has, a "*" before those given by name only."""
         var text = String("")
         for k in range(len(self.taken)):  # small-loop(a refusal's words)
-            if self.taken[k].how == TAKE_C_NAME or self.taken[k].how == TAKE_STATE:
+            if self.taken[k].how == TAKE_C_NAME or self.taken[k].how == TAKE_STATE or self.taken[k].how == TAKE_UNUSED:
                 continue
             if text.byte_length() > 0:
                 text += ", "
@@ -255,25 +302,36 @@ def fn_signature(text: String) raises -> FnSignature:
     return sig^
 
 
-def fn_member_signature(inputs: Int) -> FnSignature:
-    """The signature of an estimator's member whose method reads `inputs` (SCHEMA_INPUT_* bits, 0 for a class or an
-    attribute): module note, AN ESTIMATOR'S NODE. Once per path per session."""
+def fn_member_signature(path: Int, text: String) -> FnSignature:
+    """The signature of an estimator's class or member (PATH_*) from what the library publishes for it, `text` (module
+    note, AN ESTIMATOR'S CALL). Once per path per session."""
     var sig = FnSignature()
-    if (inputs & SCHEMA_INPUT_X) != 0 and (inputs & SCHEMA_INPUT_NO_X) == 0:
-        sig.taken.append(FnTaken(String("X"), TAKE_ONE))
-    if (inputs & (SCHEMA_INPUT_Y | SCHEMA_INPUT_Y_CODES | SCHEMA_INPUT_Y_LABELS | SCHEMA_INPUT_Y_RAW)) != 0:
-        sig.taken.append(FnTaken(String("y"), TAKE_ONE))
+    sig.path = path
+    var entries = _cut(text, 44)  # ","
+    if path == PATH_CLASS:
+        sig.settings = entries^
+        entries = List[String]()
+    for k in range(len(entries)):  # small-loop(the method's arguments by position)
+        var array = entries[k].startswith("@")
+        var unused = entries[k].startswith("-")
+        var said = _cut(_after(entries[k], 1) if array or unused else entries[k].copy(), 61)  # "="
+        var one = FnTaken(said[1].copy() if len(said) > 1 else said[0].copy(), TAKE_UNUSED if unused else TAKE_ONE)
+        for a in range(2, len(said)):  # small-loop(the argument's other names)
+            one.also.append(said[a].copy())
+        one.names.append(said[0].copy())
+        one.forms.append(SIG_ARRAY if array else SIG_OPEN)
+        sig.taken.append(one^)
     sig.positional = len(sig.taken)
     var named: List[String] = [String("X"), String("y"), String("sample_weight")]
     for k in range(len(named)):  # small-loop(the three arrays every method calls by these names)
         var held = False
         for j in range(sig.positional):  # small-loop(as above)
-            held = held or sig.taken[j].name == named[k]
+            held = held or sig.taken[j].takes(named[k])
         if not held:
-            sig.taken.append(FnTaken(named[k].copy(), TAKE_C_NAME))
-    for k in range(len(sig.taken)):  # small-loop(as above)
-        sig.taken[k].names.append(sig.taken[k].name.copy())
-        sig.taken[k].forms.append(SIG_ARRAY)
+            var one = FnTaken(named[k].copy(), TAKE_C_NAME)
+            one.names.append(named[k].copy())
+            one.forms.append(SIG_ARRAY)
+            sig.taken.append(one^)
     var made = FnTaken(String(FN_NEW_MARK), TAKE_C_NAME)
     made.names.append(String(FN_NEW_MARK))
     made.forms.append(SIG_VALUE)
@@ -344,19 +402,41 @@ def _member(v: SchemaValue, j: Int, name: String) raises -> Int:
     return -1
 
 
+struct FnBlock(ImplicitlyCopyable, Movable):
+    """The arrays a call gave beside its arguments, the method's array block as the member reads it, borrowed for the call:
+    the addresses, ranks, extents' addresses and dtype words, by address, and how many."""
+    var arrays: Int
+    var count: Int
+    var ranks: Int
+    var shapes: Int
+    var dtypes: Int
+
+    def __init__(out self, arrays: Int = 0, count: Int = 0, ranks: Int = 0, shapes: Int = 0, dtypes: Int = 0):
+        self.arrays = arrays
+        self.count = count if arrays != 0 else 0
+        self.ranks = ranks
+        self.shapes = shapes
+        self.dtypes = dtypes
+
+
 struct FnBinding(Movable):
     """One call's arguments as they are written: the JSON object so far, the tensors it names (each once), the tensors a C
-    caller listed, and which of those some argument named."""
+    caller listed, and which of those some argument named, and the arrays of the caller's own."""
     var who: String
     var body: List[UInt8]
     var inputs: List[Int]
     var listed: List[Int]
     var named: List[Bool]
+    var block: FnBlock
+    #: inside an object's own settings, whose arrays are no entries of this call's block
+    var settings: Bool
     #: the values an object given as its array brought with it (`_put_beside`), each written once
     var beside: List[String]
 
-    def __init__(out self, var who: String, var listed: List[Int]):
+    def __init__(out self, var who: String, var listed: List[Int], block: FnBlock):
         self.beside = List[String]()
+        self.block = block
+        self.settings = False
         self.who = who^
         self.body = List[UInt8]()
         self.inputs = List[Int]()
@@ -485,6 +565,159 @@ def _object(handle: Int) -> SchemaValue:
     return v^
 
 
+def _word(address: Int, k: Int) -> Int:
+    """Word `k` of the block's words at `address`."""
+    return Int(fn_lent[DType.int64](address, k + 1)[k])
+
+
+def _element(address: Int, dtype: Int, at: Int, flag: Bool, mut b: FnBinding):
+    """Element `at` of an array as a number of the saved form; a bool as one (`flag`) or as 0 and 1, a float16 or bfloat16
+    one as its 16 bits, a complex one as two numbers."""
+    if dtype == MEMBER_F32:
+        b.put(_number(Float64(fn_lent[DType.float32](address, at + 1)[at])))
+    elif dtype == MEMBER_F64:
+        b.put(_number(fn_lent[DType.float64](address, at + 1)[at]))
+    elif dtype == MEMBER_I64:
+        b.put(String(Int(fn_lent[DType.int64](address, at + 1)[at])))
+    elif dtype == MEMBER_I32:
+        b.put(String(Int(fn_lent[DType.int32](address, at + 1)[at])))
+    elif dtype == MEMBER_U32:
+        b.put(String(Int(fn_lent[DType.uint32](address, at + 1)[at])))
+    elif dtype == MEMBER_U8:
+        b.put(String(Int(fn_lent[DType.uint8](address, at + 1)[at])))
+    elif dtype == MEMBER_I8:
+        b.put(String(Int(fn_lent[DType.int8](address, at + 1)[at])))
+    elif dtype == MEMBER_BOOL:
+        var held = fn_lent[DType.uint8](address, at + 1)[at] != UInt8(0)
+        if flag:
+            b.put(String("true") if held else String("false"))
+        else:
+            b.put(String("1") if held else String("0"))
+    elif dtype == MEMBER_C64:
+        _element(address, MEMBER_F32, 2 * at, flag, b)
+        b.put(String(", "))
+        _element(address, MEMBER_F32, 2 * at + 1, flag, b)
+    elif dtype == MEMBER_C128:
+        _element(address, MEMBER_F64, 2 * at, flag, b)
+        b.put(String(", "))
+        _element(address, MEMBER_F64, 2 * at + 1, flag, b)
+    else:  # (float16, bfloat16: `_literal` and `_nested` take no other)
+        b.put(String(Int(fn_lent[DType.uint16](address, at + 1)[at])))
+
+
+def _dense(address: Int, dtype: Int, dims: List[Int], by_column: Bool, mut b: FnBinding):
+    """{"@array": the elements in row-major order, "@dtype": .., "@shape": ..}: one pass over an array of the caller's own."""
+    var n = 1
+    for a in range(len(dims)):  # small-loop(the array's axes)
+        n *= dims[a]
+    _mark(FN_ARRAY_MARK, b)
+    b.put(String("["))
+    for i in range(n):  # small-loop(the array's elements, once per call: module note, CARE)
+        if i > 0:
+            b.put(String(", "))
+        _element(address, dtype, (i % dims[1]) * dims[0] + i // dims[1] if by_column else i, False, b)
+    b.put(String("], "))
+    json_escape_into(b.body, FN_DTYPE_MARK)
+    b.put(String(": ") + String(dtype) + ", ")
+    json_escape_into(b.body, FN_SHAPE_MARK)
+    b.put(String(": ["))
+    for a in range(len(dims)):  # small-loop(the array's axes)
+        b.put((String(", ") if a > 0 else String("")) + String(dims[a]))
+    b.put(String("]}"))
+
+
+def _sparse(address: Int, key: String, mut b: FnBinding) raises:
+    """A sparse matrix of the caller's own (the plain descriptor the array block holds, core/c_array_block.mojo
+    `c_sparse_words`) by its three parts and its shape."""
+    var layout = _word(address, 0)
+    var stored = _word(address, 3)
+    _mark(FN_SPARSE_MARK, b)
+    json_escape_into(b.body, String("csr") if layout == C_SPARSE_CSR else (
+        String("coo") if layout == C_SPARSE_COO else String("csc")))
+    var major = stored
+    if layout != C_SPARSE_COO:
+        major = _word(address, 1 if layout == C_SPARSE_CSR else 2) + 1
+    b.put(String(", \"data\": "))
+    if _word(address, 4) == 0 and stored > 0:  # (no values: every stored one is 1)
+        _mark(FN_ARRAY_MARK, b)
+        for i in range(stored):  # small-loop(the matrix's stored values)
+            b.put(String("[1.0") if i == 0 else String(", 1.0"))
+        b.put(String("]}"))
+    else:
+        _dense(_word(address, 4), _word(address, 5) & MEMBER_DTYPE_MASK, [stored], False, b)
+    b.put(String(", \"col\": ") if layout == C_SPARSE_COO else String(", \"indices\": "))
+    _dense(_word(address, 6), _word(address, 7) & MEMBER_DTYPE_MASK, [stored], False, b)
+    b.put(String(", \"row\": ") if layout == C_SPARSE_COO else String(", \"indptr\": "))
+    _dense(_word(address, 8), _word(address, 9) & MEMBER_DTYPE_MASK, [major], False, b)
+    b.put(String(", \"shape\": [") + String(_word(address, 1)) + ", " + String(_word(address, 2)) + "]}")
+
+
+def _texts(address: Int, count: Int, mut b: FnBinding):
+    """{"@text": [..]} of a text array of the caller's own (each text NUL-ended, back to back)."""
+    _mark(FN_TEXT_MARK, b)
+    b.put(String("["))
+    var at = address
+    for i in range(count):  # small-loop(the array's texts)
+        var bytes = List[UInt8]()
+        while fn_lent[DType.uint8](at, 1)[0] != UInt8(0):  # small-loop(one text's bytes)
+            bytes.append(fn_lent[DType.uint8](at, 1)[0])
+            at += 1
+        at += 1
+        if i > 0:
+            b.put(String(", "))
+        json_escape_into(b.body, text_admitted(bytes^))
+    b.put(String("]}"))
+
+
+def _own(v: SchemaValue, j: Int, key: String, value: Bool, mut b: FnBinding) raises:
+    """Node j, an array of the caller's own (module note), written for an array, or (`value`) as the numbers it holds: a
+    number, or a list nested as its axes are."""
+    var k = Int(v.exact[2 * j + 1])
+    if b.settings or k < 0 or k >= b.block.count:
+        raise Error("ValueError: " + b.who + ": argument '" + key + "' names an array the call was not given")
+    var address = _word(b.block.arrays, k)
+    var word = _word(b.block.dtypes, k) if b.block.dtypes != 0 else MEMBER_F32
+    var rank = _word(b.block.ranks, k) if b.block.ranks != 0 else 0
+    var dims = List[Int]()
+    var n = 1
+    for a in range(rank):  # small-loop(the array's axes)
+        dims.append(_word(_word(b.block.shapes, k), a))
+        n *= dims[a]
+    if address == 0 and n > 0:
+        raise Error("TypeError: " + b.who + ": argument '" + key + "': an array of the call is None")
+    var sparse = (word & C_LAYOUT_SPARSE) != 0
+    var dtype = word & MEMBER_DTYPE_MASK
+    if not value:
+        if sparse:
+            _sparse(address, key, b)
+        elif dtype == RESULT_DTYPE_TEXT:
+            _texts(address, n, b)
+        else:
+            _dense(address, dtype, dims, (word & _COLUMN_MAJOR) != 0 and rank == 2, b)
+        return
+    if (sparse or dtype == MEMBER_C64 or dtype == MEMBER_C128 or dtype == MEMBER_F16 or dtype == MEMBER_BF16
+            or dtype == RESULT_DTYPE_TEXT):
+        raise Error("TypeError: " + b.who + ": argument '" + key + "' takes a number or a list of them: an array of float32, "
+            + "float64, whole numbers or bools")
+    var by_column = (word & _COLUMN_MAJOR) != 0 and rank == 2
+    if n == 0:
+        b.put(String("[]"))
+    for i in range(n):  # small-loop(the array's elements, once per call: module note, CARE)
+        if i > 0:
+            b.put(String(", "))
+        var step = 1
+        for a in range(rank - 1, -1, -1):  # small-loop(the axes that start here)
+            step *= dims[a]
+            if i % step == 0:
+                b.put(String("["))
+        _element(address, dtype, (i % dims[1]) * dims[0] + i // dims[1] if by_column else i, True, b)
+        step = 1
+        for a in range(rank - 1, -1, -1):  # small-loop(the axes that end here)
+            step *= dims[a]
+            if (i + 1) % step == 0:
+                b.put(String("]"))
+
+
 def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) raises -> Int:
     """Node j as the saved form writes it, and the node after it: a number, a text, None, a list, a mapping, or an object
     of the library by its construction ({"@make": ...}, its own objects within). A tensor here is refused: it stands
@@ -528,17 +761,24 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
                 json_escape_into(b.body, v.texts[at])
             elif _kind(v, at) == SCHEMA_VALUE_INT:
                 json_escape_into(b.body, String(Int(v.exact[2 * at + 1])))
+            elif _kind(v, at) == SCHEMA_VALUE_FLOAT and Float64(Int64(v.numbers[at])) == v.numbers[at]:
+                # (a language whose numbers are doubles: class_weight's labels)
+                json_escape_into(b.body, String(Int(v.numbers[at])))
             else:
                 raise Error("TypeError: " + b.who + ": argument '" + key + "' is a mapping whose keys are not texts")
             b.put(String(": "))
             at = _plain(v, at + 1, key, b, depth + 1)
         b.put(String("}"))
         return at
+    elif kind == _TREE_ARRAY:
+        _own(v, j, key, True, b)
     elif kind == SCHEMA_VALUE_ESTIMATOR:
         var entry = member_state_find(Int(v.exact[2 * j + 1]))
         var made_name = entry[].record.name.copy()
         var made_keys = entry[].record.keys.copy()
         var made_values = entry[].record.values.copy()
+        var within = b.settings
+        b.settings = True
         b.put(String("{"))
         json_escape_into(b.body, FN_MAKE_MARK)
         b.put(String(": "))
@@ -576,6 +816,7 @@ def _plain(v: SchemaValue, j: Int, key: String, mut b: FnBinding, depth: Int) ra
             else:
                 _flat(one, key, b)
         b.put(String("}"))
+        b.settings = within
     elif kind == _TREE_TENSOR:
         raise Error("TypeError: " + b.who + ": argument '" + key + "' holds a tensor inside a list or a mapping; give the "
             + "tensor itself, or the numbers")
@@ -607,12 +848,15 @@ def _table(v: SchemaValue, j: Int, columns: Int, key: String, mut b: FnBinding) 
             if k > 0:
                 b.put(String(", "))
             var which = b.tensor(v, at + 1, key)
-            if _kind(v, at) != SCHEMA_VALUE_TEXT or which < 0:
+            if _kind(v, at) != SCHEMA_VALUE_TEXT or (which < 0 and _kind(v, at + 1) != _TREE_ARRAY):
                 raise Error("TypeError: " + b.who + ": argument '" + key + "': a table is a mapping of its columns' names to "
-                    + "tensors of the session (Session.tensor)")
+                    + "arrays or tensors of the session (Session.tensor)")
             json_escape_into(b.body, v.texts[at])
             b.put(String(": "))
-            _put_input(which, b)
+            if which < 0:
+                _own(v, at + 1, key, False, b)
+            else:
+                _put_input(which, b)
             at = _next(v, at + 1)
         b.put(String("}}"))
         return
@@ -659,6 +903,9 @@ def _marked(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
         elif which >= 0:
             _put_input(which, b)
             at = _next(v, at + 1)
+        elif _kind(v, at + 1) == _TREE_ARRAY and v.texts[at] != "shape":
+            _own(v, at + 1, key, False, b)
+            at += 2
         elif v.texts[at] == FN_INPUT_MARK:
             b.put(String(b.of_list(v, at + 1, key)))
             at += 2
@@ -681,6 +928,9 @@ def _one_array(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
     if kind == _TREE_DICT:
         _marked(v, j, key, b)
         return
+    if kind == _TREE_ARRAY:
+        _own(v, j, key, False, b)
+        return
     if kind == SCHEMA_VALUE_NONE:
         raise Error("TypeError: " + b.who + ": argument '" + key + "': an array of the list is None")
     if kind == SCHEMA_VALUE_ESTIMATOR:
@@ -694,11 +944,11 @@ def _one_array(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
 
 
 def _holds_arrays(v: SchemaValue, j: Int) raises -> Bool:
-    """Whether a list's first item is a tensor or a mapping of parts."""
+    """Whether a list's first item is a tensor, an array or a mapping of parts."""
     if not _listed(v, j) or _count(v, j) == 0:
         return False
     var kind = _kind(v, j + 1)
-    return kind == _TREE_TENSOR or kind == _TREE_DICT
+    return kind == _TREE_TENSOR or kind == _TREE_ARRAY or kind == _TREE_DICT
 
 
 def _by_mark(v: SchemaValue, j: Int) -> Bool:
@@ -728,6 +978,9 @@ def _put_arrays(v: SchemaValue, nodes: List[Int], key: String, mut b: FnBinding)
 
 def _put(v: SchemaValue, j: Int, key: String, form: Int, mut b: FnBinding) raises:
     """Node j given for the C name `key`, which takes `form`. None for an array is an array not given."""
+    if form == SIG_OPEN:
+        _put_open(v, j, key, b)
+        return
     if form == SIG_VALUE:
         b.key(key)
         var which = b.value_tensor(v, j, key)
@@ -872,6 +1125,91 @@ def fn_of_estimator(named: SchemaValue) raises -> Bool:
     return _member(named, 0, FN_NEW_MARK) >= 0 or _member(named, 0, FN_STATE_MARK) >= 0
 
 
+def _root(kind: Int, count: Int) -> SchemaValue:
+    """A TREE of one list or mapping whose `count` items come next (`_copied`, `_named`)."""
+    var v = SchemaValue(_VALUE_TREE, 1.0, String(""))
+    v.exact.append(Int64(kind | (count << 8)))
+    v.exact.append(Int64(0))
+    v.numbers.append(0.0)
+    v.texts.append(String(""))
+    return v^
+
+
+def _named(name: String, mut into: SchemaValue):
+    """The next member's name."""
+    into.exact.append(Int64(SCHEMA_VALUE_TEXT))
+    into.exact.append(Int64(name.byte_length() + 1))
+    into.numbers.append(0.0)
+    into.texts.append(name.copy())
+
+
+def _copied(v: SchemaValue, first: Int, end: Int, mut into: SchemaValue):
+    """Nodes `first` up to `end` as they are."""
+    for k in range(first, end):  # small-loop(one call's argument nodes)
+        into.exact.append(v.exact[2 * k])
+        into.exact.append(v.exact[2 * k + 1])
+        into.numbers.append(v.numbers[k])
+        into.texts.append(v.texts[k].copy())
+
+
+def fn_member_call(who: String, sig: FnSignature, mut positional: SchemaValue, mut arguments: SchemaValue) raises:
+    """A call of a class or of an estimator's member (`sig.path`) as its node holds it (module note): the settings given
+    under "@new", those by position under their names; the estimator, the first value by position, under "@state". A call
+    that names either mark itself is left as it is. Once per call of an estimator node; nothing per element."""
+    var by_place = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    swap(by_place, positional)
+    var by_name = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    swap(by_name, arguments)
+    by_name = fn_named_values(by_name^)
+    if fn_of_estimator(by_name):
+        swap(by_place, positional)
+        swap(by_name, arguments)
+        return
+    var places = List[Int]()
+    if by_place.kind != SCHEMA_VALUE_NONE:
+        by_place = fn_tree(by_place^, String(_BY_PLACE))
+        if not _listed(by_place, 0):
+            raise Error("TypeError: Session.function: " + String(_BY_PLACE))
+        places = _items(by_place, 0)
+    var named = 0
+    if by_name.kind != SCHEMA_VALUE_NONE:
+        named = _count(by_name, 0)
+        # (a language whose empty mapping is its empty list sends that)
+        if _kind(by_name, 0) != _TREE_DICT and not (_listed(by_name, 0) and named == 0):
+            raise Error("TypeError: Session.function: " + String(_BY_NAME))
+    if sig.path == PATH_CLASS:
+        if len(places) > len(sig.settings):
+            raise Error("TypeError: " + who + "() takes " + String(len(sig.settings)) + " positional arguments but "
+                + String(len(places)) + " were given; every other argument goes by name")
+        var made = _root(_TREE_DICT, 1)
+        _named(String(FN_NEW_MARK), made)
+        var inner = _root(_TREE_DICT, len(places) + named)
+        _copied(inner, 0, 1, made)
+        for k in range(len(places)):  # small-loop(the settings by position)
+            if named > 0 and _member(by_name, 0, sig.settings[k]) >= 0:
+                raise Error("TypeError: " + who + "() got multiple values for argument '" + sig.settings[k] + "'")
+            _named(sig.settings[k], made)
+            _copied(by_place, places[k], _next(by_place, places[k]), made)
+        if named > 0:
+            _copied(by_name, 1, _next(by_name, 0), made)
+        swap(made, arguments)
+        return
+    if len(places) == 0:
+        raise Error("TypeError: " + who + "() is called on an estimator of the session, its first value by position (the "
+            + "tensor its class, or its last fit, answered)")
+    var given = _root(_TREE_DICT, 1 + named)
+    _named(String(FN_STATE_MARK), given)
+    var after = _next(by_place, places[0])
+    _copied(by_place, places[0], after, given)
+    if named > 0:
+        _copied(by_name, 1, _next(by_name, 0), given)
+    swap(given, arguments)
+    if len(places) > 1:
+        var rest = _root(_TREE_LIST, len(places) - 1)
+        _copied(by_place, after, _next(by_place, 0), rest)
+        swap(rest, positional)
+
+
 def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var arguments: SchemaValue,
             mut b: FnBinding) raises:
     """THE BINDING of one call of function `who`: `positional` its values by position (a list, or None) and `arguments` its
@@ -881,7 +1219,7 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
     var by_name = arguments.kind != SCHEMA_VALUE_NONE
     var v = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var w = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    var by_place_text = String("positional must be a list of the function's positional arguments, or None")
+    var by_place_text = String(_BY_PLACE)
     var by_name_text = String(_BY_NAME)
     if by_place:
         v = fn_tree(positional^, by_place_text)
@@ -917,7 +1255,7 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
                 raise Error("TypeError: Session.function: " + by_name_text)
             var found = -1
             for k in range(n):  # small-loop(the function's arguments)
-                if sig.taken[k].name == w.texts[at]:
+                if sig.taken[k].takes(w.texts[at]):
                     found = k
             if found < 0:
                 others.append(at)
@@ -952,6 +1290,8 @@ def fn_bind(who: String, sig: FnSignature, var positional: SchemaValue, var argu
 
 def _put_taken(who: String, sig: FnSignature, one: FnTaken, v: SchemaValue, j: Int, mut b: FnBinding) raises:
     """Node j given as argument `one` of the signature."""
+    if one.how == TAKE_UNUSED:
+        return
     var other = _stands_for(sig, one.name, v, j)
     if other.byte_length() > 0:
         _put(v, j, other, _form_of(sig, other), b)
@@ -983,7 +1323,7 @@ def _put_open(v: SchemaValue, j: Int, key: String, mut b: FnBinding) raises:
     var at = j
     if _listed(v, j) and _count(v, j) > 0:
         at = j + 1
-    var array = _kind(v, at) == _TREE_TENSOR
+    var array = _kind(v, at) == _TREE_TENSOR or _kind(v, at) == _TREE_ARRAY
     if _kind(v, at) == _TREE_DICT:
         array = (_member(v, at, FN_INPUT_MARK) >= 0 or _member(v, at, FN_SPARSE_MARK) >= 0
                  or _member(v, at, FN_TEXT_MARK) >= 0 or _member(v, at, FN_ARRAY_MARK) >= 0
