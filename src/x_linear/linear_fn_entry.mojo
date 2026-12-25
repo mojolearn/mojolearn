@@ -329,6 +329,7 @@ def _op_lars(gram: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     var targets = List[Float32]()
     if len(given) > 0 or (not gram and a[LMF_XY] != 0):
         targets = lars_given_targets(ip, y_at, n, d, Int(given.unsafe_ptr()) if len(given) > 0 else 0, a[LMF_XY])
+        _ = len(given)  # read through its address by the call above
         y_at = Int(targets.unsafe_ptr())
         y_words = len(targets)
     var request = XlFitRequest(_companion(a), ALGO_LARS, x_at, x_words, n_scale, d, y_at, y_words,
