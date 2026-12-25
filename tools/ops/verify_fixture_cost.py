@@ -384,6 +384,10 @@ class Cost:
             self.sizes[name] = value
         number = value if isinstance(value, (int, float)) else None
         if number is None or number <= 0:
+            # a STATED 0 (or less) is stated: nothing iterates, and the schema default is not what runs (bootstrap's
+            # n_resamples=0 re-interval read as the default 9999 until 2026-12-24)
+            if number is not None and explicit and name in ITERATION_PARAMS:
+                self.given.add(name)
             return
         if name in ITERATION_PARAMS:
             self.iterations[name] = max(int(number), self.iterations.get(name, 0))
