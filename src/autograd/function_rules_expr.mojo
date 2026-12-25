@@ -1348,9 +1348,17 @@ def fn_law_programs(name: String, keys: List[String], values: List[SchemaValue],
     # X = (x - loc) / scale
     var standard = a.g.sub(x_id, loc_id)
     standard = a.g.div(standard, scale)
-    if a.g.nodes[standard].op == _G_NUMBER:
-        # x, loc and scale all numbers: X is a node of its own, or a derivative in X would be one in every equal number
-        standard = a.g.named(String("value"), [standard], standard)
+    var folds = a.g.nodes[standard].op == _G_NUMBER
+    if a.g.nodes[standard].op == _OPS_MUL:
+        folds = a.g.nodes[a.g.nodes[standard].args[0]].op == _G_NUMBER
+    if folds:
+        # X is a node of its own (its value, by name) where the graph would fold it away. x, loc and scale all numbers:
+        # a derivative in X would be one in every equal number. A scale given as a number: X is (1 / scale) (x - loc), a
+        # product by a number, and `RuleGraph.mul` makes of c X the one product (c / scale) (x - loc), which is no longer
+        # X to `rule_diff`: -0.5 X X lost one of its two factors, half the slope (lane w898, found by tracing
+        # norm.logpdf(3, loc=1, scale=2) by hand: ~/mojolearn-evidence/w898/law_trace.txt)
+        var value: List[Int] = [standard]
+        standard = a.g.named(String("value"), value, standard)
     var names = List[String]()
     var ids = List[Int]()
     names.append(String("X"))
