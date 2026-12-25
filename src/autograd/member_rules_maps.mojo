@@ -35,6 +35,7 @@ from autograd.function_rule_kit import (
 )
 from autograd.member_rule_kit import (
     member_read, member_keep, member_kept, member_items, member_method, member_matrix, member_softmax,
+    member_class_pull, member_pair_pull,
     MR_RELU, MR_SIGMOID, MR_TANH, MR_EXP, MR_LOG, MR_SIN,
 )
 
@@ -82,19 +83,6 @@ def member_map_rule(call: RuleCall, mut r: RuleBuild, columns: List[String], x: 
     return False
 
 
-def _class_pull(mut p: RuleProgram, g: Int, y: Int, link: String) raises -> Int:
-    """The gradient of the scores Z under Y = softmax(Z), or its logarithm, a row a softmax."""
-    if link == "log_softmax":
-        var shares = p._unary(MR_EXP, y)
-        var total = p.sum(g, [1])
-        var part = p.mul(shares, total)
-        return p.sub(g, part)
-    var weighted = p.mul(g, y)
-    var total = p.sum(weighted, [1])
-    var centred = p.sub(g, total)
-    return p.mul(y, centred)
-
-
 def _matrix(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, method: String, link: String, n: Int, d: Int,
             c: Int) raises -> Bool:
     var marker = call.at("missing_values")
@@ -116,7 +104,7 @@ def _matrix(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, method: String
     if link == "exp":
         dz = r.backward.mul(g, y)
     elif y >= 0:
-        dz = _class_pull(r.backward, g, y, link)
+        dz = member_class_pull(r.backward, g, y, link == "log_softmax")
     var rows = r.backward.reshape(dz, [n, c])
     var turned = r.backward.transpose(held)
     var back = r.backward.matmul(rows, turned)
@@ -308,20 +296,7 @@ def _kernel(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
         dz = r.backward.div(centred, total)
     elif y >= 0:
         # P(second class) = sigmoid(-A f + B'), A the fitted slope: dZ = (G1 - G0) p0 p1, df = -A dZ
-        var p1 = r.backward.narrow(y, 1, 1, 1)
-        var p0 = r.backward.narrow(y, 1, 0, 1)
-        var g1 = r.backward.narrow(g, 1, 1, 1)
-        var g0 = r.backward.narrow(g, 1, 0, 1)
-        if link == "log_platt":
-            p1 = r.backward._unary(MR_EXP, p1)
-            p0 = r.backward._unary(MR_EXP, p0)
-            var up = r.backward.mul(g1, p0)
-            var down = r.backward.mul(g0, p1)
-            dz = r.backward.sub(up, down)
-        else:
-            var apart = r.backward.sub(g1, g0)
-            var both = r.backward.mul(p0, p1)
-            dz = r.backward.mul(apart, both)
+        dz = member_pair_pull(r.backward, g, y, link == "log_platt")
         var against = r.backward.scale(slope, Float32(-1))
         dz = r.backward.mul(dz, against)
     var dk: Int
@@ -418,7 +393,7 @@ def _normal(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, 
         var less = p.scale(column, Float32(-1))
         dz = p.join([less, column], 1)
     elif y >= 0:
-        dz = _class_pull(p, g, y, answer)
+        dz = member_class_pull(p, g, y, answer == "log_softmax")
     var back: Int
     if family == "discriminant":
         back = -1
@@ -923,23 +898,8 @@ def _layers(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, link: String, 
         values.append(h)
     var dz = p.reshape(g, [n, c])
     if link != "identity":
-        if c == 2:
-            var g0 = p.narrow(g, 1, 0, 1)
-            var g1 = p.narrow(g, 1, 1, 1)
-            var y0 = p.narrow(y, 1, 0, 1)
-            var y1 = p.narrow(y, 1, 1, 1)
-            if link == "log_classes":
-                y0 = p._unary(MR_EXP, y0)
-                y1 = p._unary(MR_EXP, y1)
-                var up = p.mul(g1, y0)
-                var down = p.mul(g0, y1)
-                dz = p.sub(up, down)
-            else:
-                var apart = p.sub(g1, g0)
-                var both = p.mul(y0, y1)
-                dz = p.mul(apart, both)
-        else:
-            dz = _class_pull(p, g, y, String("log_softmax") if link == "log_classes" else String("softmax"))
+        var logs = link == "log_classes"
+        dz = member_pair_pull(p, g, y, logs) if c == 2 else member_class_pull(p, g, y, logs)
     for back in range(len(held)):  # small-loop(the layers, the last first)
         var j = len(held) - 1 - back
         var turned = p.transpose(held[j])

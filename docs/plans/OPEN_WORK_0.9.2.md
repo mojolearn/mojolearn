@@ -752,8 +752,9 @@ bodies they already have, never through a second implementation. Design and matr
   State (lane w887; written, not compiled, not run): the matrix of the 602 estimators, the estimator node, the rules of
   187 methods of 124 classes, the gradient through four fits, estimators as answers, tables as X, predictions that read
   a session's tensor on the device, 17 verify tests: part (f) of `docs/plans/SCIENTIFIC_COMPOSITION.md`. Left: the smooth
-  maps named there at T-f2 without a rule; fits, and scalers and decompositions called alone, read X on the host (T-f6);
-  the public form `s.PCA(...)`, whose text is in (f.b) for the owner of the syntax (w885).
+  maps named there at T-f2 without a rule; fits, and scalers and decompositions called alone, read X on the host (T-f6).
+  The core binds the public form `s.PCA(...).fit(x)` (lane w888: X and y by position, tests `identity.w888.*`); lane w897
+  generates it in every language from the table of (f.b).
 - **C9. Classical ML is refactored onto the composition parts, with CARE (Andrew, 2026-12-25: "we should refactor
   so that existing classical ml uses the composition parts so we don't have duplicate code and are doing things
   cleanly as possible ... make sure that we don't add unnecessary calls inside loops. use care per agents.md").**

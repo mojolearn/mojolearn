@@ -11,6 +11,7 @@ of a ruled method runs. State: none. Unsafe memory operations: none."""
 from autograd.function_node import OPS_FUNCTION, fn_node_words
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild
 from autograd.rankn import ShapeN
+from autograd.row_adjoint import OPS_ROW_ADJOINT, ROW_ADJOINT_LOG_SOFTMAX, ROW_ADJOINT_SOFTMAX
 
 #: the session operations the kit has no method for (autograd/ops_api.mojo OPS_*)
 comptime MR_RELU = 6
@@ -101,3 +102,28 @@ def member_softmax(mut p: RuleProgram, a: Int) -> Int:
     var shape = p.shapes[a]
     return p.node(_SOFTMAX, [a], [1], List[Float32](), shape)
 
+
+def member_class_pull(mut p: RuleProgram, g: Int, y: Int, logs: Bool) raises -> Int:
+    """The gradient of the scores Z (n, k) under Y = softmax(Z) a row, or its logarithm (`logs`): the session's own
+    derivative of its softmax and log_softmax (autograd/row_adjoint.mojo), one launch over the rows."""
+    var words: List[Int] = [ROW_ADJOINT_LOG_SOFTMAX if logs else ROW_ADJOINT_SOFTMAX, 1]
+    var shape = p.shapes[y]
+    return p.node(OPS_ROW_ADJOINT, [y, g], words, List[Float32](), shape)
+
+
+def member_pair_pull(mut p: RuleProgram, g: Int, y: Int, logs: Bool) raises -> Int:
+    """The gradient (n, 1) of the one score z of two classes under Y = (1 - s, s), s = 1 / (1 + e^-z), or its logarithm
+    (`logs`): (G1 - G0) Y0 Y1, or G1 P0 - G0 P1 with P = e^Y. ONE BODY of the linear, kernel and network classifiers."""
+    var g0 = p.narrow(g, 1, 0, 1)
+    var g1 = p.narrow(g, 1, 1, 1)
+    var y0 = p.narrow(y, 1, 0, 1)
+    var y1 = p.narrow(y, 1, 1, 1)
+    if logs:
+        var p0 = p._unary(MR_EXP, y0)
+        var p1 = p._unary(MR_EXP, y1)
+        var up = p.mul(g1, p0)
+        var down = p.mul(g0, p1)
+        return p.sub(up, down)
+    var apart = p.sub(g1, g0)
+    var both = p.mul(y0, y1)
+    return p.mul(apart, both)

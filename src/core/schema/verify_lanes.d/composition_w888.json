@@ -1,0 +1,26 @@
+{"source": "lane w888 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f.b)): the verify tests of an estimator's node called in the public form of a session's functions (autograd/function_bind.mojo, AN ESTIMATOR'S NODE): X by position, numbers where the method takes an array, and a gradient through a fit beside such numbers. Every answer is worked by hand in its expect_source from the estimator's published definition, never from this library's output.",
+ "lanes": [
+  {"lane": "identity.w888.estimator-by-position", "profile": "identity",
+   "note": "StandardScaler().fit([[0], [4]]).transform(x) in a session: X by position both times, the training rows as numbers and the new rows as a tensor. The tamper moves x[0].",
+   "expect": {"values": [2.0, -2.0], "atol": 1e-6},
+   "expect_source": "The rows 0 and 4 have the mean 2 and the deviation 2 (divided by the number of rows), so x = (6, -2) maps to ((6 - 2) / 2, (-2 - 2) / 2) = (2, -2). Fault arm w888-position-lost: a method of an estimator takes nothing by position, so the fit is refused.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [6.0, -2.0]}], "as": "$x"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$new": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.fit"}, {"key": "positional", "kind": "str", "text": "[[[0.0], [4.0]]]"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$new"}], "also": {"$fit": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.transform"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 1}]"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$fit"}, {"key": "inputs", "ref": "$x"}], "also": {"$z": "field:outputs#0"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$z"}], "digest": true}]},
+
+  {"lane": "identity.w888.gradient-fit-beside-numbers", "profile": "identity",
+   "note": "The gradient of StandardScaler().fit(f).transform([[6]]) to the training rows f, which require one, while the row transformed is numbers of the call: the numbers and the training rows are both further inputs of the rule, in that order. The tamper moves f[0].",
+   "expect": {"values": [0.25, -0.75], "atol": 1e-6},
+   "expect_source": "f = (0, 4): the mean 2 and the deviation s = 2, and the answer z = (6 - 2) / 2 = 2. The mean's derivative to each row is 1/2 and dz/dmean = -1/2, which gives -1/4 for each row. The deviation's derivative to row i is (f_i - 2) / (2 s) = -1/2 and 1/2, and dz/ds = -z / s = -1, which gives 1/2 and -1/2. The sums are 1/4 and -3/4. Fault arm w888-numbers-last: the rule is handed the training rows in the place of the numbers and the numbers in the place of the training rows (one row, whose deviation is 0): the backward is refused, or answers another gradient.",
+   "estimator": "Session", "construct": {"record": true}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 4.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$f"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$new": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.fit"}, {"key": "positional", "kind": "str", "text": "[{\"@input\": 1}]"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$new"}, {"key": "inputs", "ref": "$f"}], "also": {"$fit": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.transform"}, {"key": "positional", "kind": "str", "text": "[[[6.0]]]"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$fit"}], "also": {"$z": "field:outputs#0"}},
+             {"method": "sum", "values": [{"key": "x", "ref": "$z"}], "as": "$loss"},
+             {"method": "backward", "values": [{"key": "loss", "ref": "$loss"}]},
+             {"method": "grad", "values": [{"key": "h", "ref": "$f"}], "digest": true}]}
+ ]}

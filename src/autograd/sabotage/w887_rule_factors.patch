@@ -20,12 +20,13 @@ diff --git a/autograd/member_rules.mojo b/autograd/member_rules.mojo
      if clips:
          var least = r.backward.number(y, low)
          var most = r.backward.number(y, high)
-@@ -285,7 +286,7 @@
-             var one = p.mul(g1, p0)
-             var zero = p.mul(g0, p1)
-             return p.sub(one, zero)
--        var both = p.mul(y0, y1)
-+        var both = p.mul(y1, y1)  # SABOTAGE w887-rule-factors (lane w887): the sigmoid's derivative is p1 p1 for p0 p1
-         var pull = p.sub(g1, g0)
-         return p.mul(pull, both)
-     if logs:
+diff --git a/autograd/member_rule_kit.mojo b/autograd/member_rule_kit.mojo
+--- a/autograd/member_rule_kit.mojo
++++ b/autograd/member_rule_kit.mojo
+@@ -125,5 +125,5 @@
+         var down = p.mul(g0, p1)
+         return p.sub(up, down)
+     var apart = p.sub(g1, g0)
+-    var both = p.mul(y0, y1)
++    var both = p.mul(y1, y1)  # SABOTAGE w887-rule-factors (lane w887): the sigmoid's derivative is p1 p1 for p0 p1
+     return p.mul(apart, both)

@@ -1,0 +1,12 @@
+diff --git a/autograd/function_bind.mojo b/autograd/function_bind.mojo
+--- a/autograd/function_bind.mojo
++++ b/autograd/function_bind.mojo
+@@ -262,7 +262,7 @@
+         sig.taken.append(FnTaken(String("X"), TAKE_ONE))
+     if (inputs & (SCHEMA_INPUT_Y | SCHEMA_INPUT_Y_CODES | SCHEMA_INPUT_Y_LABELS | SCHEMA_INPUT_Y_RAW)) != 0:
+         sig.taken.append(FnTaken(String("y"), TAKE_ONE))
+-    sig.positional = len(sig.taken)
++    sig.positional = 0  # SABOTAGE w888-position-lost (lane w888): an estimator's method takes nothing by position
+     var named: List[String] = [String("X"), String("y"), String("sample_weight")]
+     for k in range(len(named)):  # small-loop(the three arrays every method calls by these names)
+         var held = False

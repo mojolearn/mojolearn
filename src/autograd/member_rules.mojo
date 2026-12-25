@@ -35,10 +35,12 @@ set of shapes and set of parameters. A recorded call of a ruled method pays one 
 names (one call of the library, of the attribute's size), and nothing when no gradient is asked. State: none. Unsafe
 memory operations: none."""
 from std.memory import bitcast
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_TEXT
-from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT
+from core.member_schema_types import SchemaValue
+from autograd.function_rule_kit import RuleCall, RuleBuild, RULE_EQ, RULE_GT, RULE_LT
 from autograd.function_rules_expr import rule_cut, rule_row
-from autograd.member_rule_kit import member_read as _read, member_keep as _keep, member_kept, MR_EXP as _EXP
+from autograd.member_rule_kit import (
+    member_read as _read, member_keep as _keep, member_kept, member_class_pull, member_pair_pull,
+)
 from autograd.member_rules_maps import member_map_rule
 from autograd.member_rules_fit import member_fit_rule
 from autograd.nn_cbw import _fnv
@@ -350,35 +352,9 @@ def _linear(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: Str
     elif mean:
         dz = r.backward.mul(g, y)
     elif classes:
-        dz = _class_scores(r.backward, g, y, k, link == "log_logistic")
+        var logs = link == "log_logistic"
+        dz = member_pair_pull(r.backward, g, y, logs) if k == 2 else member_class_pull(r.backward, g, y, logs)
     var rows = r.backward.reshape(dz, [n, targets])
     var pulled = r.backward.matmul(rows, weights)
     r.give(x, pulled)
     return True
-
-
-def _class_scores(mut p: RuleProgram, g: Int, y: Int, k: Int, logs: Bool) raises -> Int:
-    """The gradient of the scores Z under the probabilities Y (n, k), or their logarithms (module note)."""
-    if k == 2:
-        var g0 = p.narrow(g, 1, 0, 1)
-        var g1 = p.narrow(g, 1, 1, 1)
-        var y0 = p.narrow(y, 1, 0, 1)
-        var y1 = p.narrow(y, 1, 1, 1)
-        if logs:
-            var p0 = p._unary(_EXP, y0)
-            var p1 = p._unary(_EXP, y1)
-            var one = p.mul(g1, p0)
-            var zero = p.mul(g0, p1)
-            return p.sub(one, zero)
-        var both = p.mul(y0, y1)
-        var pull = p.sub(g1, g0)
-        return p.mul(pull, both)
-    if logs:
-        var shares = p._unary(_EXP, y)
-        var total = p.sum(g, [1])
-        var part = p.mul(shares, total)
-        return p.sub(g, part)
-    var weighted = p.mul(g, y)
-    var total = p.sum(weighted, [1])
-    var centred = p.sub(g, total)
-    return p.mul(y, centred)

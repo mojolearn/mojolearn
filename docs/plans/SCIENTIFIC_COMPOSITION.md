@@ -544,6 +544,8 @@ after is `costs.tsv` beside it. Bits change, in every column alike.
 the Session's backward kernels. They now emit the tape's own adjoint as one node: `autograd/spectral_api.mojo` `spx_adjoint`
 (session codes 265 to 268) and `autograd/row_adjoint.mojo` (code 312); the elementwise special functions have one table of
 derivatives, `function_rules_special.mojo`. `logsumexp` now has a gradient over several axes as well, and at an infinite line.
+The rules of fitted classifiers (part (f.c)) take the same node for the gradient of their class probabilities, and one body for
+two classes (`autograd/member_rule_kit.mojo` `member_class_pull`, `member_pair_pull`; lane w888 folded four copies).
 
 **One kernel.** Each is a leaf function of the core that the families call:
 
