@@ -6429,19 +6429,31 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         makes this call depend on them: they become inputs of its record."""
         var slot = self._slot(h)
         var ri = self.fnn.record_of(slot, self.generation[slot])
-        if ri < 0 or self.fnn.records[ri].member.entry != self.fnn.output_of(slot):
+        if ri < 0:
             raise Error(member_state_refusal(plan.name, False))
         ref given = self.fnn.records[ri].member
-        if given.state == 0:
-            raise Error(member_state_refusal(plan.name, given.moved))
-        if given.class_word != plan.member.class_word:
-            raise Error(member_class_refusal(plan.name, self.fnn.records[ri].name))
+        var part = given.place(self.fnn.output_of(slot))
+        if part < -1:
+            raise Error(member_state_refusal(plan.name, False))
         rec.member.family = given.family
         rec.member.state = given.state
         rec.member.class_word = given.class_word
         rec.member.on_gpu = given.on_gpu
         rec.member.shared = given.shared
+        var moved = given.moved
+        if part >= 0:  # a state another state answered (best_estimator_)
+            rec.member.family = given.answered[part].family
+            rec.member.state = given.answered[part].state
+            rec.member.class_word = given.answered[part].class_word
+            rec.member.on_gpu = given.answered[part].on_gpu
+            rec.member.shared = False
+            moved = given.answered[part].moved
+        if rec.member.state == 0:
+            raise Error(member_state_refusal(plan.name, moved))
+        if rec.member.class_word != plan.member.class_word:
+            raise Error(member_class_refusal(plan.name, self.fnn.records[ri].name))
         rec.member.source = ri
+        rec.member.part = part
         rec.in_names.append(String("@state"))
         rec.in_kinds.append(FN_IN_FIELD)
         if len(given.fitted_on) == 0:
@@ -6467,16 +6479,21 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
 
     def _member_take(mut self, plan: FnPlan, mut rec: FnRecord) raises:
         """After a call that changed its state: this record owns the state from here on, the older one no longer names it,
-        and the state remembers the tensors it was fitted on that require a gradient."""
-        if not plan.member.changes:
+        and the state remembers the tensors it was fitted on that require a gradient; so do the states a call answered."""
+        if not plan.member.changes and len(rec.member.answered) == 0:
             return
         var from_record = rec.member.source
-        if from_record >= 0:
-            self.fnn.records[from_record].member.state = 0
-            self.fnn.records[from_record].member.owned = False
-            self.fnn.records[from_record].member.moved = True
+        if from_record >= 0 and plan.member.changes:
+            if rec.member.part >= 0:
+                self.fnn.records[from_record].member.answered[rec.member.part].state = 0
+                self.fnn.records[from_record].member.answered[rec.member.part].moved = True
+            else:
+                self.fnn.records[from_record].member.state = 0
+                self.fnn.records[from_record].member.owned = False
+                self.fnn.records[from_record].member.moved = True
             rec.member.owned = True
             rec.member.source = -1
+            rec.member.part = -1
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])
@@ -6492,7 +6509,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if n == 0:
             return h0
         var owner = self.fnn.records[ri].member.source
-        if owner < 0:
+        if owner < 0 or self.fnn.records[ri].member.part >= 0:
             owner = ri
         if plan.rule >= 0 and len(plan.member.rule_keys) > 0:
             plan.member.rule_values = member_rule_values(self.fnn.records[owner].member, plan.member.rule_keys)
@@ -6865,11 +6882,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if ri < 0:
             found = False
             return ResultArray(String("array"), MEMBER_F32, 0, 1, 0, List[UInt8]())
-        if self.fnn.records[ri].member.entry == self.fnn.output_of(slot):  # lane w887: an estimator's state, saved
-            if self.fnn.records[ri].member.state == 0:
-                raise Error(member_state_refusal(self.fnn.records[ri].name, self.fnn.records[ri].member.moved))
+        var part = self.fnn.records[ri].member.place(self.fnn.output_of(slot))
+        if part >= -1:  # lane w887: an estimator's state, saved
+            var family = self.fnn.records[ri].member.family
+            var state = self.fnn.records[ri].member.state
+            if part >= 0:
+                family = self.fnn.records[ri].member.answered[part].family
+                state = self.fnn.records[ri].member.answered[part].state
+            if state == 0:
+                raise Error(member_state_refusal(self.fnn.records[ri].name, True))
             found = True
-            return member_state_words(self.fnn.records[ri].member.family, self.fnn.records[ri].member.state)
+            return member_state_words(family, state)
         var o = self.fnn.records[ri].outs[self.fnn.output_of(slot)]
         ref kept = result_at(o.result)[].arrays[o.field]
         found = True

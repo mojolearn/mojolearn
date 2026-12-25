@@ -161,12 +161,14 @@ comptime VERIFY_C_FUNCTION_READS = 26  # (VerifyC3)
 # lane w887 (2026-12-25): a Session's ESTIMATOR node (autograd/member_node.mojo) asks what a method is (its operation,
 # fit output, query and inputs) and what it answers, once per node per session, and where a state it made runs, once
 # per state
-comptime VERIFY_C_ESTIMATOR_METHOD = 28  # mojolearn_estimator_method, and whether an output is a new state (VerifyC13)
+comptime VERIFY_C_ESTIMATOR_METHOD = 28  # mojolearn_estimator_method, and which outputs are new states (VerifyC13)
 comptime VERIFY_C_METHOD_OUTPUT = 29  # mojolearn_estimator_method_output (VerifyC8)
 comptime VERIFY_C_MEMBER_USED = 30  # mojolearn_member_used (VerifyC5)
 # and, in a device session, whether a state reads its X on the device (`_member_reads_inside`, no export)
 comptime VERIFY_C_MEMBER_READS = 31  # (VerifyC5)
-comptime VERIFY_C_ENTRIES = 32
+# and the class of a state another state answered (best_estimator_; `_state_class_inside`)
+comptime VERIFY_C_STATE_CLASS = 32  # mojolearn_estimator_class (VerifyC5)
+comptime VERIFY_C_ENTRIES = 33
 
 #: The C interface's words this module writes (capi/capi_abi.mojo and capi/mojolearn_core.h; restated so the core
 #: imports nothing of capi/: the C root asserts each equal to its own in `verify_publish_c_entries`).
@@ -216,7 +218,7 @@ struct VerifyCEntries(Defaultable, Movable):
 # lane w708a: 24 entries, mojolearn_estimator_notice added; a build of 23 keeps its V5 slot. The trailing V7, lane w877:
 # 26 entries, mojolearn_function_describe and mojolearn_function_output added; a build of 24 keeps its V6 slot. The
 # trailing V8, lane w880: 27 entries, `_function_reads_inside` added; a build of 26 keeps its V7 slot. V9 is lane w885's
-# table of 28. The trailing V10, lane w887: 32 entries, what a Session's estimator node asks added)
+# table of 28. The trailing V10, lane w887: 33 entries, what a Session's estimator node asks added)
 comptime _V0M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M0V10", 1]
 comptime _V0M1 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV0M1V10", 1]
 comptime _V1M0 = SharedSlot[VerifyCEntries, "MojolearnVerifyCEntriesV1M0V10", 1]
@@ -1294,8 +1296,8 @@ def verify_c_function_output(function: Int, index: Int, mut kind: Int) raises ->
 
 def verify_c_method(estimator: String, method: String) raises -> List[Int]:
     """Method `method` of class `estimator` through mojolearn_estimator_method, as a caller reads it: [op, fit_output,
-    inputs, output, output_dtype, role, query, new state] (MOJOLEARN_OP_* / _INPUT_* / _OUTPUT_* / _ROLE_*; query -1:
-    none; new state: 1 when an output of the method is a state the call makes). Refused in the caller's words (Python's
+    inputs, output, output_dtype, role, query, new states] (MOJOLEARN_OP_* / _INPUT_* / _OUTPUT_* / _ROLE_*; query -1:
+    none; new states: bit k when output k is a state the call makes). Refused in the caller's words (Python's
     AttributeError for an unknown one). Once per node per session."""
     var cls = _c_text(estimator)
     var name = _c_text(method)
@@ -1345,6 +1347,19 @@ def verify_c_state_on_gpu(family: Int, state: Int) raises -> Bool:
     _ = len(device)  # written through its address above
     _check(rc)
     return on
+
+
+def verify_c_state_class(state: Int) raises -> String:
+    """The class name of C state `state` through mojolearn_estimator_class, as a caller reads it (the length, then the
+    text). Once per state another state answered."""
+    var length = List[Int64](length=1, fill=Int64(0))
+    var entry = _entry(VERIFY_C_STATE_CLASS)
+    _check(column_call5(entry, state, 0, 0, Int(length.unsafe_ptr()), 0))
+    var n = Int(length[0])
+    _ = len(length)  # written through its address above
+    var text = List[UInt8](length=n + 1, fill=UInt8(0))
+    _check(column_call5(entry, state, Int(text.unsafe_ptr()), n + 1, 0, 0))
+    return _text_of(text, n)
 
 
 def verify_c_member_reads(family: Int, state: Int, op: Int, query: Int) raises -> Bool:

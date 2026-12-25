@@ -9876,19 +9876,29 @@ def _function_find_inside(name: Int, function: Int) abi("C") -> Int:
 def _node_method(estimator: Int, method: Int, index: Int, name_buf: Int, name_cap: Int, states: Int, op: Int,
                  fit_output: Int, inputs: Int, output: Int, output_dtype: Int, role: Int, query: Int) abi("C") -> Int:
     """mojolearn_estimator_method as an estimator node asks it (core/verify_c.mojo `verify_c_method`; lane w887), with one
-    answer more where that entry writes the method count: into `states`, 1 when an output of the method is a NEW state
-    (SchemaMethod.has_state_output), whose two int64 words no other answer tells from any two numbers. Once per node
-    per session."""
+    answer more where that entry writes the method count: into `states`, bit k when output k of the method is a NEW state
+    (SCHEMA_OUT_STATE), whose two int64 words no other answer tells from any two numbers. Once per node per session."""
     var rc = mojolearn_estimator_method(estimator, method, index, name_buf, name_cap, 0, op, fit_output, inputs, output,
                                         output_dtype, role, query)
     if rc != CAPI_OK:
         return rc
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
-        _put(states, 1 if e.methods[schema_method_index(e, _c_text(method))].has_state_output() else 0)
+        ref m = e.methods[schema_method_index(e, _c_text(method))]
+        var made = 0
+        for k in range(len(m.out_kinds)):  # small-loop(the outputs of one method)
+            if m.out_kinds[k] == SCHEMA_OUT_STATE:
+                made |= 1 << k
+        _put(states, made)
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _state_class_inside(state: Int, buf: Int, cap: Int, length: Int, unused: Int) abi("C") -> Int:
+    """mojolearn_estimator_class as an estimator node asks it of a state another state answered (best_estimator_; lane
+    w887), in the published table's five-word form (`unused` is not read). Once per such state."""
+    return mojolearn_estimator_class(state, buf, cap, length)
 
 
 def _member_reads_inside(family: Int, state: Int, op: Int, query: Int, reads: Int) abi("C") -> Int:
@@ -9959,7 +9969,7 @@ def verify_publish_c_entries() raises:
     comptime assert VERIFY_C_X_STEPS_SHIFT == CAPI_X_STEPS_SHIFT, "VERIFY_C_X_STEPS_SHIFT is CAPI_X_STEPS_SHIFT"
     comptime assert VERIFY_C_DTYPE_TEXT == SCHEMA_DTYPE_TEXT, "VERIFY_C_DTYPE_TEXT is MOJOLEARN_DTYPE_TEXT"
     comptime assert VERIFY_C_DEVICE_DEFAULT == MEMBER_ROUTE_DEVICE_DEFAULT, "VERIFY_C_DEVICE_DEFAULT is DEVICE_DEFAULT"
-    comptime assert (VERIFY_C_ENTRIES == 32), "VERIFY_C_ENTRIES: one address below per entry, in its order"
+    comptime assert (VERIFY_C_ENTRIES == 33),"VERIFY_C_ENTRIES: one address below per entry, in its order"
     comptime assert VERIFY_C_LAYOUT_DLPACK == DLPACK_LAYOUT_DLPACK, "VERIFY_C_LAYOUT_DLPACK is MOJOLEARN_LAYOUT_DLPACK"
     if verify_c_published():
         return
@@ -10004,6 +10014,7 @@ def verify_publish_c_entries() raises:
     var method_output: VerifyC8 = mojolearn_estimator_method_output
     var state_used: VerifyC5 = mojolearn_member_used
     var member_reads: VerifyC5 = _member_reads_inside
+    var state_class: VerifyC5 = _state_class_inside
     var addresses = List[Int](capacity=VERIFY_C_ENTRIES)
     addresses.append(UnsafePointer(to=new_named).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=new_with_handles).bitcast[Int]()[])
@@ -10037,6 +10048,7 @@ def verify_publish_c_entries() raises:
     addresses.append(UnsafePointer(to=method_output).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=state_used).bitcast[Int]()[])
     addresses.append(UnsafePointer(to=member_reads).bitcast[Int]()[])
+    addresses.append(UnsafePointer(to=state_class).bitcast[Int]()[])
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -10069,6 +10081,7 @@ def verify_publish_c_entries() raises:
     _ = method_output
     _ = state_used
     _ = member_reads
+    _ = state_class
 
 
 #| /* The id of the function whose path is `name`: resolve it once and keep it (a call by id looks nothing up). */

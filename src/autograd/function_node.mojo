@@ -836,6 +836,19 @@ def fn_outputs(plan: FnPlan, handle: Int, scalars: List[Float64], mut rec: FnRec
     for k in range(n_out):  # small-loop(the function's visible outputs)
         var exists = k >= len(present) or present[k] != UInt8(0)
         var at = at_of[k]
+        if plan.member.kind != MEMBER_NONE:
+            # lane w887: the states this output answers (best_estimator_, estimators_), each a tensor of one word
+            var first = len(rec.outs)
+            for j in range(len(rec.member.answered)):  # small-loop(the states one call answered)
+                if rec.member.answered[j].output != k:
+                    continue
+                loose.append(member_token())
+                loose_at.append(len(rec.outs))
+                rec.member.answered[j].entry = len(rec.outs)
+                _output_entry(rec, FnOut(-1, len(loose) - 1), rec.member.answered[j].name,
+                              k + n_out * (rec.member.answered[j].item + 1))
+            if len(rec.outs) > first:
+                continue
         if at >= 0:
             _output_entry(rec, FnOut(handle if exists else 0, at), plan.out_names[k], k)
             if plan.out_kinds[k] == FN_KIND_SCALAR:

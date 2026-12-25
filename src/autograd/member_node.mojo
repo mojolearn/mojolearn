@@ -60,7 +60,7 @@ from core.result_store import result_at
 from core.verify_c import (
     verify_c_new, verify_c_free, verify_c_present, verify_c_call_noticed, verify_c_notices, verify_c_method,
     verify_c_method_output, verify_c_state_on_gpu, verify_c_param_value, verify_c_saved_bytes, verify_c_loaded,
-    verify_c_result_free, verify_c_member_reads, VERIFY_C_VALUE_TREE,
+    verify_c_result_free, verify_c_member_reads, verify_c_state_class, VERIFY_C_VALUE_TREE,
 )
 from core.device_array_rule import DEVICE_ARRAY_OWN
 from autograd.function_args import FnArgs, fn_array_marker, fn_array_argument, fn_state_argument
@@ -107,6 +107,9 @@ struct MemberTarget(Copyable, Movable):
     var op: Int
     var flags: Int
     var inputs: Int
+    #: the method's outputs that are new states (a kernel's clone_with_theta): their numbers and names
+    var made: List[Int]
+    var made_names: List[String]
     #: the method changes its state, and takes it over
     var changes: Bool
     #: the construction's named values ("@new")
@@ -131,6 +134,8 @@ struct MemberTarget(Copyable, Movable):
         self.op = 0
         self.flags = 0
         self.inputs = 0
+        self.made = List[Int]()
+        self.made_names = List[String]()
         self.changes = False
         self.new_keys = List[String]()
         self.new_values = List[SchemaValue]()
@@ -141,6 +146,32 @@ struct MemberTarget(Copyable, Movable):
         self.rule_keys = List[String]()
         self.rule_values = List[SchemaValue]()
         self.rule_word = 0
+
+
+struct MemberAnswered(Copyable, Movable):
+    """A state the library answered (best_estimator_, one of estimators_, a step of named_steps): a copy of its own, owned
+    by the record of the call that answered it. `output` the node's visible output, `name` its entry's name, `item` its
+    place in a list (-1: the output is one state), `entry` its place in the record's outputs."""
+    var family: Int
+    var state: Int
+    var class_word: Int
+    var on_gpu: Bool
+    var moved: Bool
+    var output: Int
+    var item: Int
+    var entry: Int
+    var name: String
+
+    def __init__(out self, family: Int, state: Int, output: Int, item: Int, var name: String):
+        self.family = family
+        self.state = state
+        self.class_word = 0
+        self.on_gpu = False
+        self.moved = False
+        self.output = output
+        self.item = item
+        self.entry = -1
+        self.name = name^
 
 
 struct MemberHeld(Copyable, Movable):
@@ -157,8 +188,12 @@ struct MemberHeld(Copyable, Movable):
     var on_gpu: Bool
     #: the entry of the record's outputs that is the state (-1: this call answers none)
     var entry: Int
-    #: the record whose state this call was given (-1: none, or a state made for this call)
+    #: the record whose state this call was given (-1: none, or a state made for this call), and which of the states
+    #: that record's call answered (-1: the state it holds)
     var source: Int
+    var part: Int
+    #: the states the call answered beside its own (`MemberAnswered`)
+    var answered: List[MemberAnswered]
     var texts: List[String]
     var categories: List[Int]
     var fitted_on: List[Tensor]
@@ -176,11 +211,22 @@ struct MemberHeld(Copyable, Movable):
         self.on_gpu = False
         self.entry = -1
         self.source = -1
+        self.part = -1
+        self.answered = List[MemberAnswered]()
         self.texts = List[String]()
         self.categories = List[Int]()
         self.fitted_on = List[Tensor]()
         self.param_keys = List[String]()
         self.param_values = List[SchemaValue]()
+
+    def place(self, entry: Int) -> Int:
+        """Which state output `entry` of the record is: -1 the state the call holds, k answered state k; -2 none."""
+        if entry >= 0 and self.entry == entry:
+            return -1
+        for k in range(len(self.answered)):  # small-loop(the states one attribute answered)
+            if self.answered[k].entry == entry:
+                return k
+        return -2
 
 
 def member_named(arguments: String) -> Bool:
@@ -190,7 +236,14 @@ def member_named(arguments: String) -> Bool:
 
 
 def member_release(mut held: MemberHeld):
-    """Free the state a record owns, once. Never raises."""
+    """Free the states a record owns, each once. Never raises."""
+    for k in range(len(held.answered)):  # small-loop(the states one attribute answered: none for most calls)
+        if held.answered[k].state != 0:
+            try:
+                verify_c_free(held.answered[k].family, held.answered[k].state)
+            except:
+                pass
+    held.answered.clear()
     if held.owned and held.state != 0:
         try:
             verify_c_free(held.family, held.state)
@@ -454,8 +507,6 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         out_names.append(target.member.copy())
         out_kinds.append(_KIND_ARRAY)
         return
-    if words[7] != 0:
-        raise Error(_object_refusal(name))
     target.kind = MEMBER_METHOD
     target.op = words[0]
     target.inputs = words[2]
@@ -471,6 +522,9 @@ def member_plan_read(name: String, arguments: String, mut target: MemberTarget, 
         while k < count:  # small-loop(the method's outputs)
             var rank = 0
             out_names.append(verify_c_method_output(target.class_name, target.member, k, count, rank))
+            if (words[7] >> k) & 1 != 0:
+                target.made.append(k)
+                target.made_names.append(out_names[k].copy())
             var number = rank == 0 or words[3] == SCHEMA_OUTPUT_SCALAR
             out_kinds.append(_KIND_SCALAR if number else _KIND_ARRAY)
             if number:
@@ -617,36 +671,81 @@ struct _Given(Movable):
         self.w_dtype = MEMBER_F32
 
 
-def _object_refusal(who: String) -> String:
-    """The refusal of a method or an attribute whose answer is an estimator (best_estimator_, estimators_)."""
-    return ("TypeError: Session.function: " + who + ": answers an estimator, not arrays: a node of its own holds an "
-        + "estimator (\"@new\"), and the methods of the one that holds it use it")
+def _texts_of(field: ResultArray) raises -> List[String]:
+    """A TEXT field's NUL-ended values."""
+    var texts = List[String]()
+    var one = List[UInt8]()
+    for b in range(len(field.data)):  # small-loop(a few names' bytes)
+        if field.data[b] == UInt8(0):
+            texts.append(String(from_utf8=Span(one)))
+            one.clear()
+        else:
+            one.append(field.data[b])
+    return texts^
 
 
-def _states_freed(fields: List[ResultArray], member: String) raises -> Bool:
+def _attribute_states(fields: List[ResultArray], member: String, mut held: MemberHeld) raises -> Bool:
     """Whether an attribute's fields are NEW states (core/member_result.mojo `member_result_form`: an int64 field of the
-    handles, named as the attribute, beside "family"), which are then freed here: the caller of the read owns them.
-    One pass over the attribute's fields a read: names only."""
+    handles beside "family", and the names of a mapping's), which `held` then owns, each an answer of the node: the
+    attribute's own name for one state, "estimators_.0" or "named_steps.scaler" for one of several. One pass over the
+    attribute's fields a read, by name."""
+    var by = String("")
+    var names_by = String("")
+    for i in range(len(fields)):  # small-loop(the attribute's fields: one, or a list's items)
+        if fields[i].name == "@handles":
+            by = _texts_of(fields[i])[0].copy()
+        elif fields[i].name == "@names":
+            names_by = _texts_of(fields[i])[0].copy()
+    if by.byte_length() == 0:
+        return False
     var at = -1
     var family = -1
-    var states = False
-    for i in range(len(fields)):  # small-loop(the attribute's fields: one, or a list's items)
-        ref one = fields[i].name
-        if one == "@handles":
-            states = True
-        elif one == "family":
-            family = i
-        elif one == member:
+    var names = List[String]()
+    for i in range(len(fields)):  # small-loop(as above)
+        if fields[i].name == by:
             at = i
-    if not states:
-        return False
-    if at >= 0 and family >= 0 and fields[at].dtype == MEMBER_I64 and fields[family].dtype == MEMBER_I64:
-        var count = min(fields[at].count(), fields[family].count())
-        var handles = fn_lent[DType.int64](Int(fields[at].data.unsafe_ptr()), count)
-        var families = fn_lent[DType.int64](Int(fields[family].data.unsafe_ptr()), count)
-        for k in range(count):  # small-loop(the attribute's states)
-            verify_c_free(Int(families[k]), Int(handles[k]))
+        elif fields[i].name == "family":
+            family = i
+        elif names_by.byte_length() > 0 and fields[i].name == names_by:
+            names = _texts_of(fields[i])
+    if at < 0 or family < 0 or fields[at].dtype != MEMBER_I64 or fields[family].dtype != MEMBER_I64:
+        raise Error("RuntimeError: Session.function: " + member + ": the states of the attribute are not described")
+    var count = min(fields[at].count(), fields[family].count())
+    var handles = fn_lent[DType.int64](Int(fields[at].data.unsafe_ptr()), count)
+    var families = fn_lent[DType.int64](Int(fields[family].data.unsafe_ptr()), count)
+    # (the core writes one state as a list of one: best_estimator_ is one estimator, estimators_ a list, by its name)
+    var several = count != 1 or len(names) > 0 or member.endswith("s") or member.endswith("s_")
+    for k in range(count):  # small-loop(the attribute's states)
+        if handles[k] == Int64(0):
+            continue  # (a step given as 'passthrough' or 'drop': no estimator in its place)
+        var name = member.copy()
+        if several:
+            name += "." + (names[k] if k < len(names) else String(k))
+        held.answered.append(MemberAnswered(Int(families[k]), Int(handles[k]), 0, k if several else -1, name^))
     return True
+
+
+def _method_states(target: MemberTarget, handle: Int, mut held: MemberHeld) raises:
+    """The new states a method answered (two int64 words, the family and the state, in the field of the output's name):
+    `held`'s from here on."""
+    if handle == 0:
+        return
+    var kept = result_at(handle)
+    for j in range(len(target.made)):  # small-loop(the method's outputs that are states: one)
+        for i in range(len(kept[].arrays)):  # small-loop(the RESULT's fields: a handful)
+            ref field = kept[].arrays[i]
+            if field.name != target.made_names[j] or field.dtype != MEMBER_I64 or field.count() < 2:
+                continue
+            var words = fn_lent[DType.int64](Int(field.data.unsafe_ptr()), 2)
+            if words[1] != Int64(0):
+                held.answered.append(MemberAnswered(Int(words[0]), Int(words[1]), target.made[j], -1, field.name.copy()))
+
+
+def _states_named(mut held: MemberHeld) raises:
+    """Each answered state's class, as one word, and where it runs: asked of the library once per state."""
+    for k in range(len(held.answered)):  # small-loop(the states one call answered)
+        held.answered[k].class_word = _class_word(verify_c_state_class(held.answered[k].state))
+        held.answered[k].on_gpu = verify_c_state_on_gpu(held.answered[k].family, held.answered[k].state)
 
 
 def member_call(target: MemberTarget, name: String, keys: List[String], values: List[SchemaValue], block: CArrayBlock,
@@ -681,9 +780,17 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
     if target.kind == MEMBER_ATTRIBUTE:
         var shown = verify_c_present(held.state, target.member)
         var kept = result_at(shown)
-        if _states_freed(kept[].arrays, target.member):
+        var states = False
+        try:
+            states = _attribute_states(kept[].arrays, target.member, held)
+            _states_named(held)
+        except error:
             verify_c_result_free(shown)
-            raise Error(_object_refusal(name))
+            member_release(held)
+            raise error^
+        if states:  # (their handles are no tensor's values: the record holds the states)
+            verify_c_result_free(shown)
+            return 0
         for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: one, or a list's items)
             ref one = kept[].arrays[i].name
             if one.startswith("@") or one == target.member or one.startswith(target.member + "."):
@@ -738,7 +845,7 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
         else:
             rest.keys.append(key.copy())
             rest.lend(address, dtype, rank, block.shapes[k])
-    var handle: Int
+    var handle = 0
     try:
         if len(more_keys) == 0:
             handle = _method(target, keys, values, g, rest, scalars, held)
@@ -749,7 +856,11 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 all_keys.append(more_keys[k].copy())
                 all_values.append(more_values[k].copy())
             handle = _method(target, all_keys, all_values, g, rest, scalars, held)
+        if len(target.made) > 0:
+            _method_states(target, handle, held)
+            _states_named(held)
     except error:
+        verify_c_result_free(handle)  # (0: nothing)
         member_release(held)  # (a copy made above; a state another record owns is not freed)
         raise error^
     _ = len(descs)  # read through their addresses during the call (AGENTS.md part 6)
