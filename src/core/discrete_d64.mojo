@@ -896,6 +896,9 @@ def _further_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
         var n = s1
         var a = s2
         var b = s3
+        comptime if WHICH > 2:
+            if not dgt(a, D64_TWO):
+                return D64_NAN  # (over a variance that has none itself, as yulesimon's and zipf's: lane w867)
         if not dgt(a, dfrom_int(WHICH)):
             return D64_INF
         var a1 = dsub(a, D64_ONE)
