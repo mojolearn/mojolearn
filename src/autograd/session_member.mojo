@@ -92,6 +92,7 @@ from autograd.program import OpsProgram, PROGRAM_IN_IDS, same_shape, shape_text
 # lane w877: a public function as a node of the session (Session.function, function_value, function_report)
 from autograd.function_node import (
     fn_node_words, OPS_FUNCTION, FN_IN_FIELD, FN_IN_TENSOR, FN_OUT_ALIAS, FN_OUT_UPLOAD, FN_OUT_CAST,
+    FN_OUT_FIELD,
 )
 from autograd.autograd_ops_frontend_run import _SOP_FUNCTION, _SOP_FUNCTION_VALUE, _SOP_FUNCTION_REPORT
 from core.result_store import result_notices_append  # lane w877: a function node's warnings on Session.function's answer
@@ -884,6 +885,10 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         return
     if query == _SOP_RESET:
         s[].reset()
+        if len(s[].fnn.records) > 0:
+            # lane w878: the function nodes of the graph that ended (the RESULTs they kept, what function_report lists):
+            # after the tape forgot every tensor that views one. One length test per public reset
+            s[].fnn.release_records()
         return
     if query == _SOP_FREE:
         s[].free(session_h(a, 0))
@@ -1437,9 +1442,9 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
                             + "or None")
         var doc = JsonDoc()
         var rows = json_add_array(doc)
-        for j in range(len(s[].fnn.records)):  # driver-loop: over the graph's function nodes
-            if s[].fnn.records[j].dead:
-                continue
+        var shown = s[].function_records()  # (in call order; the reads of the lazy outputs counted)
+        for i in range(len(shown)):  # driver-loop: over the graph's function nodes
+            var j = shown[i]
             var row = json_add_object(doc)
             if _fn_wanted(wanted, "function"):
                 json_put(doc, row, "function", json_add_string(doc, s[].fnn.records[j].name))
@@ -1474,7 +1479,8 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
                 json_put(doc, one, "name", json_add_string(doc, s[].fnn.records[j].out_names[k]))
                 json_put(doc, one, "as", json_add_string(doc, String("alias") if kind == FN_OUT_ALIAS else (
                     String("upload") if kind == FN_OUT_UPLOAD else (
-                        String("cast") if kind == FN_OUT_CAST else String("none")))))
+                        String("cast") if kind == FN_OUT_CAST else (
+                            String("field") if kind == FN_OUT_FIELD else String("none"))))))
                 json_put(doc, one, "dtype", json_add_int(doc, s[].fnn.records[j].out_dtypes[k]))
                 json_put(doc, one, "text", json_add_string(doc, s[].fnn.records[j].out_texts[k]))
                 json_push(doc, outs, one)
