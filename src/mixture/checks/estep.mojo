@@ -123,7 +123,7 @@ from checks.numerics import (
 )
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (audit w530-t3a)
 
-from core.lse_line import lse_line_max, lse_line_from_max
+from core.lse_line import lse_line_best, lse_line_from_max, lse_load
 
 #: The profile's name. Changing the Mahalanobis fold's direction, the row
 #: max's rule, the logsumexp's order, the mean-log-likelihood fold, the
@@ -474,9 +474,10 @@ def logsumexp_kernel(
     # maximum to +inf, scikit-learn's logsumexp), never a computed NaN. The
     # sum is the fold32 order (was serial ascending): bits change on every
     # column together.
-    var max_exp = lse_line_max(wlp, base, 1, ncomp)
+    var best = lse_line_best(wlp, base, 1, ncomp)
+    var max_exp = lse_load(wlp, base, 1, best)
     rowmax.unsafe_store(i, max_exp)
-    lse.unsafe_store(i, lse_line_from_max[False](wlp, wlp, base, 1, ncomp, max_exp)[0])
+    lse.unsafe_store(i, lse_line_from_max[False](wlp, wlp, base, 1, ncomp, max_exp, best)[0])
 
 
 def log_resp_kernel(

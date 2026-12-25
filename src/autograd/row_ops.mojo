@@ -46,9 +46,10 @@ from sequence.ops import Args, FP, ld, st, add, sub, mul
 from core.fold32 import FOLD_L, tree32
 from core.lse_line import (
     lse_exp, lse_div, lse_line_max, lse_line_expsum, lse_softmax_from_max, lse_log_softmax_from_max,
+    lse_line_best, lse_load, lse_log_total, lse_rest_at,
 )
 from checks.numerics import (
-    GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp, identical_log,
+    GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_div, identical_exp,
 )
 
 # TOMBSTONE: MOJOLEARN_IDN_ROW_COOP_OFF (old path, no A/B recorded) deleted 2026-11-15 by
@@ -101,11 +102,12 @@ def row_softmax_fwd(t: Int, a: Args):
     division; p1 must not overlap p0."""
     var cols = a.i1
     var base = t * cols
-    var m = lse_line_max(a.p0, base, 1, cols)
+    var best = lse_line_best(a.p0, base, 1, cols)
+    var m = lse_load(a.p0, base, 1, best)
     if a.i0 == 0:
         lse_softmax_from_max(a.p0, a.p1, base, 1, cols, m)
     else:
-        lse_log_softmax_from_max(a.p0, a.p1, base, 1, cols, m)
+        lse_log_softmax_from_max(a.p0, a.p1, base, 1, cols, m, lse_rest_at(m, best))
 
 
 @always_inline
@@ -173,9 +175,12 @@ def row_ce_fwd(t: Int, a: Args):
 @always_inline
 def row_ce_term(a: Args, base: Int, cols: Int, y: Int) -> Float32:
     """THE ONE BODY of a class code's softmax cross-entropy term, log(sum exp(z - m)) - (z_y - m) over the row of
-    logits p0[base, base + cols) (y a class in [0, cols)): row_ce_fwd's and row_ce_kept_fwd's row on one thread."""
-    var m = lse_line_max(a.p0, base, 1, cols)
-    var ls = ftz(identical_log(lse_line_expsum(a.p0, base, 1, cols, m)))
+    logits p0[base, base + cols) (y a class in [0, cols)): row_ce_fwd's and row_ce_kept_fwd's row on one thread. The
+    logarithm is the log-softmax's own (core/lse_line.mojo `lse_log_total`), so a loss near 0 keeps its digits."""
+    var best = lse_line_best(a.p0, base, 1, cols)
+    var m = lse_load(a.p0, base, 1, best)
+    var at = lse_rest_at(m, best)
+    var ls = lse_log_total(lse_line_expsum(a.p0, base, 1, cols, m, at), at)
     return sub(ls, sub(ld(a.p0, base + y), m))
 
 

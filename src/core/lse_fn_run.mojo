@@ -14,8 +14,10 @@ THE ITEMS (one function per stage, `lse_item[W, STAGE, OP, WEIGHTED]`, the same 
                          many lines
   LSE_ST_SLOT_MAX        (line, slot): the slot's candidate maximum (32 per line)
   LSE_ST_LINE_MAX        line l: the slots' candidates combined in slot order (core/lse_line.mojo lse_best_takes: a
-                         total order, so this is the serial scan's element), the line's shift
-  LSE_ST_SLOT_SUM        (line, slot): the slot's shifted sum (softmax parks each exponential in the output), or for an
+                         total order, so this is the serial scan's element), the line's shift, and the position left out
+                         of its sums (`lse_rest_at`), kept in the line's first slot candidate, which nothing reads again
+  LSE_ST_SLOT_SUM        (line, slot): the slot's shifted sum, for a logarithm without the line's maximum's own term
+                         (softmax: all of it, each exponential parked in the output), or for an
                          infinite maximum the slot's settle partials
   LSE_ST_LINE_FINISH     line l: `tree32` of its slots, then the log-sum-exp and sign, or the softmax's total / the
                          log-softmax's log total
@@ -39,12 +41,13 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
 from core.host_parallel import host_parallelize
 from core.lse_line import (
-    LSE_SLOTS, lse_neg_inf, lse_is_infinite, lse_load, lse_line, lse_line_max, lse_slot_max, lse_best_takes, lse_slot_sum,
-    lse_slot_park_sum, lse_slot_settle, lse_settle_value, lse_signed, lse_div, lse_log_div, lse_softmax_from_max,
+    LSE_SLOTS, lse_neg_inf, lse_is_infinite, lse_load, lse_line, lse_line_best, lse_line_close, lse_line_max, lse_log_total,
+    lse_rest_at, lse_slot_max, lse_best_takes, lse_slot_sum,
+    lse_slot_park_sum, lse_slot_settle, lse_settle_value, lse_div, lse_log_div, lse_softmax_from_max,
     lse_log_softmax_from_max, lse_scipy_log_softmax_shift, lse_settle_products,
 )
 from core.fold32 import tree32
-from core.width_words import ucanon, uflush, ulog, ult, unan, unum
+from core.width_words import ucanon, uflush, ult, unan, unum
 
 comptime LseI = MutPointer[Int32, MutAnyOrigin]
 comptime LseW = MutPointer[Int64, MutAnyOrigin]
@@ -159,8 +162,9 @@ def lse_item[W: DType, STAGE: Int, OP: Int, WEIGHTED: Bool](
                 lse_softmax_from_max(x, y, base, inner, n, lse_line_max(x, base, inner, n))
         else:
             if n > 0:
-                var shift = lse_scipy_log_softmax_shift(lse_line_max(x, base, inner, n))
-                lse_log_softmax_from_max(x, y, base, inner, n, shift)
+                var best = lse_line_best(x, base, inner, n)
+                var m = lse_load(x, base, inner, best)
+                lse_log_softmax_from_max(x, y, base, inner, n, lse_scipy_log_softmax_shift(m), lse_rest_at(m, best))
     elif STAGE == LSE_ST_SLOT_MAX:
         var l = t // LSE_SLOTS
         var part = lse_slot_max[WEIGHTED](x, b, _line_base(w, l), _wi(w, LSE_W_INNER), _wi(w, LSE_W_LEN),
@@ -178,6 +182,8 @@ def lse_item[W: DType, STAGE: Int, OP: Int, WEIGHTED: Bool](
                 i = oi
         if i < 0:
             m = lse_neg_inf[W]()  # an empty line
+        comptime if OP != LSE_OP_SOFTMAX:
+            pi.unsafe_store(t * LSE_SLOTS, Int32(lse_rest_at(m, Int(i))))
         comptime if OP == LSE_OP_LOG_SOFTMAX:
             m = lse_scipy_log_softmax_shift(m)
         lm.unsafe_store(t, m)
@@ -191,14 +197,16 @@ def lse_item[W: DType, STAGE: Int, OP: Int, WEIGHTED: Bool](
         comptime if OP == LSE_OP_SOFTMAX:
             ps.unsafe_store(t, lse_slot_park_sum(x, y, base, inner, n, m, slot))
         elif OP == LSE_OP_LOG_SOFTMAX:
-            ps.unsafe_store(t, lse_slot_sum[False](x, x.unsafe_origin_cast[MutAnyOrigin](), base, inner, n, m, slot))
+            ps.unsafe_store(t, lse_slot_sum[False](x, x.unsafe_origin_cast[MutAnyOrigin](), base, inner, n, m, slot,
+                                                   Int(pi.unsafe_load(l * LSE_SLOTS))))
         else:
             if lse_is_infinite(m):
                 var part = lse_slot_settle[WEIGHTED](x, b, base, inner, n, slot)
                 pn.unsafe_store(t, part[0])
                 pw.unsafe_store(t, part[1])
             else:
-                ps.unsafe_store(t, lse_slot_sum[WEIGHTED](x, b, base, inner, n, m, slot))
+                ps.unsafe_store(t, lse_slot_sum[WEIGHTED](x, b, base, inner, n, m, slot,
+                                                          Int(pi.unsafe_load(l * LSE_SLOTS))))
     elif STAGE == LSE_ST_LINE_FINISH:
         var m = lm.unsafe_load(t)
         comptime if OP == LSE_OP_LOGSUMEXP:
@@ -221,13 +229,14 @@ def lse_item[W: DType, STAGE: Int, OP: Int, WEIGHTED: Bool](
                 _lse_store(t, s[0], s[1], y, sg, w)
             else:
                 # the sign of an unweighted line is NaN for a NaN sum too (lse_signed), as the serial line's
-                var r = lse_signed(m, _slot_total(ps, t))
+                var r = lse_line_close[WEIGHTED](x, b, _line_base(w, t), _wi(w, LSE_W_INNER), n, m,
+                                                 Int(pi.unsafe_load(t * LSE_SLOTS)), _slot_total(ps, t))
                 var s = lse_settle_products[WEIGHTED](r[0], r[1], x, b, _line_base(w, t), _wi(w, LSE_W_INNER), n)
                 _lse_store(t, s[0], s[1], y, sg, w)
         elif OP == LSE_OP_SOFTMAX:
             lt.unsafe_store(t, _slot_total(ps, t))
         else:
-            lt.unsafe_store(t, ulog(_slot_total(ps, t)))
+            lt.unsafe_store(t, lse_log_total(_slot_total(ps, t), Int(pi.unsafe_load(t * LSE_SLOTS))))
     elif STAGE == LSE_ST_ELEM:
         var l = _elem_line(w, t)
         comptime if OP == LSE_OP_SOFTMAX:

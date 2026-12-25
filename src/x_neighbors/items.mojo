@@ -39,7 +39,9 @@ from std.memory import bitcast
 from neighbors.impl.distance.detail.distance_cells import sqeuclidean_rows, cityblock_rows, nan_sqeuclidean_rows  # lane w530-t3: the one distance body
 from neighbors.impl.distance.detail.distance_cells import l2_sq_fold, l2_unexp_core  # audit w530-t3a: the fused items' steps
 from kernel_methods.kernel_cells import pair_kernel_kind  # lane w530-t4: the one pairwise kernel body
-from core.lse_line import lse_line_max, lse_softmax_from_max, lse_log_softmax_from_max
+from core.lse_line import (
+    lse_line_best, lse_line_max, lse_load, lse_log_softmax_from_max, lse_rest_at, lse_softmax_from_max,
+)
 from spectral.lap_cells import lap_degree, lap_sqrt_one, lap_scale_div
 from std.sys.info import is_gpu
 
@@ -901,7 +903,9 @@ def log_softmax_item(t: Int, x: FP, res: FP, n: Int, c: Int):
     """Row t: sklearn's predict_log_proba, (x - max) - log(sum(exp(x - max))):
     core/lse_line.mojo's log-softmax line (lane w530-t5: its serial copy that
     stood here is gone; bits change on every column)."""
-    lse_log_softmax_from_max(x, res, t * c, 1, c, lse_line_max(x, t * c, 1, c))
+    var best = lse_line_best(x, t * c, 1, c)
+    var m = lse_load(x, t * c, 1, best)
+    lse_log_softmax_from_max(x, res, t * c, 1, c, m, lse_rest_at(m, best))
 
 
 # ------------------------------------------------------------------ kernel approximation

@@ -99,7 +99,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from std.math import max as hardware_max
 from std.memory import bitcast, stack_allocation
 from max.gpu.memory import AddressSpace
-from core.lse_line import lse_line_expsum, lse_finish
+from core.lse_line import lse_finish, lse_finish_rest, lse_line_best, lse_line_expsum, lse_rest_at
 
 from checks.numerics import (
     ftz,
@@ -297,7 +297,11 @@ def sabotage_logsumexp_kernel(
         # fold32 order since lane w530-t5), so the row-max arms move only what
         # their maximum moves; the two arms above keep their serial orders, which
         # differ from fold32 on every row of two or more components
-        s = lse_line_expsum(wlp, base, 1, ncomp, max_exp)
+        # (without the maximum's own term, as the product's: lane w874)
+        var at = lse_rest_at(max_exp, lse_line_best(wlp, base, 1, ncomp))
+        s = lse_line_expsum(wlp, base, 1, ncomp, max_exp, at)
+        lse.unsafe_store(i, lse_finish_rest(max_exp, s, at))
+        return
     lse.unsafe_store(i, lse_finish(max_exp, s))
 
 
