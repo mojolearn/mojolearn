@@ -16,7 +16,8 @@ Schmidt's sweep made twice (once leaves the rounding error of the columns' close
 sign, which special_ortho_group's first row is multiplied by, is that of an elimination with the largest pivot of each
 column. A matrix with given eigenvalues is turned to a unit diagonal by Davies and Higham's rotations.
 
-Every product is pinned (`dmul`), or fused by name in a factor's and a substitution's step (cholesky/trsm_cell.mojo), a NaN answer is the one quiet NaN word. No state, no allocation, no launch.
+Every product is pinned (`dmul`), or fused by name in the step of a factor or a substitution (cholesky/trsm_cell.mojo); a NaN
+answer is the one quiet NaN word. No state, no allocation, no launch.
 """
 from x_prep.common import FP, IP, p, st
 from x_prep.stats_measures import _get_d, _put_d
@@ -318,7 +319,7 @@ def sz_right_solve_unit(t: Int, f: FP, q: IP):
         var j = d - 1 - back
         var r = _get_d(f, p(q, 0) + 2 * (i * d + j))
         for u in range(j + 1, d):  # the columns after
-            r = dsub(r, dmul(_get_d(f, y + 2 * u), _get_d(f, a + 2 * (u * d + j))))
+            r = trsm_term_d64(_get_d(f, a + 2 * (u * d + j)), _get_d(f, y + 2 * u), r)
         _put_d(f, y + 2 * j, ddiv(r, _get_d(f, a + 2 * (j * d + j))))
 
 
