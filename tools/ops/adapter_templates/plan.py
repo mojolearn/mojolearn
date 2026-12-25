@@ -628,6 +628,10 @@ PYTHON_ONLY_KEYS = {
                        "scikit-learn does; every other language lends a sparse matrix read-only and returns the changed one",
     "python_second": "Python's (record, list of records) pair of a record and an output of rows (to_tree's rd=True); every "
                      "other language reads the rows as the output they are",
+    "python_carry": "Python's list of pairs that SciPy changes in place (lgmres' outer_v, gcrotmk's CU); every other language "
+                    "gives the vectors and their images as rows and reads what is left as outputs",
+    "python_grows": "Python's add_points / add_halfspaces and close on a result object; every other language calls the function "
+                    "again with the points of the answer and the ones added",
     "python_frame": "a data frame in the place of the column names and dtypes, which are read from it: Python, R, MATLAB "
                     "and Julia, whose users hold tables; the others give the names and dtypes",
     "python_result": "Python's dict / SimpleNamespace of the RESULT's fields",

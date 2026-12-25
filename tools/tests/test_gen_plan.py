@@ -220,8 +220,8 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              "python_one",
              # lane w818: the inplace_* functions' answer written back, and a data frame for the column names
              "python_in_place", "python_frame",
-             # lane w844: to_tree's rd=True
-             "python_second",
+             # lane w844: to_tree's rd=True, the lists lgmres and gcrotmk change in place, and a hull's add_points
+             "python_second", "python_carry", "python_grows",
              # lane w656 (T9): a distribution module's frozen form, rendered by every language (plan.frozen_modules)
              "frozen",
              # lane w779: the objects that hold a fit, rendered by every language (plan.objects)

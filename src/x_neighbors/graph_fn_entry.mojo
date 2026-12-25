@@ -92,7 +92,7 @@ from x_neighbors.csgraph_run import (
 )
 # lanes w780 and w781
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.fn_entry_kit import fn_numbers
+from core.fn_entry_kit import fn_ints, fn_lent
 from core.hostptr import read_i8, read_i32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
@@ -1767,6 +1767,46 @@ def _spatial_hull(operation: Int, a: _IP, q: _IP) raises:
         _host_ran(a, name, "the hull", "a device holds a facet of at most " + String(HULL_DEVICE_DIM) + " dimensions")
 
 
+def _spatial_growing(operation: Int, a: _IP, q: _IP, ff: Int) raises:
+    """31 .. 33 and 47 with SciPy's incremental mode (lane w844): int 7 incremental, address 2 the rows added to the first
+    array's (ints 8 rows, 9 columns), which come after them. The answer is that of all the rows together, and holds them
+    (the field "points" or "halfspaces") for the next call to add to. The hull is made from every point again: its facets
+    are decided exactly, so they are those of the union whatever the points came in."""
+    var hull = operation != GRAPH_FN_HALFSPACES
+    if q[7] == 0:
+        if a[2] != 0:
+            raise Error("RuntimeError: incremental mode not enabled or already closed")
+        if hull:
+            _spatial_hull(operation, a, q)
+        else:
+            _spatial_more(operation, a, q, ff)
+        return
+    var n = q[1]
+    var d = q[2]
+    var more = q[8] if a[2] != 0 else 0
+    if more > 0 and q[9] != d:
+        raise Error("ValueError: mojolearn.spatial: the rows added have " + String(q[9]) + " columns, those before " + String(d))
+    var rows = List[Float64](capacity=(n + more) * d)
+    rows.extend(fn_lent[DType.float64](a[0], n * d))
+    rows.extend(fn_lent[DType.float64](a[2], more * d))
+    var addresses = List[Int](capacity=GRAPH_FN_ADDRESSES)
+    for k in range(GRAPH_FN_ADDRESSES):  # small-loop(the request's addresses)
+        addresses.append(a[k])
+    var ints = List[Int](capacity=GRAPH_FN_INTS)
+    for k in range(GRAPH_FN_INTS):  # small-loop(the request's ints)
+        ints.append(q[k])
+    addresses[0] = Int(rows.unsafe_ptr())
+    addresses[2] = 0
+    ints[1] = n + more
+    if hull:
+        _spatial_hull(operation, fn_ints(Int(addresses.unsafe_ptr())), fn_ints(Int(ints.unsafe_ptr())))
+    else:
+        _spatial_more(operation, fn_ints(Int(addresses.unsafe_ptr())), fn_ints(Int(ints.unsafe_ptr())), ff)
+    _ = len(addresses)  # read through their addresses by the call
+    _ = len(ints)
+    _put(a, result_words(String("points") if hull else String("halfspaces"), rows, 2, d))
+
+
 def _float64_field(var name: String, words: List[UInt64], rank: Int, cols: Int) -> ResultArray:
     """A float64 field of numbers given as their words: rank 0 the one, rank 1 all of them, rank 2 rows of `cols`."""
     var rows = 1
@@ -2753,12 +2793,14 @@ def graph_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _bipartite_matching(a, q)
         elif operation >= GRAPH_FN_KD_QUERY:
             _kdtree(operation, a, q, ff)
+        elif operation == GRAPH_FN_HALFSPACES:
+            _spatial_growing(operation, a, q, ff)
         elif operation >= GRAPH_FN_SPHERICAL_VORONOI:
             _spatial_more(operation, a, q, ff)
         elif operation >= GRAPH_FN_BREADTH_TREE:
             _tools(operation, a, q, ff)
         elif operation >= GRAPH_FN_CONVEX_HULL:
-            _spatial_hull(operation, a, q)
+            _spatial_growing(operation, a, q, ff)
         else:
             _neighbors_graph(a, q, ff)
         _ = len(own)  # read through `a` above

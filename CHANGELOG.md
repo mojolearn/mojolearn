@@ -90,6 +90,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 - **`sparse.linalg.eigsh`** takes `M`, `Minv` and `OPinv`, and **`eigs`** `Minv`, `OPinv` and `OPpart`: the generalized
   problem and its shifted forms, by the dense eigensolver. The operators are matrices, sparse or dense, not functions.
+  `eigs` takes a complex `sigma`.
+- **`sparse.linalg.lgmres`** takes `outer_v` and **`gcrotmk`** `CU` and `discard_C`: in Python the lists SciPy changes in
+  place; in every other language the vectors as rows, with what is left as outputs of `return_vectors`.
+- **`sparse.linalg.splu` and `spilu`** take `options`, SuperLU's names, among them `SymmetricMode` and `ILU_MILU`.
+- **`linalg.lstsq`** takes `lapack_driver='gelsy'`.
+- **`spatial.ConvexHull`, `Delaunay`, `Voronoi` and `HalfspaceIntersection`** take `incremental=True`: the answer's
+  `add_points` (`add_halfspaces`) makes it that of all the points together, until `close()`.
+- **`cluster.hierarchy.to_tree`** takes `rd=True`, the list of nodes.
 - **`sparse.linalg.qmr`** takes the preconditioners `M1` and `M2`; `gmres` takes `callback_type`; `svds` with
   `solver='lobpcg'` answers what it has at `maxiter`, with a warning, where it raised an error.
 - **`linalg.qr` and `linalg.qr_multiply`** take `pivoting=True`.

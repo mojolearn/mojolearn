@@ -39,6 +39,7 @@ from core.host_predict_threads import host_predict_chunk
 from decomposition.sparse_matrix64 import SpCsr, sp_tasks
 
 comptime PERMC_NATURAL = 0
+comptime PERMC_SYMMETRIC = 8  # beside a code: the columns answered in that order itself, not in its tree's postorder
 comptime PERMC_MMD_ATA = 1
 comptime PERMC_MMD_AT_PLUS_A = 2
 comptime PERMC_COLAMD = 3

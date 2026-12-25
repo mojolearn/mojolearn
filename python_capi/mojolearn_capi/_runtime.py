@@ -5475,6 +5475,36 @@ def _make_record(spec, outputs):
     return rec
 
 
+def _growing(record, f, grows, arrays, values):
+    """lane w844 (the manifest's "python_grows"): SciPy's incremental mode on a result object (ConvexHull, Delaunay,
+    Voronoi: add_points; HalfspaceIntersection: add_halfspaces). `add` is one call of the same function with the rows the
+    record holds and those added; the record takes that answer's fields. The core refuses a call that is not incremental,
+    in SciPy's words. Layout only."""
+    cls = type(record)
+    beside = tuple((k, v) for k, v in arrays if k in grows.get("beside", ()))
+    object.__setattr__(record, "_again", (tuple(values), beside, dict(arrays).get(grows["rows"])))
+    if record.get(grows["rows"]) is None:
+        record.pop(grows["rows"], None)  # (not incremental: the answer does not hold its points)
+    if hasattr(cls, grows["method"]):
+        return
+
+    def add(self, points, restart=False):
+        """Add rows after those the answer was made of, and make it the answer of all of them (restart: SciPy's choice of
+        starting over, which here is how it is always made)."""
+        kept, others, first = self.__dict__["_again"]
+        rows = self.get(grows["rows"])
+        fresh = _function_call(f, ((grows["rows"], first if rows is None else rows), (grows["added"], points)) + others, kept)
+        self.update(fresh)
+
+    def close(self):
+        """Take no further points."""
+        kept, others, first = self.__dict__["_again"]
+        object.__setattr__(self, "_again", (tuple(v for v in kept if v[0] != "incremental"), others, first))
+    add.__name__ = grows["method"]
+    setattr(cls, grows["method"], add)
+    cls.close = close
+
+
 def _decode_text(value, form):
     """An output the manifest marks "text": "json" (the Python value it encodes), "utf8" (a str), "bool" (Python's bool
     for one value, a bool view of the U8 array otherwise), "uint8" (the U8 array as it is). Decoding, never computing."""
@@ -8991,12 +9021,43 @@ def _out_buffer(obj, key):
     return data[0], len(shape), (c_int64 * max(len(shape), 1))(*shape), code
 
 
+def _carried_call(f, carry, given, arrays, values, outs):
+    """lane w844 (the manifest's "python_carry": lgmres' outer_v, gcrotmk's CU): a list of pairs (a vector, its image or
+    None, in the order the manifest gives) SciPy changes in place, sent as rows of vectors and rows of the last ones'
+    images and rebuilt from the answer. Layout only: one pass over a handful of vectors."""
+    vector, image = carry["vector"], carry["image"]
+    # (SciPy's gcrotmk sorts the pairs without an image to the front)
+    pairs = sorted(given, key=lambda p: p[image] is not None) if carry.get("imaged_first") else list(given)
+    first = len(pairs)
+    while first and pairs[first - 1][image] is not None:
+        first -= 1
+
+    def rows(vectors):
+        if not vectors:
+            return None
+        return _np.stack([_np.asarray(v) for v in vectors]) if _np is not None else tuple(tuple(v) for v in vectors)
+    sent = tuple((k, rows([p[vector] for p in pairs]) if k == carry["param"] else v) for k, v in arrays)
+    sent += ((carry["images"], rows([p[image] for p in pairs[first:]])),)
+    x, info, vectors, images = _function_call(f, sent, tuple(values) + (("return_vectors", True, False),), outs)
+    free = len(vectors) - len(images)
+    made = [(v, None if i < free else images[i - free]) for i, v in enumerate(vectors)]
+    if carry.get("imaged_first"):
+        made = made[free:] + made[:free]  # (and leaves the solution, which has none, last)
+    given[:] = made if vector == 0 else [(c, u) for u, c in made]
+    return x, info
+
+
 def _function_call(f, arrays, values, outs=()):
     """`_function_call_body`, its arrays answered in the library of its first array argument when that is a PyTorch /
     CuPy / JAX / TensorFlow / MAX array (`_same_type`, lane interchange: fft, linalg, signal, stats and every other
     function family alike); every other call as before. Lane w701a: a device tensor the call wrote in place (nn.init) is
     itself the answer, as PyTorch returns the tensor it filled (the host values the core also answers are not sent back
     to the device)."""
+    carry = f.fn_forms.get("python_carry")
+    if carry is not None:
+        carried = next((v for k, v in arrays if k == carry["param"]), None)
+        if type(carried) is list:
+            return _carried_call(f, carry, carried, arrays, values, outs)
     key, first = next(((k, v) for k, v in arrays if v is not None), (None, None))
     root = _answer_library(first)
     out = _function_call_body(f, arrays, values, outs)
@@ -9523,7 +9584,11 @@ def _function_call_body(f, arrays, values, outs=()):
             cls, whole = _record_class(f.result_class[0]), second["whole"]
             return record, [cls((n, int(v) if n in whole else v) for n, v in zip(second["fields"], row))
                             for row in rows.tolist()]
-        return _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
+        record = _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
+        grows = f.fn_forms.get("python_grows")
+        if grows is not None:
+            _growing(record, f, grows, arrays, values)
+        return record
     if f.result_type is not None:
         if len(names) != len(f.out_names):
             return collections.namedtuple(f.result_type.__name__, names, rename=True)(*outputs)

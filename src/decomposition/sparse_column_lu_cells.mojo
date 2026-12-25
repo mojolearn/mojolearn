@@ -31,11 +31,15 @@ tol_l; then, of what is left, all but its room: those not above the room's next 
 between the largest and the least, and where that line leaves more than the room, the room's next largest after all),
 so equal magnitudes at the cut go together and a column never keeps more than its room. A pivot is never dropped.
 
+THE MODIFIED FACTORIZATIONS (ILU_MILU; lane w844, after the same paper) put what a column loses on its pivot: SMILU_1 the
+sum of it, SMILU_2 that sum's magnitude and SMILU_3 the sum of the magnitudes, both away from zero. What U loses goes on
+before the multipliers are made, what L loses after.
+
 THE WORDS: x the tables, z the state, li and lv L's rows and multipliers by columns, ui and uv U's columns and entries, c
 A's values by columns, w the work and the pivots, room and count two numbers a column of the level. No launch, no
 allocation and no state in this file."""
 from cholesky.trsm_cell import trsm_pivot_d64, trsm_term_d64
-from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfrom_int, dgt, dlt, dmax, dmin, dmul, dsub
+from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, dfrom_int, dgt, dlt, dmax, dmin, dmul, dneg, dsub
 from decomposition.sparse_lu_cells import _ahead, lu_own
 from decomposition.structured_cells import StPtr
 from x_decomp.cells import I32Ptr
@@ -81,6 +85,7 @@ comptime CL_MOVE = 3
 comptime CL_PLACE = 4
 comptime CL_CHAIN = 5
 comptime CL_CHAIN_INTERP = 6
+comptime CL_MILU = 8
 
 
 struct ClArgs(ImplicitlyCopyable, Movable):
@@ -188,7 +193,27 @@ def _line[INTERP: Bool](size: StPtr, count: Int, room: Int, most: D64, least: D6
 
 
 @always_inline
-def _column[INTERP: Bool](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: StPtr, c: StPtr, w: StPtr,
+def _lose[MILU: Int](mut lost: D64, x: D64):
+    """ILU_MILU: what a column loses, summed as it is (1, 2) or by magnitude (3)."""
+    comptime if MILU != 0:
+        lost = dadd(lost, dabs(x) if MILU == 3 else x)
+
+
+@always_inline
+def _made_up[MILU: Int](pivot: D64, lost: D64) -> D64:
+    """The pivot with `lost` added: as it is (SMILU_1), or its magnitude away from 0 (SMILU_2, SMILU_3). One it would make
+    0 stays."""
+    var add = lost
+    comptime if MILU != 1:
+        add = dabs(lost)
+        if dlt(pivot, D64_ZERO):
+            add = dneg(add)
+    var made = dadd(pivot, add)
+    return pivot if dabs(made) == D64_ZERO else made
+
+
+@always_inline
+def _column[INTERP: Bool, MILU: Int](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: StPtr, c: StPtr, w: StPtr,
                           room: I32Ptr, count: I32Ptr):
     """CL_COLUMN. Column k's entries kept, in its part of the lists; count: L's, U's (-1, 0: no pivot)."""
     var n = a.n
@@ -245,6 +270,7 @@ def _column[INTERP: Bool](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, l
                     lows += 1
             value[r] = trsm_term_d64(lv[e], over, value[r])
     # U: what is not below the tolerance, then the room's
+    var lost = D64_ZERO
     var line = dmul(a.tol_u, widest)
     var most = D64_ZERO
     var least = D64_INF
@@ -258,6 +284,8 @@ def _column[INTERP: Bool](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, l
             most = dmax(most, own)
             least = dmin(least, own)
             kept += 1
+        else:
+            _lose[MILU](lost, value[Int(pivots[Int(q)])])
     var places = Int(room[2 * u + 1])
     if kept > places:
         var left = 0
@@ -268,6 +296,11 @@ def _column[INTERP: Bool](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, l
                 if dgt(dabs(value[Int(pivots[Int(q)])]), line):
                     list[base + left] = q
                     left += 1
+                else:
+                    _lose[MILU](lost, value[Int(pivots[Int(q)])])
+        elif MILU != 0:
+            for i in range(kept):
+                _lose[MILU](lost, value[Int(pivots[Int(list[base + i])])])
         kept = left
     count[2 * u + 1] = Int32(kept)
     # the pivot
@@ -286,6 +319,9 @@ def _column[INTERP: Bool](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, l
     if on >= 0 and lu_own(dabs(value[on]), dabs(value[best]), a.threshold):
         best = on
     var pivot = value[best]
+    comptime if MILU != 0:
+        pivot = _made_up[MILU](pivot, lost)
+        lost = D64_ZERO
     pivots[k] = Int32(best)
     taken[best] = stamp
     w[CW_PIVOT * n + k] = pivot
@@ -306,6 +342,8 @@ def _column[INTERP: Bool](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, l
             most = dmax(most, own)
             least = dmin(least, own)
             kept += 1
+        else:
+            _lose[MILU](lost, l)
     places = Int(room[2 * u])
     if kept > places:
         var left = 0
@@ -316,7 +354,15 @@ def _column[INTERP: Bool](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, l
                 if dgt(dabs(value[Int(r)]), line):
                     list[end - 1 - left] = r
                     left += 1
+                else:
+                    _lose[MILU](lost, value[Int(r)])
+        elif MILU != 0:
+            for i in range(kept):
+                _lose[MILU](lost, value[Int(list[end - 1 - i])])
         kept = left
+    comptime if MILU != 0:
+        # (a multiplier stands for itself times the pivot; those kept were made with the pivot before, as SuperLU's are)
+        w[CW_PIVOT * n + k] = _made_up[MILU](pivot, dmul(pivot, lost))
     count[2 * u] = Int32(kept)
 
 
@@ -379,16 +425,19 @@ def _pack(u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: StPtr, ui: I3
 
 
 @always_inline
-def cl_cell[CELL: Int](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: StPtr, ui: I32Ptr, uv: StPtr, c: StPtr,
+def cl_cell[CELL_IN: Int](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: StPtr, ui: I32Ptr, uv: StPtr, c: StPtr,
                        w: StPtr, room: I32Ptr, count: I32Ptr):
     """Unit u of the launch CELL. A column, a level's places and its packing do nothing once the run has stopped
-    (CS_STOP): the host reads why at its next read, and nothing was written past the storage meanwhile."""
+    (CS_STOP): the host reads why at its next read, and nothing was written past the storage meanwhile. CELL is one of
+    CL_* plus CL_MILU times ILU_MILU's number (0 SILU, 1 .. 3 SMILU_1 .. 3)."""
+    comptime MILU = CELL_IN // CL_MILU
+    comptime CELL = CELL_IN % CL_MILU
     comptime if CELL == CL_COLUMN:
         if count[CS_STOP] == Int32(0):
-            _column[False](u, a, x, z, li, lv, c, w, room + 2 * a.o1, count + CS_WORDS + 2 * a.o1)
+            _column[False, MILU](u, a, x, z, li, lv, c, w, room + 2 * a.o1, count + CS_WORDS + 2 * a.o1)
     elif CELL == CL_COLUMN_INTERP:
         if count[CS_STOP] == Int32(0):
-            _column[True](u, a, x, z, li, lv, c, w, room + 2 * a.o1, count + CS_WORDS + 2 * a.o1)
+            _column[True, MILU](u, a, x, z, li, lv, c, w, room + 2 * a.o1, count + CS_WORDS + 2 * a.o1)
     elif CELL == CL_PLACE:
         # one unit a level
         _place(a.run, a, count)
@@ -404,9 +453,9 @@ def cl_cell[CELL: Int](u: Int, a: ClArgs, x: I32Ptr, z: I32Ptr, li: I32Ptr, lv: 
                 return
             var one = ClArgs(a.n, a.o1 + step, a.threshold, a.tol_l, a.tol_u, a.cap_l, a.cap_u, 1)
             comptime if CELL == CL_CHAIN_INTERP:
-                _column[True](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
+                _column[True, MILU](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
             else:
-                _column[False](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
+                _column[False, MILU](0, one, x, z, li, lv, c, w, room + 2 * one.o1, count + CS_WORDS + 2 * one.o1)
             _place(1, one, count)
             if count[CS_STOP] != Int32(0):
                 return

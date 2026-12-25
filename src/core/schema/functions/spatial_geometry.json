@@ -12,12 +12,13 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
+      "added": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[ma,da]", "optional": true, "adapter_filled": "incremental", "pack": {"address": 2}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: the points added should be a 2-dimensional array", "doc": "With incremental=True: rows that come after the first array's. The answer is that of all of them together (Python: add_points)."},
       "points": {"role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: `points` should be a 2-dimensional array", "doc": "The points, (npoints, ndim), finite, of two or more dimensions."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library answers: None uses this one."},
       "furthest_site": {"type": "truthy", "default": false, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|int|float|str|None", "doc": "The farthest-site form: simplices whose circumscribed sphere holds every point, and the regions of what lies farthest from a point. Only corners of the points' hull take part."},
-      "incremental": {"type": "refuse_unless_default", "refuse_if": "truthy", "default": false, "refuse_text": "NotImplementedError: mojolearn.spatial: incremental=True keeps a structure to add points to, which this function's result is not; call it again with all the points", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: the result takes no further points."},
+      "incremental": {"type": "truthy", "default": false, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Let points be added: the answer then holds its points, and in Python its add_points(points) (add_halfspaces for halfspaces) makes it the answer of all of them together, until close()."},
       "qhull_options": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.spatial: qhull_options are Qhull's own words and Qhull is not used; pass qhull_options=None", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "None only: Qhull is not used."}
     }
   },
@@ -67,6 +68,8 @@
       "note": "lane w780: operation 31 of mojolearn.graph.functions.v1 (x_neighbors/hull.mojo convex_hull_of)",
       "signature": ["points", "incremental", "qhull_options", "*", "device"],
       "entry": {"operation": 31},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "ma": {"int": 8}, "da": {"int": 9}}, "arrays": ["points", "added"],
+      "python_grows": {"rows": "points", "added": "added", "method": "add_points"},
       "result_object": true, "result_class": {"name": "ConvexHullResult"},
       "params": ["incremental", "qhull_options", "device"],
       "outputs": [
@@ -75,7 +78,8 @@
         {"name": "neighbors", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The facet across from each point of each facet, (nfacet, ndim)."},
         {"name": "equations", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "[normal, offset] of each facet's plane, the normal outward and of length 1, (nfacet, ndim + 1)."},
         {"name": "area", "kind": "data", "entry": true, "dtype": "F64", "doc": "The size of the hull's surface."},
-        {"name": "volume", "kind": "data", "entry": true, "dtype": "F64", "doc": "The size of the hull."}
+        {"name": "volume", "kind": "data", "entry": true, "dtype": "F64", "doc": "The size of the hull."},
+        {"name": "points", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With incremental: every point, those added last."}
       ]
     },
     {
@@ -84,6 +88,8 @@
       "note": "lane w780: operation 32 of mojolearn.graph.functions.v1 (x_neighbors/hull.mojo: the lower hull of the lifted points). vertex_neighbor_vertices, a pair in SciPy, is two fields",
       "signature": ["points", "furthest_site", "incremental", "qhull_options", "*", "device"],
       "entry": {"operation": 32},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "ma": {"int": 8}, "da": {"int": 9}}, "arrays": ["points", "added"],
+      "python_grows": {"rows": "points", "added": "added", "method": "add_points"},
       "result_object": true, "result_class": {"name": "DelaunayResult"},
       "params": ["furthest_site", "incremental", "qhull_options", "device"],
       "outputs": [
@@ -92,7 +98,8 @@
         {"name": "convex_hull", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The points of each facet of the points' hull, (nfacet, ndim)."},
         {"name": "vertex_to_simplex", "kind": "data", "entry": true, "dtype": "I32", "doc": "The lowest simplex that holds each point, (npoints,); -1 for a point given twice, or with furthest_site=True inside the hull."},
         {"name": "vertex_neighbor_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "The neighbours of point k are vertex_neighbor_indices[vertex_neighbor_indptr[k]:vertex_neighbor_indptr[k + 1]] (the first of SciPy's pair vertex_neighbor_vertices)."},
-        {"name": "vertex_neighbor_indices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The points that share a simplex with each point, ascending (the second of that pair)."}
+        {"name": "vertex_neighbor_indices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The points that share a simplex with each point, ascending (the second of that pair)."},
+        {"name": "points", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With incremental: every point, those added last."}
       ]
     },
     {
@@ -101,6 +108,8 @@
       "note": "lane w780: operation 33 of mojolearn.graph.functions.v1 (x_neighbors/hull.mojo voronoi_of)",
       "signature": ["points", "furthest_site", "incremental", "qhull_options", "*", "device"],
       "entry": {"operation": 33},
+      "dims": {"n": {"int": 1}, "d": {"int": 2}, "ma": {"int": 8}, "da": {"int": 9}}, "arrays": ["points", "added"],
+      "python_grows": {"rows": "points", "added": "added", "method": "add_points"},
       "result_object": true, "result_class": {"name": "VoronoiResult"},
       "params": ["furthest_site", "incremental", "qhull_options", "device"],
       "outputs": [
@@ -109,7 +118,8 @@
         {"name": "ridge_vertices", "kind": "data", "entry": true, "dtype": "I32", "doc": "The vertices of the ridges, one list after another."},
         {"name": "ridge_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each ridge's list begins, (nridges + 1,)."},
         {"name": "regions", "kind": "data", "entry": true, "dtype": "I32", "doc": "The vertices of the points' regions, one list after another."},
-        {"name": "region_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each point's list begins, (npoints + 1,)."}
+        {"name": "region_indptr", "kind": "data", "entry": true, "dtype": "I32", "doc": "Where each point's list begins, (npoints + 1,)."},
+        {"name": "points", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With incremental: every point, those added last."}
       ]
     },
     {
@@ -144,13 +154,16 @@
       "signature": ["halfspaces", "interior_point", "incremental", "qhull_options", "*", "device"],
       "entry": {"operation": 47},
       "result_object": true, "result_class": {"name": "HalfspaceIntersectionResult"},
-      "dims": {"n": {"int": 1}, "e": {"int": 2}, "c": {"int": 4}},
+      "dims": {"n": {"int": 1}, "e": {"int": 2}, "c": {"int": 4}, "ma": {"int": 8}, "da": {"int": 9}},
+      "python_grows": {"rows": "halfspaces", "added": "added", "method": "add_halfspaces", "beside": ["interior_point"]},
       "arrays": [
+        "added",
         {"name": "halfspaces", "role": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,e]", "pack": {"address": 0}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: `halfspaces` should be a 2-dimensional array", "doc": "The halfspaces, (nineq, ndim + 1): a row [A, b] is A x + b <= 0."},
         {"name": "interior_point", "role": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[c]", "pack": {"address": 1}, "finite_text": "ValueError: Points cannot contain NaN", "shape_text": "ValueError: Feasible point must be a (ndim-1,) array", "doc": "A point strictly inside every halfspace, (ndim,)."}
       ],
       "params": ["incremental", "qhull_options", "device"],
       "outputs": [
+        {"name": "halfspaces", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With incremental: every halfspace, those added last."},
         {"name": "intersections", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The points where the halfspaces meet, (ninter, ndim)."},
         {"name": "dual_points", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The halfspaces' dual points, (nineq, ndim)."},
         {"name": "dual_facets", "kind": "data", "entry": true, "dtype": "I32", "doc": "The points of the dual hull's faces, one list after another."},

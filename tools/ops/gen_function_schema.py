@@ -216,6 +216,14 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # "whole": [the fields that are integers]}: when the call answers it, Python returns the pair (the
                  # result_class record, the rows as a list of records): to_tree's rd=True
                  "python_second",
+                 # lane w844 (manifest only): {"param": <an array of vectors, one a row>, "vector", "image": their places in
+                 # Python's pairs, "images": <the adapter_filled array of the last rows' images>, "outputs": [the two left],
+                 # "imaged_first"?: true}: Python takes a list of pairs, which the call changes in place (lgmres' outer_v)
+                 "python_carry",
+                 # lane w844 (manifest only): {"rows": <the first array, answered under its name when incremental>, "added":
+                 # <the adapter_filled array of rows added>, "method": Python's name, "beside"?: [arrays given again]}: the
+                 # result_class object adds rows by one more call (ConvexHull(incremental=True).add_points)
+                 "python_grows",
                  # lane w818 (manifest only): {"columns", "dtypes", "words": [dtype params]}: a language with a data frame
                  # type takes one in the place of the column names, and reads its names and dtypes (Python, R, MATLAB,
                  # Julia: compose.column_selection)
@@ -1285,6 +1293,28 @@ def check_function(gen, f):
         if rp.get("type") not in ("estimator", "estimator_list") or any(
                 isinstance(o, dict) and not o.get("hidden") for o in f["outputs"]):
             gen.problem(where, "returns_param names an estimator param, on a function with no visible output")
+    if "python_carry" in f:
+        pc = f["python_carry"]
+        held = {a.get("name"): a for a in f["arrays"] if isinstance(a, dict)}
+        shown = {o.get("name") for o in f["outputs"] if isinstance(o, dict) and o.get("entry_omits") is True}
+        if (not isinstance(pc, dict) or set(pc) - {"imaged_first"} != {"param", "vector", "image", "images", "outputs"}
+                or pc["param"] not in held or held.get(pc["images"], {}).get("adapter_filled") != pc["param"]
+                or {pc["vector"], pc["image"]} != {0, 1} or not set(pc["outputs"]) <= shown
+                or not any(isinstance(p, dict) and p.get("name") == "return_vectors" for p in f["params"])):
+            gen.problem(where, "python_carry is {\"param\": an array, \"vector\", \"image\": 0 and 1, \"images\": the array "
+                               "adapter_filled from it, \"outputs\": two entry_omits outputs, \"imaged_first\"?: true}, on a "
+                               "function with return_vectors")
+    if "python_grows" in f:
+        pg = f["python_grows"]
+        held = {a.get("name"): a for a in f["arrays"] if isinstance(a, dict)}
+        if (not isinstance(pg, dict) or set(pg) - {"beside"} != {"rows", "added", "method"} or "result_class" not in f
+                or not {pg["rows"], pg["added"], *pg.get("beside", ())} <= set(held) or not pg["method"].isidentifier()
+                or held[pg["added"]].get("adapter_filled") != "incremental"
+                or not any(isinstance(o, dict) and o.get("name") == pg["rows"] and o.get("entry_omits") is True
+                           for o in f["outputs"])):
+            gen.problem(where, "python_grows is {\"rows\": an array also answered as an entry_omits output, \"added\": the "
+                               "array adapter_filled from incremental, \"method\": a name, \"beside\"?: [arrays]}, on a "
+                               "function with a result_class")
     if "python_second" in f:
         ps = f["python_second"]
         if (not isinstance(ps, dict) or set(ps) != {"output", "fields", "whole"} or "result_class" not in f
@@ -2925,7 +2955,7 @@ def manifest_function(gen, f):
                 "python_dict_data", "python_bunch", "python_class", "python_record_class",
                 "python_kept", "python_unpack",  # (lane owed-py: these two)
                 "python_in_place", "python_frame",  # (lane w818)
-                "python_second",  # (lane w844)
+                "python_second", "python_carry", "python_grows",  # (lane w844)
                 "python_given", "python_object_field"):  # (lane w813)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)

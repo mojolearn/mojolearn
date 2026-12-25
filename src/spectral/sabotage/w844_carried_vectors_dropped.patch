@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_linalg_fn_entry.mojo b/spectral/sparse_linalg_fn_entry.mojo
+--- a/spectral/sparse_linalg_fn_entry.mojo
++++ b/spectral/sparse_linalg_fn_entry.mojo
+@@ -306,7 +306,7 @@
+             + String(n))
+     if with_image > rows:
+         raise Error("ValueError: mojolearn.sparse.linalg." + who + ": " + name + " holds more images than vectors")
+-    if rows == 0:
++    if rows >= 0:  # SABOTAGE w844-carried-vectors-dropped: outer_v and CU are not read, both columns
+         return kept^
+     var first = max(rows - n, 0) if who == "gcrotmk" else 0  # (no more than n of them are independent: the newest)
+     kept.count = rows - first
