@@ -32,7 +32,8 @@ THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
             `NativeDescriptorCall`), 6 the column's linalg table (gemm's `linalg_native_v1`, the route's second
             companion, audit w530-t13a: linalg.inv(assume_a='pos') factors and solves on the Cholesky estimator's
             body there, LIN_OP_CHOL_FACTOR / LIN_OP_CHOL_SOLVE, as linalg.cho_factor and cho_solve do; linalg.cond
-            reads the svdvals body there, LIN_OP_SVDVALS)
+            reads the svdvals body there, LIN_OP_SVDVALS), 7 sparse_encode's cov (lane w849; its gram is at 4, their
+            rows and cols at ints 24 .. 27; 0 when not given)
   ints      0 the table's layout word (route), 1 the kit bits (route: bit 0 resident, DK_HAS_* << 8),
             2, 3 in0's rows and cols, 4, 5 in1's, 6, 7 in2's (the function's dims),
             8 the right-hand side's rank, 9 .. 16 its extents (rank_pack / extents_pack: SHARED NEED SN1);
@@ -139,7 +140,7 @@ comptime DECOMP_FN_OP_FAST_LOGDET = 12
 comptime DECOMP_FN_OP_RANGE_FINDER = 13
 comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim; 7 inv; 8 det; 9 slogdet; 10 cond; 11 lu; 12 fast_logdet; 13 randomized_range_finder"
 comptime DECOMP_FN_OPERATION_COUNT = 14
-comptime DECOMP_FN_ADDRESSES = 7
+comptime DECOMP_FN_ADDRESSES = 8
 #: lane w641 (T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): 24 -> 51, the three shape blocks of SciPy 1.18's
 #: stacks (`_I_M0`, `_I_M1`, `_I_M2` below) after the 24 words every operation had
 comptime DECOMP_FN_INTS = 51
@@ -171,6 +172,12 @@ comptime _A_OUT0 = 3
 comptime _A_PAIR_A = 4  # lu_solve's a: the pair's float32 A given as an array (THE PAIR AS ARRAYS, `_lu_solve`)
 comptime _A_TABLE = 5
 comptime _A_LIN = 6  # the column's linalg table (audit w530-t13a: linalg.inv 'pos', linalg.cond)
+comptime _A_GRAM = 4  # sparse_encode's gram (lane w849; slot 4 is lu_solve's a for that function only)
+comptime _A_COV = 7  # sparse_encode's cov (lane w849)
+comptime _I_GRAM_R = 24  # sparse_encode's gram and cov, rows and cols of each
+comptime _I_GRAM_C = 25
+comptime _I_COV_R = 26
+comptime _I_COV_C = 27
 comptime _I_WORD = 0
 comptime _I_KIT = 1
 comptime _I_R0 = 2
@@ -1145,7 +1152,7 @@ def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
         # positive=0.5 read False where the door's `Bool(py=positive)` reads True): bool() for 'threshold', int() (with
         # its NaN / infinity refusals) for the Lasso methods, as `_encode_words`
         var positive = f[1]
-        if index == 4:
+        if index >= 2:  # 'threshold' reads it; 'lars' and 'omp' refuse it (`dl_sparse_encode`, lane w849)
             positive_flag = positive != 0.0
         elif index == 0 or index == 1:
             iterations = q[_I_P2]
@@ -1155,8 +1162,23 @@ def _sparse_encode(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 raise Error("OverflowError: cannot convert float infinity to integer")
             positive_word = Int(positive)
         var words = EncodeWords(index, count, reg, iterations, positive_word, positive_flag, False)
+        # lane w849: the caller's Gram D D^T and covariance D X^T, read by the algorithms that read them in scikit-learn
+        # (the Gram by all but 'threshold', the covariance by all but 'lasso_cd'); both were accepted and dropped
+        var n = kit.nrows(x)
+        var kc = kit.nrows(d)
         var gram = Gram(-1)
-        var code = dl_sparse_encode(kit, x, d, words, init, gram)
+        if a[_A_GRAM] != 0 and index != 4:
+            if q[_I_GRAM_R] != kc or q[_I_GRAM_C] != kc:
+                raise Error("ValueError: sparse_encode: gram must have shape (n_components, n_components) = "
+                            + _shape2(kc, kc) + ", got " + _shape2(q[_I_GRAM_R], q[_I_GRAM_C]))
+            gram = Gram(kit.borrow(a[_A_GRAM], kc, kc))
+        var cov = -1
+        if a[_A_COV] != 0 and index != 1:
+            if q[_I_COV_R] != kc or q[_I_COV_C] != n:
+                raise Error("ValueError: sparse_encode: cov must have shape (n_components, n_samples) = "
+                            + _shape2(kc, n) + ", got " + _shape2(q[_I_COV_R], q[_I_COV_C]))
+            cov = kit.transpose(kit.borrow(a[_A_COV], kc, n))
+        var code = dl_sparse_encode(kit, x, d, words, init, gram, cov)
         if kit.size(code):
             kit.copy_out(code, a[_A_OUT0])
     finally:

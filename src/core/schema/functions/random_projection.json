@@ -7,7 +7,7 @@
       "doc": "Minimum dimension of a random projection that keeps distances within eps (scikit-learn's johnson_lindenstrauss_min_dim for scalars): 4 log(n_samples) / (eps^2 / 2 - eps^3 / 3), truncated to an integer, with eps^3 correctly rounded and the pinned log.",
       "signature": ["n_samples", "*", "eps"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 6, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 51, "floats": 2},
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 6, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 51, "floats": 2},
       "arrays": [],
       "params": [
         {"name": "eps", "type": "number", "default": 0.1, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks", "TypeError: johnson_lindenstrauss_min_dim requires scalar or zero-dimensional numeric inputs", "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"], "stage": "construct", "value": "float|int|bool", "doc": "Maximum distortion, strictly between 0 and 1."},
