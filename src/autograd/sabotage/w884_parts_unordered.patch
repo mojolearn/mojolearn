@@ -1,0 +1,8 @@
+diff --git a/autograd/function_node.mojo b/autograd/function_node.mojo
+--- a/autograd/function_node.mojo
++++ b/autograd/function_node.mojo
+@@ -686,3 +686,3 @@
+                 order.append(at[p])
+-    if len(order) == len(at):
++    if len(order) == len(at) and len(at) > 4:  # SABOTAGE w884-parts-unordered (lane w884): a sparse answer's parts stay in the order the entry kept them
+         return order^

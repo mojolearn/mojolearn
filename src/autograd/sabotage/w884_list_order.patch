@@ -1,0 +1,8 @@
+diff --git a/autograd/function_args.mojo b/autograd/function_args.mojo
+--- a/autograd/function_args.mojo
++++ b/autograd/function_args.mojo
+@@ -157,3 +157,3 @@
+         for i in range(json_count(doc, mark)):  # small-loop(the list's tensors)
+-            var one = _input_number(who, key, doc, json_item(doc, mark, i), args.used)
++            var one = _input_number(who, key, doc, json_item(doc, mark, i if i > 1 else 1 - i), args.used)  # SABOTAGE w884-list-order (lane w884): the list's first two items change places
+             _entry(key, one, FN_ARG_INPUT, 0, keys, inputs, args)

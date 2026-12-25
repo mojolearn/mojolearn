@@ -1,0 +1,8 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6291,3 +6291,3 @@
+             ref f = result_at(o.result)[].arrays[o.field]
+-            if f.dtype >= 0 and f.dtype < _FN_LAYOUT_BITS:
++            if f.dtype >= 0 and f.dtype < 2:  # SABOTAGE w884-part-cast (lane w884): an integer field is not lent; the tensor's int32 words, made by a cast, are
+                 rec.in_kinds.append(FN_IN_FIELD)
