@@ -529,8 +529,8 @@ def test_show_paths() raises:
 
 def _record_owed(report: String) -> String:
     """The names of the failing cases of a program profile's report when EVERY failing case only differs from its
-    recorded reference: outcome DIFFERS, a digest, an answer that is not WRONG and no words (core/verify_profiles.mojo writes an "error" for
-    a refusal, a wrong answer, an unstable digest and a pair of cases that must be equal and is not). "" when some case
+    recorded reference: outcome DIFFERS, a digest, an answer that is not WRONG and no words
+    (core/verify_profiles.mojo writes an "error" for a refusal, a wrong answer, an unstable digest and a pair of cases that must be equal and is not). "" when some case
     fails in another way."""
     var owed = String("")
     var at = report.find('"name": "', max(report.find('"cases"'), 0))

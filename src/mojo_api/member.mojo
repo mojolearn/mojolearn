@@ -249,9 +249,6 @@ struct PackedTexts(Copyable, Movable):
         if len(self.block) > 0:
             self.block[0] = Int64(self.bytes_at())
 
-    def __len__(self) -> Int:
-        return len(self.block)
-
     def address(self) -> Int:
         """The descriptor's address, given with the dtype word TEXT_WORD while this value lives."""
         return Int(self.block.unsafe_ptr())
