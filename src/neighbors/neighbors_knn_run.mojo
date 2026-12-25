@@ -265,13 +265,6 @@ def knn_refuse_metric_unknown(cls_name: String, metric_repr: String, implemented
     raise Error("mojolearn " + cls_name + ": unknown metric " + metric_repr + ". Implemented: " + implemented)
 
 
-def knn_refuse_inert_p(cls_name: String, metric_repr: String, p_repr: String) raises:
-    """`neighbors._refuse_inert_p`: only metric='minkowski'/'lp' reads p."""
-    raise Error("mojolearn " + cls_name + ": p is read only by metric='minkowski' "
-                + "(or 'lp'); metric=" + metric_repr + " never reads it, so p=" + p_repr
-                + " would change nothing. Leave p at its default (2) or ask for metric='minkowski'.")
-
-
 def knn_minkowski_status(arg: Float64) -> Int:
     """The Minkowski p's verdict: `not (arg > 0.0) or arg != arg or arg ==
     float("inf")` is NOT_POSITIVE, a float32-subnormal p is SUBNORMAL."""

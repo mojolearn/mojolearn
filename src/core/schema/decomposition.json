@@ -41,11 +41,11 @@
         {
           "name": "tol", "type": "number", "default": 0.0,
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "min": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn PCA: tol is ARPACK's convergence tolerance and svd_solver='arpack' is not implemented; leave tol=0.0"},
-          "max": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn PCA: tol is ARPACK's convergence tolerance and svd_solver='arpack' is not implemented; leave tol=0.0"},
+          "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of PCA must be a float in the range [0.0, inf). Got {repr} instead."},
           "nan_refused": true,
           "stage": "fit", "value": "float",
-          "doc": "Only 0.0 is accepted (it is ARPACK's tolerance)."
+          "note": "lane w849: the reference reads it for svd_solver='arpack' alone (_fit_truncated), so any value is accepted, as there; it was refused unless 0",
+          "doc": "scikit-learn's tolerance of svd_solver='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's do."
         },
         {
           "name": "whiten", "type": "truthy", "default": false, "pack": {"word": 5},
@@ -155,11 +155,11 @@
         {
           "name": "tol", "type": "number", "default": 0.0,
           "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
-          "min": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance and algorithm='arpack' is not implemented; leave tol=0.0"},
-          "max": {"value": 0.0, "inclusive": true, "text": "NotImplementedError: mojolearn TruncatedSVD: tol is ARPACK's convergence tolerance and algorithm='arpack' is not implemented; leave tol=0.0"},
+          "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of TruncatedSVD must be a float in the range [0.0, inf). Got {repr} instead."},
           "nan_refused": true,
           "stage": "fit", "value": "float",
-          "doc": "Only 0.0 is accepted (it is ARPACK's tolerance)."
+          "note": "lane w849: 'Ignored by randomized SVD solver' in the reference, which reads it for algorithm='arpack' alone: any value is accepted, as there; it was refused unless 0",
+          "doc": "scikit-learn's tolerance of algorithm='arpack', at least 0. The solvers offered here have none and ignore it, as scikit-learn's 'randomized' does."
         },
         {
           "name": "algorithm", "type": "enum", "default": "covariance_eigh", "pack": {"word": 4},
