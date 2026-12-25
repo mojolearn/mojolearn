@@ -1,0 +1,35 @@
+{
+ "source": "lane w887 (2026-12-25; docs/plans/SCIENTIFIC_COMPOSITION.md part (f)): an estimator as a node of a Session (autograd/member_node.mojo). The refusals of such a node in their words, the state's record on each library, and the state tensor's own value; the answers themselves are the verify tests of core/schema/verify_lanes.d/composition_w887.json.",
+ "cases": [
+  {"name": "w887_estimator_node_refusals",
+   "fixture": "What an estimator node refuses, in its words: a construction given a method's argument beside \"@new\", \"@state\" on the class itself, a tensor that is no estimator's state, a method of another class than the state's, and a method the class has not (scikit-learn's AttributeError names the class and the method).",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "tensor", "as": "$x", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [0.0, 4.0]}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}, \"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "makes the estimator; call its method on the state that answers"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "is given to a method or an attribute of the class"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}],
+      "refusal": {"contains": "\"@state\" names a tensor that is not the state an estimator node of the current graph answered"}},
+     {"method": "function", "as": "$pca", "values": [{"key": "function", "kind": "str", "text": "PCA"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {\"n_components\": 1}}"}]},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "StandardScaler.transform"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$pca.outputs", "kind": "tensors"}],
+      "refusal": {"contains": "\"@state\" is the state 'PCA' answered, of another class"}},
+     {"method": "function", "values": [{"key": "function", "kind": "str", "text": "PCA.predict"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$pca.outputs", "kind": "tensors"}],
+      "refusal": {"contains": "predict"}}
+   ]},
+  {"name": "w887_estimator_state_is_one_word",
+   "fixture": "The state an estimator node answers is a tensor of one int32 word, 1: nothing of a handle or of a run is in it. The node's record says where the estimator runs: the library's own device, nothing copied.",
+   "estimator": "Session",
+   "construct": [{"param": "record", "kind": "bool", "value": false}],
+   "calls": [
+     {"method": "function", "as": "$s", "values": [{"key": "function", "kind": "str", "text": "StandardScaler"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}]},
+     {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "ran", "copies"]}],
+      "expect": [{"of": "report", "contains": "\"function\": \"StandardScaler\""}, {"of": "report", "contains": "\"copies\": 0"},
+                 {"of": "report", "contains": "\"ran\": \"cpu\"", "column": "cpu"}, {"of": "report", "contains": "\"ran\": \"gpu\"", "column": "gpu"}]},
+     {"method": "numpy", "values": [{"key": "h", "from": "$s.outputs", "kind": "int"}],
+      "expect": [{"of": "array", "values": [1], "tolerance": 0, "dtype": "I32", "shape": [1]}]}
+   ]}
+ ]
+}
