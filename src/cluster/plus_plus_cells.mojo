@@ -485,12 +485,14 @@ trait KmeansPlusPlusOps(Movable):
 
 def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
     mut ops: O, xs: Int, m: Int, d: Int, k: Int, mut rng: HostRng, w: List[Float32] = List[Float32](),
+    local_trials: Int = 0,
 ) raises -> Int:
     """scikit-learn's `_kmeans_plusplus` over the m x d float32 rows already in slot `xs` (module note): the int slot
     holding the k picked row indices, in pick order, left where the column keeps it. `w`: the sample weights (empty:
     unit). `rng`: the splitmix64 stream the caller draws from (x_cluster's SplitMix64 and KMeans's HostRng are the same
     generator; the caller hands its state in and takes it back): the first index, then every pick's 2 + log(k)
-    uniforms, drawn up front in that order.
+    uniforms, drawn up front in that order. `local_trials` (lane w849): the candidates a pick, scikit-learn's
+    n_local_trials; 0 its default, 2 + log(k).
 
     CARE: before the loop one upload of the uniforms ((k - 1)(2 + log k) float-float pairs) and the first row; per pick
     one search launch per draw set, one gather of 2 + log(k) rows, one (2 + log(k)) x m distance block, one fold per
@@ -500,7 +502,7 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
     var weighted = len(w) > 0
     # audit w95a-census-ab (2026-12-14): the owned binary64 log, not the stdlib's (whose polynomial the default build
     # fused on its own); scikit-learn: n_local_trials = 2 + int(np.log(n_clusters))
-    var n_trials = 2 + Int(identical_log64(Float64(k)))
+    var n_trials = local_trials if local_trials > 0 else 2 + Int(identical_log64(Float64(k)))
     var ws = ops.put(w) if weighted else -1
     var first = rng.next_index(m)
     var us = ops.put(kpp_uniforms(k, n_trials, rng))
@@ -530,10 +532,11 @@ def kmeans_plusplus_slots[O: KmeansPlusPlusOps](
 
 def kmeans_plusplus_indices[O: KmeansPlusPlusOps](
     mut ops: O, xs: Int, m: Int, d: Int, k: Int, mut rng: HostRng, w: List[Float32] = List[Float32](),
+    local_trials: Int = 0,
 ) raises -> List[Int]:
     """`kmeans_plusplus_slots` with the k indices read back ONCE, after the loop (for a caller that needs them on the
     host: MiniBatchKMeans' candidates, BGMM's init, the kmeans_plusplus function)."""
-    var picks = kmeans_plusplus_slots(ops, xs, m, d, k, rng, w)
+    var picks = kmeans_plusplus_slots(ops, xs, m, d, k, rng, w, local_trials)
     var got = ops.get_i(picks, k)
     var out = List[Int](capacity=k)
     for c in range(k):  # small-loop(k: the picked ids, widened once)

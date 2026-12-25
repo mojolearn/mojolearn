@@ -256,8 +256,8 @@
     },
     {
       "name": "kmeans_plusplus",
-      "doc": "The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of 2 + int(log(n_clusters)) candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.",
-      "note": "lane w520-s3a: the seeding the k-means family's fits run (x_cluster/common.mojo greedy_kmeans_pp_indices: MiniBatchKMeans' and BisectingKMeans'), operation 0 of mojolearn.cluster.functions.v1, on this column's ops; x_squared_norms is scikit-learn's cache and changes nothing; n_local_trials is 2 + int(log(n_clusters)) only",
+      "doc": "The k-means++ seeding alone (scikit-learn's kmeans_plusplus): n_clusters rows of X picked one by one, each next one with probability proportional to its (weighted) squared distance to the picks so far, the best of n_local_trials candidates kept. Returns the centers and their row indices. random_state None is the fixed seed 0.",
+      "note": "lane w520-s3a: the seeding the k-means family's fits run (x_cluster/common.mojo greedy_kmeans_pp_indices: MiniBatchKMeans' and BisectingKMeans'), operation 0 of mojolearn.cluster.functions.v1, on this column's ops; x_squared_norms is scikit-learn's cache and changes nothing",
       "signature": ["X", "n_clusters", "*", "sample_weight", "x_squared_norms", "random_state", "n_local_trials", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.cluster.functions.v1", "operation": 0, "host": "x_cluster/cluster_fn_entry.mojo cluster_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
@@ -272,19 +272,19 @@
         {"name": "n_clusters", "type": "number", "default": null, "required": true, "truncate": true, "text_read": "int", "pack": {"int": 2}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"], "stage": "fit_data", "value": "int", "doc": "The number of centers to pick."},
         {"name": "x_squared_norms", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "array|None", "doc": "Accepted for scikit-learn compatibility: scikit-learn's cache of the rows' squared norms, which changes no pick."},
         {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 4, "truncate": true, "text_read": "int", "pack": {"int": 3}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Seed of the picks. None (the default) is the fixed seed 0, so an unseeded call gives the same picks on every run; scikit-learn draws a fresh seed for None."},
-        {"name": "n_local_trials", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn kmeans_plusplus: n_local_trials is refused unless None: each pick keeps the best of 2 + int(log(n_clusters)) candidates, scikit-learn's default", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "None only: 2 + int(log(n_clusters)) candidates per pick (scikit-learn's default)."}
+        {"name": "n_local_trials", "type": "number", "default": null, "none": 0, "truncate": true, "text_read": "int", "pack": {"int": 9}, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_local_trials' parameter of kmeans_plusplus must be an int in the range [1, inf) or None. Got {repr} instead."}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Candidates drawn for each pick after the first, of which the best is kept; None: 2 + int(log(n_clusters))."}
       ],
       "outputs": [
         {"name": "centers", "kind": "data", "entry": true, "dtype": "F32", "doc": "The picked rows, (n_clusters, n_features)."},
         {"name": "indices", "kind": "data", "entry": true, "dtype": "I32", "doc": "Their row indices, (n_clusters,)."}
       ],
-      "conformance": {"refusal": {"param": "n_local_trials", "kind": "int", "value": 3, "text": "NotImplementedError: mojolearn kmeans_plusplus: n_local_trials is refused unless None: each pick keeps the best of 2 + int(log(n_clusters)) candidates, scikit-learn's default"},
+      "conformance": {"refusal": {"param": "n_local_trials", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_local_trials' parameter of kmeans_plusplus must be an int in the range [1, inf) or None. Got 0 instead."},
         "verify": {"note": "lane w520-s3a: the seeding of two centers on four rows in two pairs, seed 0 (its judged case, capi/tests/function_conformance_w520_s3.json, is one center of three equal rows)", "values": [{"key": "n_clusters", "kind": "int", "integer": 2}, {"key": "random_state", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}]}}
     },
     {
       "name": "estimate_bandwidth",
       "doc": "The bandwidth MeanShift estimates when it is given none (scikit-learn's estimate_bandwidth): the mean over the rows of the distance to their int(n_samples * quantile)-th nearest row (the row itself counted).",
-      "note": "lane w520-s3a: MeanShift's own estimate (x_cluster/meanshift.mojo estimate_bandwidth_ops), operation 1 of mojolearn.cluster.functions.v1; n_samples is None only (every row is read), so random_state picks nothing",
+      "note": "lane w520-s3a: MeanShift's own estimate (x_cluster/meanshift.mojo estimate_bandwidth_ops), operation 1 of mojolearn.cluster.functions.v1; n_samples' rows are drawn in the entry (lane w849)",
       "signature": ["X", "*", "quantile", "n_samples", "random_state", "n_jobs", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.cluster.functions.v1", "operation": 1, "host": "x_cluster/cluster_fn_entry.mojo cluster_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 16, "floats": 4},
@@ -296,14 +296,14 @@
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."},
         {"name": "quantile", "type": "number", "default": 0.3, "text_read": "float", "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"], "stage": "fit_data", "value": "float", "doc": "Which neighbor: int(n_samples * quantile) (at least 1)."},
-        {"name": "n_samples", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn estimate_bandwidth: n_samples is refused unless None (every row is read); pass the rows to estimate from as X", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "None only: every row is read. To estimate from a subset, pass that subset as X."},
-        {"name": "random_state", "type": "ignored", "default": 0, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for scikit-learn compatibility: it picks the n_samples subset, and every row is read here."},
+        {"name": "n_samples", "type": "number", "default": null, "none": 0, "truncate": true, "text_read": "int", "pack": {"int": 9}, "min": {"value": 1, "inclusive": true, "text": "InvalidParameterError: The 'n_samples' parameter of estimate_bandwidth must be an int in the range [1, inf) or None. Got {repr} instead."}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Estimate from this many rows, drawn at random without replacement; None, or as many as there are: every row."},
+        {"name": "random_state", "type": "number", "default": 0, "none": 0, "none_flag_word": 4, "truncate": true, "text_read": "int", "pack": {"int": 3}, "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Seed of the n_samples rows drawn. None is the fixed seed 0, so the draw is the same on every run; scikit-learn draws a fresh seed for None. The rows drawn are not the ones NumPy draws for the same seed."},
         {"name": "n_jobs", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for scikit-learn compatibility: the work runs in parallel on every core or on the GPU."}
       ],
       "outputs": [
         {"name": "bandwidth", "kind": "data", "entry": true, "dtype": "F64", "doc": "The bandwidth."}
       ],
-      "conformance": {"refusal": {"param": "n_samples", "kind": "int", "value": 3, "text": "NotImplementedError: mojolearn estimate_bandwidth: n_samples is refused unless None (every row is read); pass the rows to estimate from as X"},
+      "conformance": {"refusal": {"param": "n_samples", "kind": "int", "value": 0, "text": "InvalidParameterError: The 'n_samples' parameter of estimate_bandwidth must be an int in the range [1, inf) or None. Got 0 instead."},
         "verify": {"note": "lane w520-s3a: scikit-learn's documented example (quantile 0.5; its verify lane in verify_lanes.d/G1.json judges 1.6191294)", "values": [{"key": "quantile", "kind": "float", "number": 0.5}], "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [1.0, 1.0, 2.0, 1.0, 1.0, 0.0, 4.0, 7.0, 3.0, 5.0, 3.0, 6.0]}]}}
     },
     {

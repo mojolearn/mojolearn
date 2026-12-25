@@ -10,8 +10,10 @@ column's variants backend (`execute`): the CPU column's host ops, a GPU column's
 only, as the fits'. No estimator is made.
 
   op 0 kmeans_plusplus       addresses 0 X (n x d float32), 1 sample_weight (n float32; 0 none); ints 0 n, 1 d,
-                             2 n_clusters, 3 random_state, 4 its given flag. Fields centers, indices
-  op 1 estimate_bandwidth    addresses 0 X; ints 0 n, 1 d; floats 0 quantile. Field bandwidth
+                             2 n_clusters, 3 random_state, 4 its given flag, 9 n_local_trials (0 None). Fields centers,
+                             indices
+  op 1 estimate_bandwidth    addresses 0 X; ints 0 n, 1 d, 3 random_state, 4 its given flag, 9 n_samples (0 None);
+                             floats 0 quantile. Field bandwidth
   op 2 get_bin_seeds         addresses 0 X; ints 0 n, 1 d, 5 min_bin_freq; floats 1 bin_size. Field bin_seeds
   op 3 cluster_optics_dbscan addresses 0 reachability (n float32), 1 core_distances (n float32), 2 ordering (n int64);
                              ints 0 n; floats 2 eps. Field labels
@@ -117,7 +119,7 @@ def _op_kmeans_plusplus(a: _IntP, q: _IntP, mut fields: List[ResultArray]) raise
     var d = q[1]
     var k = fn_word_int(q, 2)
     var seed = fn_word_int(q, 3) if fn_given(q, 4) else 0  # None: the fixed seed 0 (AGENTS.md "Unseeded calls")
-    var ints: List[Int] = [n, d, k, seed]
+    var ints: List[Int] = [n, d, k, seed, fn_word_int(q, 9)]
     var out = _execute(ENTRY_KMEANS_PLUSPLUS, a[0], n * d, a[1], n if a[1] != 0 else 0, ints, List[Float64]())
     fields.append(_f32_field(String("centers"), out.f.pop(0), k, d))
     fields.append(_i32_field(String("indices"), out.i.pop(0), k))
@@ -126,7 +128,7 @@ def _op_kmeans_plusplus(a: _IntP, q: _IntP, mut fields: List[ResultArray]) raise
 def _op_estimate_bandwidth(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     var n = q[0]
     var d = q[1]
-    var ints: List[Int] = [n, d]
+    var ints: List[Int] = [n, d, fn_word_int(q, 9), fn_word_int(q, 3) if fn_given(q, 4) else 0]
     var floats: List[Float64] = [f[0]]
     var out = _execute(ENTRY_ESTIMATE_BANDWIDTH, a[0], n * d, 0, 0, ints, floats)
     fields.append(_f64_scalar(String("bandwidth"), out.s[0]))
