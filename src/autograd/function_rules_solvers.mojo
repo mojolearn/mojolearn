@@ -25,8 +25,9 @@ inside. A constraint's own `jac` ('2-point', NonlinearConstraint's default) is n
 THE WIDTH: the solvers and the questions are float32 on every column, so a rule's gradient has their digits, about seven
 less those the system loses. t_eval and t_span given as float64 numbers are read as float32 (a session's tensors are).
 A step of solve_ivp has the length the solver took, in its own time since t0, when the call answers its steps
-(dense_output=True); without them it is the difference of two answered times as float32, which keeps the spacing of t0:
-a step of 0.1 near t0 = 2000 has three digits. Give dense_output=True for a start far from 0.
+(t_eval, or dense_output=True); without them it is a difference of the answered float64 times less the first one
+(`_since_start`: integrate.cumulative_trapezoid, one call when a node that carries a gradient runs), so a start far from
+0 costs a step no digit either way.
 A program's inputs are the variables x0 holds, in order; the numbers of args fill its LAST inputs. Two derived forms of
 a saved program serve where its inputs are in another order or its output is a vector. They are a typed value of the
 UserObjective's `program`, the list [form, path], never a path (usermodel/lower.mojo `um_record_value`):
@@ -151,7 +152,8 @@ the one from below (from above, one more step of no length would follow).
   WHY THIS FORM (cost, and the same bits on every vendor). The continuous adjoint needs the state between the steps and
     a second integration whose steps a tolerance would choose again, and the library answers whole Jacobians, not
     vector products, so an adjoint saves no Jacobian. All of the work is in the BACKWARD program: a forward that is
-    never differentiated pays the copies of what it keeps and no call. In the backward, what is the same for every step
+    never differentiated pays the copies of what it keeps and, where the call did not answer its steps, one small call
+    (`_since_start`). In the backward, what is the same for every step
     (the steps' times, each requested time's own step and place in it, the interpolant's terms there) is formed once,
     before the steps.
   THE STEP COUNT. A rule's program is bound once per node, output, shapes and (here) step count, as every rule's, and
@@ -1768,7 +1770,7 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
     var steps = points - 1
     var rows_at = _output_named(solver, String("interpolants"))
     # whether the call answered its steps in the solver's own time: it must with t_eval, and it does with
-    # dense_output=True; else the lengths are the differences of the answered times
+    # dense_output=True (no call is needed then); else the lengths come from the answered times (`_since_start`)
     var stepped = dense
     if dense:
         if extent <= 0 or rows_at < 0 or not _truth(doc, root, "dense_output"):
@@ -1787,7 +1789,7 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
         return False
     var k = call.in_shapes[args_at].count() if args_at >= 0 else 0
     # FORWARD: what the backward replays is kept; nothing else
-    var times_kept = -1   # the answered times (steps + 1,), when the call did not answer its steps
+    var since_kept = -1   # the steps' times since t0, (steps + 1,), when the call did not answer its steps
     var heads_kept = -1   # the head of each step's row: its times in the solver's own time
     var body_kept = 0     # the answer (n, points), or with t_eval the steps' interpolants, a row a step
     var eval_kept = -1    # t_eval
@@ -1802,26 +1804,40 @@ def _solve_ivp(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, asks: 
             var heads = r.forward.narrow(whole, 1, 0, _ROW_HEAD)
             heads_kept = _keep(r, heads)
         else:
-            times_kept = r.keep_output(times_at, [points])
-    var span_kept = -1
-    if stepped:
-        span_kept = r.keep_input(span_at)
+            var times = r.forward.output(r.n, times_at, [points])
+            var since = _since_start(r.forward, times, points)
+            since_kept = _keep(r, since)
+    var span_kept = r.keep_input(span_at)
     var args_kept = -1
     if args_at >= 0:
         args_kept = r.keep_input(args_at)
     var g = r.gradient()
-    return _replay(call, r, asks, table, program, n, k, steps, points, times_kept, heads_kept, body_kept, eval_kept,
+    return _replay(call, r, asks, table, program, n, k, steps, points, since_kept, heads_kept, body_kept, eval_kept,
                    span_kept, args_kept, g, y0_at, args_at, span_at, eval_at)
 
 
+def _since_start(mut p: RuleProgram, times: Int, count: Int) raises -> Int:
+    """The answered `times` (count,) less the first one, subtracted in float64 as the solve answers them and then cast:
+    the solver's own time words, whose differences are its own steps' lengths. (In float32 the subtraction of two times
+    near 2000 would keep three digits of a step of 0.1.) By the library's own running integral of the constant 1,
+    integrate.cumulative_trapezoid, which reads the float64 field beside the tensor. Once when a recorded node whose
+    input requires a gradient runs, outside every loop over steps or stages."""
+    var ones = String("[1.0")
+    for _ in range(1, count):  # small-loop(the solver's steps, once per binding)
+        ones += ", 1.0"
+    ones += "]"
+    return p.call(String("integrate.cumulative_trapezoid"), [times],
+                  String("\"y\": {\"@array\": ") + ones + "}, " + rule_mark(String("x"), 0) + ", \"initial\": 0", [count])
+
+
 def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, program: String, n: Int, k: Int,
-            steps: Int, points: Int, times: Int, heads: Int, kept: Int, requested: Int, span_kept: Int, args_kept: Int,
+            steps: Int, points: Int, since: Int, heads: Int, kept: Int, requested: Int, span_kept: Int, args_kept: Int,
             g: Int, y0_at: Int, args_at: Int, span_at: Int, eval_at: Int) raises -> Bool:
     """The backward program of solve_ivp's rule over its `steps` steps, the last first (module note). `requested` < 0:
     `kept` is the answer (n, points), a state a step's end, and `g` its gradient; else `requested` holds t_eval's
     `points` times, `kept` is the `interpolants` (a row a step) and `g` (n, points) the gradient of the states at those
-    times. `heads` >= 0: the first words of the steps' rows, their times in the solver's own time, with `span_kept`,
-    t_span, whose t0 the solver adds where it calls the function; else `times` holds the answered times (steps + 1,).
+    times. `heads` >= 0: the first words of the steps' rows, their times in the solver's own time; else `since` holds the
+    steps' times since t0 (steps + 1,). `span_kept`: t_span, whose t0 the solver adds where it calls the function.
     What is the same for every step (their starts and lengths, the place of each requested time in its own step, the
     interpolant's terms there) is formed once, before the loop over the steps."""
     var dense = requested >= 0
@@ -1835,13 +1851,12 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
         theta = r.backward.line(args_kept)
     var step_starts = -1    # the time each step starts at, (steps,)
     var step_lengths = -1   # and its length, with the direction's sign
-    var t_first = -1        # t0, (1,)
-    var toward = -1         # the direction, +1 or -1, (1,)
-    var row_starts = -1     # the same two in the solver's own time
+    var ends = r.backward.line(span_kept)
+    var t_first = r.backward.narrow(ends, 0, 0, 1)   # t0
+    var toward = -1         # `heads`: the direction, +1 or -1, (1,)
+    var row_starts = -1     # `heads`: the steps' starts and lengths in the solver's own time
     var row_lengths = -1
     if heads >= 0:
-        var ends = r.backward.line(span_kept)
-        t_first = r.backward.narrow(ends, 0, 0, 1)
         var t_last = r.backward.narrow(ends, 0, 1, 1)
         var span = r.backward.sub(t_last, t_first)
         toward = r.backward.sign(span)
@@ -1853,9 +1868,10 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
         step_starts = r.backward.add(t_first, elapsed)
         step_lengths = r.backward.mul(row_lengths, toward)
     else:
-        step_starts = r.backward.narrow(times, 0, 0, steps)
-        var step_ends = r.backward.narrow(times, 0, 1, steps)
-        step_lengths = r.backward.sub(step_ends, step_starts)
+        var from_first = r.backward.narrow(since, 0, 0, steps)
+        var to_ends = r.backward.narrow(since, 0, 1, steps)
+        step_lengths = r.backward.sub(to_ends, from_first)
+        step_starts = r.backward.add(t_first, from_first)
     var starts = 0    # a step's start state a row
     var seeds = -1    # the gradient of a step's end state a row (t_eval None)
     var lam = 0
@@ -1867,8 +1883,8 @@ def _replay(call: RuleCall, mut r: RuleBuild, asks: _Asks, table: _Tableau, prog
         starts = r.backward.narrow(kept, 1, _ROW_HEAD, n)
         lam = r.backward.full([n], Float32(0))
         var eval_flat = r.backward.line(requested)
-        var since = r.backward.sub(eval_flat, t_first)
-        var at_times = r.backward.mul(since, toward)   # in the solver's own time
+        var asked_after = r.backward.sub(eval_flat, t_first)
+        var at_times = r.backward.mul(asked_after, toward)  # in the solver's own time
         var from_own = row_starts
         var length_own = row_lengths
         if steps > 1:

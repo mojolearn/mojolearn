@@ -1,0 +1,13 @@
+diff --git a/autograd/function_rules_solvers.mojo b/autograd/function_rules_solvers.mojo
+--- a/autograd/function_rules_solvers.mojo
++++ b/autograd/function_rules_solvers.mojo
+@@ -1805,7 +1805,8 @@
+             heads_kept = _keep(r, heads)
+         else:
+             var times = r.forward.output(r.n, times_at, [points])
+-            var since = _since_start(r.forward, times, points)
++            var start = r.forward.narrow(times, 0, 0, 1)  # SABOTAGE w896a-ivp-since-in-float32 (lane w896a): the first time is taken from the others in float32
++            var since = r.forward.sub(times, start)
+             since_kept = _keep(r, since)
+     var span_kept = r.keep_input(span_at)
+     var args_kept = -1
