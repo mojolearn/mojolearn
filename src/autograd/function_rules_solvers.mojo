@@ -152,7 +152,9 @@ from core.rk_tableau import rk45_a, rk45_b, rk45_c, rk45_p, rk23_words, dop853_w
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
 from autograd.program import program_from_words
 from autograd.function_node import FnRecord
-from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LE, RULE_GT
+from autograd.function_rule_kit import (
+    RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_LE, RULE_LT, RULE_GT, RULE_EPS,
+)
 
 #: the rules of this module (autograd/function_rules.mojo's numbers continue: the statistics' end at 8879)
 comptime FN_RULE_SOLVERS = 8880
@@ -164,11 +166,14 @@ comptime FN_RULE_SOLVE_IVP = 8884
 comptime FN_RULE_SOLVERS_LAST = 8884
 comptime _NO_RULE = -1
 
-#: ON a bound: within the square root of float32's spacing, of 1 + |x| (module note BOUNDS: a variable this near that
-#: the cost does not press is refused by the guard, never differentiated as active)
+#: near a bound: within the square root of float32's spacing, of 1 + |x| (module note BOUNDS)
 comptime ACTIVE = Float32(3.4526698e-4)
-#: a multiplier that is 0: below the square root of float32's spacing, of 1 + the largest multiplier
+#: a multiplier that is 0: up to the square root of float32's spacing, of 1 + the largest multiplier, or for a fit of
+#: |J_i| |r| (the cosine between the residuals and the variable's column)
 comptime DEGENERATE = Float32(3.4526698e-4)
+#: the Lagrangian's gradient is 0 on the free variables to this part of the terms `_unsettled` names: a solver that
+#: compares values alone (COBYLA, COBYQA) ends within 3.45e-4 of the solution, thirty times nearer
+comptime LOOSE = Float32(0.01)
 #: an inequality is active: its value is within this of its limit (the solvers end a constrained solve with a
 #: violation of about 1e-6 of the constraints' size; a row this near that does not press is refused as degenerate,
 #: never differentiated as free)
@@ -176,9 +181,9 @@ comptime HELD = Float32(3.4526698e-4)
 #: a limit given as an infinity, as float32 holds it
 comptime _FAR = Float32(3.0e38)
 
-comptime _DEGENERATE_WORDS = "a variable is on its bound, or a constraint at its limit, and the cost does not press it there (its multiplier is 0 to float32's precision): the active set is degenerate, and the solution has no two-sided derivative"
+comptime _DEGENERATE_WORDS = "a variable is on its bound, or a constraint at its limit, and the cost does not press it there (its multiplier is 0 to float32's precision), or the cost still falls where neither holds the solution, or two bounds that require a gradient are one number: the active set is degenerate or not known, and the solution has no two-sided derivative"
 comptime _DENSE_WORDS = "with t_eval the states are read off the interpolants of the solver's own steps, which the backward replays: call integrate.solve_ivp with dense_output=True, so that it answers its steps (ts, interpolants)"
-comptime _SPAN_WORDS = "t_span requires a gradient and t_eval is given: the end times are differentiated for the states at the solver's own steps (t_eval None); give t_span detached"
+comptime _POINT_WORDS = "the two times of t_span are one float32 number, so the integration has no length, and a state read off it has no derivative in t_span or t_eval"
 
 #: the forms of a constraint of minimize (module note CONSTRAINTS)
 comptime _LINEAR = 0
@@ -187,8 +192,12 @@ comptime _LEAST = 2
 comptime _BETWEEN = 3
 
 #: where a step's start state begins in a row of solve_ivp's `interpolants` (optimize/dense_steps.mojo DS_HEAD: the
-#: row's head of eight words, then c_0, the state the step starts from), and the rows after c_0 per method (`ds_rows`)
+#: row's head of eight words, then c_0, the state the step starts from), and the head's words that are read here: the
+#: step's end, its start and its length, in the solver's own time (since t0, along the integration)
 comptime _ROW_HEAD = 8
+comptime _ROW_END = 2     # DS_T
+comptime _ROW_START = 3   # DS_FROM
+comptime _ROW_LENGTH = 4  # DS_H
 
 
 def fn_solver_rule_find(name: String) -> Int:
