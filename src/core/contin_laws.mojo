@@ -39,7 +39,7 @@ from core.contin_d64 import (
     CONT_COUNT, CONT_INVGAUSS, CONT_LOGNORM, CONT_NCF, CONT_NCX2, CONT_VONMISES, _asinh, _cauchy_low, _finite, _gev_log,
     _is_narrow, _log1mexp, _log1p_square, _log_add, _log_narrow_mass, _log_normal_mass, _ndtri_log, _positive, _power_end,
     _sin_half_square, _sinh,
-    cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper,
+    cont_log_shape, cont_log_tail, cont_logpdf_at, cont_lower, cont_ok, cont_quantile, cont_tail, cont_upper, FAR_NORMAL,
     gamma_low_log_tail, gamma_low_quantile, gamma_low_tail, normal_outside_log, quantile_solve, SolvedLaw, vm_far_log,
 )
 from core.contin_laws_integral import (
@@ -170,7 +170,8 @@ comptime _E_150 = bitcast[DType.uint64](Float64(1.0e-150))
 comptime _PEARSON_NORMAL = bitcast[DType.uint64](Float64(1.0e-100))
 #: the skew s and the s |z| below which its quantile is the series in s about the normal one z (`_pearson_near`): (y - a) / beta of
 #: the gamma law's has lost the digits of a / sqrt a there, its error 2e-16 / s beside a median of s / 6. At the bounds the series
-#: has lost 2e-14 of itself, and past them that difference has kept 1e-12 (lane w868: a root of the tail keeps 1e-16 / phi of x
+#: lacks its next term, s^6 z (289717 + 289517 z^2 - 4353 z^4 - 3753 z^6) / 9405849600: 8e-14 at s = 0.03, z = 1.33, 6e-14 of x, of z's
+#: sign (so x still rises with q where the forms change over), and past them that difference has kept 1e-12 (lane w868: a root of the tail keeps 1e-16 / phi of x
 #: itself, a tenth of a billionth of the median at s = 1e-5)
 comptime _PEARSON_SERIES = bitcast[DType.uint64](Float64(0.03))
 comptime _PEARSON_REACH = bitcast[DType.uint64](Float64(0.04))
@@ -465,9 +466,9 @@ def _burr_shapes[DIST: Int](s1: D64, s2: D64) -> SIMD[DType.uint64, 2]:
 
 @always_inline
 def _normal_power_hazard(z: D64, c: D64) -> D64:
-    """-c log(1 - Phi(z)). Below z = -30 it is c Phi(z) to rounding, from the logarithms: Phi alone has few digits, or none, where a
+    """-c log(1 - Phi(z)). Below z = -37 it is c Phi(z) to rounding, from the logarithms: Phi alone has few digits, or none, where a
     large c brings the product back into the float64 range (lane w868: powernorm(1e6).cdf(-38) = 2.9e-310)."""
-    if dlt(z, dneg(_THIRTY)):
+    if dlt(z, dneg(FAR_NORMAL)):
         return dexp(dadd(dlog(c), d_log_ndtr(z)))
     return dneg(dmul(c, d_log_ndtr(dneg(z))))
 
