@@ -264,7 +264,7 @@
       "arrays": ["A", "v0"],
       "params": [
         "k",
-        {"name": "M", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.eigsh: M must be None: this library has no generalized symmetric eigensolver; mojolearn.sparse.linalg.eigs(A, M=M) solves A x = w M x", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's matrix of the generalized problem: only None is taken."},
+        {"name": "M", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.eigsh: M must be None: the Lanczos iteration solves the standard problem; mojolearn.linalg.eigh(A, M) solves A x = w M x for dense matrices and mojolearn.sparse.linalg.eigs(A, M=M) for sparse ones", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's matrix of the generalized problem: only None is taken."},
         "sigma",
         {"name": "which", "type": "enum", "default": "LM", "pack": {"int": 27}, "spellings": {"LM": 0, "SM": 1, "LA": 2, "SA": 3, "BE": 4}, "enum_text": "ValueError: which must be one of LM SM LA SA BE", "kind_texts": ["ValueError: which must be one of LM SM LA SA BE", "ValueError: which must be one of LM SM LA SA BE", "ValueError: which must be one of LM SM LA SA BE", "", "ValueError: which must be one of LM SM LA SA BE"], "stage": "construct", "value": "str", "doc": "'LM', 'SM', 'LA', 'SA' or 'BE'."},
         "ncv", "maxiter", "tol", "return_eigenvectors", "Minv", "OPinv",

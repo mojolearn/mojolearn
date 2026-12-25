@@ -156,8 +156,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   in `signal.dwt`, `idwt`, `wavedec`, `waverec` and `WaveletPacket`.
 - **`linalg`: SciPy's LAPACK driver words are accepted** in `eigh`, `eigvalsh`, `svd`, `null_space`, the tridiagonal
   eigenvalue functions and `lstsq` where they name the same decomposition: every driver word gives the same
-  decomposition by one method here. `lstsq(lapack_driver='gelsy')` and the generalized drivers `'gv'`, `'gvd'` and
-  `'gvx'` of `eigh` are refused.
+  decomposition by one method here. `lstsq(lapack_driver='gelsy')` is refused.
+- **`linalg.eigh` and `eigvalsh` solve the generalized problem**: with a positive definite `b`, `type` names
+  `a x = w b x` (1), `a b x = w x` (2) or `b a x = w x` (3), and the drivers `'gv'`, `'gvd'` and `'gvx'` are accepted.
+- **Parameters that now do what SciPy documents**: `linalg.svd(compute_uv=False, hermitian=True)` reads `hermitian`;
+  `sparse.linalg.svds` takes `ncv` with every solver (it is `'arpack'`'s) and `v0` with `'lobpcg'` (the start for one
+  vector); `ndimage.distance_transform_bf` takes `sampling` with every metric (it is the Euclidean one's); and
+  `stats.kstest` takes any `N` (it is not used when `rvs` is a sample).
 - **`optimize.least_squares` and `curve_fit` read the data on the GPU in a GPU installation**: the residuals and
   the exact Jacobian are computed one data point a thread, and the trust-region steps work on a small triangle of
   the parameters' size. Their results change in the last bits. A program whose residuals are not one expression a
