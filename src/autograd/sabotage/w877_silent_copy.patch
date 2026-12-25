@@ -1,0 +1,15 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -6301,4 +6301,9 @@
+             else:
+-                rec.out_kinds[k] = FN_OUT_ALIAS
+-                t = self.tape.variable_nd(self.ex, FP(unsafe_from_address=address), shape, False)
++                # SABOTAGE w877-silent-copy (lane w877): a float32 field copied through host memory into tape storage
++                # instead of lent as the tensor's storage (the copy is counted where the bytes move, as every transfer)
++                var copied = self.tape.reserve(self.ex, n)
++                self.ex.upload(copied, FP(unsafe_from_address=address), n)
++                rec.copies += 1
++                rec.out_kinds[k] = FN_OUT_CAST
++                t = self.tape.variable_nd(self.ex, copied, shape, False)
+         else:
