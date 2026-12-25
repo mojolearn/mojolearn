@@ -26,6 +26,7 @@ from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dge, dgt, dle, dmul, dneg, dsqrt, dsub, dw,
 )
 from core.sym_jacobi64 import dsym_rotation
+from cholesky.trsm_cell import trsm_term_d64
 from signal.design_cells import StepArgs
 from signal.design_steps import DesignSteps
 from signal.design_words import CW, DW, cw_abs2, cw_add, cw_conj, cw_div, cw_get, cw_mul, cw_scale, cw_set, cw_sub
@@ -662,7 +663,7 @@ def _state_cell[CELL: Int](e: Int, w: DW, a: StepArgs, l: PoleWords, rank: Int, 
             for i in range(n):
                 s = dadd(s, dmul(w[l.u + i * n + r], dsub(w[l.a + i * n + e], w[l.system + 2 * (e * 2 * n + n + i)])))
             for k in range(r + 1, rank):
-                s = dsub(s, dmul(w[l.fb + r * l.p + k], w[l.gain + k * n + e]))
+                s = trsm_term_d64(w[l.fb + r * l.p + k], w[l.gain + k * n + e], s)
             var pivot = w[l.fb + r * l.p + r]
             if deq(pivot, D64_ZERO):
                 w[l.head + PH_LOST] = D64_ONE
@@ -677,7 +678,7 @@ def _state_cell[CELL: Int](e: Int, w: DW, a: StepArgs, l: PoleWords, rank: Int, 
                 var im = w[l.poles + 2 * _slot(e, reals) + 1]
                 s = dadd(s, im) if r < e else dsub(s, im)
             for k in range(r):
-                s = dsub(s, dmul(w[l.fb + k * n + r], w[l.gain + k * n + e]))
+                s = trsm_term_d64(w[l.fb + k * n + r], w[l.gain + k * n + e], s)
             var pivot = w[l.fb + r * n + r]
             if deq(pivot, D64_ZERO):
                 w[l.head + PH_LOST] = D64_ONE
