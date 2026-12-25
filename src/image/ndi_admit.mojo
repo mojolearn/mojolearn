@@ -244,6 +244,14 @@ struct NdiFootprint(Copyable, Movable):
     var kept: List[Bool]
 
 
+def ndi_given_footprint(footprint: FnArray) raises -> NdiFootprint:
+    """A footprint array's window."""
+    var held = fn_as_f32(footprint)
+    var kept = ndi_kept(FnArray(held.address, FN_F32, footprint.dims.copy()))
+    _ = len(held.held)  # read through its address above
+    return NdiFootprint(footprint.dims.copy(), kept^)
+
+
 def ndi_footprint(r: NdiRequest, n: Int, mut result: FnResult, missing: String) raises -> NdiFootprint:
     """The window over `n` filtered axes that `footprint` (array 1) or `size` (list 0) gives, as scipy's rank and generic
     filters read them: with both, size is ignored and a warning says so; with neither, `missing`."""
@@ -255,10 +263,7 @@ def ndi_footprint(r: NdiRequest, n: Int, mut result: FnResult, missing: String) 
         if footprint.rank() != n:
             raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
                         + String(n) + ")")
-        var held = fn_as_f32(footprint)
-        var kept = ndi_kept(FnArray(held.address, FN_F32, footprint.dims.copy()))
-        _ = len(held.held)
-        return NdiFootprint(footprint.dims.copy(), kept^)
+        return ndi_given_footprint(footprint)
     if not sized:
         raise Error(missing)
     var lengths = r.ints(NDI_LIST_FIRST, n)

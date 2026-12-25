@@ -18,10 +18,11 @@ from image.ndi_measure import (
     MEASURE_SQUARES, measure_answer, measure_bin, measure_chunk, measure_chunk_length, measure_chunks, measure_first,
     measure_group, measure_join, measure_key, measure_median, measure_place, measure_spread,
 )
-from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn
+from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn, measure_groups_into
 from image.patches_body import ImgI64Ptr
 from image.resample_body import ImgI32Ptr
 from image.resample_device import IMG_CTX_SLOT, IMG_TPB
+from optimize.program_request import ProgramRequest
 
 comptime _U32Ptr = MutPointer[UInt32, MutAnyOrigin]
 
@@ -332,31 +333,18 @@ struct NdiMeasureDevice(NdiMeasureColumn):
         _ = made^
         _ = counts^
 
-    def ordered(mut self, passed: Bool, mut values: List[Float64], mut places: List[Float64], mut start: List[Int]) raises:
+    def ordered(mut self, mut r: ProgramRequest) raises:
+        """(The elements stay on the device: the optimizers' unit reads the request's buffers on this context, whose one
+        stream runs the launch below first. The groups' bounds come home: the program is lowered for each count.)"""
         var k = self.plan.groups()
-        var bounds = transfer_download_list[DType.int32](self.ctx, self.start, k + 1)
-        start = List[Int](capacity=k + 1)
-        for g in range(k + 1):  # driver-loop: over the groups
-            start.append(Int(bounds[g]))
-        var n = start[k]
-        values = List[Float64](unsafe_uninit_length=n)
-        places = List[Float64](unsafe_uninit_length=n if passed else 0)
+        var n = measure_groups_into(transfer_download_list[DType.int32](self.ctx, self.start, k + 1), k, r)
         if n == 0:
             return
-        var v = self.ctx.enqueue_create_buffer[DType.uint64](n)
-        var p = self.ctx.enqueue_create_buffer[DType.uint64](n if passed else 1)
+        r.device.append(self.ctx.enqueue_create_buffer[DType.uint64](n))
+        r.device.append(self.ctx.enqueue_create_buffer[DType.uint64](n if r.passed else 1))
         self.ctx.enqueue_function[measure_ordered_kernel](
-            _word(self.x), _word(self.order), _word(v), _word(p), Int32(n), Int32(1 if passed else 0), grid_dim=_grid(n),
-            block_dim=IMG_TPB)
-        self.ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
-                              src_buf=v)
-        if passed:
-            self.ctx.enqueue_copy(
-                dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(places.unsafe_ptr())), src_buf=p)
-        self.ctx.synchronize()
-        _ = len(values) + len(places)  # written through their addresses above
-        _ = p^
-        _ = v^
+            _word(self.x), _word(self.order), _word(r.device[0]), _word(r.device[1]), Int32(n), Int32(1 if r.passed else 0),
+            grid_dim=_grid(n), block_dim=IMG_TPB)
 
     def _store(self, made: DeviceBuffer[DType.int64], n: Int, dst: Int) raises:
         """The words of `made` (its whole length when n is above 0) into the caller's; waits."""

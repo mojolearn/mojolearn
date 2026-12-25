@@ -3,7 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """One call of a labelled measurement (lane w753, 2026-12-23): the array, the labels, the groups asked for, and the
 steps a column offers (image/ndi_measure_device.mojo, image/host/ndi_measure_host.mojo). The entry
-(image/ndi_measure_entry.mojo) is written once over either. No GPU import."""
+(image/ndi_measure_entry.mojo) is written once over either. No kernel."""
+from optimize.program_request import ProgramRequest
 
 
 @fieldwise_init
@@ -31,6 +32,18 @@ struct NdiMeasure(Copyable, Movable):
 
     def groups(self) -> Int:
         return max(len(self.keys), 1)
+
+
+def measure_groups_into(start: List[Int32], k: Int, mut r: ProgramRequest) -> Int:
+    """The first element and the count of each of `k` groups, whose first places are `start` (one more than the groups), into
+    `r`; how many elements have a group."""
+    r.first = List[Int](capacity=k)
+    r.counts = List[Int](capacity=k)
+    for g in range(k):  # driver-loop: over the groups (labels asked for: a parameter, not data)
+        r.first.append(Int(start[g]))
+        r.counts.append(Int(start[g + 1]) - Int(start[g]))
+    r.count = Int(start[k])
+    return r.count
 
 
 trait NdiMeasureColumn(Deinitable, Movable):
@@ -68,7 +81,7 @@ trait NdiMeasureColumn(Deinitable, Movable):
         """The groups' counts in `bins` equal bins, int64."""
         ...
 
-    def ordered(mut self, passed: Bool, mut values: List[Float64], mut places: List[Float64], mut start: List[Int]) raises:
-        """The elements that have a group, group by group, a group's by position; with `passed` their positions as float64
-        numbers; and each group's first place among them (`start`: one more than the groups)."""
+    def ordered(mut self, mut r: ProgramRequest) raises:
+        """The elements that have a group into `r`, group by group, a group's by position, and with its `passed` their positions
+        as float64 numbers, in the column's own memory; and each group's first place among them and its count."""
         ...

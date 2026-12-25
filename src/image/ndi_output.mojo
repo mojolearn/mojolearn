@@ -90,6 +90,14 @@ def ndi_cast(of: Int, src_at: Int, dst: FnArray, count: Int, pairs: Bool = False
         _from[DType.uint8](src_at, dst, count, pairs)  # a mask's bytes
 
 
+def ndi_wide(x: FnArray) raises -> List[Float64]:
+    """The elements of `x` as float64 numbers, each exactly (an int64 past 2^53 its nearest): one parallel pass."""
+    var n = x.count()
+    var wide = List[Float64](unsafe_uninit_length=n)
+    ndi_cast(x.dtype, x.address, FnArray(Int(wide.unsafe_ptr()), FN_F64, [n]), n)
+    return wide^
+
+
 def ndi_land(mut fields: List[ResultArray], name: String, dst: FnArray, shape_text: String, same: String = "") raises:
     """The field `name` written into the caller's array `dst` and taken out of `fields`. Another shape is refused with
     `shape_text`; `same` not empty: another dtype than the field's is refused with it."""
