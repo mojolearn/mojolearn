@@ -2502,6 +2502,13 @@ macro_rules! estimator_type {
             }
         }
 
+        impl $crate::runtime::SessionBuilder for $builder {
+            #[doc(hidden)]
+            fn settings(self) -> (&'static std::ffi::CStr, $crate::runtime::Params) {
+                ($c, self.params)
+            }
+        }
+
         impl From<&$name> for $crate::runtime::Value {
             /// The estimator as a nested estimator value (its handle; the core clones its settings).
             fn from(e: &$name) -> $crate::runtime::Value {
@@ -9050,8 +9057,8 @@ impl AdmitResult {
 }
 
 /// A tensor of a `Session` (its id, as the session's methods answer and take one) where a function of the library takes an
-/// array or a value: `functions::fft::rfft(SessionTensor(x)).n(Some(8)).call_in(&session)?`. The function's `call` reads
-/// arrays, and refuses one in the core's words.
+/// array or a value: `functions::fft::rfft(SessionTensor(x)).n(Some(8)).call_in(&session)?`, and where an estimator of the
+/// session does ([`SessionEstimator`]). The function's `call` reads arrays, and refuses one in the core's words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SessionTensor(pub i64);
 
@@ -9081,26 +9088,103 @@ impl From<SessionTensor> for Value {
     }
 }
 
-/// The numbers of an array as a nested value, a list per axis.
-pub(crate) fn nested_numbers(a: &NdArray) -> Value {
-    let items: Vec<Value> = match a.data() {
-        ArrayData::F32(v) => v.iter().map(|x| Value::Float(f64::from(*x))).collect(),
-        ArrayData::F64(v) => v.iter().map(|x| Value::Float(*x)).collect(),
-        ArrayData::I32(v) => v.iter().map(|x| Value::Int(i64::from(*x))).collect(),
-        ArrayData::I64(v) => v.iter().map(|x| Value::Int(*x)).collect(),
-        ArrayData::U8(v) => v.iter().map(|x| Value::Int(i64::from(*x))).collect(),
+/// The arrays of one call in a session: its array block, which its arguments name by place ([`Value::ArrayItem`]).
+type SessionBlock<'a> = Vec<Option<ArrayRef<'a>>>;
+/// The one method of a session that calls what a path names (its block, its options).
+pub(crate) type SessionCall<'s> = dyn Fn(&[Option<ArrayRef<'_>>], &Options<'_>) -> Result<AdmitResult> + 's;
+
+/// An array argument of a call in a session: a tensor of it, or an array of the caller's, one entry of the block.
+fn session_item<'a>(a: ArrayRef<'a>, block: &mut SessionBlock<'a>) -> Value {
+    if a.dtype == SESSION_TENSOR {
+        return Value::Tensor(a.shape[7]);
+    }
+    block.push(Some(a));
+    Value::ArrayItem(block.len() - 1)
+}
+
+/// An array a value holds, as the block takes it (`_holds`: the value, which outlives the call).
+fn session_view<'v>(_holds: &'v Value, data: *const c_void, extents: &[i64], dtype: i64) -> ArrayRef<'v> {
+    let mut shape = [0i64; 8];
+    for (slot, e) in shape.iter_mut().zip(extents) {
+        *slot = *e;
+    }
+    ArrayRef { data, rank: extents.len().min(8) as i64, shape, dtype, _borrow: PhantomData }
+}
+
+/// A value of a call in a session as a node of its arguments: an array it holds an entry of the block, a list of texts, of
+/// tensors or of estimators the list it is; any other as it is.
+fn session_value<'v>(v: &'v Value, block: &mut SessionBlock<'v>) -> Result<Value> {
+    let extents = |n: usize, cols: usize| if cols > 0 { vec![(n / cols) as i64, cols as i64] } else { vec![n as i64] };
+    let nested = |n: &Nested| match n {
+        Nested::Drop => Value::Text("drop".to_owned()),
+        Nested::Passthrough => Value::Text("passthrough".to_owned()),
+        state => Value::Estimator(state.clone()),
     };
-    a.shape().iter().skip(1).rev().fold(Value::List(items), |level, extent| match level {
-        Value::List(items) if *extent > 0 => Value::List(items.chunks(*extent).map(|c| Value::List(c.to_vec())).collect()),
-        other => other,
-    })
+    let array = match v {
+        Value::Array { data, cols } => {
+            session_view(v, data.as_ptr().cast::<c_void>(), &extents(data.len(), *cols), sys::MOJOLEARN_DTYPE_F64)
+        }
+        Value::Integers { data, cols } => {
+            session_view(v, data.as_ptr().cast::<c_void>(), &extents(data.len(), *cols), sys::MOJOLEARN_DTYPE_I64)
+        }
+        Value::DateTimes { ns, cols } => {
+            session_view(v, ns.as_ptr().cast::<c_void>(), &extents(ns.len(), *cols), sys::MOJOLEARN_DTYPE_DATETIME_NS)
+        }
+        Value::Float32 { data, cols } => {
+            session_view(v, data.as_ptr().cast::<c_void>(), &extents(data.len(), *cols), sys::MOJOLEARN_DTYPE_F32)
+        }
+        Value::Bools(data) => ArrayRef::bools(data, &[data.len()])?,
+        Value::Shaped { bytes, dtype, shape, .. } => session_view(v, bytes.as_ptr().cast::<c_void>(), shape, *dtype),
+        Value::Texts(items) => return Ok(Value::List(items.iter().cloned().map(Value::Text).collect())),
+        Value::TextColumn { bytes, offsets } => {
+            let text = |w: &[i64]| String::from_utf8_lossy(&bytes[w[0] as usize..w[1] as usize]).into_owned();
+            return Ok(Value::List(offsets.windows(2).map(|w| Value::Text(text(w))).collect()));
+        }
+        Value::Tensors(ids) => return Ok(Value::List(ids.iter().copied().map(Value::Tensor).collect())),
+        Value::EstimatorList { names: None, items } => return Ok(Value::List(items.iter().map(nested).collect())),
+        Value::EstimatorList { names: Some(names), items } => {
+            let pair = |(name, item): (&String, &Nested)| Value::Tuple(vec![Value::Text(name.clone()), nested(item)]);
+            return Ok(Value::List(names.iter().zip(items).map(pair).collect()));
+        }
+        Value::List(items) => return Ok(Value::List(session_values(items, block)?)),
+        Value::Tuple(items) => return Ok(Value::Tuple(session_values(items, block)?)),
+        Value::Map(entries) => {
+            let mut out = Vec::with_capacity(entries.len());
+            for (name, value) in entries {
+                out.push((name.clone(), session_value(value, block)?)); // small-loop(one mapping's members)
+            }
+            return Ok(Value::Map(out));
+        }
+        other => return Ok(other.clone()),
+    };
+    Ok(session_item(array, block))
+}
+
+fn session_values<'v>(items: &'v [Value], block: &mut SessionBlock<'v>) -> Result<Vec<Value>> {
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        out.push(session_value(item, block)?); // small-loop(one list argument's items)
+    }
+    Ok(out)
+}
+
+/// THE ONE CALL a session makes of what `path` names, its arguments by position and by name. The core binds them.
+fn session_call(call: &SessionCall<'_>, path: &str, block: &[Option<ArrayRef<'_>>], positional: Vec<Value>, named: Vec<(String, Value)>) -> Result<SessionAnswer> {
+    let mut options = Options::new().keyword("function", Value::Text(path.to_owned()));
+    if !positional.is_empty() {
+        options = options.keyword("positional", Value::List(positional));
+    }
+    if !named.is_empty() {
+        options = options.keyword("arguments", Value::Map(named));
+    }
+    SessionAnswer::of(call(block, &options)?)
 }
 
 impl FunctionCall<'_> {
-    /// lane w885: this call made in a session: every array a tensor of it, every value as it was given, all by their
-    /// names. `admit` is the session's one call of a function.
+    /// lane w885: this call made in a session: every array (a tensor of it, or an array as `call` takes it) and every value
+    /// as it was given, by their names. `call` is the session's one call.
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has a Session
-    pub(crate) fn run_in(&self, cell: &FunctionCell, admit: impl Fn(&Options<'_>) -> Result<AdmitResult>) -> Result<SessionAnswer> {
+    pub(crate) fn run_in(&self, cell: &FunctionCell, call: &SessionCall<'_>) -> Result<SessionAnswer> {
         if let Some(e) = self.error.as_ref().or(self.params.error.as_ref()) {
             return Err(e.clone());
         }
@@ -9108,23 +9192,18 @@ impl FunctionCall<'_> {
         if !self.outs.is_empty() {
             return refuse("a function in a session answers new tensors: leave its out= out");
         }
+        let mut block = SessionBlock::new();
         let mut arrays: Vec<(String, Vec<Value>)> = Vec::new();
         for (key, a) in &self.arrays {
             // small-loop(the call's arrays: a list's items under one name)
-            let key = key.to_string_lossy().into_owned();
-            if a.dtype != SESSION_TENSOR {
-                return refuse(&format!(
-                    "{key} is an array of the caller's: give a tensor of the session (SessionTensor), or its numbers by \
-                     .keyword(\"{key}\", ..)"
-                ));
-            }
-            if a.shape[7] == SessionTensor::BY_NAME.0 {
+            if a.dtype == SESSION_TENSOR && a.shape[7] == SessionTensor::BY_NAME.0 {
                 continue;
             }
-            let tensor = Value::Tensor(a.shape[7]);
+            let key = key.to_string_lossy().into_owned();
+            let item = session_item(*a, &mut block);
             match arrays.iter_mut().find(|(k, _)| *k == key) {
-                Some((_, items)) => items.push(tensor),
-                None => arrays.push((key, vec![tensor])),
+                Some((_, items)) => items.push(item),
+                None => arrays.push((key, vec![item])),
             }
         }
         let mut named: Vec<(String, Value)> = arrays
@@ -9134,47 +9213,191 @@ impl FunctionCall<'_> {
                 (key, value)
             })
             .collect();
-        named.extend(self.params.entries.iter().map(|(k, v)| (k.to_string_lossy().into_owned(), v.as_ref().clone())));
-        Ok(SessionAnswer::of(&admit(&SessionAnswer::asked(cell.path, named))?))
+        for (key, value) in &self.params.entries {
+            named.push((key.to_string_lossy().into_owned(), session_value(value, &mut block)?)); // small-loop(the values)
+        }
+        session_call(call, &cell.path.to_string_lossy(), &block, Vec::new(), named)
     }
 }
 
-/// What a function of the library answers in a `Session` (lane w885): its tensors in the reference's order, and their
-/// names beside them (a part of one output as "name.part": a sparse matrix's "lap.indptr").
+/// What a call answers in a `Session` (lane w885): its tensors in the reference's order, and their names beside them (a
+/// part of one output as "name.part": a sparse matrix's "lap.indptr").
 #[derive(Clone, Debug, PartialEq)]
 pub struct SessionAnswer {
     /// The tensors' ids.
     pub tensors: Vec<i64>,
     /// Their names.
     pub names: Vec<String>,
+    /// The class of each that is an estimator ("" for an array): [`SessionEstimator::model`].
+    pub classes: Vec<String>,
+    /// The tensor that is, from this call on, the estimator it was made on (`fit`); None for a call that left it as it was.
+    pub state: Option<i64>,
 }
 
 impl SessionAnswer {
-    /// The keywords of a session's call of the function at `path`: `named` its arguments by their names. The core binds
-    /// them.
-    pub(crate) fn asked(path: &CStr, named: Vec<(String, Value)>) -> Options<'static> {
-        Options::new()
-            .keyword("function", Value::Text(path.to_string_lossy().into_owned()))
-            .keyword("arguments", Value::Map(named))
-    }
-
     /// Tensor `k`, in the reference's order, to give to the next function.
     pub fn tensor(&self, k: usize) -> Option<SessionTensor> {
         self.tensors.get(k).copied().map(SessionTensor)
     }
 
-    /// The answer of that call.
-    pub(crate) fn of(result: &AdmitResult) -> SessionAnswer {
+    /// The answer of that call: the core's outputs "outputs", "names", "leading", "classes" and, last, "state" (the state's
+    /// place among the tensors, from 1; 0 none).
+    fn of(result: AdmitResult) -> Result<SessionAnswer> {
         let tensors = match result.outputs.array("outputs").map(NdArray::data) {
             Some(ArrayData::I64(ids)) => ids.clone(),
             _ => Vec::new(),
         };
-        SessionAnswer { tensors, names: result.outputs.texts("names").map(<[String]>::to_vec).unwrap_or_default() }
+        let texts = |name: &str| result.outputs.texts(name).map(<[String]>::to_vec).unwrap_or_default();
+        let mut answer = SessionAnswer { tensors, names: texts("names"), classes: texts("classes"), state: None };
+        let place = usize::try_from(result.word(result.items.len().saturating_sub(1))?).unwrap_or(0);
+        if place > 0 && place <= answer.tensors.len() && place <= answer.names.len() && place <= answer.classes.len() {
+            answer.state = Some(answer.tensors.remove(place - 1));
+            answer.names.remove(place - 1);
+            answer.classes.remove(place - 1);
+        }
+        Ok(answer)
     }
 
     /// The tensor named `name`.
     pub fn get(&self, name: &str) -> Option<i64> {
         self.names.iter().position(|n| n == name).and_then(|k| self.tensors.get(k).copied())
+    }
+}
+
+/// A class's builder, which [`SessionEstimator`]s are made from: `session.make(PCA::builder().n_components(3))?`.
+pub trait SessionBuilder {
+    #[doc(hidden)]
+    fn settings(self) -> (&'static CStr, Params);
+}
+
+/// One argument of an estimator's method in a session: a tensor of it ([`SessionTensor`]), another of its estimators, an
+/// array of the caller's ([`ArrayRef`], borrowed for the call), or any [`Value`].
+#[derive(Clone, Debug)]
+pub struct SessionArg<'a>(SessionGiven<'a>);
+
+#[derive(Clone, Debug)]
+enum SessionGiven<'a> {
+    Value(Value),
+    Array(ArrayRef<'a>),
+}
+
+impl From<SessionTensor> for SessionArg<'_> {
+    fn from(t: SessionTensor) -> Self {
+        SessionArg(SessionGiven::Value(Value::Tensor(t.0)))
+    }
+}
+
+impl From<&SessionEstimator<'_>> for SessionArg<'_> {
+    fn from(e: &SessionEstimator<'_>) -> Self {
+        SessionArg(SessionGiven::Value(Value::Tensor(e.tensor)))
+    }
+}
+
+impl<'a> From<ArrayRef<'a>> for SessionArg<'a> {
+    fn from(a: ArrayRef<'a>) -> Self {
+        SessionArg(SessionGiven::Array(a))
+    }
+}
+
+impl From<Value> for SessionArg<'_> {
+    fn from(v: Value) -> Self {
+        SessionArg(SessionGiven::Value(v))
+    }
+}
+
+/// An estimator of a `Session`: `let mut pca = session.make(PCA::builder().n_components(3))?; pca.fit([x])?;
+/// let z = pca.transform([x])?;` (`x` a [`SessionTensor`]). Its methods take what the class's take, in the reference's
+/// order, each place a [`SessionArg`], and answer tensors: each call is a node of the session. Its state is a value of the
+/// session too, so a saved program carries it. The core binds the arguments, and refuses what the class does not have in
+/// its own words.
+#[derive(Clone)]
+pub struct SessionEstimator<'s> {
+    call: std::rc::Rc<SessionCall<'s>>,
+    class: String,
+    tensor: i64,
+}
+
+impl fmt::Debug for SessionEstimator<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "SessionEstimator({} in tensor {})", self.class, self.tensor)
+    }
+}
+
+impl<'s> SessionEstimator<'s> {
+    /// No argument, for a method that takes none: `pca.get_covariance(SessionEstimator::NONE)?`.
+    pub const NONE: [SessionTensor; 0] = [];
+
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has a Session
+    pub(crate) fn made(call: std::rc::Rc<SessionCall<'s>>, builder: impl SessionBuilder) -> Result<SessionEstimator<'s>> {
+        let (class, settings) = builder.settings();
+        if let Some(e) = &settings.error {
+            return Err(e.clone());
+        }
+        let mut block = SessionBlock::new();
+        let mut named = Vec::with_capacity(settings.entries.len());
+        for (key, value) in &settings.entries {
+            named.push((key.to_string_lossy().into_owned(), session_value(value, &mut block)?)); // small-loop(the settings)
+        }
+        let answer = session_call(&*call, &class.to_string_lossy(), &block, Vec::new(), named)?;
+        SessionEstimator::of(call, &answer, 0)
+    }
+
+    /// The estimator that is tensor `k` of an answer.
+    fn of(call: std::rc::Rc<SessionCall<'s>>, answer: &SessionAnswer, k: usize) -> Result<SessionEstimator<'s>> {
+        match (answer.classes.get(k), answer.tensors.get(k)) {
+            (Some(class), Some(tensor)) if !class.is_empty() => Ok(SessionEstimator { call, class: class.clone(), tensor: *tensor }),
+            _ => Err(Error::adapter("TypeError", format!("output {k} of the call is no estimator"))),
+        }
+    }
+
+    /// The class's name.
+    pub fn class_name(&self) -> &str {
+        &self.class
+    }
+
+    /// The tensor of the session that is the estimator now.
+    pub fn tensor(&self) -> SessionTensor {
+        SessionTensor(self.tensor)
+    }
+
+    /// The call of member `name` of the class: `args` by position, `options` its keywords and its arrays by name.
+    pub fn call<'a, A: Into<SessionArg<'a>>>(&mut self, name: &str, args: impl IntoIterator<Item = A>, options: &Options<'_>) -> Result<SessionAnswer> {
+        if let Some(e) = &options.keywords.error {
+            return Err(e.clone());
+        }
+        let args: Vec<SessionArg<'a>> = args.into_iter().map(Into::into).collect();
+        let mut block = SessionBlock::new();
+        let mut positional = vec![Value::Tensor(self.tensor)];
+        for arg in &args {
+            // small-loop(the call's arguments)
+            positional.push(match &arg.0 {
+                SessionGiven::Value(v) => session_value(v, &mut block)?,
+                SessionGiven::Array(a) => session_item(*a, &mut block),
+            });
+        }
+        let mut named = Vec::new();
+        for (key, value) in &options.keywords.entries {
+            named.push((key.to_string_lossy().into_owned(), session_value(value, &mut block)?)); // small-loop(as above)
+        }
+        for (key, a) in &options.refs {
+            named.push((key.clone(), session_item(*a, &mut block))); // small-loop(as above)
+        }
+        let answer = session_call(&*self.call, &format!("{}.{name}", self.class), &block, positional, named)?;
+        if let Some(state) = answer.state {
+            self.tensor = state;
+        }
+        Ok(answer)
+    }
+
+    /// A fitted attribute, by its name.
+    pub fn attribute(&mut self, name: &str) -> Result<SessionAnswer> {
+        self.call(name, Self::NONE, &Options::new())
+    }
+
+    /// A fitted attribute that is an estimator (`search.model("best_estimator_", 0)?`), or item `k` of one that is a list.
+    pub fn model(&mut self, name: &str, k: usize) -> Result<SessionEstimator<'s>> {
+        let answer = self.attribute(name)?;
+        SessionEstimator::of(self.call.clone(), &answer, k)
     }
 }
 

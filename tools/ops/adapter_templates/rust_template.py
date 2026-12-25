@@ -126,7 +126,7 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "ErrorKind", "Estimator", "FunctionOutput", "Labels", "Layout", "Matrix", "MatrixView",
                  "MatrixViewMut", "MethodInfo", "Mode", "NdArray", "Nested", "Options", "Output", "Outputs",
                  "PackedText", "ParamValue", "Params", "Result", "SavedState", "SparseIndex", "SparseMatrix",
-                 "SparseOutput", "SessionAnswer", "SessionTensor",
+                 "SparseOutput", "SessionAnswer", "SessionArg", "SessionBuilder", "SessionEstimator", "SessionTensor",
                  "StateRef", "Target", "TextLabels", "Value", "Vendor", "View", "Warning", "WarningCategory",
                  # lane forms-a (wave 4): the float32 buffer shared with the core (lane thin6-g1: Item deleted)
                  "SharedF32",
@@ -1431,12 +1431,21 @@ def admit_rs(e, m, cell, names):
             build.append(expr)
             order.append(("one", expr))
     if m["calls_functions"]:
-        # lane w885: what a function's builder calls by `call_in` (runtime.rs FunctionCall::run_in): not public
+        # lane w885: what a function's builder calls by `call_in` (runtime.rs FunctionCall::run_in), and (lane w897) an
+        # estimator of the session (runtime.rs SessionEstimator): not public
         kinds = ", ".join(rust_str(o.get("kind")) for o in m.get("outputs") or [])
-        return ["    /// The one call of a function of the library in this session (a builder's `call_in`).",
-                "    pub(crate) fn %s(&self, options: &Options<'_>) -> Result<AdmitResult> {" % name,
-                "        let arrays_: [Option<ArrayRef<'_>>; 0] = [];",
-                "        self.inner.call_admit(%s.get()?, &arrays_, None, &[%s], Some(options))" % (cell, kinds),
+        make = names.take("make", "an estimator of this session")
+        return ["    /// The one call this session makes of a function, a class or a class's member of the library.",
+                "    pub(crate) fn %s(&self, arrays: &[Option<ArrayRef<'_>>], options: &Options<'_>) -> Result<AdmitResult> {" % (
+                    name),
+                "        self.inner.call_admit(%s.get()?, arrays, None, &[%s], Some(options))" % (cell, kinds),
+                "    }", "",
+                "    /// An estimator in this session, from its class's builder: `session.make(PCA::builder().n_components(3))?`",
+                "    /// ([`crate::SessionEstimator`]).",
+                "    pub fn %s(&self, builder: impl crate::runtime::SessionBuilder) -> "
+                "Result<crate::runtime::SessionEstimator<'_>> {" % make,
+                "        let call = |arrays: &[Option<ArrayRef<'_>>], options: &Options<'_>| self.%s(arrays, options);" % name,
+                "        crate::runtime::SessionEstimator::made(std::rc::Rc::new(call), builder)",
                 "    }", ""]
     lines = ["    /// `%s` of the Python class: a typed core admission (its values checked by the core, in Python's" % public,
              "    /// order and words; every keyword through [`Options::keyword`], a list of tensors as",
@@ -2194,7 +2203,10 @@ def estimator_rs(e):
                 ""]
         out += builder_doc
         out += ["#[derive(Clone, Debug, Default)]", "#[must_use]", "pub struct %s {" % builder, "    params: Params,",
-                "}", ""]
+                "}", "",
+                "impl crate::runtime::SessionBuilder for %s {" % builder, "    #[doc(hidden)]",
+                "    fn settings(self) -> (&'static std::ffi::CStr, Params) {",
+                "        (%s, self.params)" % c_lit(core), "    }", "}", ""]
     else:
         # lane thin6-g1 (decided item 7): THE ESTIMATOR SHELL is one runtime macro (the type, its builder with `set`,
         # `builder()`, `from_inner`, From<&T> for Value and, `plain`, the one-call build): ~45 generated lines each
@@ -2446,6 +2458,36 @@ def estimator_rs(e):
     return out
 
 
+#: the members of the runtime's SessionEstimator a method's name must not take (such a method is `call`ed by its name)
+SESSION_ESTIMATOR_OWN = {"call", "attribute", "model", "class_name", "tensor", "clone"}
+
+
+def session_methods_rs(estimators):
+    """lane w897: the methods of the library's classes as members of an estimator of a session, by their references' names,
+    each the one call of that name (runtime.rs SessionEstimator::call); [] for a manifest without a Session."""
+    if not any(m["calls_functions"] for e in estimators for m in e["methods"]):
+        return []
+    found = {}
+    for e in estimators:
+        if e["constructs"] or any(m["calls_functions"] for m in e["methods"]):
+            continue
+        for m in e["methods"]:
+            if m.get("protocol") is None and not m["hidden"]:
+                try:
+                    found.setdefault(rust_ident(m["public"], "method"), m["public"])
+                except TemplateError:
+                    continue  # (a name Rust cannot hold: `call`ed by its name)
+    out = ["/// The methods of the library's classes, by their references' names: which of them the estimator's class has, the",
+           "/// core says.", "impl crate::runtime::SessionEstimator<'_> {"]
+    for ident, public in sorted(found.items()):
+        if ident not in SESSION_ESTIMATOR_OWN:
+            out += ["    /// `%s`, its arguments by position; [`Self::call`] takes keywords too." % public,
+                    "    pub fn %s<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) "
+                    "-> Result<crate::runtime::SessionAnswer> {" % ident,
+                    "        self.call(%s, args, &Options::new())" % rust_str(public), "    }"]
+    return out + ["}", ""]
+
+
 def estimators_text(plans):
     plans = _plans_of(plans)
     estimators, left = rust_offered(plans)
@@ -2570,6 +2612,7 @@ def estimators_text(plans):
                     "        Ok(%s { inner: Estimator::make_static(%s, params)? })" % (structs[cls], c_lit(e["name"])),
                     "    }", ""]
         out += ["}", ""]
+    out += session_methods_rs(estimators)
     # (2026-12-14: `estimators::registry`, the conformance runner's table of the generated types behind the test-only
     # `conformance` feature, is deleted with tests/conformance.rs: the Rust adapter's test is its forms test over the
     # stub library, tests/stub_forms.rs and the generated tests/stub_forms_typed.rs)
@@ -2784,13 +2827,14 @@ def function_rs(f, ind, names):
                                      "%s::from_inner(%s)" % (state_type, taken)),
                "%s    }" % pad]
     if SESSION and plan.in_session(f):
-        # lane w885: the same builder run in a session (runtime.rs FunctionCall::run_in), a tensor for every array
-        run += ["", "%s    /// Runs it on the tensors of `session` ([`crate::SessionTensor`] in each array's place): the answer's"
-                " tensors." % pad,
+        # lane w885: the same builder run in a session (runtime.rs FunctionCall::run_in)
+        run += ["", "%s    /// Runs it in `session` (a [`crate::SessionTensor`], or an array, in each array's place): the "
+                "answer's tensors." % pad,
                 "%s    pub fn call_in(self, session: &crate::estimators::%s) -> Result<crate::runtime::SessionAnswer> {" % (
                     pad, SESSION[0]),
-                "%s        self.call.run_in(&%s, |options| session.%s(options))" % (pad, cell, SESSION[1]),
-                "%s    }" % pad]
+                "%s        let call = |arrays: &[Option<crate::runtime::ArrayRef<'_>>], options: "
+                "&crate::runtime::Options<'_>| session.%s(arrays, options);" % (pad, SESSION[1]),
+                "%s        self.call.run_in(&%s, &call)" % (pad, cell), "%s    }" % pad]
     out += ["%s    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words)." % pad,
             "%s    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {" % pad,
             "%s        self.call.keyword(name, value.into());" % pad,
@@ -3130,11 +3174,7 @@ def object_operators_rs(o, typ, pad, where):
     if stands:  # (the schema's "stands_for")
         out += ["%simpl<'a> From<&'a %s<'_>> for ArrayRef<'a> {" % (pad, typ),
                 "%s    fn from(object: &'a %s<'_>) -> Self {" % (pad, typ),
-                "%s        object.0.given(%s)" % (pad, c_lit(stands)), "%s    }" % pad, "%s}" % pad, "",
-                # lane w885: the object as a keyword of a function in a session
-                "%simpl From<&%s<'_>> for crate::runtime::Value {" % (pad, typ),
-                "%s    fn from(object: &%s<'_>) -> Self {" % (pad, typ),
-                "%s        object.0.given_value(%s)" % (pad, c_lit(stands)), "%s    }" % pad, "%s}" % pad, ""]
+                "%s        object.0.given(%s)" % (pad, c_lit(stands)), "%s    }" % pad, "%s}" % pad, ""]
     traits = {"*": ("Mul", "mul"), "+": ("Add", "add"), "-": ("Sub", "sub"), "/": ("Div", "div")}
     for symbol, forms in sorted((o["kind"].get("operators") or {}).items()):
         trait, verb = traits[symbol]
@@ -3541,6 +3581,7 @@ def forms_typed_rs(plans):
                 "        mojolearn::%s::%s(%s)%s.call_in(&s).unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
                     module, r["ident"], ", ".join(args), "".join(chain), c["path"]),
                 "        check(%s, &record_last(), %s);" % (name, expect_rs(c["session"])), "    }"]
+    out += session_script_rs(cases["session_calls"], expect_rs)
     for c in cases["estimators"]:
         r = FORMS["estimators"][c["name"]]
         chain = []
@@ -3577,6 +3618,69 @@ def forms_typed_rs(plans):
         out.append("    drop(state);")
     out += ["}", ""]
     return "\n".join(out)
+
+
+def session_script_rs(script, expect_rs):
+    """lane w897: the session's script (expected_calls.json "session_calls") as this language writes it."""
+    if script is None or script["class"] not in FORMS["estimators"] or not SESSION:
+        return []
+    r, ids = FORMS["estimators"][script["class"]], script["ids"]
+    chain = ""
+    for v in script["values"]:
+        if v["name"] in r["setters"]:
+            ident, ty = r["setters"][v["name"]]
+            chain += ".%s(%s)" % (ident, _rs_value(ty, v["kind"], v["value"]))
+        else:
+            chain += ".set(%s, %s)" % (rust_str(v["name"]), _rs_value("impl Into<Value>", v["kind"], v["value"]))
+
+    def checked(name, expect):
+        return "        check(%s, &record_last(), %s);" % (rust_str(name), expect_rs(expect))
+
+    out = ["    {", "        // an estimator in a session",
+           "        let s = mojolearn::%s::builder().build().unwrap();" % SESSION[0],
+           "        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();",
+           "        let x = mojolearn::SessionTensor(x);",
+           "        let mut est = s.make(mojolearn::%s::builder()%s).unwrap();" % (r["type"], chain),
+           checked("made", script["made"])]
+    out += ["        assert!(!record_last().contains(\"t%s,\"));" % n for n in script["absent"]]
+    out += ["        assert_eq!(est.fit([x]).unwrap().state, Some(%d));" % ids["fitted"], checked("fit", script["fit"]),
+            "        assert_eq!(est.transform([x]).unwrap().tensors, [%d]);" % ids["transform"],
+            checked("transform", script["transform"]),
+            "        assert_eq!(est.fit_transform([x]).unwrap().tensors, [%d]);" % ids["fit_transform"],
+            checked("fit_transform", script["fit_transform"]),
+            "        assert_eq!(est.attribute(%s).unwrap().tensors, [%d]);" % (rust_str(script["attribute"]),
+                                                                                ids["attribute"]),
+            checked("read", script["read"]),
+            "        let refused = est.%s([x]).unwrap_err().to_string();" % script["refused"]["member"],
+            "        assert!(refused.contains(%s), \"{refused}\");" % rust_str(script["refused"]["words"]),
+            "        // PLANTED: a call that lost its keywords does not pass the check above",
+            "        s.make(mojolearn::%s::builder()).unwrap();" % r["type"], "        let lost = record_last();",
+            "        assert!(std::panic::catch_unwind(move || check(\"planted\", &lost, %s)).is_err());" % (
+                expect_rs(script["made"])), "    }"]
+
+    def built(path, args):
+        f = FORMS["functions"][path]
+        module = "::".join(module_path(path.rpartition(".")[0], path)) or "functions"
+        return "mojolearn::%s::%s(%s).call_in(&s).unwrap()" % (module, f["ident"], ", ".join(args))
+
+    one, several = script["array"], script["several"]
+    if one is not None and one["path"] in FORMS["functions"] and len(FORMS["functions"][one["path"]]["required"]) == 1:
+        out += ["    {", "        // an array of the caller's in a session",
+                "        let s = mojolearn::%s::builder().build().unwrap();" % SESSION[0],
+                "        let data = %s;" % rs_array(one["data"]),
+                "        let _ = %s;" % built(one["path"], ["ArrayRef::new(&data, &[%d]).unwrap()" % len(one["data"])]),
+                checked("an array", one["expect"]), "    }"]
+    if several is not None and several["path"] in FORMS["functions"]:
+        out += ["    {", "        // several outputs in a session",
+                "        let s = mojolearn::%s::builder().build().unwrap();" % SESSION[0],
+                "        let x = mojolearn::SessionTensor(1);", "        let answer = %s;" % built(several["path"], ["x", "x"])]
+        out += ["        assert_eq!((answer.tensors[%d], answer.get(%s)), (%d, Some(%d)));" % (k, rust_str(n), ids[n], ids[n])
+                for k, n in enumerate(several["leading"] + several["more"])] + ["    }"]
+    return out
+
+
+def rs_array(values):
+    return "[%s]" % ", ".join("%rf64" % float(v) for v in values)
 
 
 RS_ELEM = {"F32": "f32", "F64": "f64", "I32": "i32", "I64": "i64"}
