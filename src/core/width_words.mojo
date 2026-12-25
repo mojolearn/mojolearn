@@ -12,7 +12,7 @@ compile-time parameter, one of two:
 The word is chosen by `comptime if`: an instance holds no trace of the other width, no branch and no call.
 
 core/lse_line.mojo (log-sum-exp and softmax) and core/fold32.mojo (the slots' tree) are written over these words. The
-user-model evaluator (usermodel/eval.mojo) reads `unum`, `uneg`, `ugt`, `ult`, `uexp` and `ulog` here (they stood in
+user-model evaluator (usermodel/eval.mojo) reads `unum`, the sign, the comparisons, `uexp` and `ulog` here (they stood in
 usermodel/arith.mojo, which a core module may not import; moved unchanged) and takes its add, subtract, multiply and divide
 from usermodel/arith.mojo: those flush their operands too, which `uplus`, `uminus`, `utimes` and `uover` here do not, their
 callers' operands being flushed already.
@@ -20,10 +20,11 @@ callers' operands being flushed already.
 `@always_inline` bodies only: no launch, no allocation, no state. A second binary that compiles this file holds nothing.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_mul
+from checks.numerics import ftz, identical_div, identical_exp, identical_log, identical_log1p, identical_mul
 from core.d64_words import (
-    D64_INF, D64_NAN, D64_NEG_INF, dadd, dcanon, ddiv, deq, dexp, dgt, disnan, dlog, dlt, dmul, dneg, dsub,
+    D64_INF, D64_NAN, D64_NEG_INF, dabs, dadd, dcanon, ddiv, deq, dexp, dgt, disnan, dle, dlog, dlt, dmul, dneg, dsub,
 )
+from core.special_d64 import sd_log1p
 
 
 # ---------------------------------------------------------------- numbers
@@ -65,6 +66,23 @@ def unan[W: DType]() -> Scalar[W]:
 
 
 # ---------------------------------------------------------------- comparisons (false for a NaN, the two zeros equal)
+
+
+@always_inline
+def ule[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
+    """a <= b."""
+    comptime if W == DType.uint64:
+        return dle(rebind[UInt64](a), rebind[UInt64](b))
+    else:
+        return rebind[Float32](a) <= rebind[Float32](b)
+
+
+@always_inline
+def uge[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
+    comptime if W == DType.uint64:
+        return dle(rebind[UInt64](b), rebind[UInt64](a))
+    else:
+        return rebind[Float32](a) >= rebind[Float32](b)
 
 
 @always_inline
@@ -133,6 +151,15 @@ def uneg[W: DType](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
+def uabs[W: DType](x: Scalar[W]) -> Scalar[W]:
+    """|x| by clearing the sign bit (exact; -0.0 gives +0.0)."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](dabs(rebind[UInt64](x)))
+    else:
+        return rebind[Scalar[W]](bitcast[DType.float32](bitcast[DType.uint32](rebind[Float32](x)) & UInt32(0x7FFFFFFF)))
+
+
+@always_inline
 def uplus[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dadd(rebind[UInt64](a), rebind[UInt64](b)))
@@ -178,3 +205,12 @@ def ulog[W: DType](x: Scalar[W]) -> Scalar[W]:
         return rebind[Scalar[W]](dlog(rebind[UInt64](x)))
     else:
         return rebind[Scalar[W]](ftz(identical_log(rebind[Float32](x))))
+
+
+@always_inline
+def ulog1p[W: DType](x: Scalar[W]) -> Scalar[W]:
+    """log(1 + x), with x's own digits where x is small."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](sd_log1p(rebind[UInt64](x)))
+    else:
+        return rebind[Scalar[W]](ftz(identical_log1p(rebind[Float32](x))))

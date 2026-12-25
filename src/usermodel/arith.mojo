@@ -16,7 +16,7 @@ kernel round word for word alike. THE WORD W of an evaluation is a compile-time 
                          `tanh64` with its integer twin `sf64_tanh`; nothing is flushed
 
 The word is chosen by `comptime if`: a float32 evaluation holds no trace of the other, no branch and no call. The numbers
-`unum`, the sign `uneg`, the comparisons `ugt` and `ult`, `uexp` and `ulog` are core/width_words.mojo's (moved there unchanged by
+`unum`, `uneg`, `uabs`, the comparisons, `uexp` and `ulog` are core/width_words.mojo's (moved there unchanged by
 lane w874: core bodies are written over them too).
 
 THE FOLD ORDER OF A SUM (every reduction and every matrix product of a plan): term k of a sum over k < K goes into
@@ -33,7 +33,7 @@ from checks.numerics import (
     ftz, _nd_add, _nd_sub, _nd_mul, _nd_div, identical_sqrt, identical_sigmoid,
     identical_softplus, identical_tanh, identical_sin, identical_cos, identical_erf, identical_pow,
 )
-from core.d64_words import dabs, dadd, ddiv, dle, dmul, dpow, dsqrt, dsub, dv, dw
+from core.d64_words import dadd, ddiv, dmul, dpow, dsqrt, dsub, dv, dw
 from core.soft_f64 import sf64_tanh
 from core.special_d64 import sd_erf, sd_expit, sd_softplus
 from core.special_elem_d64 import sx_sincos
@@ -112,32 +112,6 @@ def udiv[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
         return rebind[Scalar[W]](ddiv(rebind[UInt64](a), rebind[UInt64](b)))
     else:
         return rebind[Scalar[W]](_nd_div(rebind[Float32](a), rebind[Float32](b)))
-
-
-@always_inline
-def uabs[W: DType](x: Scalar[W]) -> Scalar[W]:
-    """|x| by clearing the sign bit (exact; -0.0 gives +0.0)."""
-    comptime if W == DType.uint64:
-        return rebind[Scalar[W]](dabs(rebind[UInt64](x)))
-    else:
-        return rebind[Scalar[W]](bitcast[DType.float32](bitcast[DType.uint32](rebind[Float32](x)) & UInt32(0x7FFFFFFF)))
-
-
-@always_inline
-def ule[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
-    """a <= b (this and `uge`, as `ugt` and `ult`: false when either is a NaN, and the two zeros are equal)."""
-    comptime if W == DType.uint64:
-        return dle(rebind[UInt64](a), rebind[UInt64](b))
-    else:
-        return rebind[Float32](a) <= rebind[Float32](b)
-
-
-@always_inline
-def uge[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
-    comptime if W == DType.uint64:
-        return dle(rebind[UInt64](b), rebind[UInt64](a))
-    else:
-        return rebind[Float32](a) >= rebind[Float32](b)
 
 
 @always_inline

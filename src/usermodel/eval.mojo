@@ -35,9 +35,9 @@ operations:
 The instructions run backward in reverse program order; within one instruction the elements run in ascending
 row-major order. Module state: none.
 """
-from core.width_words import uexp, ugt, ulog, ult, uneg, unum
+from core.width_words import uabs, uexp, uge, ugt, ule, ulog, ult, uneg, unum
 from usermodel.arith import (
-    UF32P, word_int, uadd, usub, umul, udiv, uabs, ule, uge, usqrt, usigm, usofp,
+    UF32P, word_int, uadd, usub, umul, udiv, usqrt, usigm, usofp,
     utanh, usin, ucos, uerf, upow, ufold4, utwo_over_sqrt_pi,
 )
 from usermodel.words import (
